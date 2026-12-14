@@ -258,6 +258,9 @@ export const CONFIG = {
     relPoints: { revive: 2, floor: 1, fusion: 1, boss: 2 },
     /** 체력이 이 비율 아래로 떨어지면 '위험' 말풍선 */
     lowHp: 0.3,
+    /** 야영: 관계 단계(0~3)별로 둘이 앉는 각도 차이(도). 가까울수록 붙어 앉는다 */
+    campSeat: [170, 115, 70, 38],
+    campRadius: 1.9,
   },
   puzzle: {
     torchWindOut: 1.0,

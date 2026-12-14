@@ -11,6 +11,7 @@ import type { ScenePlay } from '../story/Director';
 import type { StoryTrigger } from '../content/story/types';
 import { Cutscene } from '../ui/Cutscene';
 import { portraits } from '../ui/Portraits';
+import { Camp } from '../ui/Camp';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -43,7 +44,7 @@ import { slot } from '../skills/Skill';
 import { rollChoices, applyUpgrade, resetUpgrades, UPGRADES } from '../progression/Upgrades';
 import type { Stats } from './World';
 
-type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result' | 'story';
+type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result' | 'story' | 'camp';
 
 
 export class Game {
@@ -69,6 +70,8 @@ export class Game {
   private story = new StoryDirector();
   private cutscene: Cutscene | null = null;
   private csSent = -1;
+  /** 층 사이 야영 장면 (떠 있는 동안 던전 대신 이것을 그린다) */
+  private camp: Camp | null = null;
   kinds: Kind[] = ['fire', 'ice'];
   /** 고른 지팡이 (캐릭터 순서대로, '' = 기본) */
   staffs: string[] = ['', ''];
@@ -238,6 +241,7 @@ export class Game {
       this.composer?.setSize(window.innerWidth, window.innerHeight);
       if (this.grade) this.grade.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
       this.rig.resize();
+      this.camp?.resize();
     };
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
@@ -362,6 +366,7 @@ export class Game {
     this.hud.root.style.display = '';
     this.pendingUpgrades = 0;
     this.closeCutscene();
+    this.closeCamp();
     this.buildFloor();
     this.state = 'play';
     this.playStory('floorStart');
@@ -475,7 +480,52 @@ export class Game {
     setTimeout(() => show(`새 동료 합류! ${got.map((c) => `${c.icon} ${c.name}(${c.title})`).join(', ')} — 다음 판부터 고를 수 있다`, 5), 5200);
   }
 
+  /** 포탈을 밟으면: 먼저 야영(모닥불)에서 쉬고, 출발하면 다음 층 */
   nextFloor() {
+    const w = this.world;
+    const [a, b] = w.players;
+    if (!a || !b || this.camp) { this.goNextFloor(); return; }
+    const kinds = w.players.map((p) => p.kind);
+    const lv = relations.level(a.kind, b.kind);
+    this.openCamp(kinds, lv, w.floor + 1, true);
+    if (this.role === 'host') this.net?.send({ t: 'camp', kinds, lv, floor: w.floor + 1 });
+  }
+
+  private openCamp(kinds: Kind[], lv: number, floor: number, control: boolean) {
+    this.closeCamp();
+    const c = new Camp(this.container, kinds, lv, floor, control, this.touch);
+    this.camp = c;
+    this.hud.root.style.visibility = 'hidden';
+    this.touchPads.forEach((t) => t.show(false));
+    this.cursor.visible = false;
+    if (!control) return;
+    this.state = 'camp';
+    c.onLeave = () => {
+      this.endCamp(c);
+      if (this.role === 'host') this.net?.send({ t: 'campEnd' });
+      this.state = 'play';
+      this.goNextFloor();
+    };
+  }
+
+  /** 야영 화면을 걷어 낸다 */
+  private endCamp(c: Camp) {
+    if (this.camp === c) this.camp = null;
+    this.hud.root.style.visibility = '';
+    if (this.state !== 'title') this.touchPads.forEach((t) => t.show(true));
+    setTimeout(() => c.dispose(), 400);
+  }
+
+  private closeCamp() {
+    const c = this.camp;
+    if (!c) return;
+    c.onLeave = () => {};
+    c.done = true;
+    this.endCamp(c);
+    c.dispose();
+  }
+
+  private goNextFloor() {
     const w = this.world;
     w.floor++;
     w.stats.floor = w.floor;
@@ -551,6 +601,8 @@ export class Game {
         this.updateUpgrade(this.mode === 'solo' ? [raw[0]] : cmds);
       } else if (this.state === 'story') {
         this.updateStory(dt, raw.some((c) => c.confirm));
+      } else if (this.state === 'camp') {
+        if (raw.some((c) => c.confirm)) this.camp?.leave();
       } else {
         this.handleSwap(raw);
         this.update(dt, cmds);
@@ -703,6 +755,11 @@ export class Game {
 
   private render(dt: number) {
     const w = this.world;
+    if (this.camp) {
+      this.camp.update(dt);
+      this.renderer.render(this.camp.scene, this.camp.camera);
+      return;
+    }
     if (this.state !== 'title' && this.state !== 'lobby' && w.players.length) {
       w.particles.update(w.hitstopT > 0 ? 0 : dt);
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
@@ -965,6 +1022,7 @@ export class Game {
       if (this.state === 'play') this.update(dt, cmds);
       else if (this.state === 'upgrade') this.updateUpgrade([c]);
       else if (this.state === 'story') this.updateStory(dt, c.confirm);
+      else if (this.state === 'camp') { if (c.confirm) this.camp?.leave(); }
       else if (this.state === 'result' && c.confirm) this.newRun('duo', false);
       if (this.state === 'play' || this.state === 'upgrade' || this.state === 'story') this.sendState(dt);
       return;
@@ -1040,6 +1098,8 @@ export class Game {
         break;
       }
       case 'ban': this.hud.banner(m.text as string, m.dur as number); break;
+      case 'camp': if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
+      case 'campEnd': if (this.role === 'guest') this.closeCamp(); break;
       case 'cs': if (this.role === 'guest') this.showCutscene(m.play as ScenePlay, false); break;
       case 'csi': if (this.role === 'guest') this.cutscene?.goto(m.i as number); break;
       case 'cse': if (this.role === 'guest') this.closeCutscene(); break;
@@ -1146,6 +1206,7 @@ export class Game {
     this.cursor.visible = false;
     this.hud.root.style.display = 'none';
     this.closeCutscene();
+    this.closeCamp();
     this.state = 'title';
     this.showTitle();
     (this.overlay as HTMLElement | null)?.querySelector(".modes")?.insertAdjacentHTML('beforebegin', `<div class="lobby-status err">${why}</div>`);

@@ -488,3 +488,17 @@ canvas { display: block; }
 .touch .wlabel.bark { font-size: 12px; }
 .float.rel { font-size: 15px; color: #ffb0d0; }
 .story-on .tpad { visibility: hidden; }
+/* 야영 */
+.camp { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); animation: csin 0.4s ease-out; }
+.camp.out { opacity: 0; transition: opacity 0.3s; }
+.camp-top { text-align: center; text-shadow: 0 2px 6px #000; }
+.camp-title { font-size: 24px; font-weight: 800; color: #ffd8a0; }
+.camp-rel { margin-top: 6px; font-size: 15px; color: #f0e8ff; }
+.camp-rel .hearts { color: #ff8ab0; letter-spacing: 2px; margin-left: 4px; }
+.camp-sub { margin-top: 4px; font-size: 13px; color: #b8b0c8; }
+.camp-go { pointer-events: auto; font: inherit; font-size: 18px; font-weight: 800; color: #fff4e0; padding: 10px 30px; border-radius: 12px; border: 2px solid #ffb060; background: rgba(200,100,40,0.35); cursor: pointer; }
+.camp-go small { font-size: 12px; opacity: 0.7; margin-left: 6px; }
+.camp-wait { font-size: 14px; color: #c8c0d8; }
+.camp-bubble { position: absolute; left: 0; top: 0; max-width: 260px; font-size: 14px; font-weight: 700; color: #1a1a24; background: #fffaf0; padding: 6px 12px; border-radius: 12px; border: 2px solid #3a3040; opacity: 0; transition: opacity 0.2s; white-space: normal; text-align: center; }
+.camp-bubble.on { opacity: 1; }
+@media (max-height: 520px) { .camp-title { font-size: 19px; } .camp-bubble { font-size: 12px; max-width: 200px; } }
