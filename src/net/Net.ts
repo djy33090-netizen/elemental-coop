@@ -95,10 +95,16 @@ export class Net {
   private timer = 0;
   private startTimer() {
     clearInterval(this.timer);
+    let lastTick = performance.now();
     this.timer = window.setInterval(() => {
+      const now = performance.now();
+      // 내 화면이 멈춰 있던 시간(새 층 만들기 등)은 친구가 조용했던 시간으로 치지 않는다:
+      // 멈춘 동안 온 메시지는 아직 처리 전이라, 그대로 재면 멀쩡한 연결을 끊어 버린다
+      if (now - lastTick > 2000) this.lastRecv = Math.max(this.lastRecv, now);
+      lastTick = now;
       if (!this.connected || this.closed) return;
-      this.send({ t: 'ping', at: performance.now() });
-      if (performance.now() - this.lastRecv > 10000) {
+      this.send({ t: 'ping', at: now });
+      if (now - this.lastRecv > 10000) {
         this.closed = true;
         clearInterval(this.timer);
         this.onClose('친구와 연결이 끊겼어요');

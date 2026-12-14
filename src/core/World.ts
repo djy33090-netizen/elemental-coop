@@ -1,3 +1,4 @@
+import type { BarkEvent, StoryTrigger } from '../content/story/types';
 import * as THREE from 'three';
 import { sfx } from './Audio';
 import { CONFIG } from '../config';
@@ -94,6 +95,12 @@ export class World {
   onReaction: (id: ReactionId, x: number, y: number, z: number) => void = () => {};
   /** 층 보스를 쓰러뜨렸을 때 (캐릭터 해금) */
   onBossCleared: (floor: number) => void = () => {};
+  /** 이야기 장면을 띄울 때 (보스 등장 등) */
+  onStory: (t: StoryTrigger) => void = () => {};
+  /** 전투 말풍선 (who: 말하는 캐릭터, 없으면 아무나) */
+  onBark: (ev: BarkEvent, who?: Player, force?: boolean) => void = () => {};
+  /** 관계 점수가 오르는 일 (부활·합체 등) */
+  onBond: (kind: 'revive' | 'fusion') => void = () => {};
   nextFloor: () => void = () => {};
 
   constructor(readonly scene: THREE.Scene) {
@@ -269,7 +276,9 @@ export class World {
       if (p.shield <= 0) { p.shieldT = 0; sfx('rock', 0.7); }
       if (amount <= 0) { sfx('blocked', 0.5); this.ui.floatText('막음', p.x, p.y + 1.6, p.z, 'block'); return; }
     }
+    const before = p.hp;
     p.hp -= Math.round(amount);
+    if (p.hp > 0 && before > p.maxHp * CONFIG.story.lowHp && p.hp <= p.maxHp * CONFIG.story.lowHp) this.onBark('lowHp', p);
     sfx('hurt');
     p.flash = CONFIG.feel.flashTime * 1.5;
     p.iframes = Math.max(p.iframes, 0.35);
@@ -277,7 +286,11 @@ export class World {
     this.shake(0.3);
     this.particles.burst(p.x, p.y + 0.6, p.z, 0xff4040, 8, 3, 0.1, 0.4, 2);
     this.ui.floatText(`-${Math.round(amount)}`, p.x, p.y + 1.6, p.z, 'hurt');
-    if (p.hp <= 0) p.goDown(this);
+    if (p.hp <= 0) {
+      p.goDown(this);
+      const mate = this.players.find((q) => q !== p && q.alive());
+      if (mate) this.onBark('partnerDown', mate, true);
+    }
   }
 
   /** 범위 공격: 적 피해 + 지형 반응 (불: 얼음 녹이기·횃불 점화 / 얼음: 액체 얼리기) */

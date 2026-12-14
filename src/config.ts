@@ -242,6 +242,23 @@ export const CONFIG = {
     crate: { hp: 18, heartChance: 0.25 },
   },
   liquid: { freezeTime: 5, warnTime: 1.5 },
+  /** 이야기: 전투 말풍선과 관계 */
+  story: {
+    /** 말풍선이 머리 위에 떠 있는 시간(초) */
+    barkTime: 1.5,
+    /** 같은 대사가 다시 나오기까지(초) */
+    barkLineCooldown: 30,
+    /** 한 캐릭터가 말풍선을 띄운 뒤 다음 말풍선까지 최소(초) */
+    barkGap: 6,
+    /** 상황별로 말할 확률 (쓰러짐·부활은 항상) */
+    barkChance: { reaction: 0.25, shatter: 0.35, partnerDown: 1, revived: 1, lowHp: 0.6, roomClear: 0.5, bossAppear: 1, puzzle: 0.8 } as Record<string, number>,
+    /** 관계 단계 0~3에 필요한 점수 */
+    relLevels: [0, 4, 10, 20],
+    /** 관계 점수: 부활시켜 줌 / 함께 층을 넘김 / 합체 궁극기 / 보스 처치 */
+    relPoints: { revive: 2, floor: 1, fusion: 1, boss: 2 },
+    /** 체력이 이 비율 아래로 떨어지면 '위험' 말풍선 */
+    lowHp: 0.3,
+  },
   puzzle: {
     torchWindOut: 1.0,
     iceTileHp: 34,

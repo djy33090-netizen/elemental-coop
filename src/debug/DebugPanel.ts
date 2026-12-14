@@ -34,6 +34,7 @@ export class DebugPanel {
     stream.add(CONFIG.ice.stream, 'overheat', 0, 5, 0.1).name('과열(초)');
     const prog = this.gui.addFolder('진행');
     prog.add(unlocks, 'all').name('캐릭터 모두 해금 (다음 선택 화면부터)').onChange((v: boolean) => unlocks.setAll(v));
+    prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');
     if (host) {
       const map = this.gui.addFolder('맵');
       map.add(this.map, 'seed').name('시드').listen();

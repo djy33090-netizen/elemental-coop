@@ -20,6 +20,8 @@ export class Revive {
           this.progress[i] = 0;
           p.revive(w, CONFIG.coop.reviveHpRatio);
           w.stats.revives[helper.index]++;
+          w.onBark('revived', p, true);
+          w.onBond('revive');
         }
       } else this.progress[i] = Math.max(0, this.progress[i] - dt * 0.5);
       w.ui.reviveMarker(i, p, this.progress[i], near);

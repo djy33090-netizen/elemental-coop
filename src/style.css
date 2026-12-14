@@ -446,3 +446,45 @@ canvas { display: block; }
   .card.char:not(.sel) .cdesc, .card.char:not(.sel) .staffs, .card.char:not(.sel) .sdesc { display: none; }
   .card.char .cicon { font-size: 26px; width: 34px; }
 }
+/* 대화 장면 */
+.cutscene { position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 0 max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: linear-gradient(to top, rgba(4,6,12,0.75), rgba(4,6,12,0.1) 55%, transparent); cursor: pointer; animation: csin 0.25s ease-out; }
+.cutscene.out { opacity: 0; transition: opacity 0.25s; }
+@keyframes csin { from { opacity: 0; } to { opacity: 1; } }
+.cs-box { display: flex; gap: 14px; align-items: flex-end; width: min(760px, 100%); padding: 14px 18px; border-radius: 14px; background: rgba(14,16,28,0.94); border: 2px solid #4a5070; box-shadow: 0 6px 24px rgba(0,0,0,0.5); text-align: left; }
+.cs-por { flex: none; width: 96px; height: 96px; margin-top: -40px; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #3a4060, #1a1c2c); border: 2px solid #5a6080; }
+.cs-por:empty { display: none; }
+.cs-por img { width: 100%; height: 100%; display: block; }
+.cs-icon { font-size: 54px; line-height: 92px; text-align: center; }
+.cs-body { flex: 1; min-height: 64px; }
+.cs-name { font-weight: 800; font-size: 17px; margin-bottom: 4px; color: #ffe0a0; }
+.cs-text { font-size: 17px; line-height: 1.5; color: #f0f0f8; white-space: pre-wrap; }
+.cs-badge { font-size: 15px; margin-left: 4px; }
+.cs-box.sp-narrator { border-color: #6a6a80; justify-content: center; }
+.cs-box.sp-narrator .cs-text { font-style: italic; color: #d8d8e8; text-align: center; }
+.cs-box.sp-king { border-color: #b07aff; box-shadow: 0 0 24px rgba(160,100,255,0.4); }
+.cs-box.sp-king .cs-name { color: #d8b8ff; }
+.cs-box.sp-fire { border-color: #ff7a3a; } .cs-box.sp-fire .cs-name { color: #ffb080; }
+.cs-box.sp-ice { border-color: #4ab8ff; } .cs-box.sp-ice .cs-name { color: #a0dcff; }
+.cs-box.sp-warrior { border-color: #e0a040; } .cs-box.sp-warrior .cs-name { color: #ffd890; }
+.cs-box.sp-nova { border-color: #b88aff; } .cs-box.sp-nova .cs-name { color: #e0c8ff; }
+.cs-box.sp-terra { border-color: #b08a50; } .cs-box.sp-terra .cs-name { color: #e8d0a0; }
+.cs-box.em-angry { animation: csshake 0.3s; }
+@keyframes csshake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.cs-hint { margin-top: 8px; font-size: 13px; color: #aab; display: flex; gap: 12px; align-items: center; }
+.cs-skip { font: inherit; font-size: 13px; font-weight: 700; color: #e8e0ff; padding: 5px 12px; border-radius: 8px; border: 1px solid #8a7ac0; background: rgba(120,100,200,0.25); cursor: pointer; }
+.cutscene.summary .cs-box { width: min(620px, 100%); }
+@media (max-height: 520px) {
+  .cs-box { padding: 10px 14px; }
+  .cs-por { width: 72px; height: 72px; margin-top: -26px; }
+  .cs-icon { font-size: 40px; line-height: 68px; }
+  .cs-text { font-size: 15px; }
+  .cs-name { font-size: 15px; }
+}
+/* 전투 말풍선 */
+.wlabel.bark { font-size: 14px; font-weight: 700; color: #1a1a24; background: #fffaf0; padding: 4px 10px; border-radius: 12px; border: 2px solid #2a2a3a; letter-spacing: 0; box-shadow: 0 2px 6px rgba(0,0,0,0.4); animation: barkin 0.15s ease-out; }
+.wlabel.bark::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-top-color: #2a2a3a; border-bottom: 0; }
+.wlabel.bark.p-fire { border-color: #e0602a; } .wlabel.bark.p-ice { border-color: #3a98e0; } .wlabel.bark.p-warrior { border-color: #c08a30; } .wlabel.bark.p-nova { border-color: #9a6ae0; } .wlabel.bark.p-terra { border-color: #9a7a40; }
+@keyframes barkin { from { opacity: 0; } to { opacity: 1; } }
+.touch .wlabel.bark { font-size: 12px; }
+.float.rel { font-size: 15px; color: #ffb0d0; }
+.story-on .tpad { visibility: hidden; }

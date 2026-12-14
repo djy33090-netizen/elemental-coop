@@ -5,6 +5,12 @@ import { REACTIONS, type ReactionId } from '../content/reactions';
 import { codex } from '../progression/Codex';
 import { josa } from '../ui/josa';
 import { unlocks } from '../progression/Unlocks';
+import { relations } from '../progression/Relations';
+import { StoryDirector } from '../story/Director';
+import type { ScenePlay } from '../story/Director';
+import type { StoryTrigger } from '../content/story/types';
+import { Cutscene } from '../ui/Cutscene';
+import { portraits } from '../ui/Portraits';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -37,7 +43,7 @@ import { slot } from '../skills/Skill';
 import { rollChoices, applyUpgrade, resetUpgrades, UPGRADES } from '../progression/Upgrades';
 import type { Stats } from './World';
 
-type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result';
+type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result' | 'story';
 
 
 export class Game {
@@ -59,6 +65,10 @@ export class Game {
   active = 0;
   partner: PartnerAI;
   state: State = 'title';
+  /** 이야기: 장면·말풍선 진행과 지금 떠 있는 대화 장면 */
+  private story = new StoryDirector();
+  private cutscene: Cutscene | null = null;
+  private csSent = -1;
   kinds: Kind[] = ['fire', 'ice'];
   /** 고른 지팡이 (캐릭터 순서대로, '' = 기본) */
   staffs: string[] = ['', ''];
@@ -196,6 +206,8 @@ export class Game {
     // 층 보스 처치 → 캐릭터 해금 (기기마다 저장. 친구 기기에도 알린다)
     this.world.onBossCleared = (floor) => {
       if (this.role === 'host') this.net?.send({ t: 'unl', floor });
+      this.bond(CONFIG.story.relPoints.boss);
+      this.playStory('bossClear');
       this.unlockAfterBoss(floor, banner);
     };
     this.netInfo = document.createElement('div');
@@ -203,7 +215,22 @@ export class Game {
     this.netInfo.style.display = 'none';
     container.appendChild(this.netInfo);
     this.partner = new PartnerAI(this.world, () => 1 - this.active);
-    this.world.onRoomCleared = () => { this.pendingUpgrades++; this.upgradeDelay = 1.2; };
+    this.world.onRoomCleared = (r) => { this.pendingUpgrades++; this.upgradeDelay = 1.2; if (r.type === 'combat') this.world.onBark('roomClear'); };
+    this.world.onStory = (t) => this.playStory(t);
+    this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
+    // 전투 말풍선: 방장(또는 혼자)이 정해서 친구 화면에도 띄운다
+    this.world.onBark = (ev, who, force) => {
+      const w = this.world;
+      if (this.role === 'guest' || w.players.length < 2) return;
+      const cand = who ? [who] : w.players.filter((p) => p.alive());
+      if (!cand.length) return;
+      const p = cand[Math.floor(Math.random() * cand.length)];
+      const mate = w.players.find((q) => q !== p)!;
+      const text = this.story.bark(p.index, p.kind, mate.kind, ev, relations.level(p.kind, mate.kind), force);
+      if (!text) return;
+      this.hud.bark(p.index, text);
+      if (this.role === 'host') this.net?.send({ t: 'bark', i: p.index, text });
+    };
     this.world.nextFloor = () => this.nextFloor();
 
     const onResize = () => {
@@ -283,6 +310,8 @@ export class Game {
     const modes = this.touch ? ['touch', 'touch'] : mode === 'solo' ? ['mouse', 'mouse'] : ['mouse', this.pad.connected() ? 'pad' : 'keys'];
     const cs = new CharSelect(this.container, mode === 'solo', modes.map(hint), this.kinds, undefined, this.staffs);
     this.charSel = cs;
+    // 대화창 초상화를 미리 만들어 둔다 (게임 시작 순간이 무거워지지 않게)
+    setTimeout(() => portraits(), 400);
     this.charSel.onDone = (k) => { this.charSel = null; this.kinds = k; this.staffs = cs.chosenStaffs(); this.touchPads.forEach((t) => t.show(true)); this.newRun(mode, false); };
     this.state = 'select';
   }
@@ -332,8 +361,10 @@ export class Game {
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
     this.pendingUpgrades = 0;
+    this.closeCutscene();
     this.buildFloor();
     this.state = 'play';
+    this.playStory('floorStart');
     this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
       : `P1 ${w.players[0].displayName} · P2 ${w.players[1].displayName} — 함께 돌파하라!`, 4);
@@ -379,6 +410,63 @@ export class Game {
     this.view.reset(w);
   }
 
+  /** 이야기 장면: 처음 보는 장면이면 게임을 멈추고 대화창을 띄운다 */
+  private playStory(trigger: StoryTrigger) {
+    const w = this.world;
+    if (this.role === 'guest' || w.players.length < 2 || this.cutscene) return;
+    const pair = w.players.map((p) => p.kind);
+    const play = this.story.scene(trigger, { pair, rel: relations.level(pair[0], pair[1]), floor: w.floor });
+    if (!play) return;
+    this.showCutscene(play, true);
+    if (this.role === 'host') { this.net?.send({ t: 'cs', play }); this.csSent = 0; }
+  }
+
+  private showCutscene(play: ScenePlay, control: boolean) {
+    this.closeCutscene();
+    const cs = new Cutscene(this.container, play, control, this.touch);
+    this.cutscene = cs;
+    this.container.classList.add('story-on');
+    const off = () => { if (!this.cutscene || this.cutscene === cs) this.container.classList.remove('story-on'); };
+    if (!control) { cs.onEnd = off; return; }
+    this.state = 'story';
+    cs.onEnd = () => {
+      if (this.cutscene === cs) this.cutscene = null;
+      off();
+      if (this.state === 'story') this.state = 'play';
+      if (this.role === 'host') this.net?.send({ t: 'cse' });
+    };
+  }
+
+  /** 대화창을 조용히 닫는다 (처음으로·새 판) */
+  private closeCutscene() {
+    const cs = this.cutscene;
+    if (!cs) return;
+    this.cutscene = null;
+    cs.onEnd = () => {};
+    cs.skip();
+    this.container.classList.remove('story-on');
+  }
+
+  /** 대화 장면 중: 탭/Space로 넘기고, 온라인이면 친구 화면도 같은 줄로 */
+  private updateStory(dt: number, confirm: boolean) {
+    const cs = this.cutscene;
+    if (!cs) { this.state = 'play'; return; }
+    if (confirm) cs.next();
+    cs.update(dt);
+    if (this.role === 'host' && cs.index !== this.csSent && !cs.done) { this.csSent = cs.index; this.net?.send({ t: 'csi', i: cs.index }); }
+  }
+
+  /** 함께한 일로 관계 점수. 단계가 오르면 알린다 (방장/혼자 기기에 저장) */
+  private bond(n: number) {
+    const [a, b] = this.world.players;
+    if (this.role === 'guest' || !a || !b) return;
+    const lv = relations.add(a.kind, b.kind, n);
+    if (lv) {
+      sfx('charge', 0.5);
+      this.hud.banner(`💞 ${a.displayName} & ${b.displayName} — 관계 ${lv}단계 (${['', '믿음', '호흡', '단짝'][lv]})`, 3);
+    }
+  }
+
   /** 해금 안내는 기기마다 다르므로 친구 화면으로 넘기지 않는 배너(show)로 띄운다 */
   private unlockAfterBoss(floor: number, show: (text: string, dur?: number) => void) {
     const got = unlocks.onBossCleared(floor);
@@ -395,6 +483,8 @@ export class Game {
     this.buildFloor();
     sfx('portal');
     this.hud.banner(`${w.floor}층 — 적이 더 강해졌다!`, 3);
+    this.bond(CONFIG.story.relPoints.floor);
+    this.playStory('floorStart');
   }
 
   private readCommands(): { cmds: PlayerCommand[]; raw: PlayerCommand[] } {
@@ -459,6 +549,8 @@ export class Game {
         if (raw.some((c) => c.confirm)) this.newRun();
       } else if (this.state === 'upgrade') {
         this.updateUpgrade(this.mode === 'solo' ? [raw[0]] : cmds);
+      } else if (this.state === 'story') {
+        this.updateStory(dt, raw.some((c) => c.confirm));
       } else {
         this.handleSwap(raw);
         this.update(dt, cmds);
@@ -525,6 +617,7 @@ export class Game {
   private update(dt: number, cmds: PlayerCommand[]) {
     const w = this.world;
     w.stats.time += dt;
+    this.story.update(dt);
     if (w.hitstopT > 0) { w.hitstopT -= dt; return; }
 
     const prev = w.players.map((p) => ({ x: p.x, z: p.z }));
@@ -839,6 +932,7 @@ export class Game {
     const titles = me === 0 ? ['나 (방장)', '친구'] : ['친구 (방장)', '나'];
     const cs = new CharSelect(this.container, false, hints, this.kinds, titles, this.staffs);
     cs.localCol = me;
+    setTimeout(() => portraits(), 400);
     cs.onLocalChange = (i, sel, done, staff) => this.net?.send({ t: 'sel', i, sel, done, staff });
     cs.onDone = (k) => {
       if (this.charSel !== cs) return;
@@ -870,11 +964,13 @@ export class Game {
       const cmds = [c, this.remote.read()];
       if (this.state === 'play') this.update(dt, cmds);
       else if (this.state === 'upgrade') this.updateUpgrade([c]);
+      else if (this.state === 'story') this.updateStory(dt, c.confirm);
       else if (this.state === 'result' && c.confirm) this.newRun('duo', false);
-      if (this.state === 'play' || this.state === 'upgrade') this.sendState(dt);
+      if (this.state === 'play' || this.state === 'upgrade' || this.state === 'story') this.sendState(dt);
       return;
     }
     // 친구 폰: 조작은 보내고, 화면은 받은 상태로 그린다
+    this.cutscene?.update(dt);
     if (this.state === 'upgrade') {
       if (c.menuLeft) this.menu.move(1, -1);
       if (c.menuRight) this.menu.move(1, 1);
@@ -944,6 +1040,10 @@ export class Game {
         break;
       }
       case 'ban': this.hud.banner(m.text as string, m.dur as number); break;
+      case 'cs': if (this.role === 'guest') this.showCutscene(m.play as ScenePlay, false); break;
+      case 'csi': if (this.role === 'guest') this.cutscene?.goto(m.i as number); break;
+      case 'cse': if (this.role === 'guest') this.closeCutscene(); break;
+      case 'bark': if (this.role === 'guest') this.hud.bark(m.i as number, m.text as string); break;
       case 'unl': if (this.role === 'guest') this.unlockAfterBoss(m.floor as number, (t, d) => this.hud.banner(t, d)); break;
       case 'rx': {
         const R = REACTIONS[m.id as ReactionId];
@@ -1045,6 +1145,7 @@ export class Game {
     this.touchPads.forEach((t) => t.show(false));
     this.cursor.visible = false;
     this.hud.root.style.display = 'none';
+    this.closeCutscene();
     this.state = 'title';
     this.showTitle();
     (this.overlay as HTMLElement | null)?.querySelector(".modes")?.insertAdjacentHTML('beforebegin', `<div class="lobby-status err">${why}</div>`);

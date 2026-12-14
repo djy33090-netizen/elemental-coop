@@ -367,6 +367,8 @@ export class Dungeon {
     fire.partner = ice; ice.partner = fire;
     this.bosses = [fire, ice];
     w.ui.setBosses(this.bosses);
+    w.onStory('bossIntro');
+    w.onBark('bossAppear', undefined, true);
     sfx('roar');
     w.ui.banner('쌍둥이 원소 수호자 — 불 수호자는 얼음으로, 얼음 수호자는 불로! 둘을 떨어뜨려라', 5);
   }
@@ -412,6 +414,7 @@ export class Dungeon {
         this.setRoomDoors(r, false);
         const P = CONFIG.puzzle.enemies;
         this.spawnPuzzleWave(r, w, P.first + Math.floor((w.floor - 1) * P.perFloor));
+        w.onBark('puzzle');
         this.puzzleSpawnT.set(r.id, P.every);
       }
       if (r.state === 'active' && r.type === 'puzzle') {

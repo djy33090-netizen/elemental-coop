@@ -148,7 +148,11 @@ export class Hud {
     if (l.el.className !== `wlabel ${cls}`) l.el.className = `wlabel ${cls}`;
     l.x = x; l.y = y; l.z = z; l.seen = true;
   }
-  clearLabels() { this.labels.forEach((l) => l.el.remove()); this.labels.clear(); }
+  clearLabels() { this.labels.forEach((l) => l.el.remove()); this.labels.clear(); this.barks = [null, null]; }
+
+  /** 전투 말풍선: 캐릭터 머리 위에 잠깐 */
+  private barks: ({ text: string; t: number } | null)[] = [null, null];
+  bark(i: number, text: string) { this.barks[i] = { text, t: CONFIG.story.barkTime }; }
 
   /** 적 머리 위 냉기 게이지 바 (빙결 중엔 반짝, 면역 중엔 금 간 얼음) */
   private gauge(e: Enemy) {
@@ -243,6 +247,13 @@ export class Hud {
       if (icons) this.label(`st${e.id}`, icons, e.x, e.y + e.height + 0.5, e.z, 'status');
       this.gauge(e as Enemy);
     }
+    w.players.forEach((p, i) => {
+      const b = this.barks[i];
+      if (!b) return;
+      b.t -= dt;
+      if (b.t <= 0) { this.barks[i] = null; return; }
+      this.label(`bark${i}`, b.text, p.x, p.y + 2.5, p.z, `bark p-${p.kind}`);
+    });
     this.labels.forEach((l, id) => {
       if (!l.seen) { l.el.remove(); this.labels.delete(id); return; }
       const s = this.project(l.x, l.y, l.z);

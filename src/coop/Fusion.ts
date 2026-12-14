@@ -51,6 +51,7 @@ export class Fusion {
     if (f.unique === 'vortex') w.zones.startVortex(x, z);
     else unison(x, z, a, b, w);
     trigger(f.reaction, x, 2.4, z, w);
+    w.onBond('fusion');
     w.ui.banner(`합체 궁극기 — ${f.name}!`, 2.5);
   }
 
