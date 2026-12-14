@@ -9,6 +9,7 @@ import type { LightSource } from '../render/LightPool';
 import type { ThemeId } from '../render/Themes';
 import { LiquidRenderer } from './LiquidRenderer';
 import { Pathfinder } from './Pathfinder';
+import { worldFx } from '../render/WorldFx';
 import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
 import type { World, EnemySpawn } from '../core/World';
@@ -46,6 +47,14 @@ export class Dungeon {
   portal: { x: number; z: number; mesh: THREE.Group } | null = null;
   bosses: Guardian[] = [];
   private time = 0;
+  /** 보스방에 처음 들어선 순간 (게임이 카메라로 방 전체를 보여 준다) */
+  bossIntro: Room | null = null;
+  /** 칸별 밝기 (안 가 본 방은 어둡게) */
+  private darkTex: THREE.DataTexture;
+  private darkData: Uint8Array;
+  /** 칸마다 가장 가까운 방 (복도·벽·바깥도 어느 방 소속인지) */
+  private nearRoom: Int16Array;
+  private exploredKey = '';
   private hinted = new Set<number>();
 
   constructor(private scene: THREE.Scene, seed: number, team: string[] = ['fire', 'ice']) {
@@ -53,6 +62,12 @@ export class Dungeon {
     this.grid = this.data.grid;
     this.rooms = this.data.rooms;
     this.paths = new Pathfinder(this.grid);
+    this.nearRoom = this.nearestRooms();
+    this.darkData = new Uint8Array(this.grid.w * this.grid.h * 4);
+    this.darkTex = new THREE.DataTexture(this.darkData, this.grid.w, this.grid.h);
+    this.darkTex.magFilter = this.darkTex.minFilter = THREE.LinearFilter;
+    this.darkTex.needsUpdate = true;
+    this.refreshDark();
     this.mesh = new WorldMesh(scene, this.grid, this.rooms, Dungeon.terrainReach);
     this.liquids = new LiquidRenderer(scene, this.grid);
     this.decor = new Decor(scene, this.grid, this.rooms, (x, z) => this.mesh.themeAt(x, z), (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
@@ -104,6 +119,54 @@ export class Dungeon {
   }
 
   themeAt(x: number, z: number): ThemeId { return this.mesh.themeAt(x, z); }
+
+  /** 칸마다 가장 가까운 방 번호 (여러 방에서 동시에 퍼지는 BFS) */
+  private nearestRooms() {
+    const g = this.grid, near = new Int16Array(g.w * g.h).fill(-1);
+    let q: number[] = [];
+    for (let i = 0; i < near.length; i++) if (g.roomId[i] >= 0) { near[i] = g.roomId[i]; q.push(i); }
+    while (q.length) {
+      const nq: number[] = [];
+      for (const i of q) {
+        const x = i % g.w, z = (i / g.w) | 0;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= g.w || nz >= g.h) continue;
+          const j = nz * g.w + nx;
+          if (near[j] >= 0) continue;
+          near[j] = near[i];
+          nq.push(j);
+        }
+      }
+      q = nq;
+    }
+    return near;
+  }
+
+  /** 친구 폰: 시뮬레이션 없이 캐릭터가 있는 방만 '가 봄'으로 표시 */
+  markExplored(w: World) {
+    for (const p of w.players) { const rid = this.grid.room(Math.round(p.x), Math.round(p.z)); if (rid >= 0) this.rooms[rid].explored = true; }
+    this.refreshDark();
+  }
+
+  /** 들어가 본 방이 바뀌면 밝기 텍스처를 다시 만든다 */
+  private refreshDark() {
+    const key = this.rooms.map((r) => (r.explored ? 1 : 0)).join('');
+    if (key === this.exploredKey) return;
+    this.exploredKey = key;
+    const dark = Math.round(CONFIG.view.darkLevel * 255);
+    for (let i = 0; i < this.nearRoom.length; i++) {
+      const r = this.rooms[this.nearRoom[i]];
+      const v = !r || r.explored ? 255 : dark;
+      this.darkData[i * 4] = this.darkData[i * 4 + 1] = this.darkData[i * 4 + 2] = v;
+      this.darkData[i * 4 + 3] = 255;
+    }
+    this.darkTex.needsUpdate = true;
+    const u = worldFx.uniforms;
+    u.uDark.value = this.darkTex;
+    u.uDarkOn.value = CONFIG.view.darkUnexplored ? 1 : 0;
+    u.uDarkSize.value.set(this.grid.w, this.grid.h);
+  }
 
   /** 지금 빛나는 것들: 벽 횃불·용암·수정 + 불 붙은 퍼즐 횃불 */
   lightSources(): LightSource[] {
@@ -271,7 +334,7 @@ export class Dungeon {
         this.setRoomDoors(r, false);
         w.shake(0.3);
         if (r.type === 'combat') { this.spawnCombat(r, w); w.ui.banner('적을 모두 처치하라!', 2); }
-        else this.spawnBoss(r, w);
+        else { this.spawnBoss(r, w); this.bossIntro = r; }
       }
       if (r.state === 'active' && r.type === 'combat' && !w.enemies.some((e) => !e.dead && e.room === r.id)) {
         r.state = 'cleared';
@@ -281,6 +344,8 @@ export class Dungeon {
       }
       if (r.type === 'start' || r.type === 'treasure') r.state = r.state === 'idle' ? 'cleared' : r.state;
     }
+
+    this.refreshDark();
 
     // 지름길: 뒤쪽 방에 도착하면 양쪽 문이 열린다
     for (const sc of this.data.shortcuts) {
@@ -421,6 +486,8 @@ export class Dungeon {
   }
 
   dispose() {
+    this.darkTex.dispose();
+    worldFx.uniforms.uDarkOn.value = 0;
     this.mesh.dispose();
     this.liquids.dispose();
     this.decor.dispose();

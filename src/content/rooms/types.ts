@@ -40,6 +40,8 @@ export interface RoomTemplate {
   size: SizeClass;
   /** 이 템플릿만의 고정 크기 [가로, 세로] (홀수). 없으면 등급 범위에서 고른다 */
   fixed?: [number, number];
+  /** 카메라 줌 (없으면 크기 등급 기본값) */
+  zoom?: number;
   /** 가로세로를 같게 (원형 방) */
   square?: boolean;
   /** 같은 종류 안에서 뽑힐 비율 */

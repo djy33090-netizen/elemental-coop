@@ -13,6 +13,11 @@ export class CameraRig {
   private shakeOff = new THREE.Vector3();
   /** 초점까지 거리 (안개 계산용) */
   distance = 20;
+  /** 방 크기에 따른 줌 배율 (보이는 범위) */
+  zoom = 1;
+  /** 보스방 전경: 잠깐 방 가운데를 넓게 보여 준다 */
+  private ov = { x: 0, z: 0, h: 0, t: 0 };
+  overview(x: number, z: number, viewH: number, t: number) { this.ov = { x, z, h: viewH, t }; }
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(CONFIG.camera.fovDeg, 1, 0.5, 220);
@@ -43,8 +48,14 @@ export class CameraRig {
     let spread = 0;
     if (points.length > 1) spread = Math.hypot(points[0].x - points[1].x, points[0].z - points[1].z);
     const C = CONFIG.camera;
-    const wantH = Math.min(C.maxViewHeight, Math.max(C.baseViewHeight, C.baseViewHeight + (spread - 3.5) * C.zoomPerDistance));
-    const k = instant ? 1 : 1 - Math.exp(-C.followLerp * dt);
+    let wantH = this.zoom * Math.min(C.maxViewHeight, Math.max(C.baseViewHeight, C.baseViewHeight + (spread - 3.5) * C.zoomPerDistance));
+    let k = instant ? 1 : 1 - Math.exp(-C.followLerp * dt);
+    if (this.ov.t > 0) {
+      this.ov.t -= dt;
+      c.set(this.ov.x, 0, this.ov.z);
+      wantH = Math.max(wantH, this.ov.h);
+      k = 1 - Math.exp(-2.5 * dt);
+    }
     this.target.lerp(c, k);
     this.viewH += (wantH - this.viewH) * k;
     this.resize();

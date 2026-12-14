@@ -1,3 +1,4 @@
+import { patchWorldMaterial } from '../render/WorldFx';
 import * as THREE from 'three';
 import { boxesGeometry, type Box } from '../core/Voxel';
 import { Grid, Tile } from './Grid';
@@ -46,12 +47,12 @@ export class Decor {
     this.nature(grid, rooms, avoid, used, solid, flames, plants);
     if (plants.length) {
       // 풀·덩굴은 그림자를 드리우지 않는다 (가볍게)
-      const m = new THREE.Mesh(boxesGeometry(plants), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const m = new THREE.Mesh(boxesGeometry(plants), patchWorldMaterial(new THREE.MeshLambertMaterial({ vertexColors: true })));
       m.receiveShadow = true;
       this.group.add(m);
     }
     if (solid.length) {
-      const m = new THREE.Mesh(boxesGeometry(solid), new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const m = new THREE.Mesh(boxesGeometry(solid), patchWorldMaterial(new THREE.MeshLambertMaterial({ vertexColors: true })));
       m.castShadow = true;
       this.group.add(m);
     }

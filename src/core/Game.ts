@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { CONFIG } from '../config';
+import { worldFx, addSilhouette } from '../render/WorldFx';
 import { GradeShader } from '../render/Grade';
 import { THEMES, ThemeBlend } from '../render/Themes';
 import { LightPool } from '../render/LightPool';
@@ -420,7 +421,7 @@ export class Game {
         this.update(dt, cmds);
       }
     }
-    if (this.kb.wasPressed('KeyM')) { audio.toggleMute(); this.muteLabel(); }
+    if (this.kb.wasPressed('KeyN')) { audio.toggleMute(); this.muteLabel(); }
     audio.music(this.musicFor());
     if (this.dev && this.role !== 'guest' && this.state !== 'title' && this.state !== 'lobby' && this.state !== 'select') this.devKeys();
     this.kb.endFrame();
@@ -556,6 +557,7 @@ export class Game {
     if (this.state !== 'title' && this.state !== 'lobby' && w.players.length) {
       w.particles.update(w.hitstopT > 0 ? 0 : dt);
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
+      this.updateView(dt);
       this.rig.follow(w.players, dt, w.shakeT);
       const f = this.rig.focus;
       this.sun.position.set(f.x - 14, f.y + 30, f.z + 6);
@@ -664,8 +666,34 @@ export class Game {
   }
 
   /** 캐릭터 + 고른 지팡이 */
+  /** 방 크기별 줌 · 보스방 전경 · 가림 벽/실루엣 셰이더 값 */
+  private updateView(dt: number) {
+    const w = this.world;
+    if (!w.dungeon) return;
+    const mx = w.players.reduce((a, p) => a + p.x, 0) / w.players.length, mz = w.players.reduce((a, p) => a + p.z, 0) / w.players.length;
+    const rid = w.grid.room(Math.round(mx), Math.round(mz));
+    if (rid >= 0) {
+      const want = w.dungeon.rooms[rid].zoom;
+      w.viewZoom += (want - w.viewZoom) * (1 - Math.exp(-CONFIG.camera.zoomLerp * dt));
+    }
+    this.rig.zoom = w.viewZoom;
+    const b = w.dungeon.bossIntro;
+    if (b) {
+      w.dungeon.bossIntro = null;
+      const span = Math.max(b.x1 - b.x0, b.z1 - b.z0) + 4;
+      this.rig.overview(b.cx, b.cz, span * 0.62, CONFIG.camera.bossOverview);
+    }
+    const u = worldFx.uniforms;
+    u.uCam.value.copy(this.rig.camera.position);
+    [u.uCut0, u.uCut1].forEach((c, i) => {
+      const p = w.players[i];
+      if (p && !p.dead) c.value.set(p.x, p.y, p.z, 1); else c.value.w = 0;
+    });
+  }
+
   private makePlayer(k: Kind, i: number, staffId: string) {
     const p = k === 'fire' ? new FireMage(i) : k === 'ice' ? new IceMage(i) : new Warrior(i);
+    addSilhouette(p.group, CONFIG.view.silhouette[i] ?? 0xffffff);
     const st = staffById(staffId) ?? staffById(defaultStaff(k));
     if (st && st.for === k) { p.slots[0] = slot(st); p.staffId = st.id; }
     return p;
@@ -807,6 +835,7 @@ export class Game {
       this.view.apply(w, dt);
       w.dungeon.mesh.update();
       w.dungeon.liquids.update(dt);
+      w.dungeon.markExplored(w);
     }
   }
 

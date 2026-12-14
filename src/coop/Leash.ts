@@ -5,7 +5,7 @@ import type { World } from '../core/World';
 export function applyLeash(w: World, prev: { x: number; z: number }[]) {
   const [a, b] = w.players;
   if (!a || !b) return;
-  const max = CONFIG.coop.maxDistance;
+  const max = CONFIG.coop.maxDistance * w.viewZoom;
   const d = a.dist(b);
   if (d <= max) return;
   // 이번 프레임에 더 멀어지는 쪽을 되돌린다

@@ -6,6 +6,7 @@ import { DenseVolume, meshVolume, block, type BlockDef } from '../render/VoxelMe
 import { THEME_IDS, type ThemeId } from '../render/Themes';
 import { tex } from '../core/Textures';
 import type { LightSource } from '../render/LightPool';
+import { patchWorldMaterial } from '../render/WorldFx';
 
 function hash(x: number, z: number, k = 0) {
   let h = (x * 374761393 + z * 668265263 + k * 1442695040) | 0;
@@ -236,14 +237,14 @@ export class WorldMesh {
     }
 
     // 5) 굽기
-    const mat = new THREE.MeshLambertMaterial({ map: blockAtlas(), vertexColors: true });
+    const mat = patchWorldMaterial(new THREE.MeshLambertMaterial({ map: blockAtlas(), vertexColors: true }));
     for (const g of meshVolume(vol, 16, true)) {
       const m = new THREE.Mesh(g, mat);
       m.castShadow = m.receiveShadow = true;
       this.group.add(m);
     }
-    this.instanced(details, new THREE.MeshLambertMaterial(), true);
-    this.instanced(plants, new THREE.MeshLambertMaterial(), false);
+    this.instanced(details, patchWorldMaterial(new THREE.MeshLambertMaterial()), true);
+    this.instanced(plants, patchWorldMaterial(new THREE.MeshLambertMaterial()), false);
     this.instanced(glowBoxes, new THREE.MeshBasicMaterial(), false);
     // 맵 아래 깊은 공허 (높이 안개로 거의 검게 보인다)
     const pg = new THREE.PlaneGeometry(W + 2 * M + 40, Hh + 2 * M + 40).rotateX(-Math.PI / 2);

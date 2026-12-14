@@ -24,6 +24,8 @@ export interface Room {
   parent: number;
   template: string;
   size: string;
+  /** 이 방에서의 카메라 줌 배율 */
+  zoom: number;
   x0: number; z0: number; x1: number; z1: number;
   cx: number; cz: number;
   doors: DoorDef[];
@@ -365,7 +367,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
 
   const rooms: Room[] = nodes.map((n) => ({
     id: n.id, type: n.type, order: n.main ? n.order : -1, tier: n.tier, main: n.main, parent: n.parent,
-    template: n.tpl.id, size: n.tpl.size,
+    template: n.tpl.id, size: n.tpl.size, zoom: n.tpl.zoom ?? CONFIG.camera.roomZoom[n.tpl.size] ?? 1,
     x0: n.x0 + ox, x1: n.x1 + ox, z0: n.z0 + oz, z1: n.z1 + oz, cx: n.cx + ox, cz: n.cz + oz,
     doors: [], state: 'idle', explored: false, theme: themeOf(n.tier, mainLen),
   }));

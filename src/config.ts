@@ -8,9 +8,23 @@ export const CONFIG = {
     maxViewHeight: 17.5,
     zoomPerDistance: 0.6,
     followLerp: 6,
+    /** 방 크기 등급별 줌 (보이는 범위 배율). 방 템플릿에 zoom이 있으면 그것을 쓴다 */
+    roomZoom: { small: 1, medium: 1.12, large: 1.32, boss: 1.45 } as Record<string, number>,
+    zoomLerp: 1.5,
+    /** 보스방 들어갈 때 방 전체를 보여 주는 시간(초) */
+    bossOverview: 2.2,
+  },
+  /** 시야: 가림 벽 반투명 · 안 가 본 방 어둡게 */
+  view: {
+    cutRadius: 1.7,
+    cutKeep: 0.3,
+    darkUnexplored: true,
+    darkLevel: 0.22,
+    /** 지형에 가려졌을 때 실루엣 색 (P1 주황, P2 하늘색) */
+    silhouette: [0xff8a3a, 0x5ac8ff],
   },
   coop: {
-    maxDistance: 12, // 두 캐릭터 최대 거리
+    maxDistance: 12, // 두 캐릭터 최대 거리 (방 줌 배율만큼 늘어난다)
     reviveTime: 2.0,
     reviveRange: 1.7,
     reviveHpRatio: 0.4,

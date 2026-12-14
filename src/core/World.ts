@@ -63,6 +63,8 @@ export const newCoop = (): CoopMods => ({ reviveSpeed: 1, statusTime: 1, steamRa
 /** 게임 한 판의 모든 상태를 묶는 컨텍스트. 시스템들은 이것만 받아서 일한다. */
 export class World {
   grid!: Grid;
+  /** 지금 방의 카메라 줌 배율 (두 캐릭터 최대 거리도 같이 늘어난다) */
+  viewZoom = 1;
   dungeon!: Dungeon;
   players: Player[] = [];
   enemies: Enemy[] = [];
