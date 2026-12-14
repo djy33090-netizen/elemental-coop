@@ -358,6 +358,14 @@ export const CONFIG = {
     /** 퍼즐 중에 몰려오는 적: 처음 몇 마리 + 몇 초마다 더 (방 안 최대 수) */
     enemies: { first: 3, every: 11, per: 2, max: 6, perFloor: 1 },
   },
+  /** 강화 카드: 희귀(효과 2배)·전설(효과 3배) 확률과 세트 효과 */
+  upgradeRarity: {
+    rare: 0.2, legend: 0.05,
+    /** 층마다 더해지는 확률 */
+    rarePerFloor: 0.03, legendPerFloor: 0.015,
+    times: { common: 1, rare: 2, legend: 3 } as Record<string, number>,
+    setNeed: 3,
+  },
   /** 정예 적: 전투방마다 chance(+층마다 perFloor, 최대 max)로 등장. 3층부터는 두 마리까지 */
   elite: {
     chance: 0.3, perFloor: 0.12, max: 0.75, twoFrom: 3,

@@ -5,7 +5,8 @@ import { REACTION_DEFS } from '../content/reactions';
 import { codex } from '../progression/Codex';
 import { josa } from './josa';
 import { unlocks } from '../progression/Unlocks';
-import type { Upgrade } from '../progression/Upgrades';
+import { RARITY_INFO, SET_INFO, type RolledUpgrade } from '../progression/Upgrades';
+import { CONFIG } from '../config';
 import type { Player } from '../players/Player';
 import type { Stats } from '../core/World';
 
@@ -20,10 +21,10 @@ const h = (tag: string, cls = '', html = '') => {
 export class UpgradeMenu {
   el = h('div', 'overlay upgrade hidden');
   private cols: { el: HTMLElement; cards: HTMLElement[]; status: HTMLElement }[] = [];
-  choices: Upgrade[][] = [];
+  choices: RolledUpgrade[][] = [];
   sel = [1, 1];
   done = [false, false];
-  onConfirm: (i: number, u: Upgrade) => void = () => {};
+  onConfirm: (i: number, u: RolledUpgrade) => void = () => {};
   /** 온라인: 이 기기가 고르는 칸 (null이면 둘 다 이 기기) */
   localCol: number | null = null;
 
@@ -37,7 +38,7 @@ export class UpgradeMenu {
     this.render();
   }
 
-  open(players: Player[], choices: Upgrade[][], keyHint: string[], solo = false) {
+  open(players: Player[], choices: RolledUpgrade[][], keyHint: string[], solo = false) {
     this.choices = choices;
     this.sel = [1, 1];
     this.done = [false, false];
@@ -47,7 +48,11 @@ export class UpgradeMenu {
       const col = h('div', `up-col ${p.kind}`);
       col.append(h('div', 'up-title', `${solo ? '' : `P${i + 1} `}${p.displayName}`), h('div', 'up-keys', keyHint[i]));
       const cards = choices[i].map((u) => {
-        const c = h('div', `card${u.coop ? ' coop' : ''}`, `<div class="cname">${u.name}</div><div class="cdesc">${u.desc}</div>`);
+        const R = RARITY_INFO[u.rarity], times = CONFIG.upgradeRarity.times[u.rarity] ?? 1;
+        const badge = R.name ? `<span class="rbadge ${R.css}">${R.name} · 효과 ×${times}</span>` : '';
+        const need = CONFIG.upgradeRarity.setNeed;
+        const set = u.set ? `<div class="cset${u.have + 1 === need ? ' complete' : u.have >= need ? ' done' : ''}">${SET_INFO[u.set].name} 세트 ${Math.min(need, u.have + 1)}/${need}${u.have + 1 === need ? ` — 완성! ${SET_INFO[u.set].bonus}` : ''}</div>` : '';
+        const c = h('div', `card${u.coop ? ' coop' : ''} ${R.css}`, `<div class="cname">${u.name}${badge}</div><div class="cdesc">${u.desc}</div>${set}`);
         c.addEventListener('click', () => {
           if (this.localCol !== null && i !== this.localCol) return;
           if (this.done[i]) return;
@@ -75,7 +80,7 @@ export class UpgradeMenu {
     this.render();
   }
 
-  confirm(i: number): Upgrade | null {
+  confirm(i: number): RolledUpgrade | null {
     if (this.done[i]) return null;
     this.done[i] = true;
     this.render();

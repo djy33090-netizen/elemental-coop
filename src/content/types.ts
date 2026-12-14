@@ -74,5 +74,9 @@ export interface UpgradeDef extends Choice {
   once?: boolean;
   /** 이 지팡이를 들고 있을 때만 나온다 */
   staff?: string;
+  /** 강화 세트 (같은 세트 3개를 모으면 보너스) */
+  set?: UpgradeSet;
   apply(p: Player, w: World): void;
 }
+
+export type UpgradeSet = 'power' | 'guard' | 'swift' | 'elem' | 'coop';

@@ -41,7 +41,7 @@ import { PartnerAI } from '../coop/Partner';
 import { applyLeash } from '../coop/Leash';
 import { staffById, defaultStaff } from '../content/staffs';
 import { slot } from '../skills/Skill';
-import { rollChoices, applyUpgrade, resetUpgrades, UPGRADES } from '../progression/Upgrades';
+import { rollChoices, applyUpgrade, resetUpgrades, packChoice, unpackChoice, type RolledUpgrade } from '../progression/Upgrades';
 import type { Stats } from './World';
 import { PauseMenu } from '../ui/PauseMenu';
 import { Tutorial } from '../ui/Tutorial';
@@ -213,7 +213,13 @@ export class Game {
     this.menu.onConfirm = (i, u) => {
       // 온라인 친구 폰: 고른 것만 방장에게 알리고, 적용은 방장이 한다
       if (this.role === 'guest') { this.net?.send({ t: 'upc', sel: this.menu.choices[i].indexOf(u) }); return; }
-      applyUpgrade(u, this.world.players[i], this.world);
+      const p = this.world.players[i];
+      const done = applyUpgrade(u, p, this.world);
+      if (done) {
+        // 세트 완성: 짧은 알림 (친구 화면에도 배너가 간다)
+        this.hud.banner(`${p.displayName} — ${done}`, 3);
+        sfx('combo', 0.8);
+      }
       if (this.role === 'host' && i === 0) this.net?.send({ t: 'upd', i, sel: this.menu.sel[i] });
     };
     // 방장 화면의 안내 문구는 친구 화면에도 띄운다
@@ -890,13 +896,13 @@ export class Game {
   private openUpgrade() {
     this.pendingUpgrades--;
     const ps = this.world.players;
-    const first = rollChoices(ps[0]);
-    const second = rollChoices(ps[1], first.filter((u) => u.coop));
+    const first = rollChoices(ps[0], this.world.floor);
+    const second = rollChoices(ps[1], this.world.floor, first.filter((u) => u.coop));
     const hint = (m: string) => m === 'touch' ? '카드를 눌러 선택' : m === 'pad' ? '스틱 ◀▶ · A 선택' : m === 'keys' ? '◀▶ · 넘패드1 선택' : 'A/D · Space 선택 (클릭도 가능)';
     if (this.role === 'host') {
       this.menu.open(ps, [first, second], [hint(this.hud.keyModes[0]), '친구가 고르는 중'], false);
       this.menu.localCol = 0;
-      this.net?.send({ t: 'up', c: [first.map((u) => u.id), second.map((u) => u.id)] });
+      this.net?.send({ t: 'up', c: [first.map(packChoice), second.map(packChoice)] });
     } else {
       this.menu.open(ps, [first, second], this.mode === 'solo' ? [hint(this.hud.keyModes[0]), hint(this.hud.keyModes[0])] : this.hud.keyModes.map(hint), this.mode === 'solo');
       this.menu.localCol = null;
@@ -1315,7 +1321,7 @@ export class Game {
       case 'up': {
         if (this.role !== 'guest') break;
         const ids = m.c as string[][];
-        const choices = ids.map((a) => a.map((id) => UPGRADES.find((u) => u.id === id)!).filter(Boolean));
+        const choices = ids.map((a) => a.map(unpackChoice).filter((u): u is RolledUpgrade => !!u));
         const hint = this.touch ? '카드를 눌러 선택' : 'A/D · Space 선택 (클릭도 가능)';
         this.menu.open(w.players, choices, ['친구가 고르는 중', hint], false);
         this.menu.localCol = 1;
