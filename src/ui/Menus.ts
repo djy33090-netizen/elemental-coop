@@ -1,3 +1,4 @@
+import { defaultStaff, staffById, staffsFor } from '../content/staffs';
 import { sfx } from '../core/Audio';
 import { REACTIONS } from '../coop/reactions';
 import type { Upgrade } from '../progression/Upgrades';
@@ -111,10 +112,15 @@ export class CharSelect {
   /** 온라인: 이 기기가 고르는 칸 (null이면 둘 다 이 기기) */
   localCol: number | null = null;
   /** 온라인: 내 칸이 바뀌면 상대에게 알린다 */
-  onLocalChange: (i: number, sel: number, done: boolean) => void = () => {};
+  onLocalChange: (i: number, sel: number, done: boolean, staff: string) => void = () => {};
+  /** 칸마다, 캐릭터마다 고른 지팡이 */
+  staff: Record<string, string>[] = [0, 1].map(() => ({ fire: defaultStaff('fire'), ice: defaultStaff('ice') }));
+  private chips: HTMLElement[][] = [[], []];
+  private sdesc: HTMLElement[][] = [[], []];
 
-  constructor(parent: HTMLElement, solo: boolean, keyHint: string[], prev?: Kind[], titles?: string[]) {
+  constructor(parent: HTMLElement, solo: boolean, keyHint: string[], prev?: Kind[], titles?: string[], prevStaffs?: string[]) {
     if (prev) this.sel = prev.map((k) => CHARACTERS.findIndex((c) => c.kind === k));
+    prevStaffs?.forEach((id, i) => { const st = staffById(id); if (st) this.staff[i][st.for] = id; });
     this.el.innerHTML = `<h2>캐릭터 선택</h2><div class="sub">${solo ? '내 캐릭터를 고르고, 함께할 AI 동료를 고른다' : '서로 다른 캐릭터를 고른다'}</div>`;
     const row = h('div', 'up-row');
     this.cols = [0, 1].map((i) => {
@@ -122,6 +128,29 @@ export class CharSelect {
       col.append(h('div', 'up-title', titles ? titles[i] : solo ? (i ? 'AI 동료' : '나') : `P${i + 1}`), h('div', 'up-keys', keyHint[i]));
       const cards = CHARACTERS.map((c, k) => {
         const card = h('div', `card char ${c.kind}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.role}</small></div><div class="cdesc">${c.desc}</div></div>`);
+        // 지팡이 고르기 (불·얼음 마법사)
+        const staffs = staffsFor(c.kind);
+        if (staffs.length) {
+          const row = h('div', 'staffs');
+          for (const st of staffs) {
+            const chip = h('span', 'schip', `${st.icon}`);
+            chip.dataset.s = st.id;
+            chip.title = st.title;
+            chip.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if ((this.localCol !== null && i !== this.localCol) || this.done[i]) return;
+              this.staff[i][c.kind] = st.id;
+              sfx('ui');
+              this.render();
+              this.notify(i);
+            });
+            row.append(chip);
+            this.chips[i].push(chip);
+          }
+          const d = h('div', 'sdesc');
+          this.sdesc[i].push(d);
+          card.querySelector('.cdesc')!.after(row, d);
+        }
         card.addEventListener('click', () => {
           if (this.localCol !== null && i !== this.localCol) return;
           if (this.done[i] || this.taken(i, k)) return;
@@ -154,12 +183,18 @@ export class CharSelect {
     this.notify(i);
   }
 
-  private notify(i: number) { if (this.localCol === i) this.onLocalChange(i, this.sel[i], this.done[i]); }
+  private notify(i: number) { if (this.localCol === i) this.onLocalChange(i, this.sel[i], this.done[i], this.chosenStaff(i)); }
+
+  /** 이 칸이 고른 캐릭터의 지팡이 ('' = 지팡이 없는 캐릭터) */
+  chosenStaff(i: number) { return this.staff[i][CHARACTERS[this.sel[i]].kind] ?? ''; }
+  chosenStaffs() { return [0, 1].map((i) => this.chosenStaff(i)); }
 
   /** 온라인: 상대가 고른 것을 반영 */
-  setRemote(i: number, sel: number, done: boolean) {
+  setRemote(i: number, sel: number, done: boolean, staff = '') {
     if (this.done[i]) return;
     this.sel[i] = sel;
+    const st = staffById(staff);
+    if (st) this.staff[i][st.for] = st.id;
     if (done) this.confirm(i);
     else this.render();
   }
@@ -186,8 +221,18 @@ export class CharSelect {
         card.classList.toggle('sel', k === this.sel[i]);
         card.classList.toggle('taken', this.taken(i, k));
       });
-      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].name}` : '';
+      const st = staffById(this.chosenStaff(i));
+      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].name}${st ? ` · ${st.title}` : ''}` : '';
       c.el.classList.toggle('done', this.done[i]);
+      for (const chip of this.chips[i]) {
+        const s2 = staffById(chip.dataset.s)!;
+        chip.classList.toggle('on', this.staff[i][s2.for] === s2.id);
+      }
+      for (const d of this.sdesc[i]) {
+        const kind = d.closest('.card')!.classList.contains('fire') ? 'fire' : 'ice';
+        const cur = staffById(this.staff[i][kind])!;
+        d.textContent = `${cur.title} — ${cur.desc}`;
+      }
     });
   }
 }

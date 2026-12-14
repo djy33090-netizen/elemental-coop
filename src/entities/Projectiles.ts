@@ -6,8 +6,11 @@ import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import type { Enemy } from './Enemy';
 import type { Element } from '../status/Status';
+import { STAFF_STATS } from '../content/staffs';
 
-export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb';
+const STAFF_BOUNCE_RANGE = STAFF_STATS.bounce.bounceRange;
+
+export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone';
 
 export interface Proj {
   type: ProjType;
@@ -23,9 +26,21 @@ export interface Proj {
   pierce?: Set<Enemy>;
   lastCell: number;
   extra?: number; // 화염구 폭발 반지름 등
+  // ── 지팡이 투사체용 ──
+  kind?: string; // 피해 종류 이름
+  burn?: number;
+  chill?: number;
+  knock?: number;
+  quiet?: boolean;
+  big?: boolean;
+  bounces?: number; // 남은 튕김 횟수
+  hit?: Set<Enemy>; // 튕김: 이미 맞힌 적
+  tickT?: number; // 회오리: 같은 적을 다시 때리는 간격
+  tick?: number;
 }
 
-export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb'];
+// 온라인 동기화가 순서 번호를 쓰므로 새 종류는 끝에 추가
+export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone'];
 
 const glow = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 
@@ -45,6 +60,11 @@ export class Projectiles {
       flame: { geo: box(0.34, 0.34, 0.34), mat: glow(0xff5a20, 2), trail: 0xff8030, trailRate: 25 },
       frost: { geo: box(0.3, 0.3, 0.3), mat: glow(0x60d0ff, 1.8), trail: 0xbff0ff, trailRate: 20 },
       orb: { geo: box(0.28, 0.28, 0.28), mat: glow(0xff50c0, 2.2) },
+      spray: { geo: box(0.26, 0.26, 0.26), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff7a20).multiplyScalar(1.6), transparent: true, opacity: 0.75, depthWrite: false }), trail: 0xffb040, trailRate: 14 },
+      snipe: { geo: box(0.2, 0.2, 1.1), mat: glow(0xffd070, 2.6), trail: 0xff8a30, trailRate: 90 },
+      shard: { geo: box(0.2, 0.2, 0.42), mat: glow(0x60c8ff, 2.2), trail: 0xbff0ff, trailRate: 30 },
+      frostBall: { geo: box(0.32, 0.32, 0.32), mat: glow(0xa8ecff, 2.0), trail: 0xe0f8ff, trailRate: 35 },
+      cyclone: { geo: new THREE.CylinderGeometry(0.9, 0.35, 1.3, 8, 1, true), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfeeff).multiplyScalar(1.3), transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), trail: 0xe8f8ff, trailRate: 40 },
     };
   }
 
@@ -102,6 +122,11 @@ export class Projectiles {
     this.list = this.list.filter((p) => {
       const sub = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * dt) / 0.25));
       let alive = true;
+      if (p.tick !== undefined && p.tickT) {
+        // 회오리: 일정 간격마다 같은 적을 다시 때릴 수 있다
+        p.tick -= dt;
+        if (p.tick <= 0) { p.tick = p.tickT; p.pierce?.clear(); }
+      }
       for (let s = 0; s < sub && alive; s++) {
         const k = dt / sub;
         p.x += p.vx * k; p.z += p.vz * k;
@@ -137,9 +162,10 @@ export class Projectiles {
             if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 > hr * hr) continue;
             if (p.y < e.y - 0.2 || p.y > e.y + e.height + 0.6) continue;
             this.hitEnemy(p, e, w);
+            if (p.bounces && this.bounce(p, e, w)) break;
             if (p.pierce) { p.pierce.add(e); continue; }
             alive = false;
-            if (p.type === 'fireball') this.explodeFireball(p, w);
+            this.end(p, w);
             break;
           }
         } else {
@@ -155,12 +181,14 @@ export class Projectiles {
         }
         if (alive && p.life <= 0) {
           alive = false;
-          if (p.type === 'fireball') this.explodeFireball(p, w);
+          this.end(p, w);
         }
       }
       if (!alive) { this.release(p); return false; }
       p.mesh.position.set(p.x, p.y, p.z);
       if (p.type === 'fireball' || p.type === 'orb') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 6; }
+      if (p.type === 'cyclone') { p.mesh.rotation.y += dt * 14; p.mesh.position.y = 0.65; }
+      if (p.type === 'spray') p.mesh.scale.setScalar(1 + (1 - p.life / 0.35) * 1.6);
       const d = this.defs[p.type];
       if (d.trail && Math.random() < dt * (d.trailRate ?? 20)) w.particles.burst(p.x, p.y, p.z, d.trail, 1, 0.3, p.type === 'fireball' ? 0.2 : 0.09, 0.3, 0.3);
       return true;
@@ -169,19 +197,48 @@ export class Projectiles {
 
   /** 벽 등에 부딪혀 멈춤. 반환은 항상 false (살아 있지 않음) */
   private hitStop(p: Proj, w: World) {
-    if (p.type === 'fireball') this.explodeFireball(p, w);
+    if (p.type === 'fireball' || p.type === 'frostBall') this.end(p, w);
     else w.particles.burst(p.x - p.vx * 0.02, p.y, p.z - p.vz * 0.02, p.element === 'ice' ? 0xbff0ff : p.element === 'fire' ? 0xffa040 : 0xcccccc, 4, 2, 0.08, 0.3, 1);
     return false;
   }
 
   private hitEnemy(p: Proj, e: Enemy, w: World) {
     if (p.type === 'bolt') {
-      w.damageEnemy(e, p.dmg, { by: p.by, element: 'fire', kind: 'bolt', burn: CONFIG.fire.bolt.burn, knock: 0.6, fromX: p.x - p.vx, fromZ: p.z - p.vz });
+      w.damageEnemy(e, p.dmg, { by: p.by, element: 'fire', kind: 'bolt', burn: p.burn ?? CONFIG.fire.bolt.burn, knock: 0.6, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     } else if (p.type === 'iceArrow') {
       w.damageEnemy(e, p.dmg, { by: p.by, element: 'ice', kind: 'arrow', chill: 1, knock: 1, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     } else if (p.type === 'fireball') {
       // 폭발은 explodeFireball에서
+    } else if (p.kind) {
+      if (p.hit) p.hit.add(e);
+      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     }
+  }
+
+  /** 튕김: 가까운 다른 적에게 방향을 바꾼다. 튕겼으면 true */
+  private bounce(p: Proj, from: Enemy, w: World) {
+    let best: Enemy | null = null, bd = STAFF_BOUNCE_RANGE;
+    for (const e of w.enemies) {
+      if (e === from || e.dead || e.spawnT > 0 || p.hit?.has(e)) continue;
+      const d = Math.hypot(e.x - from.x, e.z - from.z);
+      if (d < bd && w.lineOfSight(from.x, from.z, e.x, e.z, 0.8)) { bd = d; best = e; }
+    }
+    if (!best) return false;
+    p.bounces! -= 1;
+    const sp = Math.hypot(p.vx, p.vz), a = Math.atan2(best.x - from.x, best.z - from.z);
+    p.vx = Math.sin(a) * sp; p.vz = Math.cos(a) * sp;
+    p.x = from.x; p.z = from.z;
+    p.life = Math.max(p.life, (bd + 1) / sp);
+    p.mesh.rotation.y = a;
+    w.particles.burst(from.x, p.y, from.z, 0xbff0ff, 5, 2, 0.08, 0.3, 1);
+    sfx('iceShot', 0.25);
+    return true;
+  }
+
+  /** 투사체가 사라질 때: 화염구 폭발, 빙판탄 빙판 */
+  private end(p: Proj, w: World) {
+    if (p.type === 'fireball') this.explodeFireball(p, w);
+    else if (p.type === 'frostBall') w.zones.addFrostPatch(p.x, p.z, STAFF_STATS.field.patchRadius * (p.by?.mods.areaMul ?? 1), STAFF_STATS.field.patchTime, p.by ?? null, w);
   }
 
   private explodeFireball(p: Proj, w: World) {

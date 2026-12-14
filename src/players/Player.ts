@@ -65,6 +65,13 @@ export abstract class Player extends Actor {
   legL!: THREE.Object3D; legR!: THREE.Object3D; armL!: THREE.Object3D; armR!: THREE.Object3D;
   orb!: THREE.Object3D;
   aimMarker: THREE.Mesh;
+  /** 차징 지팡이: 모은 정도 0..1, 가득 찬 뒤 지난 시간 */
+  /** 들고 있는 지팡이 id ('' = 지팡이 없음) */
+  staffId = '';
+  staffCharge = 0;
+  staffFull = 0;
+  /** 유물: 회피 후 다음 기본 공격 강화 대기 */
+  empower = false;
 
   constructor(readonly index: number, hp: number, speed: number, color: number) {
     super(voxelMaterial());
@@ -218,6 +225,8 @@ export abstract class Player extends Actor {
       if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;
       if (this.lock <= 0) {
         const want = [cmd.fire, cmd.skill1, cmd.skill2];
+        const hold = (this.slots[0]?.def as { hold?: (p: Player, w: World, dt: number, held: boolean) => void }).hold;
+        if (hold) { hold(this, w, dt, cmd.fire); want[0] = false; }
         for (let i = 0; i < this.slots.length; i++) {
           const s = this.slots[i];
           if (!want[i] || s.cd > 0) continue;

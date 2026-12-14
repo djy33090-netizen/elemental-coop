@@ -10,6 +10,7 @@ interface Flame { x: number; z: number; t: number; tick: number; by: Player | nu
 interface Blizzard { x: number; z: number; r: number; t: number; tick: number; n: number; by: Player; disc: THREE.Mesh }
 interface Vapor { x: number; z: number; r: number; t: number }
 interface Meteor { x: number; z: number; t: number; by: Player; rock: THREE.Mesh }
+interface Patch { x: number; z: number; r: number; t: number; t0: number; tick: number; by: Player | null; disc: THREE.Mesh }
 interface Vortex { x: number; z: number; t: number; tick: number; a: number; disc: THREE.Mesh }
 
 const flameGeo = new THREE.BoxGeometry(0.9, 0.06, 0.9);
@@ -22,6 +23,9 @@ export class Zones {
   vapors: Vapor[] = [];
   meteors: Meteor[] = [];
   vortex: Vortex | null = null;
+  patches: Patch[] = [];
+  private patchMat = new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.45, depthWrite: false });
+  private patchGeo = new THREE.CircleGeometry(1, 20);
 
   constructor(private scene: THREE.Scene) {}
 
@@ -81,6 +85,20 @@ export class Zones {
   }
 
   // ── 합체 궁극기 ──
+  // ── 빙판 (빙판 지팡이): 위에 선 적에게 계속 냉기, 아래 액체는 얼린다 ──
+  addFrostPatch(x: number, z: number, r: number, t: number, by: Player | null, w: World) {
+    if (this.patches.length >= 12) { const old = this.patches.shift()!; this.scene.remove(old.disc); }
+    const disc = new THREE.Mesh(this.patchGeo, this.patchMat.clone());
+    disc.rotation.x = -Math.PI / 2;
+    disc.scale.setScalar(r);
+    disc.position.set(x, 0.05, z);
+    this.scene.add(disc);
+    this.patches.push({ x, z, r, t, t0: t, tick: 0, by, disc });
+    w.particles.burst(x, 0.2, z, 0xe0f8ff, 10, r * 1.5, 0.1, 0.4, 1);
+    for (let cz = Math.round(z - r); cz <= Math.round(z + r); cz++)
+      for (let cx = Math.round(x - r); cx <= Math.round(x + r); cx++) if (Math.hypot(cx - x, cz - z) <= r) w.grid.freeze(cx, cz);
+  }
+
   startVortex(x: number, z: number) {
     const C = CONFIG.fusion;
     const disc = new THREE.Mesh(new THREE.RingGeometry(C.radius - 0.3, C.radius, 48), new THREE.MeshBasicMaterial({ color: 0xffa0ff, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
@@ -92,6 +110,21 @@ export class Zones {
   }
 
   update(dt: number, w: World) {
+    // 빙판
+    this.patches = this.patches.filter((pt) => {
+      pt.t -= dt;
+      (pt.disc.material as THREE.MeshBasicMaterial).opacity = 0.45 * Math.min(1, pt.t / 0.6);
+      if (pt.t <= 0) { this.scene.remove(pt.disc); (pt.disc.material as THREE.Material).dispose(); return false; }
+      pt.tick -= dt;
+      if (pt.tick <= 0) {
+        pt.tick = 0.6;
+        for (const e of w.enemies) {
+          if (e.dead || e.floats || Math.hypot(e.x - pt.x, e.z - pt.z) > pt.r + e.radius * 0.5) continue;
+          applyChill(e, w, pt.by, 1);
+        }
+      }
+      return true;
+    });
     // 불길
     for (const [k, f] of this.flames) {
       f.t -= dt;
@@ -227,6 +260,8 @@ export class Zones {
     this.blizzards.forEach((b) => this.scene.remove(b.disc));
     this.meteors.forEach((m) => this.scene.remove(m.rock));
     if (this.vortex) this.scene.remove(this.vortex.disc);
+    for (const pt of this.patches) { this.scene.remove(pt.disc); (pt.disc.material as THREE.Material).dispose(); }
+    this.patches = [];
     this.blizzards = []; this.vapors = []; this.meteors = []; this.vortex = null;
   }
 }

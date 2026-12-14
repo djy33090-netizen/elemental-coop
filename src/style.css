@@ -348,3 +348,9 @@ canvas { display: block; }
 .netinfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 11px; color: rgba(255,255,255,0.55); pointer-events: none; z-index: 5; }
 .tpad.online .tbtn.swap, .tpad.online .tbtn.follow { display: none; }
 .title .lobby-status.err { margin: 6px 0; }
+/* 지팡이 고르기 */
+.charsel .staffs { display: flex; gap: 6px; margin-top: 6px; }
+.charsel .schip { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; background: rgba(255,255,255,0.08); border: 2px solid transparent; font-size: 16px; cursor: pointer; }
+.charsel .schip.on { border-color: #ffe27a; background: rgba(255,226,122,0.18); }
+.charsel .sdesc { font-size: 11px; color: #c8c0a8; margin-top: 4px; }
+@media (max-height: 500px) { .charsel .schip { width: 26px; height: 26px; font-size: 14px; } .charsel .sdesc { font-size: 10px; } }

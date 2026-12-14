@@ -27,6 +27,8 @@ import { TouchPad, isTouchDevice } from '../ui/TouchControls';
 import { Revive } from '../coop/Revive';
 import { PartnerAI } from '../coop/Partner';
 import { applyLeash } from '../coop/Leash';
+import { staffById, defaultStaff } from '../content/staffs';
+import { slot } from '../skills/Skill';
 import { rollChoices, applyUpgrade, resetUpgrades, UPGRADES } from '../progression/Upgrades';
 import type { Stats } from './World';
 
@@ -55,6 +57,8 @@ export class Game {
   partner: PartnerAI;
   state: State = 'title';
   kinds: Kind[] = ['fire', 'ice'];
+  /** 고른 지팡이 (캐릭터 순서대로, '' = 기본) */
+  staffs: string[] = ['', ''];
   private charSel: CharSelect | null = null;
   revive = new Revive();
   pendingUpgrades = 0;
@@ -238,8 +242,9 @@ export class Game {
     this.touchPads.forEach((t) => t.show(false));
     const hint = (m: string) => m === 'touch' ? '카드를 눌러 선택' : m === 'pad' ? '스틱 ◀▶ · A 선택' : m === 'keys' ? '◀▶ · 넘패드1 선택' : 'A/D · Space 선택 (클릭도 가능)';
     const modes = this.touch ? ['touch', 'touch'] : mode === 'solo' ? ['mouse', 'mouse'] : ['mouse', this.pad.connected() ? 'pad' : 'keys'];
-    this.charSel = new CharSelect(this.container, mode === 'solo', modes.map(hint), this.kinds);
-    this.charSel.onDone = (k) => { this.charSel = null; this.kinds = k; this.touchPads.forEach((t) => t.show(true)); this.newRun(mode, false); };
+    const cs = new CharSelect(this.container, mode === 'solo', modes.map(hint), this.kinds, undefined, this.staffs);
+    this.charSel = cs;
+    this.charSel.onDone = (k) => { this.charSel = null; this.kinds = k; this.staffs = cs.chosenStaffs(); this.touchPads.forEach((t) => t.show(true)); this.newRun(mode, false); };
     this.state = 'select';
   }
 
@@ -283,7 +288,7 @@ export class Game {
     w.coop = newCoop();
     w.coopGauge = 0;
     w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); });
-    w.players = this.kinds.map((k, i) => k === 'fire' ? new FireMage(i) : k === 'ice' ? new IceMage(i) : new Warrior(i));
+    w.players = this.kinds.map((k, i) => this.makePlayer(k, i, this.staffs[i]));
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
@@ -309,7 +314,7 @@ export class Game {
       const g = w.grid;
       this.gridSent = { tiles: g.tiles.slice(), open: g.open.slice(), fr: g.frozen.slice() };
       this.snapT = 0;
-      this.net?.send({ t: 'floor', seed: this.seed, floor: w.floor, kinds: this.kinds, fresh: w.floor === 1 });
+      this.net?.send({ t: 'floor', seed: this.seed, floor: w.floor, kinds: this.kinds, staffs: this.staffs, fresh: w.floor === 1 });
     }
   }
 
@@ -609,6 +614,14 @@ export class Game {
     }
   }
 
+  /** 캐릭터 + 고른 지팡이 */
+  private makePlayer(k: Kind, i: number, staffId: string) {
+    const p = k === 'fire' ? new FireMage(i) : k === 'ice' ? new IceMage(i) : new Warrior(i);
+    const st = staffById(staffId) ?? staffById(defaultStaff(k));
+    if (st && st.for === k) { p.slots[0] = slot(st); p.staffId = st.id; }
+    return p;
+  }
+
   // ───────────────────────── 온라인 협동 ─────────────────────────
 
   /** 내 캐릭터 번호 (방장 0, 친구 1) */
@@ -690,13 +703,14 @@ export class Game {
     const hint = this.touch ? '카드를 눌러 선택' : 'A/D · Space 선택 (클릭도 가능)';
     const hints = me === 0 ? [hint, '친구가 고르는 중'] : ['친구가 고르는 중', hint];
     const titles = me === 0 ? ['나 (방장)', '친구'] : ['친구 (방장)', '나'];
-    const cs = new CharSelect(this.container, false, hints, this.kinds, titles);
+    const cs = new CharSelect(this.container, false, hints, this.kinds, titles, this.staffs);
     cs.localCol = me;
-    cs.onLocalChange = (i, sel, done) => this.net?.send({ t: 'sel', i, sel, done });
+    cs.onLocalChange = (i, sel, done, staff) => this.net?.send({ t: 'sel', i, sel, done, staff });
     cs.onDone = (k) => {
       if (this.charSel !== cs) return;
       this.charSel = null;
       this.kinds = k;
+      this.staffs = cs.chosenStaffs();
       if (this.role === 'host') { this.touchPads.forEach((t) => t.show(true)); this.newRun('duo', false); }
     };
     this.charSel = cs;
@@ -779,7 +793,7 @@ export class Game {
   private onNet(m: NetMsg) {
     const w = this.world;
     switch (m.t) {
-      case 'sel': this.charSel?.setRemote(m.i as number, m.sel as number, m.done as boolean); break;
+      case 'sel': this.charSel?.setRemote(m.i as number, m.sel as number, m.done as boolean, m.staff as string); break;
       case 'in': if (this.role === 'host') this.remote.set(m.c as PlayerCommand); break;
       case 'upc':
         if (this.role === 'host' && this.state === 'upgrade') { this.menu.sel[1] = m.sel as number; this.menu.confirm(1); }
@@ -836,12 +850,14 @@ export class Game {
     this.overlay = null;
     this.menu.close();
     const kinds = m.kinds as Kind[];
+    const staffs = (m.staffs as string[]) ?? ['', ''];
     this.kinds = kinds;
-    if (m.fresh || w.players.length !== kinds.length || kinds.some((k, i) => w.players[i].kind !== k)) {
+    this.staffs = staffs;
+    if (m.fresh || w.players.length !== kinds.length || kinds.some((k, i) => w.players[i].kind !== k || w.players[i].staffId !== (staffById(staffs[i])?.id ?? ''))) {
       w.stats = newStats();
       w.coop = newCoop();
       w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); });
-      w.players = kinds.map((k, i) => k === 'fire' ? new FireMage(i) : k === 'ice' ? new IceMage(i) : new Warrior(i));
+      w.players = kinds.map((k, i) => this.makePlayer(k, i, staffs[i]));
       w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
       this.hud.buildPanels(w.players);
     }
