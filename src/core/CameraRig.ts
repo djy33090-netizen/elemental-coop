@@ -40,6 +40,9 @@ export class CameraRig {
     this.follow(points, 1, 0, true);
   }
 
+  /** 화면 당김 (1이면 기본 세기). 저절로 풀린다 */
+  punch = 0;
+
   follow(points: { x: number; y: number; z: number }[], dt: number, shake: number, instant = false) {
     if (!points.length) return;
     const c = new THREE.Vector3();
@@ -50,6 +53,10 @@ export class CameraRig {
     const C = CONFIG.camera;
     let wantH = this.zoom * Math.min(C.maxViewHeight, Math.max(C.baseViewHeight, C.baseViewHeight + (spread - 3.5) * C.zoomPerDistance));
     let k = instant ? 1 : 1 - Math.exp(-C.followLerp * dt);
+    if (this.punch > 0) {
+      wantH *= 1 - CONFIG.feel.finisher.punch * Math.min(1, this.punch);
+      this.punch = Math.max(0, this.punch - dt * 1.2);
+    }
     if (this.ov.t > 0) {
       this.ov.t -= dt;
       c.set(this.ov.x, 0, this.ov.z);

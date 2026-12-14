@@ -7,7 +7,7 @@ export type Sfx =
   | 'arrow' | 'roar' | 'bossSlam' | 'gem' | 'heal' | 'buy' | 'spike' | 'fuse' | 'magic' | 'fall' | 'ui' | 'portal' | 'dodge'
   | 'fireBolt' | 'iceShot' | 'fireball' | 'freeze' | 'shatter' | 'steam' | 'meteor' | 'blizzard' | 'fusion'
   | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
-  | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm';
+  | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale';
 
 export type Track = 'none' | 'explore' | 'battle' | 'boss';
 
@@ -272,6 +272,12 @@ export class AudioSys {
         this.hiss(1.1, { vol: 0.22 * v, freq: 6000, type: 'highpass', slide: 0.5 });
         [880, 830].forEach((f, i) => this.tone(f, 0.16, { type: 'square', vol: 0.05 * v, delay: 0.25 + i * 0.18 }));
         break;
+      // 마지막 적: 깊은 쿵 + 빨려 들어가는 바람 + 맑은 종소리
+      case 'finale':
+        this.tone(48, 1.2, { type: 'sine', vol: 0.6 * v, slide: 0.5 });
+        this.hiss(0.9, { vol: 0.35 * v, freq: 300, type: 'bandpass', slide: 8, q: 0.8 });
+        [1047, 1568, 2093].forEach((f, i) => this.tone(f, 1.4, { type: 'sine', vol: 0.06 * v, delay: 0.08 + i * 0.03 }));
+        break;
       case 'dodge': this.hiss(0.12, { vol: 0.12 * v, freq: 1500, type: 'bandpass', slide: 2 }); break;
     }
   }
@@ -315,6 +321,38 @@ export class AudioSys {
       if (this.step % song.steps === 0) this.loop++;
       this.nextTime += stepDur;
     }
+  }
+
+  /** 연속 처치: 이어질수록 반음씩 높아지는 짧은 소리 (두 옥타브까지) */
+  streak(n: number) {
+    const c = this.ctx;
+    if (!c || this.muted) return;
+    const f = NOTE(72 + Math.min(24, n - 3));
+    this.tone(f, 0.09, { type: 'square', vol: 0.045 });
+    this.tone(f * 1.5, 0.12, { type: 'sine', vol: 0.035, delay: 0.03 });
+  }
+
+  private warnEnds: number[] = [];
+  /** 공격 예고: 바닥 표시가 차오르는 동안 점점 높아지는 경고음 (큰 공격일수록 크게). 동시에 3개까지 */
+  warn(dur: number, size: number) {
+    const c = this.ctx, A = CONFIG.audio;
+    if (!c || this.muted || dur < A.warnMinTime) return;
+    const t = c.currentTime;
+    this.warnEnds = this.warnEnds.filter((e) => e > t);
+    if (this.warnEnds.length >= 3) return;
+    this.warnEnds.push(t + dur);
+    const v = A.warnVol * Math.min(1.6, 0.6 + size / 4);
+    const o = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(880, t + dur);
+    // 떨림이 점점 빨라진다
+    lfo.frequency.setValueAtTime(6, t); lfo.frequency.linearRampToValueAtTime(22, t + dur);
+    lg.gain.value = v * 0.5;
+    lfo.connect(lg).connect(g.gain);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(3000, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur * 0.85); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
+    o.connect(f).connect(g).connect(this.sfxBus);
+    o.start(t); lfo.start(t); o.stop(t + dur + 0.06); lfo.stop(t + dur + 0.06);
   }
 
   private heartbeat(t: number) {

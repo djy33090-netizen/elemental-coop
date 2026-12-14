@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
+import { makeElite } from '../entities/Elite';
 import { generateDungeon, type DungeonData, type Room, type Feature } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { WorldMesh } from './WorldMesh';
@@ -352,17 +353,23 @@ export class Dungeon {
     ];
     for (let i = zones.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [zones[i], zones[j]] = [zones[j], zones[i]]; }
     const per = Math.ceil(kinds.length / waves);
-    const groups: { kinds: EnemySpawn[]; zone: typeof zones[number] | null }[] = [];
+    const groups: { kinds: EnemySpawn[]; zone: typeof zones[number] | null; elites?: number }[] = [];
     for (let k = 0; k < waves; k++) groups.push({ kinds: kinds.slice(k * per, (k + 1) * per), zone: waves > 1 ? zones[k % zones.length] : null });
+    // 정예: 층이 깊을수록 자주. 마지막 무리에 섞어 긴장이 끝까지 이어지게
+    const E = CONFIG.elite;
+    const chance = Math.min(E.max, E.chance + (w.floor - 1) * E.perFloor);
+    let elites = Math.random() < chance ? 1 : 0;
+    if (elites && w.floor >= E.twoFrom && Math.random() < chance * 0.5) elites++;
+    groups[groups.length - 1].elites = elites;
     this.waves.set(r.id, { list: groups.slice(1), total: waves, all: r.spawn?.length ? r.spawn : zones });
-    this.spawnGroup(r, w, groups[0].kinds, groups[0].zone);
+    this.spawnGroup(r, w, groups[0].kinds, groups[0].zone, groups[0].elites);
   }
 
   /** 남은 무리 (방 번호 → 다음 무리들) */
-  private waves = new Map<number, { list: { kinds: EnemySpawn[]; zone: { x0: number; x1: number; z0: number; z1: number } | null }[]; total: number; all: { x0: number; x1: number; z0: number; z1: number }[] }>();
+  private waves = new Map<number, { list: { kinds: EnemySpawn[]; zone: { x0: number; x1: number; z0: number; z1: number } | null; elites?: number }[]; total: number; all: { x0: number; x1: number; z0: number; z1: number }[] }>();
 
   /** 적 한 무리를 놓는다. zone이 있으면 그 구역에서, 없으면 템플릿 소환 구역 아무 데나 */
-  private spawnGroup(r: Room, w: World, kinds: EnemySpawn[], zone: { x0: number; x1: number; z0: number; z1: number } | null) {
+  private spawnGroup(r: Room, w: World, kinds: EnemySpawn[], zone: { x0: number; x1: number; z0: number; z1: number } | null, elites = 0) {
     for (const k of kinds) {
       for (let tries = 0; tries < 60; tries++) {
         const zs = r.spawn?.length ? r.spawn : [{ x0: r.x0 + 1, x1: r.x1 - 1, z0: r.z0 + 1, z1: r.z1 - 1 }];
@@ -373,7 +380,8 @@ export class Dungeon {
         if (!this.grid.solid(x, z) || this.grid.rail[this.grid.idx(x, z)] || this.grid.obj[this.grid.idx(x, z)] || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z)) continue;
         if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
         if (w.enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) continue;
-        w.spawnEnemy(k, x, z, r.id);
+        const e = w.spawnEnemy(k, x, z, r.id);
+        if (elites > 0) { makeElite(e, w); elites--; }
         break;
       }
     }
@@ -459,7 +467,7 @@ export class Dungeon {
       const wv = this.waves.get(r.id);
       if (r.state === 'active' && wv?.list.length && w.enemies.filter((e) => !e.dead && e.room === r.id).length <= CONFIG.dungeon.waveNext) {
         const g = wv.list.shift()!;
-        this.spawnGroup(r, w, g.kinds, g.zone);
+        this.spawnGroup(r, w, g.kinds, g.zone, g.elites);
         w.ui.banner(`적 무리가 몰려온다! (${wv.total - wv.list.length}/${wv.total})`, 2);
         sfx('roar', 0.4);
         w.shake(0.2);
@@ -599,6 +607,16 @@ export class Dungeon {
       const ok = w.players.every((p) => p.alive() && Math.hypot(p.x - this.portal!.x, p.z - this.portal!.z) < 1.8);
       if (ok) w.nextFloor();
     }
+  }
+
+  /** 이 적이 방의 마지막 적인가 (전투방: 남은 무리도 없음 / 보스방: 보스 둘 다 쓰러짐) */
+  isFinalKill(e: Enemy, w: World) {
+    const r = this.rooms[e.room];
+    if (!r) return false;
+    if (r.type === 'boss') return e.boss && this.bosses.every((b) => b.dead);
+    if (r.type !== 'combat' || r.state !== 'active') return false;
+    if (this.waves.get(r.id)?.list.length) return false;
+    return !w.enemies.some((o) => !o.dead && o.room === r.id);
   }
 
   onEnemyKilled(e: Enemy, w: World) {

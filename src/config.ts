@@ -48,6 +48,10 @@ export const CONFIG = {
     hitstop: 0.04,
     flashTime: 0.08,
     shakeDecay: 6,
+    /** 방의 마지막 적·보스를 쓰러뜨리면 느린 화면: 시간(초, 실제 시간) · 느려지는 배율 · 화면 당김 */
+    finisher: { time: 0.7, bossTime: 1.4, scale: 0.25, punch: 0.16 },
+    /** 연속 처치: window초 안에 다음 처치를 하면 이어진다. every마다 협동 게이지 보상 */
+    streak: { window: 2.5, show: 3, every: 10, gauge: 15 },
   },
   world: {
     /** 걸어서 오를 수 있는 높이: 1단(블록 1개)까지. 2단 이상은 계단·경사로 */
@@ -283,6 +287,9 @@ export const CONFIG = {
     dangerHp: 0.3,
     heartbeatInterval: 0.75,
     muffleHz: 1100,
+    /** 이 시간(초) 이상 걸리는 공격 예고에만 경고음 */
+    warnMinTime: 0.45,
+    warnVol: 0.05,
   },
   /** 강화 선택 빈도: 일반 방(전투·퍼즐)은 이 수만큼 깨야 한 번. 보물·보스는 바로 한 번 */
   upgrade: { roomsPerPick: 2, instant: ['treasure', 'boss'] as string[] },
@@ -314,6 +321,12 @@ export const CONFIG = {
     torchBurn: 9,
     /** 퍼즐 중에 몰려오는 적: 처음 몇 마리 + 몇 초마다 더 (방 안 최대 수) */
     enemies: { first: 3, every: 11, per: 2, max: 6, perFloor: 1 },
+  },
+  /** 정예 적: 전투방마다 chance(+층마다 perFloor, 최대 max)로 등장. 3층부터는 두 마리까지 */
+  elite: {
+    chance: 0.3, perFloor: 0.12, max: 0.75, twoFrom: 3,
+    hp: 2.6, damage: 1.35, size: 1.3, gauge: 12,
+    swiftSpeed: 1.55, armorResist: 0.55, frenzyAt: 0.5, frenzySpeed: 1.4, frenzyDamage: 1.3,
   },
   scaling: {
     hpPerFloor: 0.35,

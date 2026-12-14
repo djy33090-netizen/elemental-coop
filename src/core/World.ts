@@ -1,6 +1,7 @@
 import type { BarkEvent, StoryTrigger } from '../content/story/types';
 import * as THREE from 'three';
-import { sfx } from './Audio';
+import { audio, sfx } from './Audio';
+import { eliteReward } from '../entities/Elite';
 import { CONFIG } from '../config';
 import { Tile, type Grid } from '../dungeon/Grid';
 import type { Dungeon } from '../dungeon/Dungeon';
@@ -85,6 +86,12 @@ export class World {
   coop = newCoop();
   coopGauge = 0;
   hitstopT = 0;
+  /** 느린 화면 남은 시간 (실제 시간) */
+  slowT = 0;
+  /** 화면 당김 요청 (게임이 카메라에 전달) */
+  punch = 0;
+  /** 연속 처치 */
+  streak = { n: 0, t: 0 };
   shakeT = 0;
   shatterChain = 0;
   lastShatterT = -99;
@@ -122,6 +129,10 @@ export class World {
     const due = this.timers.filter((x) => (x.t -= dt) <= 0);
     if (due.length) { this.timers = this.timers.filter((x) => x.t > 0); due.forEach((x) => x.fn()); }
     this.hitSfxT -= dt;
+    if (this.streak.t > 0) {
+      this.streak.t -= dt;
+      if (this.streak.t <= 0) { this.streak.n = 0; this.ui.streak(0); }
+    }
   }
   clearTimers() { this.timers = []; }
 
@@ -260,8 +271,32 @@ export class World {
     if (frozen) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0x8ad8ff, 14, 5, 0.2, 0.7, 3);
     if (big) this.shake(1);
     e.onDeath(this);
-    if (!big && Math.random() < CONFIG.drops.heartChance) this.pickups.heart(e.x, e.y, e.z);
+    if (e.elite) eliteReward(e, this);
+    else if (!big && Math.random() < CONFIG.drops.heartChance) this.pickups.heart(e.x, e.y, e.z);
     this.dungeon.onEnemyKilled(e, this);
+    this.countStreak(e);
+    // 방의 마지막 적: 느린 화면 + 화면 당김 + 큰 소리
+    if (this.dungeon.isFinalKill(e, this)) {
+      const F = CONFIG.feel.finisher;
+      this.slowT = big ? F.bossTime : F.time;
+      this.punch = big ? 1.5 : 1;
+      this.shake(big ? 1.2 : 0.6);
+      sfx('finale', big ? 1.2 : 0.9);
+      this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0xffffff, big ? 60 : 30, big ? 9 : 6, 0.12, 0.9, 2);
+    }
+  }
+
+  /** 연속 처치: 이어질수록 소리가 높아지고, 일정 수마다 협동 게이지 보상 */
+  private countStreak(e: Enemy) {
+    const S = CONFIG.feel.streak, k = this.streak;
+    k.n = k.t > 0 ? k.n + 1 : 1;
+    k.t = S.window;
+    if (k.n >= S.show) { this.ui.streak(k.n); audio.streak(k.n); }
+    if (k.n % S.every === 0) {
+      this.addCoopGauge(S.gauge);
+      this.ui.floatText(`${k.n} 연속! 협동 게이지 +${S.gauge}`, e.x, e.y + e.height + 1, e.z, 'hint');
+      sfx('combo', 0.7);
+    }
   }
 
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {

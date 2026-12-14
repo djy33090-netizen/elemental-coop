@@ -628,13 +628,17 @@ export class Game {
   /** 긴박감: 적이 많을수록·보스가 분노할수록 음악이 빨라지고 겹친다. 누가 위험하면 심장 박동 */
   private updateTension() {
     const w = this.world, A = CONFIG.audio;
-    if ((this.state !== 'play' && this.state !== 'upgrade') || !w.dungeon) { audio.tension(0, false); return; }
+    if ((this.state !== 'play' && this.state !== 'upgrade') || !w.dungeon) { audio.tension(0, false); this.hud.danger(0); return; }
     const alive = w.enemies.filter((e) => !e.dead);
     let t = alive.length / A.tensionEnemies;
     const bosses = alive.filter((e) => e.boss);
     if (bosses.length) t = Math.max(t, bosses.some((b) => (b as { enraged?: boolean }).enraged) ? 1 : 0.6);
     const danger = this.state === 'play' && w.players.some((p) => p.downed || (!p.dead && p.hp / p.maxHp < A.dangerHp));
     audio.tension(t, danger);
+    // 화면 가장자리: HP가 낮을수록 진하게 (쓰러진 동료가 있으면 최대)
+    let lvl = 0;
+    if (danger) for (const p of w.players) lvl = Math.max(lvl, p.downed ? 1 : p.dead ? 0 : 1 - p.hp / p.maxHp / A.dangerHp);
+    this.hud.danger(Math.min(1, lvl));
   }
 
   private musicFor() {
@@ -687,6 +691,8 @@ export class Game {
     w.stats.time += dt;
     this.story.update(dt);
     if (w.hitstopT > 0) { w.hitstopT -= dt; return; }
+    // 느린 화면: 실제 시간으로 줄고, 그동안 게임 시간은 느리게 흐른다
+    if (w.slowT > 0) { w.slowT -= dt; dt *= CONFIG.feel.finisher.scale; }
 
     const prev = w.players.map((p) => ({ x: p.x, z: p.z }));
     w.players.forEach((p, i) => { p.update(dt, w, cmds[i]); p.updateShield(dt, w.scene); });
@@ -798,7 +804,8 @@ export class Game {
       return;
     }
     if (this.state !== 'title' && this.state !== 'lobby' && w.players.length) {
-      w.particles.update(w.hitstopT > 0 ? 0 : dt);
+      w.particles.update(w.hitstopT > 0 ? 0 : w.slowT > 0 ? dt * CONFIG.feel.finisher.scale : dt);
+      if (w.punch > 0) { this.rig.punch = Math.max(this.rig.punch, w.punch); w.punch = 0; }
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
       this.updateView(dt);
       this.rig.follow(w.players, dt, w.shakeT);

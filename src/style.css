@@ -503,3 +503,23 @@ canvas { display: block; }
 .camp-bubble { position: absolute; left: 0; top: 0; max-width: 260px; font-size: 14px; font-weight: 700; color: #1a1a24; background: #fffaf0; padding: 6px 12px; border-radius: 12px; border: 2px solid #3a3040; opacity: 0; transition: opacity 0.2s; white-space: normal; text-align: center; }
 .camp-bubble.on { opacity: 1; }
 @media (max-height: 520px) { .camp-title { font-size: 19px; } .camp-bubble { font-size: 12px; max-width: 200px; } }
+/* 위험: 화면 가장자리 붉은 맥박 (심장 박동과 같은 빠르기) */
+.danger-vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(200, 0, 20, 0.55) 100%); }
+.danger-vignette.on { opacity: calc(0.35 + var(--dv, 0) * 0.65); animation: dv-pulse 0.75s ease-out infinite; }
+@keyframes dv-pulse { 0% { filter: brightness(1.6); } 25% { filter: brightness(0.8); } 40% { filter: brightness(1.3); } 100% { filter: brightness(0.7); } }
+/* 연속 처치 */
+.streak { position: absolute; right: 18px; top: 42%; font-weight: 800; font-size: 16px; color: #ffe08a; text-shadow: 0 2px 6px #000, 0 0 12px rgba(255, 160, 40, 0.5); opacity: 0; transition: opacity 0.4s; text-align: right; }
+.streak b { font-size: 38px; display: block; line-height: 1; }
+.streak.on { opacity: 1; }
+.streak.hot { color: #ff8a4a; }
+.streak.pop b { animation: streak-pop 0.25s ease-out; }
+@keyframes streak-pop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
+.touch .streak { top: 34%; right: 12px; font-size: 13px; }
+.touch .streak b { font-size: 28px; }
+/* 정예 적 이름표 */
+.wlabel.elite { font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 9px; background: rgba(20, 14, 6, 0.75); border: 1px solid #f2c14e; color: #ffe08a; text-shadow: 0 1px 2px #000; }
+.wlabel.elite.swift { border-color: #7affc8; color: #b8ffe4; }
+.wlabel.elite.armored { border-color: #c8d0e0; color: #eef2fa; }
+.wlabel.elite.frenzy { border-color: #ff5a3a; color: #ffb09a; }
+.touch .wlabel.elite { font-size: 10px; }

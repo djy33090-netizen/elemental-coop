@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { audio } from './Audio';
 
 interface T {
   group: THREE.Group;
@@ -28,6 +29,7 @@ export class Telegraphs {
     group.position.set(x, y + 0.03, z);
     inner.scale.setScalar(0.01);
     this.list.push({ group, inner, time: 0, dur, follow });
+    audio.warn(dur, radius);
   }
 
   /** angle: 정면 방향 (sin,cos 규약), arc: 전체 각도(rad) */
@@ -41,6 +43,7 @@ export class Telegraphs {
     group.rotation.y = angle - Math.PI;
     inner.scale.setScalar(0.01);
     this.list.push({ group, inner, time: 0, dur, follow });
+    audio.warn(dur, radius);
   }
 
   update(dt: number) {

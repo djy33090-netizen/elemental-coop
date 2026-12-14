@@ -1,3 +1,4 @@
+import { AFFIX_INFO } from '../entities/Elite';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import type { Player } from '../players/Player';
@@ -36,6 +37,9 @@ export class Hud {
   private arrows: HTMLElement[] = [];
   private revive: HTMLElement[] = [];
   private floorEl = h('div', 'floor');
+  /** 위험할 때 화면 가장자리가 붉게 맥박 친다 */
+  private dangerEl = h('div', 'danger-vignette');
+  private streakEl = h('div', 'streak');
   private devEl = h('div', 'dev');
   private coopEl = h('div', 'coopbar', '<div class="coop-label">협동 게이지</div><div class="coop-bar"><div class="coop-fill"></div></div>');
   minimap = new Minimap();
@@ -48,7 +52,7 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     parent.appendChild(this.root);
-    this.root.append(this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas);
+    this.root.append(this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas);
     for (let i = 0; i < 2; i++) {
       const a = h('div', `ally-arrow p${i}`, '▲');
       a.style.display = 'none';
@@ -61,6 +65,21 @@ export class Hud {
   }
 
   setCamera(c: THREE.Camera) { this.camera = c; }
+
+  /** 연속 처치 수 (0이면 숨김). 숫자가 바뀔 때마다 튀어 오른다 */
+  streak(n: number) {
+    if (n <= 0) { this.streakEl.classList.remove('on'); return; }
+    this.streakEl.innerHTML = `<b>${n}</b> 연속 처치`;
+    this.streakEl.classList.add('on');
+    this.streakEl.classList.toggle('hot', n >= 10);
+    this.streakEl.classList.remove('pop'); void this.streakEl.offsetWidth; this.streakEl.classList.add('pop');
+  }
+
+  /** 위험 표시: level 0(없음) ~ 1(아주 위험) */
+  danger(level: number) {
+    this.dangerEl.style.setProperty('--dv', level.toFixed(2));
+    this.dangerEl.classList.toggle('on', level > 0);
+  }
 
   buildPanels(players: Player[]) {
     this.panels.forEach((p) => p.el.remove());
@@ -252,6 +271,8 @@ export class Hud {
       if (e.dead) continue;
       const icons = statusIcons(e as Enemy);
       if (icons) this.label(`st${e.id}`, icons, e.x, e.y + e.height + 0.5, e.z, 'status');
+      const en = e as Enemy;
+      if (en.affix) this.label(`el${e.id}`, `정예 · ${AFFIX_INFO[en.affix].name}${en.enragedElite ? '!' : ''}`, e.x, e.y + e.height * en.sizeMul + 0.95, e.z, `elite ${AFFIX_INFO[en.affix].css}`);
       this.gauge(e as Enemy);
     }
     w.players.forEach((p, i) => {
