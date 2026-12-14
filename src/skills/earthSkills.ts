@@ -1,6 +1,9 @@
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
+import * as THREE from 'three';
+import { Tile } from '../dungeon/Grid';
 import type { SkillDef } from './Skill';
+import type { World } from '../core/World';
 
 const T = CONFIG.terra;
 
@@ -21,35 +24,75 @@ export const rockThrow: SkillDef = {
   },
 };
 
-/** 스킬1 바위 기둥: 조준한 칸에 기둥을 세운다 (최대 4개). 솟을 때 위의 적을 튕겨 낸다 */
-export const rockPillar: SkillDef = {
-  id: 'pillar', name: '바위 기둥', icon: '🗿', cooldown: T.pillar.cooldown, lock: 0.15,
+/** 스킬1 땅 가르기: 조준한 방향으로 돌가시가 줄지어 솟아오른다. 맞은 적은 띄워지고 압박 */
+const spikes: THREE.Mesh[] = [];
+let spikeI = 0;
+function spikeMesh(w: World) {
+  if (spikes.length < 16) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.3, 0.5), new THREE.MeshLambertMaterial({ color: 0x8a6a4a }));
+    m.castShadow = true;
+    w.scene.add(m);
+    spikes.push(m);
+    return m;
+  }
+  const m = spikes[spikeI++ % spikes.length];
+  if (!m.parent) w.scene.add(m);
+  return m;
+}
+export const fissure: SkillDef = {
+  id: 'fissure', name: '땅 가르기', icon: '⛰️', cooldown: T.fissure.cooldown, lock: 0.2,
   execute(p, w) {
-    let { x, z } = p.aimPoint;
-    const d = Math.hypot(x - p.x, z - p.z);
-    if (d > T.pillar.range) { x = p.x + ((x - p.x) / d) * T.pillar.range; z = p.z + ((z - p.z) / d) * T.pillar.range; }
-    const cx = Math.round(x), cz = Math.round(z);
-    if (!w.iceWalls.placeRock(cx, cz, p, w)) return false;
-    // 그 자리의 적은 튕겨 낸다
-    for (const e of [...w.enemies]) {
-      if (e.dead || e.untargetable || Math.hypot(e.x - cx, e.z - cz) > 1 + e.radius) continue;
-      w.damageEnemy(e, T.pillar.damage * p.mods.damage, { by: p, element: 'earth', kind: 'pillar', press: CONFIG.status.pressTime, knock: T.pillar.knock, fromX: cx, fromZ: cz, big: true });
+    const C = T.fissure;
+    const a = p.aimAngle, dx = Math.sin(a), dz = Math.cos(a);
+    const hitSet = new Set<number>();
+    const n = Math.round(C.count * (p.mods.areaMul > 1 ? 1.3 : 1));
+    for (let i = 0; i < n; i++) {
+      const x = p.x + dx * (1.2 + i * C.gap), z = p.z + dz * (1.2 + i * C.gap);
+      w.later(i * C.every, () => {
+        if (w.grid.get(Math.round(x), Math.round(z)) === Tile.WALL) return;
+        const y = w.grid.levelAt(Math.round(x), Math.round(z));
+        // 돌가시: 솟았다가 가라앉는다
+        const m = spikeMesh(w);
+        m.visible = true;
+        m.position.set(x, y - 0.6, z);
+        m.rotation.set((Math.random() - 0.5) * 0.4, Math.random() * 3, (Math.random() - 0.5) * 0.4);
+        const t0 = performance.now();
+        const rise = () => {
+          const t = (performance.now() - t0) / 1000;
+          if (t > 0.7) { m.visible = false; return; }
+          m.position.y = y - 0.6 + Math.min(1, t * 10) * 1.1 - Math.max(0, t - 0.4) * 3.5;
+          requestAnimationFrame(rise);
+        };
+        rise();
+        w.particles.burst(x, y + 0.2, z, 0x9a7a5a, 8, 3, 0.14, 0.5, 4);
+        for (const e of [...w.enemies]) {
+          if (e.dead || e.untargetable || hitSet.has(e.id) || Math.hypot(e.x - x, e.z - z) > C.width + e.radius) continue;
+          hitSet.add(e.id);
+          w.damageEnemy(e, C.damage * p.mods.damage, { by: p, element: 'earth', kind: 'fissure', press: CONFIG.status.pressTime, stun: C.stun, knock: C.knock, fromX: p.x, fromZ: p.z });
+        }
+        w.dungeon.features.hitCratesIn(x, z, C.width, C.damage, w);
+        w.dungeon.hazards.hitElement(x, z, C.width, 'earth', w, p);
+        if (i % 2 === 0) sfx('rock', 0.5);
+      });
     }
-    w.particles.burst(cx, 0.2, cz, 0x9a7a5a, 18, 4, 0.16, 0.6, 5);
-    sfx('rock');
-    w.shake(0.2);
+    w.shake(0.25);
     return true;
   },
 };
 
-/** 스킬2 대지 갑옷: 4초 동안 피해를 막아 주는 바위 껍질 */
+/** 스킬2 대지 갑옷: 테라와 가까이 있는 동료에게 피해를 막아 주는 바위 껍질 */
 export const earthArmor: SkillDef = {
   id: 'armor', name: '대지 갑옷', icon: '🛡️', cooldown: T.armor2.cooldown, lock: 0.2,
   execute(p, w) {
-    p.shield = T.armor2.shield * (p.mods.areaMul > 1 ? 1.2 : 1);
-    p.shieldT = T.armor2.duration;
-    w.particles.burst(p.x, 0.8, p.z, 0xb08850, 24, 3, 0.16, 0.5, 2);
-    w.ui.floatText('대지 갑옷', p.x, p.y + 2, p.z, 'earth');
+    const amt = T.armor2.shield * (p.mods.areaMul > 1 ? 1.2 : 1);
+    for (const q of w.players) {
+      if (!q.alive() || (q !== p && Math.hypot(q.x - p.x, q.z - p.z) > T.armor2.range)) continue;
+      q.shield = Math.max(q.shield, q === p ? amt : amt * T.armor2.allyRatio);
+      q.shieldT = T.armor2.duration;
+      w.particles.burst(q.x, 0.8, q.z, 0xb08850, 24, 3, 0.16, 0.5, 2);
+      w.ui.floatText(q === p ? '대지 갑옷' : `대지 갑옷 → ${q.displayName}`, q.x, q.y + 2, q.z, 'earth');
+      if (q !== p) w.bolt(p.x, p.y + 1, p.z, q.x, q.y + 1, q.z, 0xd0a060);
+    }
     sfx('rock', 0.9);
     return true;
   },

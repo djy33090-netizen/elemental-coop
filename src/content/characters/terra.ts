@@ -1,5 +1,5 @@
 import { CONFIG } from '../../config';
-import { rockThrow, rockPillar, earthArmor, collapse } from '../../skills/earthSkills';
+import { rockThrow, fissure, earthArmor, collapse } from '../../skills/earthSkills';
 import type { CharacterDef } from './types';
 
 const T = CONFIG.terra;
@@ -11,10 +11,10 @@ export const terra: CharacterDef = {
   title: '대지 마법사',
   icon: '🪨',
   role: '원거리 · 방어',
-  desc: '바위 던지기 · 바위 기둥(최대 4개) · 대지 갑옷 · 대지 붕괴<br>압박: 느려지고 받는 피해 증가. 체력이 높고 느리다',
+  desc: '바위 던지기 · 땅 가르기(돌가시 줄) · 대지 갑옷(가까운 동료도 보호) · 대지 붕괴<br>압박: 느려지고 받는 피해 증가. 체력이 높고 느리다',
   element: 'earth',
   stats: { hp: T.hp, speed: T.speed, color: T.color, ultPerDamage: T.ultPerDamage, armor: T.armor },
-  skills: [rockThrow, rockPillar, earthArmor],
+  skills: [rockThrow, fissure, earthArmor],
   ult: collapse,
   look: {
     robe: 0x6a8a3a, robeDark: 0x4a6428, trim: 0xc8a060, hat: 0x5a4028, hatBand: 0x8ac050,
@@ -23,8 +23,8 @@ export const terra: CharacterDef = {
   ai: {
     melee: false,
     keep: 4.5,
-    // 적이 몰려오면 갑옷, 가까운 적 앞에 기둥
-    skill: ({ td, near, ready }) => (near >= 2 && ready[1] ? [2, 2] : td < 6 && ready[0] && Math.random() < 0.05 ? [1, 2] : null),
+    // 적이 몰려오면 갑옷, 적이 가까우면 땅 가르기
+    skill: ({ td, near, ready }) => (near >= 2 && ready[1] ? [2, 2] : td < 7 && ready[0] ? [1, 1.5] : null),
   },
   unlock: { floor: 6, text: '6층 보스를 쓰러뜨리면 합류' },
   abilities: ['smash'],

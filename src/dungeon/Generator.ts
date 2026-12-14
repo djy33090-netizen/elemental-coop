@@ -157,7 +157,7 @@ interface Node {
   x0: number; z0: number; x1: number; z1: number; cx: number; cz: number;
 }
 /** 방과 방을 잇는 복도: 가운데 선(path) + 양쪽 문 위치 */
-interface Link { a: number; b: number; dir: Dir; la: number; lb: number; path: [number, number][]; shortcut: boolean; cracked: boolean }
+interface Link { a: number; b: number; dir: Dir; la: number; lb: number; path: [number, number][]; shortcut: boolean; cracked: boolean; /** ㄱ자 복도: b 쪽 문이 바라보는 방향 (없으면 dir의 반대) */ dirB?: Dir }
 
 /** 생성기 작업판 크기 (배치는 여기서 하고 마지막에 잘라 낸다) */
 const WORK = 1024, ORIGIN = 512;
@@ -310,24 +310,66 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
   };
 
   /** 이미 놓인 두 메인 방 사이에 지름길을 낼 수 있으면 낸다 */
-  const tryLoop = (a: Node, b: Node): boolean => {
+  const tryLoop = (a: Node, b: Node, maxGap = 14, maxOff = 16): boolean => {
     for (const d of DIRS) {
       const horiz = d[0] !== 0, s = horiz ? d[0] : d[1];
       // b가 a의 d쪽에 있어야 한다
       const gap = horiz ? (s > 0 ? b.x0 - a.x1 - 3 : a.x0 - b.x1 - 3) : (s > 0 ? b.z0 - a.z1 - 3 : a.z0 - b.z1 - 3);
-      if (gap < 1 || gap > 14) continue;
+      if (gap < 1 || gap > maxGap) continue;
       if (!sideOk(a, d) || !sideOk(b, [-d[0], -d[1]])) continue;
       const [a0, a1] = doorRange(a, d), [b0, b1] = doorRange(b, [-d[0], -d[1]]);
       const lo = Math.max(a0, b0), hi = Math.min(a1, b1);
       let la: number, lb: number;
       if (lo <= hi) { la = lb = ri(lo, hi); }
-      else { la = ri(a0, a1); lb = ri(b0, b1); if (Math.abs(la - lb) > 16) continue; }
+      else { la = ri(a0, a1); lb = ri(b0, b1); if (Math.abs(la - lb) > maxOff) continue; }
       const pts = buildPath(a, b, d, la, lb);
       if (!pts || !pathFree(pts, a.id, b.id)) continue;
       markPath(pts);
       links.push({ a: a.id, b: b.id, dir: d, la, lb, path: pts, shortcut: true, cracked: false });
       return true;
     }
+    return false;
+  };
+
+  /** ㄱ자 복도로 a와 b를 잇는 지름길 (a에서 d1으로 나가 꺾은 뒤 b로 들어간다) */
+  const tryL = (a: Node, b: Node, reach: number): boolean => {
+    for (const d1 of shuffle([...DIRS])) {
+      if (!sideOk(a, d1)) continue;
+      for (const s2 of [1, -1]) {
+        const d2: Dir = d1[0] !== 0 ? [0, s2] : [s2, 0];
+        const inB: Dir = [-d2[0], -d2[1]];
+        if (!sideOk(b, inB)) continue;
+        const [a0, a1] = doorRange(a, d1), [b0, b1] = doorRange(b, inB);
+        const h1 = d1[0] !== 0, s1 = h1 ? d1[0] : d1[1];
+        const ringA = h1 ? (s1 > 0 ? a.x1 + 1 : a.x0 - 1) : (s1 > 0 ? a.z1 + 1 : a.z0 - 1);
+        const ringB = h1 ? (s2 > 0 ? b.z0 - 1 : b.z1 + 1) : (s2 > 0 ? b.x0 - 1 : b.x1 + 1);
+        for (let k = 0; k < 4; k++) {
+          const la = ri(a0, a1), lb = ri(b0, b1);
+          const run1 = (lb - ringA) * s1, run2 = (ringB - la) * s2;
+          if (run1 < cw + 2 || run2 < cw + 2 || run1 + run2 > reach * 2) continue;
+          const P = (al: number, lat: number): [number, number] => (h1 ? [al, lat] : [lat, al]);
+          const pts: [number, number][] = [];
+          for (let t = ringA + s1; t !== lb + s1; t += s1) pts.push(P(t, la));
+          for (let l = la + s2; l !== ringB; l += s2) pts.push(P(lb, l));
+          if (!pathFree(pts, a.id, b.id)) continue;
+          markPath(pts);
+          links.push({ a: a.id, b: b.id, dir: d1, la, lb, path: pts, shortcut: true, cracked: false, dirB: inB });
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  /** 곁가지 끝방(보물·이벤트 방)에서 메인 방으로 나가는 지름길: 되돌아가지 않아도 된다 (앞쪽 방 먼저) */
+  const makeExit = (t: Node): boolean => {
+    const host = nodes.find((n) => n.id === t.parent);
+    const from = host ? host.order : 0;
+    const fwd = nodes.filter((n) => n.main && n.type !== 'boss' && n.tpl.allowBranch && n.order > from).sort((a, b) => a.order - b.order);
+    const back = nodes.filter((n) => n.main && n.type !== 'boss' && n.tpl.allowBranch && n.order < from && n !== host).sort((a, b) => b.order - a.order);
+    const cand = [...fwd, ...back];
+    for (const [g, o] of [[14, 16], [C.exitReach, C.exitReach]]) for (const m of cand) for (let k = 0; k < 3; k++) if (tryLoop(m, t, g, o)) return true;
+    for (const m of cand) if (tryL(m, t, C.exitReach)) return true;
     return false;
   };
 
@@ -372,7 +414,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     let placed = 0;
     for (let b = 0; b < nBranch; b++) {
       const deep = rnd() < C.deepBranch;
-      for (const host of shuffle([...hosts])) {
+      let done = false;
+      for (const host of shuffle([...hosts])) for (let rep = 0; rep <= C.exitRetries && !done; rep++) {
         const save = { nodes: nodes.length, links: links.length };
         const chain: RoomType[] = deep ? ['combat', 'treasure'] : ['treasure'];
         let parent = host, good = true;
@@ -384,8 +427,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
         }
         if (good) {
           links[links.length - 1].cracked = true; // 보물방 앞 복도는 얼음으로 막혀 있다
-          placed++;
-          break;
+          // 나가는 길을 못 내면 다른 자리에 다시 놓아 본다 (마지막 시도는 그대로 둔다)
+          if (makeExit(parent) || rep === C.exitRetries) { placed++; done = true; break; }
         }
         // 실패한 곁가지는 되돌린다
         for (const n of nodes.slice(save.nodes)) if (occ[at(n.cx, n.cz)] === n.id + 1) markRoom(n, 0);
@@ -475,12 +518,15 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     const horiz = dx !== 0;
     const doorA: DoorDef = { tiles: [], toRoom: b.id, dir: [dx, dz], shortcut: l.shortcut, locked: l.shortcut };
     const doorB: DoorDef = { tiles: [], toRoom: a.id, dir: [-dx, -dz], shortcut: l.shortcut, locked: l.shortcut };
+    const dB: Dir = l.dirB ?? [-dx, -dz];
+    if (l.dirB) doorB.dir = dB;
+    const horizB = dB[0] !== 0;
     const ringA = horiz ? (dx > 0 ? a.x1 + 1 : a.x0 - 1) : (dz > 0 ? a.z1 + 1 : a.z0 - 1);
-    const ringB = horiz ? (dx > 0 ? b.x0 - 1 : b.x1 + 1) : (dz > 0 ? b.z0 - 1 : b.z1 + 1);
-    const la = l.la + (horiz ? oz : ox), lb = l.lb + (horiz ? oz : ox);
+    const ringB = horizB ? (dB[0] > 0 ? b.x1 + 1 : b.x0 - 1) : (dB[1] > 0 ? b.z1 + 1 : b.z0 - 1);
+    const la = l.la + (horiz ? oz : ox), lb = l.lb + (horizB ? oz : ox);
     for (let o = -cw; o <= cw; o++) {
       const [xa, za] = horiz ? [ringA, la + o] : [la + o, ringA];
-      const [xb, zb] = horiz ? [ringB, lb + o] : [lb + o, ringB];
+      const [xb, zb] = horizB ? [ringB, lb + o] : [lb + o, ringB];
       grid.set(xa, za, Tile.DOOR); doorA.tiles.push(grid.idx(xa, za));
       grid.set(xb, zb, Tile.DOOR); doorB.tiles.push(grid.idx(xb, zb));
     }

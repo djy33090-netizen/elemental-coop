@@ -63,15 +63,38 @@ export const blink: SkillDef = {
   },
 };
 
-/** 스킬2 뇌운: 조준한 곳 위에 먹구름. 아래 적에게 번개가 계속 떨어진다 */
-export const thunderCloud: SkillDef = {
-  id: 'cloud', name: '뇌운', icon: '🌩️', cooldown: N.cloud.cooldown, lock: 0.2,
+/** 스킬2 낙뢰: 조준한 자리에 하늘에서 번개가 내리치고, 맞은 적에게서 옆 적들로 줄줄이 튄다 */
+export const lightningStrike: SkillDef = {
+  id: 'strike', name: '낙뢰', icon: '🌩️', cooldown: N.strike.cooldown, lock: 0.15,
   execute(p, w) {
+    const C = N.strike;
     let { x, z } = p.aimPoint;
     const d = Math.hypot(x - p.x, z - p.z);
-    if (d > N.cloud.range) { x = p.x + ((x - p.x) / d) * N.cloud.range; z = p.z + ((z - p.z) / d) * N.cloud.range; }
-    w.zones.addCloud(x, z, p, w);
-    sfx('thunder', 0.4);
+    if (d > C.range) { x = p.x + ((x - p.x) / d) * C.range; z = p.z + ((z - p.z) / d) * C.range; }
+    const r = C.radius * p.mods.areaMul;
+    w.telegraphs.circle(x, w.grid.levelAt(Math.round(x), Math.round(z)), z, r, C.delay, 0xfff080);
+    sfx('spark', 0.4);
+    w.later(C.delay, () => {
+      if (!p.alive()) return;
+      const y = w.grid.levelAt(Math.round(x), Math.round(z));
+      // 하늘에서 내리치는 번개 (지그재그 두 줄)
+      w.bolt(x + 0.6, y + 9, z - 0.4, x, y + 0.2, z, 0xfff080);
+      w.bolt(x - 0.3, y + 7, z + 0.3, x, y + 0.2, z, 0xffffff);
+      w.particles.ring(x, y + 0.15, z, 0xfff080, r, 24);
+      w.particles.burst(x, y + 0.4, z, 0xffe860, 22, 5, 0.12, 0.4, 4);
+      const hit = w.enemies.filter((e) => !e.dead && !e.untargetable && Math.hypot(e.x - x, e.z - z) <= r + e.radius);
+      w.explode(x, z, r, C.damage, 'lightning', p, { shock: CONFIG.status.shockTime, stun: C.stun, kind: 'strike' });
+      // 맞은 적 중 가운데에 가장 가까운 적에서 연쇄
+      hit.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+      const seen = new Set<number>(hit.map((e) => e.id));
+      let cur: Enemy | null = hit.find((e) => !e.dead) ?? null;
+      for (let j = 0; j < C.jumps && cur; j++) {
+        cur = w.chainLightning(cur, C.damage * C.chainRatio * p.mods.damage, p, seen);
+        if (cur) seen.add(cur.id);
+      }
+      sfx('thunder', 0.6);
+      w.shake(0.3);
+    });
     return true;
   },
 };

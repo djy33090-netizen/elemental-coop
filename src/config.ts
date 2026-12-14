@@ -122,6 +122,8 @@ export const CONFIG = {
     spark: { cooldown: 0.34, damage: 6, speed: 16, range: 10, bounces: 3, bounceRange: 4.5 },
     blink: { cooldown: 5, distance: 5, radius: 1.8, damage: 12 },
     cloud: { cooldown: 9, duration: 5, radius: 3.5, range: 8, every: 0.6, damage: 11 },
+    /** 낙뢰: delay초 예고 뒤 radius 안 피해 + 감전, 가운데 적에서 jumps번 연쇄 (피해 chainRatio배) */
+    strike: { cooldown: 6, range: 9, radius: 1.8, delay: 0.35, damage: 24, stun: 0.3, jumps: 4, chainRatio: 0.7 },
     storm: { duration: 4, every: 0.35, damage: 14, jumps: 4, range: 9 },
     ultPerDamage: 0.16,
   },
@@ -133,7 +135,10 @@ export const CONFIG = {
     armor: 0.9,
     rock: { cooldown: 0.75, damage: 15, speed: 11, range: 9, knock: 4 },
     pillar: { cooldown: 3, range: 7, max: 4, duration: 12, hp: 80, damage: 14, knock: 6 },
-    armor2: { cooldown: 10, duration: 4, shield: 45 },
+    /** 대지 갑옷: 테라 + range 안 동료에게 보호막 (동료는 allyRatio배) */
+    armor2: { cooldown: 10, duration: 4, shield: 45, range: 7, allyRatio: 0.8 },
+    /** 땅 가르기: count개 돌가시가 gap칸 간격, every초마다 솟는다 */
+    fissure: { cooldown: 5, count: 7, gap: 1.05, every: 0.06, width: 1.1, damage: 18, stun: 0.4, knock: 3 },
     collapse: { delay: 0.8, radius: 4, range: 8, damage: 60, stun: 1.5 },
     ultPerDamage: 0.18,
   },
@@ -285,6 +290,10 @@ export const CONFIG = {
     },
     /** 배치 실패 시 다시 시도하는 횟수 */
     attempts: 120,
+    /** 보물·이벤트 방 출구 복도의 최대 길이·옆 비킴 (칸) */
+    exitReach: 30,
+    /** 출구를 못 내면 보물방을 다른 자리에 다시 놓아 보는 횟수 */
+    exitRetries: 6,
     /**
      * 층 스타일: 층마다 지역 색·방 수·복도 모양·자주 나오는 방 모양이 달라진다 (순서대로 돌아가며 쓴다).
      * themes: 메인 경로 앞/가운데/뒤(보스 포함) 지역 · bend: 꺾인 복도 확률 · puzzle: 퍼즐방 비율
