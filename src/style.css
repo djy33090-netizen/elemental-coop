@@ -1,5 +1,5 @@
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; background: #0b0d16; font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; color: #fff; user-select: none; }
+html, body { margin: 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; height: 100%; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; background: #0b0d16; font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; color: #fff; user-select: none; }
 #app { position: fixed; inset: 0; }
 canvas { display: block; }
 
@@ -132,6 +132,7 @@ canvas { display: block; }
 .mode small { font-size: 12px; font-weight: 600; opacity: 0.75; }
 .mode.solo { background: #5a2410; border-color: #ff7a3a; }
 .mode.duo { background: linear-gradient(90deg, #5a2410, #123a62); border-color: #b0a0ff; }
+.mode.online { background: linear-gradient(90deg, #123a3a, #1e2a5a); border-color: #6ae0c0; }
 .mode:active { transform: scale(0.97); }
 .mode:focus-visible { outline: 3px solid #ffe27a; outline-offset: 2px; }
 .card { cursor: pointer; }
