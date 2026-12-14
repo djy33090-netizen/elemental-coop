@@ -41,6 +41,8 @@ export interface Stats {
   /** 이번 층을 시작한 시각 / 가장 빨리 보스를 쓰러뜨린 층의 걸린 시간(초) */
   floorT0: number;
   bestFloorTime: number;
+  /** 원소의 왕을 쓰러뜨렸다 */
+  cleared?: boolean;
 }
 
 /** 협동 강화 (두 사람이 공유) */
@@ -114,6 +116,8 @@ export class World {
   onRoomCleared: (r: Room) => void = () => {};
   /** 특별한 방 보상: 강화 카드 (최소 등급) */
   onReward: (minRarity: Rarity) => void = () => {};
+  /** 마지막 보스를 쓰러뜨렸다 (엔딩) */
+  onVictory: () => void = () => {};
   /** 제단을 썼다 (온라인: 친구 화면에도 표시) */
   onAltar: (i: number) => void = () => {};
   /** 저주: 이 층에서 받는 피해 배율 (다음 층에서 풀린다) */

@@ -28,6 +28,8 @@ abstract class FloorBoss extends Enemy implements BossBar {
   abstract name: string;
   abstract css: string;
   enraged = false;
+  /** 이 비율 아래로 내려가면 격노 (고대 보스는 더 일찍) */
+  enrageAt = BC.enrageAt;
   protected act: string | null = null;
   protected actT = 0;
   protected hidden = false;
@@ -44,7 +46,7 @@ abstract class FloorBoss extends Enemy implements BossBar {
 
   update(dt: number, w: World) {
     if (!this.dead && this.spawnT <= 0) {
-      if (!this.enraged && this.hp < this.maxHp * BC.enrageAt) this.enrage(w);
+      if (!this.enraged && this.hp < this.maxHp * this.enrageAt) this.enrage(w);
       this.tick(dt, w);
     }
     super.update(dt, w);
@@ -633,9 +635,194 @@ export class WardOrb extends Enemy {
   }
 }
 
-export type FloorBossKind = 'colossus' | 'magma' | 'warden';
+/* ───────────────────────── 8층 왕의 심장: 원소의 왕 (최종 보스) ───────────────────────── */
+
+type KingEl = 'fire' | 'ice' | 'lightning' | 'earth';
+const KING_ELS: KingEl[] = ['fire', 'ice', 'lightning', 'earth'];
+const KING_OPP: Record<KingEl, KingEl> = { fire: 'ice', ice: 'fire', lightning: 'earth', earth: 'lightning' };
+const KING_COLOR: Record<KingEl, number> = { fire: 0xff6a20, ice: 0x7ad8ff, lightning: 0xc8a0ff, earth: 0xc8a060 };
+const KING_NAME: Record<KingEl, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지' };
+
+/**
+ * 원소의 왕 — 원소 하나를 빼앗겨 폭주한 탑의 주인.
+ * 네 원소의 왕관을 번갈아 쓴다: 지금 원소는 거의 안 통하고, 그 반대 원소가 크게 통한다.
+ * (불↔얼음, 번개↔대지) → 둘이 원소를 바꿔 가며 공격해야 한다
+ */
+export class ElementKing extends FloorBoss {
+  readonly kind = 'king' as const;
+  name = '원소의 왕';
+  css = 'king';
+  private C = BC.king;
+  phase = 0;
+  private phaseT = BC.king.phaseTime;
+  private gems: THREE.Mesh[] = [];
+  private gemMats: THREE.MeshBasicMaterial[] = [];
+  private cape: THREE.Object3D;
+  private summoned = false;
+
+  constructor() {
+    super(BC.king.hp);
+    this.speed = this.C.speed;
+    this.radius = 1.0;
+    this.height = 3.0;
+    const robe = 0x3a2a5a, dark = 0x221838, gold = 0xe8c050, skin = 0xd8c8b0;
+    this.body.add(part([
+      [0, 0.6, 0, 1.3, 1.2, 1.0, dark],
+      [0, 1.65, 0, 1.4, 1.0, 0.9, robe],
+      [0, 1.65, 0.46, 0.3, 0.9, 0.04, gold],
+      [-0.85, 1.9, 0, 0.42, 0.5, 0.6, robe], [0.85, 1.9, 0, 0.42, 0.5, 0.6, robe],
+      [0, 2.45, 0.05, 0.7, 0.62, 0.66, skin],
+      [-0.16, 2.48, 0.39, 0.14, 0.1, 0.02, 0x30204a], [0.16, 2.48, 0.39, 0.14, 0.1, 0.02, 0x30204a],
+      [0, 2.2, 0.36, 0.5, 0.3, 0.06, 0xe8e0f0], // 수염
+      [0, 2.82, 0.05, 0.84, 0.14, 0.8, gold], // 왕관 띠
+    ], this.mat));
+    this.cape = pivotPart(0, 2.1, -0.45, [[0, -0.9, -0.05, 1.5, 1.9, 0.1, 0x8a2030]], this.mat);
+    this.body.add(this.cape);
+    KING_ELS.forEach((el, i) => {
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(KING_COLOR[el]).multiplyScalar(0.6) });
+      const g = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.2), m);
+      const a = (i / 4) * Math.PI * 2;
+      g.position.set(Math.sin(a) * 0.36, 3.05, Math.cos(a) * 0.36);
+      this.gems.push(g); this.gemMats.push(m);
+      this.body.add(g);
+    });
+    this.setPhase(0, null);
+  }
+
+  get element(): KingEl { return KING_ELS[this.phase]; }
+
+  /** 왕관을 바꿔 쓴다: 저항·약점이 바뀐다 */
+  private setPhase(i: number, w: World | null) {
+    this.phase = i % 4;
+    const el = this.element;
+    this.resist = { fire: 1, ice: 1, lightning: 1, earth: 1, none: 1 };
+    this.resist[el] = this.C.resistSame;
+    this.resist[KING_OPP[el]] = this.C.weakOpp;
+    this.statusImmune = el;
+    this.color = KING_COLOR[el];
+    this.gemMats.forEach((m, k) => m.color.set(KING_COLOR[KING_ELS[k]]).multiplyScalar(k === this.phase ? 2.4 : 0.5));
+    if (!w) return;
+    sfx('charge', 0.7);
+    w.particles.burst(this.x, 3, this.z, this.color, 40, 4, 0.2, 0.8, 3);
+    w.ui.floatText(`${KING_NAME[el]}의 왕관 — ${KING_NAME[KING_OPP[el]]}이 약점!`, this.x, this.y + this.height + 0.9, this.z, 'weak');
+    if (this.enraged) this.ring(w, 16);
+  }
+
+  protected tick(dt: number, w: World) {
+    this.phaseT -= dt;
+    if (this.phaseT <= 0 && !this.act) {
+      this.phaseT = this.enraged ? this.C.enragePhaseTime : this.C.phaseTime;
+      this.setPhase(this.phase + 1, w);
+    }
+  }
+
+  protected onEnrage(w: World) {
+    w.ui.banner('원소의 왕 폭주! — 왕관이 더 빨리 바뀐다', 4);
+    if (this.summoned) return;
+    this.summoned = true;
+    for (let i = 0; i < this.C.summon; i++) {
+      const s = this.spotInRoom(w, 3);
+      if (s) w.spawnEnemy(i % 2 ? 'shaman' : 'golem', s.x, s.z, this.room);
+    }
+  }
+
+  protected choose(w: World, t: Player) {
+    const el = this.element, C = this.C, col = this.color;
+    const alt = Math.random() < 0.5;
+    if (el === 'fire') {
+      if (alt) { this.start('volley', 0.6); }
+      else { this.start('wait', 0.8); sfx('magic', 0.6); this.rain(w, C.rain + (this.enraged ? 4 : 0), C.rainRadius, C.rainDamage, 'fire', col, 8); }
+    } else if (el === 'ice') {
+      if (alt) {
+        this.start('wait', 1.0);
+        const a = Math.atan2(t.x - this.x, t.z - this.z);
+        for (const da of this.enraged ? [-0.35, 0, 0.35] : [0]) for (let i = 1; i <= 8; i++) {
+          const x = this.x + Math.sin(a + da) * i * 1.2, z = this.z + Math.cos(a + da) * i * 1.2, tt = 0.55 + i * 0.07;
+          w.telegraphs.circle(x, 0, z, 0.9, tt, col);
+          w.later(tt, () => this.groundHit(w, x, z, 0.9, C.spikeDamage, 'ice', 0xbff0ff));
+        }
+      } else {
+        this.start('nova', 0.9);
+        w.telegraphs.circle(this.x, 0, this.z, C.novaRadius, 0.9, col, () => ({ x: this.x, z: this.z }));
+      }
+    } else if (el === 'lightning') {
+      if (alt) { this.start('volley', 0.5); }
+      else {
+        this.start('wait', 1.2);
+        const live = w.players.filter((p) => p.alive());
+        for (let i = 0; i < live.length + (this.enraged ? 4 : 2); i++) {
+          const p = live[i % live.length];
+          const x = p.x + (i < live.length ? 0 : (Math.random() - 0.5) * 7), z = p.z + (i < live.length ? 0 : (Math.random() - 0.5) * 7), tt = 1.0 + i * 0.12;
+          w.telegraphs.circle(x, 0, z, C.rainRadius, tt, col);
+          w.later(tt, () => { if (this.dead) return; w.bolt(x, 9, z, x, 0.2, z, 0xe0c0ff); this.groundHit(w, x, z, C.rainRadius, C.rainDamage, 'lightning', col); });
+        }
+      }
+    } else {
+      // 대지: 바깥으로 퍼지는 진동 고리 (원 셋이 차례로) 또는 바위 탄막
+      if (alt) {
+        this.start('wait', 1.6);
+        [2.4, 4.4, 6.4].forEach((r, i) => {
+          const tt = 0.8 + i * 0.35, x = this.x, z = this.z;
+          w.telegraphs.circle(x, 0, z, r, tt, col);
+          w.later(tt, () => {
+            if (this.dead) return;
+            w.particles.ring(x, 0.1, z, col, r, 30);
+            sfx('quake', 0.5);
+            w.shake(0.3);
+            for (const p of w.players) { const d = Math.hypot(p.x - x, p.z - z); if (p.alive() && d < r + p.radius && d > r - 2.0) w.damagePlayer(p, C.quakeDamage * this.dmgMul, x, z); }
+          });
+        });
+      } else { this.start('rocks', 0.5); }
+    }
+  }
+
+  protected runAct(_dt: number, w: World, t: Player) {
+    if (this.actT > 0) { if (this.act === 'volley' || this.act === 'rocks') this.faceTo(t.x, t.z); return; }
+    const C = this.C;
+    if (this.act === 'volley') {
+      const el = this.element, n = C.volley + (this.enraged ? 2 : 0);
+      const type = el === 'fire' ? 'flame' : 'spark';
+      for (let i = 0; i < n; i++) w.projectiles.spawn(type, this.x, this.z, this.facing + (i - (n - 1) / 2) * 0.18, C.volleySpeed, 14, C.volleyDamage * this.dmgMul, 'enemy', { element: el === 'fire' ? 'fire' : 'lightning' });
+      sfx(el === 'fire' ? 'fireball' : 'spark', 0.7);
+    } else if (this.act === 'rocks') {
+      this.ring(w, 12);
+    } else if (this.act === 'nova') {
+      this.groundHit(w, this.x, this.z, C.novaRadius, C.novaDamage, 'ice', 0xbff0ff);
+      w.shake(0.5);
+    }
+    this.finish();
+  }
+
+  private ring(w: World, n: number) {
+    const el = this.element;
+    const type = el === 'fire' ? 'flame' : el === 'ice' ? 'frost' : el === 'lightning' ? 'spark' : 'rock';
+    for (let i = 0; i < n; i++) {
+      const a = this.animT + (i / n) * Math.PI * 2;
+      w.projectiles.spawn(type, this.x + Math.sin(a), this.z + Math.cos(a), a, 6.5, 13, this.C.volleyDamage * this.dmgMul, 'enemy', { element: el });
+    }
+    sfx(el === 'earth' ? 'rock' : 'magic', 0.7);
+  }
+
+  protected extraFlag() { return this.phase << 8; }
+  setNetFlag(n: number) {
+    super.setNetFlag(n);
+    const ph = (n >> 8) & 3;
+    if (ph !== this.phase) this.setPhase(ph, null);
+  }
+
+  protected animate() {
+    this.cape.rotation.x = 0.15 + Math.sin(this.animT * 2) * 0.08;
+    this.gems.forEach((g, i) => { g.rotation.y = this.animT * 2 + i; g.position.y = 3.05 + (i === this.phase ? 0.12 + Math.sin(this.animT * 5) * 0.05 : 0); });
+    if (this.flash <= 0 && this.status.burn <= 0 && this.status.chill <= 0) {
+      const c = new THREE.Color(this.color).multiplyScalar((this.enraged ? 0.28 : 0.14) + Math.sin(this.animT * 4) * 0.06);
+      this.mat.emissive.copy(c);
+    }
+  }
+}
+
+export type FloorBossKind = 'colossus' | 'magma' | 'warden' | 'king';
 export function makeFloorBoss(kind: FloorBossKind): FloorBoss {
-  return kind === 'colossus' ? new FrostColossus() : kind === 'magma' ? new MagmaLord() : new StormWarden();
+  return kind === 'colossus' ? new FrostColossus() : kind === 'magma' ? new MagmaLord() : kind === 'king' ? new ElementKing() : new StormWarden();
 }
 
 /** 보스방 문구 */
@@ -643,4 +830,5 @@ export const BOSS_TEXT: Record<FloorBossKind, { intro: string; clear: string }> 
   colossus: { intro: '서리 거인 — 돌진을 피해 벽에 부딪히게 하라! 불이 잘 통한다', clear: '서리 거인 격파!' },
   magma: { intro: '용암 군주 — 땅속에서 솟아오른다! 붉은 원을 피하고 얼음으로 식혀라', clear: '용암 군주 격파!' },
   warden: { intro: '폭풍 감시자 — 주위의 구슬을 모두 부숴야 보호막이 꺼진다', clear: '폭풍 감시자 격파!' },
+  king: { intro: '원소의 왕 — 왕관의 원소는 안 통한다! 반대 원소로 공격하라 (불↔얼음, 번개↔대지)', clear: '원소의 왕이 쓰러졌다!' },
 };

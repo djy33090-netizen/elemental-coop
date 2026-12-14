@@ -428,6 +428,16 @@ export class Dungeon {
       intro = BOSS_TEXT[kind].intro;
       this.clearText = BOSS_TEXT[kind].clear;
     }
+    // 두 바퀴째(5층~)는 고대 보스: 더 일찍 격노하고 더 아프다
+    if (kind !== 'king' && w.floor > CONFIG.dungeon.floorStyles.length) {
+      const B = CONFIG.bosses;
+      for (const b of this.bosses) {
+        b.name = `고대 ${b.name}`;
+        b.dmgMul *= B.ancientDamage;
+        if ('enrageAt' in b) (b as { enrageAt: number }).enrageAt = B.ancientEnrageAt;
+      }
+      intro = `고대의 힘이 깨어났다! ${intro}`;
+    }
     w.ui.setBosses(this.bosses);
     w.onStory('bossIntro');
     w.onBark('bossAppear', undefined, true);
@@ -663,6 +673,14 @@ export class Dungeon {
       r.state = 'cleared';
       this.setRoomDoors(r, true);
       w.ui.setBosses([]);
+      if (w.floor >= CONFIG.dungeon.finalFloor) {
+        // 마지막 층: 포탈 대신 엔딩
+        w.ui.banner(`${this.clearText} 탑에 노래가 돌아온다...`, 5);
+        sfx('solve');
+        w.onBossCleared(w.floor);
+        w.onVictory();
+        return;
+      }
       w.ui.banner(`${this.clearText} 가운데 포탈에 둘이 함께 서면 다음 층으로`, 5);
       this.spawnPortal(r.cx, r.cz);
       sfx('portal');
@@ -778,9 +796,14 @@ export class Dungeon {
 
   /** 진행 중인 도전의 남은 시간 (화면 표시용) */
   challengeLeft(): { t: number; x: number; z: number } | null {
+    if (this.remoteChallenge) return this.remoteChallenge;
     for (const [rid, c] of this.challenges) { const r = this.rooms[rid]; return { t: c.t, x: r.cx, z: r.cz }; }
     return null;
   }
+
+  /** 친구 화면: 방장이 보낸 도전 남은 시간 */
+  private remoteChallenge: { t: number; x: number; z: number } | null = null;
+  setRemoteChallenge(a: number[] | null) { this.remoteChallenge = a ? { t: a[0], x: a[1], z: a[2] } : null; }
 
   private spawnPortal(x: number, z: number) {
     const g = new THREE.Group();

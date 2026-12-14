@@ -12,7 +12,7 @@ export interface FloorStyle {
   puzzle: number;
   weights: Record<string, number>;
   /** 이 층의 보스 */
-  boss: 'twins' | 'colossus' | 'magma' | 'warden';
+  boss: 'twins' | 'colossus' | 'magma' | 'warden' | 'king';
 }
 
 // 모든 밸런스 수치는 이 파일 한 곳에서 조정한다.
@@ -47,6 +47,8 @@ export const CONFIG = {
     reviveHpRatio: 0.4,
   },
   feel: {
+    /** 마지막 보스를 쓰러뜨린 뒤 승리 화면까지 (초, 엔딩 대화가 끝난 뒤부터) */
+    victoryDelay: 2.5,
     hitstop: 0.04,
     flashTime: 0.08,
     shakeDecay: 6,
@@ -221,6 +223,16 @@ export const CONFIG = {
   bosses: {
     /** 체력이 이 비율 아래로 내려가면 격노 */
     enrageAt: 0.5,
+    /** 5층부터 다시 나오는 보스는 '고대' 강화판: 더 일찍 격노하고 더 아프다 */
+    ancientEnrageAt: 0.75, ancientDamage: 1.15,
+    /** 최종 보스: 원소의 왕. phaseTime초마다 왕관(원소)을 바꾼다 */
+    king: {
+      hp: 2400, speed: 1.9, resistSame: 0.15, weakOpp: 1.6,
+      phaseTime: 11, enragePhaseTime: 7, summon: 2,
+      volley: 7, volleyDamage: 12, volleySpeed: 9,
+      rain: 8, rainRadius: 1.5, rainDamage: 18,
+      spikeDamage: 17, novaRadius: 3.6, novaDamage: 20, quakeDamage: 18,
+    },
     colossus: {
       hp: 1500, speed: 1.7, resistIce: 0.25, weakFire: 1.4,
       chargeWind: 0.9, chargeSpeed: 13, chargeTime: 2.6, chargeLine: 14, chargeDamage: 22, chargeWidth: 1.4,
@@ -286,6 +298,10 @@ export const CONFIG = {
       { name: '무너진 신전', themes: ['ice', 'forest', 'lava'], mainRooms: [10, 12], gap: [4, 9], loops: [2, 3], bend: 0.6, puzzle: 0.4,
         weights: { hall_L: 3, hall_U: 3, gallery: 3, plaza_circle: 2, collapsed: 1.5, pillar_forest: 0.5 }, boss: 'warden' },
     ] as FloorStyle[],
+    /** 마지막 층 (원소의 왕) */
+    finalFloor: 8,
+    finalStyle: { name: '왕의 심장', themes: ['ice', 'forest', 'lava'], mainRooms: [7, 8], gap: [3, 6], loops: [1, 2], bend: 0.5, puzzle: 0.3,
+      weights: { plaza_circle: 3, hall_U: 2, terraced: 2, gallery: 2, pit_bridges: 1 }, boss: 'king' } as FloorStyle,
   },
   /** 성능: 플레이어에게서 먼 적은 이 간격(초)으로만 업데이트 */
   perf: { farEnemyDist: 26, farEnemyStep: 0.12 },

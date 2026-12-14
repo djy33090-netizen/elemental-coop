@@ -85,6 +85,8 @@ export class Game {
   pendingUpgrades = 0;
   /** 특별한 방 보상: 다음 강화 화면의 최소 등급 (순서대로) */
   private rewardQueue: Rarity[] = [];
+  /** 엔딩까지 남은 시간 (0이면 없음) */
+  private victoryT = 0;
   upgradeDelay = 0;
   /** 다음 강화까지 깬 일반 방 수 */
   upgradeProgress = 0;
@@ -253,6 +255,7 @@ export class Game {
     this.netInfo.style.display = 'none';
     container.appendChild(this.netInfo);
     this.partner = new PartnerAI(this.world, () => 1 - this.active);
+    this.world.onVictory = () => { this.victoryT = CONFIG.feel.victoryDelay; };
     this.world.onReward = (r) => { this.rewardQueue.push(r); this.pendingUpgrades++; this.upgradeDelay = 1.2; };
     this.world.onAltar = (i) => { if (this.role === 'host') this.net?.send({ t: 'alt', i }); };
     this.world.onRoomCleared = (r) => { this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
@@ -497,6 +500,7 @@ export class Game {
     this.hud.root.style.display = '';
     this.pendingUpgrades = 0;
     this.rewardQueue = [];
+    this.victoryT = 0;
     this.upgradeProgress = 0;
     this.closeCutscene();
     this.closeCamp();
@@ -867,6 +871,8 @@ export class Game {
       if (d < min && d > 1e-4) p.move(w.grid, ((p.x - e.x) / d) * (min - d), ((p.z - e.z) / d) * (min - d));
     }
     if (this.revive.update(dt, w)) { this.gameOver(); return; }
+    // 엔딩: 마지막 보스를 쓰러뜨리고 잠시 뒤 (대화가 끝나면) 승리 화면
+    if (this.victoryT > 0 && !this.cutscene) { this.victoryT -= dt; if (this.victoryT <= 0) { this.gameOver(true); return; } }
     w.fusion.update(dt, w);
     // 먼 적은 덜 자주 생각한다 (성능)
     const P = CONFIG.perf;
@@ -942,12 +948,14 @@ export class Game {
     }
   }
 
-  private gameOver() {
+  private gameOver(cleared = false) {
+    this.victoryT = 0;
+    if (cleared) this.world.stats.cleared = true;
     if (this.role === 'host') this.net?.send({ t: 'over', stats: this.world.stats });
     this.state = 'result';
     this.cursor.visible = false;
     this.touchPads.forEach((t) => t.show(false));
-    this.overlay = resultScreen(this.container, this.world.stats, this.world.players, false, this.touch, records.submit(this.world.stats), () => {
+    this.overlay = resultScreen(this.container, this.world.stats, this.world.players, cleared, this.touch, records.submit(this.world.stats), () => {
       if (this.state === 'result') this.newRun();
     });
   }
@@ -1358,7 +1366,7 @@ export class Game {
         this.cursor.visible = false;
         this.touchPads.forEach((t) => t.show(false));
         this.overlay?.remove();
-        this.overlay = resultScreen(this.container, w.stats, w.players, false, this.touch, records.submit(w.stats), () => {});
+        this.overlay = resultScreen(this.container, w.stats, w.players, !!w.stats.cleared, this.touch, records.submit(w.stats), () => {});
         { const st = this.overlay.querySelector('.start'); if (st) st.textContent = '방장이 다시 시작하면 함께 시작해요'; }
         break;
     }

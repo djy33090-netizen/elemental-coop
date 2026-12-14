@@ -584,3 +584,6 @@ canvas { display: block; }
 .records { margin-top: 10px; font-size: 13px; color: #ffe08a; text-align: center; }
 .records small { color: #aab; }
 .touch .records { font-size: 11px; }
+.boss.king .boss-name { color: #ffe08a; } .boss.king .boss-bar { border-color: #e8c050; } .boss.king .boss-fill { background: linear-gradient(90deg, #ff6a20, #7ad8ff, #c8a0ff, #c8a060); }
+.ending { margin: -6px 0 12px; font-size: 16px; color: #ffe8b0; text-align: center; line-height: 1.6; }
+.ending small { color: #cbd; }

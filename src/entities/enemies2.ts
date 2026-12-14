@@ -59,6 +59,10 @@ export class Bomber extends Enemy {
     }
   }
 
+  /** 온라인: 심지가 타는 중인지 친구 화면에도 */
+  netFlag() { return super.netFlag() | (this.state === 'windup' ? 32 : 0); }
+  setNetFlag(n: number) { super.setNetFlag(n); this.state = n & 32 ? 'windup' : 'chase'; }
+
   /** 쓰러지면 그 자리에서 터진다 (적에게만 피해) */
   onDeath(w: World) { if (!this.blown) this.blow(w, false); }
 

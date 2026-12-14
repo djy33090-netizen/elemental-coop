@@ -289,7 +289,7 @@ export class Lobby {
 function recordLine() {
   const R = records.get();
   if (!R.runs) return '';
-  return `<div class="records">🏆 최고 기록 · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 처치 ${R.maxStreak} · 산산조각 ${R.maxChain}연쇄${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''} <small>(${R.runs}판)</small></div>`;
+  return `<div class="records">🏆 최고 기록${R.clears ? ` · 클리어 ${R.clears}회 (최단 ${fmtTime(R.fastestClear)})` : ''} · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 처치 ${R.maxStreak} · 산산조각 ${R.maxChain}연쇄${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''} <small>(${R.runs}판)</small></div>`;
 }
 
 export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex') => void) {
@@ -343,6 +343,7 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
   const rows = REACTION_DEFS.filter((d) => s.reactions[d.id] > 0).map((d) => `<tr class="rr ${d.cls}"><td>${d.kr} <small>${d.name}</small></td><td>${s.reactions[d.id]}회</td></tr>`).join('') || '<tr><td>원소 반응</td><td>0회</td></tr>';
   el.innerHTML = `
     <h1>${cleared ? '승리!' : '게임 오버'}</h1>
+    ${cleared ? `<div class="ending">원소의 왕이 다시 노래한다. 탑에 네 원소가 돌아왔다.<br><small>클리어 시간 ${fmtTime(s.time)}${nb('fastestClear')}</small></div>` : ''}
     <table>
       <tr><td>도달 층</td><td>${s.floor}층${nb('bestFloor')}</td></tr>
       <tr><td>처치 수</td><td>${s.kills}${nb('mostKills')}</td></tr>

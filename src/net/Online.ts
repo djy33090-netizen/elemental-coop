@@ -18,7 +18,7 @@ export const SNAP_HZ = 20;
 export const INPUT_HZ = 30;
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman'];
+const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow'] as const;
@@ -77,6 +77,7 @@ export function makeSnapshot(w: World) {
     k: w.stats.kills,
     c: w.stats.coins,
     cu: w.curse,
+    ch: (() => { const c = w.dungeon?.challengeLeft(); return c ? [r2(c.t), c.x, c.z] : null; })(),
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
@@ -87,7 +88,7 @@ function makeEnemy(kind: EnemyKind, el: number): Enemy {
     case 'archer': return new Archer();
     case 'spirit': return new FlameSpirit();
     case 'golem': return new FrostGolem();
-    case 'colossus': case 'magma': case 'warden': return makeFloorBoss(kind);
+    case 'colossus': case 'magma': case 'warden': case 'king': return makeFloorBoss(kind);
     case 'orb': return new WardOrb(null, 0);
     case 'bomber': return new Bomber();
     case 'shaman': return new Shaman();
@@ -168,6 +169,7 @@ export class SnapshotView {
       w.stats.kills = s.k;
       w.stats.coins = s.c ?? 0;
       w.curse = s.cu ?? 1;
+      w.dungeon?.setRemoteChallenge(s.ch ?? null);
     } else {
       w.projectiles.coast(dt);
     }

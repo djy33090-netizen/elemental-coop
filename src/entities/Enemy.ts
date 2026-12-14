@@ -8,7 +8,7 @@ import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import { eliteTick, type Affix } from './Elite';
 
-export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb';
+export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb' | 'king';
 
 let NEXT_ID = 1;
 

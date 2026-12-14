@@ -108,12 +108,45 @@ export const SCENES: Scene[] = [
   },
   {
     id: 'f7_start', trigger: 'floorStart', floor: 7, cast: LC,
-    summary: '탑은 아직 높다. (이야기는 다음 장에서 이어진다)',
+    summary: '왕의 목소리가 다시 들렸다. 왕의 심장까지, 이제 한 층.',
     lines: [
       { speaker: 'king', text: '……어째서…… 다시 오는가……' },
       { speaker: 'ice', text: '우리가 여기 온 이유는 하나예요.' },
       { speaker: 'fire', emotion: 'happy', text: '당신 노래, 다시 듣고 싶거든!' },
-      { speaker: 'narrator', text: '탑은 아직 높다. (이야기는 다음 장에서 이어진다)' },
+      { speaker: 'narrator', text: '왕의 심장까지, 이제 한 층.' },
+    ],
+  },
+  {
+    id: 'f8_start', trigger: 'floorStart', floor: 8, cast: LC,
+    summary: '탑 꼭대기, 왕의 심장. 공기가 네 가지 색으로 일렁인다.',
+    lines: [
+      { speaker: 'narrator', text: '탑 꼭대기 — 왕의 심장. 공기가 네 가지 색으로 일렁인다.' },
+      { speaker: 'ice', emotion: 'surprised', text: '불, 얼음, 번개, 대지... 그런데 하나가 자꾸 끊겨.' },
+      { speaker: 'fire', text: '빼앗긴 원소 때문이지? 그래서 노래가 멈춘 거고.' },
+      { speaker: 'ice', text: '왕이 원소를 붙잡지 못하고 있어. 이대로면 폭주할 거야.' },
+      { speaker: 'fire', emotion: 'smug', text: '그럼 우리가 붙잡아 주면 되지. 둘이서.' },
+    ],
+  },
+  {
+    id: 'f8_boss', trigger: 'bossIntro', floor: 8, cast: LC,
+    summary: '원소의 왕이 깨어났다. 왕관의 원소가 바뀔 때마다 반대 원소로 맞서야 한다!',
+    lines: [
+      { speaker: 'king', text: '……누구도…… 내 노래에 다가오지 마라……' },
+      { speaker: 'ice', text: '왕관 색을 봐. 지금 쓰고 있는 원소는 안 통해.' },
+      { speaker: 'fire', text: '불이면 네가, 얼음이면 내가! 번개랑 대지도 서로 반대야!' },
+      { speaker: 'ice', emotion: 'happy', text: '...우리가 늘 하던 대로네.' },
+    ],
+  },
+  {
+    id: 'f8_clear', trigger: 'bossClear', floor: 8, cast: LC,
+    summary: '원소의 왕이 깨어나 다시 노래했다. 탑에 네 원소가 돌아왔다.',
+    lines: [
+      { speaker: 'narrator', text: '왕관이 조용히 빛을 되찾았다. 그리고 — 아주 오래된 노래가 시작됐다.' },
+      { speaker: 'king', text: '……두 개의 원소가 하나처럼 움직이는 것을, 오랜만에 보았다.' },
+      { speaker: 'king', text: '빼앗긴 원소는 너희가 채워 주었다. 고맙다, 작은 마법사들.' },
+      { speaker: 'fire', emotion: 'happy', text: '들었어? 노래한다! 진짜로!' },
+      { speaker: 'ice', emotion: 'happy', text: '응. ...같이 와서 다행이야.' },
+      { speaker: 'fire', emotion: 'smug', text: '당연하지. 우리 둘이니까.' },
     ],
   },
 ];

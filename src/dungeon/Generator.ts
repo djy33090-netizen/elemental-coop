@@ -95,6 +95,7 @@ export function mulberry32(seed: number) {
 
 /** 이 층의 스타일 (층 스타일 목록을 돌아가며 쓴다) */
 export function floorStyle(floor: number): FloorStyle {
+  if (floor === CONFIG.dungeon.finalFloor) return CONFIG.dungeon.finalStyle;
   const list = CONFIG.dungeon.floorStyles;
   return list[(Math.max(1, floor) - 1) % list.length];
 }

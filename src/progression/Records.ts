@@ -9,11 +9,14 @@ export interface Records {
   mostCoins: number;
   /** 한 층을 시작해서 보스를 쓰러뜨리기까지 가장 빠른 시간(초), 0이면 기록 없음 */
   fastestFloor: number;
+  /** 원소의 왕을 쓰러뜨린 횟수 / 가장 빠른 클리어 시간(초) */
+  clears: number;
+  fastestClear: number;
   runs: number;
 }
 
 const KEY = 'ef-records';
-const empty = (): Records => ({ bestFloor: 0, mostKills: 0, maxStreak: 0, maxChain: 0, mostCoins: 0, fastestFloor: 0, runs: 0 });
+const empty = (): Records => ({ bestFloor: 0, mostKills: 0, maxStreak: 0, maxChain: 0, mostCoins: 0, fastestFloor: 0, clears: 0, fastestClear: 0, runs: 0 });
 
 function load(): Records {
   try {
@@ -26,7 +29,7 @@ function save(r: Records) {
   try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* 무시 */ }
 }
 
-export type RecordKey = keyof Omit<Records, 'runs'>;
+export type RecordKey = keyof Omit<Records, 'runs' | 'clears'>;
 
 export const records = {
   get(): Records { return load(); },
@@ -43,6 +46,10 @@ export const records = {
     more('mostCoins', s.coinsEarned ?? 0);
     const ft = s.bestFloorTime ?? 0;
     if (ft > 0 && (r.fastestFloor <= 0 || ft < r.fastestFloor)) { r.fastestFloor = ft; got.add('fastestFloor'); }
+    if (s.cleared) {
+      r.clears++;
+      if (r.fastestClear <= 0 || s.time < r.fastestClear) { r.fastestClear = s.time; got.add('fastestClear'); }
+    }
     r.runs++;
     save(r);
     return got;
