@@ -432,6 +432,7 @@ export class Dungeon {
         r.state = 'active';
         this.clearDoorway(r, w);
         this.setRoomDoors(r, false);
+        sfx('alarm', 0.7);
         const P = CONFIG.puzzle.enemies;
         this.spawnPuzzleWave(r, w, P.first + Math.floor((w.floor - 1) * P.perFloor));
         w.onBark('puzzle');
@@ -451,7 +452,7 @@ export class Dungeon {
         this.clearDoorway(r, w);
         this.setRoomDoors(r, false);
         w.shake(0.3);
-        if (r.type === 'combat') { this.spawnCombat(r, w); w.ui.banner('적을 모두 처치하라!', 2); }
+        if (r.type === 'combat') { this.spawnCombat(r, w); w.ui.banner('적을 모두 처치하라!', 2); sfx('alarm'); }
         else { this.spawnBoss(r, w); this.bossIntro = r; }
       }
       // 다음 무리: 남은 적이 적어지면 다른 방향에서 몰려온다

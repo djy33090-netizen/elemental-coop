@@ -269,6 +269,21 @@ export const CONFIG = {
   },
   liquid: { freezeTime: 5, warnTime: 1.5 },
   /** 이야기: 전투 말풍선과 관계 */
+  /** 소리: 긴박감 */
+  audio: {
+    /** 방 안에 살아 있는 적이 이 수면 긴박감 최대 */
+    tensionEnemies: 8,
+    /** 긴박감 최대일 때 전투·보스 음악 빨라지는 비율 */
+    tempoBoost: 0.08,
+    /** 긴박감이 따라가는 시간(초) */
+    tensionLag: 1.2,
+    /** 긴박감이 이 값을 넘으면 [옥타브 베이스, 현악 트레몰로] 층이 겹친다 */
+    layerAt: [0.35, 0.65] as [number, number],
+    /** HP가 이 비율 아래이거나 쓰러진 동료가 있으면 심장 박동 + 음악이 먹먹해진다 */
+    dangerHp: 0.3,
+    heartbeatInterval: 0.75,
+    muffleHz: 1100,
+  },
   /** 강화 선택 빈도: 일반 방(전투·퍼즐)은 이 수만큼 깨야 한 번. 보물·보스는 바로 한 번 */
   upgrade: { roomsPerPick: 2, instant: ['treasure', 'boss'] as string[] },
   story: {

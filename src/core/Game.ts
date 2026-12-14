@@ -618,11 +618,24 @@ export class Game {
     else if (this.state !== 'play' && this.fullMap.open) this.fullMap.toggle(false);
     this.mapReq = false;
     audio.music(this.musicFor());
+    this.updateTension();
     if (this.dev && this.role !== 'guest' && this.state !== 'title' && this.state !== 'lobby' && this.state !== 'select') this.devKeys();
     this.kb.endFrame();
     this.mouse.endFrame();
     this.render(dt);
   };
+
+  /** 긴박감: 적이 많을수록·보스가 분노할수록 음악이 빨라지고 겹친다. 누가 위험하면 심장 박동 */
+  private updateTension() {
+    const w = this.world, A = CONFIG.audio;
+    if ((this.state !== 'play' && this.state !== 'upgrade') || !w.dungeon) { audio.tension(0, false); return; }
+    const alive = w.enemies.filter((e) => !e.dead);
+    let t = alive.length / A.tensionEnemies;
+    const bosses = alive.filter((e) => e.boss);
+    if (bosses.length) t = Math.max(t, bosses.some((b) => (b as { enraged?: boolean }).enraged) ? 1 : 0.6);
+    const danger = this.state === 'play' && w.players.some((p) => p.downed || (!p.dead && p.hp / p.maxHp < A.dangerHp));
+    audio.tension(t, danger);
+  }
 
   private musicFor() {
     const w = this.world;

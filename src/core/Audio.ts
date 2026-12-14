@@ -1,4 +1,5 @@
 // 외부 음원 없이 WebAudio로 효과음과 배경음악을 직접 합성한다.
+import { CONFIG } from '../config';
 
 export type Sfx =
   | 'shard' | 'swing' | 'hit' | 'heavyHit' | 'blocked' | 'place' | 'wall' | 'pull' | 'slam' | 'dash' | 'launch'
@@ -6,7 +7,7 @@ export type Sfx =
   | 'arrow' | 'roar' | 'bossSlam' | 'gem' | 'heal' | 'buy' | 'spike' | 'fuse' | 'magic' | 'fall' | 'ui' | 'portal' | 'dodge'
   | 'fireBolt' | 'iceShot' | 'fireball' | 'freeze' | 'shatter' | 'steam' | 'meteor' | 'blizzard' | 'fusion'
   | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
-  | 'spark' | 'thunder' | 'rock' | 'quake';
+  | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm';
 
 export type Track = 'none' | 'explore' | 'battle' | 'boss';
 
@@ -21,29 +22,45 @@ interface Song {
   kick: number[]; snare: number[]; hat: number[];
   wave: OscillatorType;
   leadVol: number;
+  kickVol?: number;
+  /** 화음 찌르기: 이 박자들에 마디별 화음을 짧게 */
+  stab?: { steps: number[]; chords: number[][] };
+  /** 낮게 깔리는 지속음 (마디마다 다시 친다) */
+  drone?: number[];
+  /** 이 루프 수마다 마지막 반 마디에 스네어 몰아치기 */
+  fillEvery?: number;
+  /** 긴박감(적 수)에 따라 겹쳐지는 층을 쓸지 */
+  layers?: boolean;
 }
 
-// A 단조 기반 짧은 루프들
+// A 단조 기반 짧은 루프들 (전투·보스는 쉬지 않고 몰아붙이는 16분음표 베이스)
 const SONGS: Record<Exclude<Track, 'none'>, Song> = {
   explore: {
-    bpm: 92, steps: 64, wave: 'triangle', leadVol: 0.05,
+    bpm: 92, steps: 64, wave: 'triangle', leadVol: 0.045, kickVol: 0.22,
     bass: rep([45, 0, 0, 0, 0, 0, 45, 0, 41, 0, 0, 0, 0, 0, 41, 0, 43, 0, 0, 0, 0, 0, 43, 0, 40, 0, 0, 0, 0, 0, 40, 0], 2),
     lead: [69, 0, 0, 72, 0, 0, 76, 0, 74, 0, 72, 0, 0, 0, 0, 0, 65, 0, 0, 69, 0, 0, 72, 0, 71, 0, 69, 0, 0, 0, 0, 0,
       67, 0, 0, 71, 0, 0, 74, 0, 72, 0, 71, 0, 0, 0, 0, 0, 64, 0, 68, 0, 71, 0, 76, 0, 74, 0, 0, 0, 0, 0, 0, 0],
     arp: [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]],
-    kick: [0, 32], snare: [], hat: [8, 24, 40, 56],
+    // 심장 박동처럼 두 번씩 치는 낮은 북 + 깔리는 지속음 → 조용해도 불안하게
+    kick: [0, 3, 16, 19, 32, 35, 48, 51], snare: [], hat: [8, 24, 40, 56],
+    drone: [33, 29, 31, 28],
   },
   battle: {
-    bpm: 140, steps: 32, wave: 'square', leadVol: 0.035,
-    bass: [33, 0, 33, 45, 0, 33, 0, 45, 33, 0, 33, 45, 0, 36, 0, 38, 29, 0, 29, 41, 0, 29, 0, 41, 31, 0, 31, 43, 0, 40, 0, 43],
-    lead: [69, 0, 72, 0, 76, 0, 74, 72, 0, 0, 71, 0, 72, 0, 74, 0, 77, 0, 76, 0, 74, 0, 72, 0, 71, 0, 0, 0, 68, 0, 71, 0],
-    kick: [0, 6, 8, 16, 22, 24], snare: [4, 12, 20, 28], hat: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30],
+    bpm: 148, steps: 32, wave: 'square', leadVol: 0.034, fillEvery: 4, layers: true,
+    bass: [33, 33, 45, 33, 33, 45, 33, 46, 33, 33, 45, 33, 36, 0, 38, 0, 29, 29, 41, 29, 29, 41, 29, 40, 31, 31, 43, 31, 40, 0, 44, 0],
+    lead: [76, 0, 0, 76, 0, 0, 77, 0, 76, 0, 74, 0, 72, 0, 71, 0, 72, 0, 0, 72, 0, 0, 74, 0, 71, 0, 68, 0, 69, 0, 0, 0],
+    stab: { steps: [0, 6, 16, 22], chords: [[57, 60, 64], [53, 57, 60]] },
+    kick: [0, 4, 8, 12, 14, 16, 20, 24, 28, 30], snare: [4, 12, 20, 28], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+    drone: [33, 29],
   },
   boss: {
-    bpm: 152, steps: 32, wave: 'sawtooth', leadVol: 0.03,
-    bass: [33, 33, 0, 33, 34, 0, 33, 0, 33, 33, 0, 36, 35, 0, 34, 0, 33, 33, 0, 33, 34, 0, 33, 0, 39, 0, 38, 0, 37, 0, 36, 0],
-    lead: [81, 0, 0, 80, 0, 0, 77, 0, 76, 0, 0, 0, 75, 0, 76, 0, 81, 0, 0, 84, 0, 0, 83, 0, 82, 0, 81, 0, 80, 0, 0, 0],
-    kick: [0, 3, 8, 11, 16, 19, 24, 27], snare: [4, 12, 20, 28, 30], hat: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30],
+    bpm: 162, steps: 32, wave: 'sawtooth', leadVol: 0.03, fillEvery: 2, layers: true,
+    // 반음 부딪힘(A–B♭)으로 불길하게
+    bass: [33, 33, 34, 33, 33, 34, 33, 0, 33, 33, 34, 33, 39, 0, 38, 0, 33, 33, 34, 33, 33, 34, 33, 0, 40, 0, 39, 0, 38, 0, 37, 0],
+    lead: [81, 0, 80, 0, 81, 0, 0, 0, 84, 0, 83, 0, 82, 0, 81, 0, 81, 0, 80, 0, 81, 0, 0, 0, 88, 0, 87, 0, 86, 0, 85, 0],
+    stab: { steps: [0, 3, 8, 11, 16, 19, 24, 27], chords: [[45, 48, 52], [46, 49, 53]] },
+    kick: [0, 3, 6, 8, 11, 14, 16, 19, 22, 24, 27, 30], snare: [4, 12, 20, 28], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+    drone: [33, 34],
   },
 };
 
@@ -54,6 +71,17 @@ export class AudioSys {
   private master!: GainNode;
   private sfxBus!: GainNode;
   private musicBus!: GainNode;
+  /** 위험할 때 배경음악을 먹먹하게 */
+  private musicFilter!: BiquadFilterNode;
+  /** 긴박감: 0(한산) ~ 1(적이 가득·보스 분노) */
+  private intensity = 0;
+  private wantIntensity = 0;
+  private danger = false;
+  private nextBeat = 0;
+  private loop = 0;
+  private lastTick = 0;
+  /** 친 심장 박동 수 (확인용) */
+  beats = 0;
   private noise!: AudioBuffer;
   private last = new Map<string, number>();
   muted = false;
@@ -80,7 +108,10 @@ export class AudioSys {
       comp.threshold.value = -14; comp.ratio.value = 4;
       this.master.connect(comp).connect(c.destination);
       this.sfxBus = c.createGain(); this.sfxBus.gain.value = 0.9; this.sfxBus.connect(this.master);
-      this.musicBus = c.createGain(); this.musicBus.gain.value = 0.55; this.musicBus.connect(this.master);
+      this.musicFilter = c.createBiquadFilter();
+      this.musicFilter.type = 'lowpass'; this.musicFilter.frequency.value = 18000; this.musicFilter.Q.value = 0.7;
+      this.musicFilter.connect(this.master);
+      this.musicBus = c.createGain(); this.musicBus.gain.value = 0.55; this.musicBus.connect(this.musicFilter);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -126,6 +157,17 @@ export class AudioSys {
   }
 
   music(t: Track) { this.want = t; }
+
+  /** 매 프레임: 지금 얼마나 긴박한지 알려 준다 (intensity 0~1, danger: 누군가 위험) */
+  tension(intensity: number, danger: boolean) {
+    this.wantIntensity = Math.max(0, Math.min(1, intensity));
+    if (danger !== this.danger && this.ctx) {
+      const A = CONFIG.audio;
+      this.musicFilter.frequency.setTargetAtTime(danger ? A.muffleHz : 18000, this.ctx.currentTime, danger ? 0.15 : 0.4);
+      if (danger) this.nextBeat = this.ctx.currentTime + 0.05;
+    }
+    this.danger = danger;
+  }
 
   // ---------- 합성 도구 ----------
   private tone(freq: number, dur: number, opt: { type?: OscillatorType; vol?: number; slide?: number; delay?: number; attack?: number; bus?: GainNode } = {}) {
@@ -223,6 +265,13 @@ export class AudioSys {
       // 🪨 돌: 둔탁한 쿵 / 지진: 길게 울리는 저음
       case 'rock': this.tone(140, 0.12, { type: 'triangle', vol: 0.25 * v, slide: 0.5 }); this.hiss(0.1, { vol: 0.15 * v, freq: 600 }); break;
       case 'quake': this.tone(45, 0.8, { type: 'sine', vol: 0.5 * v, slide: 0.6 }); this.hiss(0.7, { vol: 0.35 * v, freq: 400, slide: 0.5 }); break;
+      // 전투 시작: 불협화음 금관 + 심벌 → 문이 쾅 닫히며 경보
+      case 'alarm':
+        [110, 116.5, 164.8].forEach((f) => this.tone(f, 0.9, { type: 'sawtooth', vol: 0.12 * v, slide: 0.7, attack: 0.02 }));
+        this.tone(55, 0.6, { type: 'sine', vol: 0.45 * v, slide: 0.5 });
+        this.hiss(1.1, { vol: 0.22 * v, freq: 6000, type: 'highpass', slide: 0.5 });
+        [880, 830].forEach((f, i) => this.tone(f, 0.16, { type: 'square', vol: 0.05 * v, delay: 0.25 + i * 0.18 }));
+        break;
       case 'dodge': this.hiss(0.12, { vol: 0.12 * v, freq: 1500, type: 'bandpass', slide: 2 }); break;
     }
   }
@@ -237,17 +286,45 @@ export class AudioSys {
       this.musicBus.gain.setTargetAtTime(0.0001, c.currentTime, 0.08);
       this.track = this.want;
       this.step = 0;
+      this.loop = 0;
       this.nextTime = c.currentTime + 0.35;
       this.musicBus.gain.setTargetAtTime(0.55, c.currentTime + 0.35, 0.2);
     }
+    const A = CONFIG.audio;
+    // 긴박감은 천천히 따라간다 (갑자기 박자가 튀지 않게)
+    const dt = Math.min(0.5, Math.max(0, c.currentTime - this.lastTick));
+    this.lastTick = c.currentTime;
+    this.intensity += (this.wantIntensity - this.intensity) * Math.min(1, dt / CONFIG.audio.tensionLag);
+    // 위험: 심장 박동 (음악과 따로, 먹먹해지지 않는 효과음 쪽으로)
+    if (this.danger && !this.muted) {
+      if (this.nextBeat < c.currentTime) this.nextBeat = c.currentTime + 0.02;
+      while (this.nextBeat < c.currentTime + 0.12) {
+        this.heartbeat(this.nextBeat);
+        this.nextBeat += A.heartbeatInterval;
+      }
+    }
     if (this.track === 'none') return;
     const song = SONGS[this.track];
-    const stepDur = 60 / song.bpm / 4;
+    const boost = song.layers ? 1 + A.tempoBoost * this.intensity : 1;
+    const stepDur = 60 / (song.bpm * boost) / 4;
     if (this.nextTime < c.currentTime - 0.2) this.nextTime = c.currentTime + 0.05;
     while (this.nextTime < c.currentTime + 0.12) {
-      this.playStep(song, this.step % song.steps, this.nextTime, stepDur);
+      const i = this.step % song.steps;
+      this.playStep(song, i, this.nextTime, stepDur);
       this.step++;
+      if (this.step % song.steps === 0) this.loop++;
       this.nextTime += stepDur;
+    }
+  }
+
+  private heartbeat(t: number) {
+    const c = this.ctx!;
+    this.beats++;
+    for (const [dt, f, v] of [[0, 62, 0.5], [0.16, 52, 0.38]] as const) {
+      const o = c.createOscillator(); const g = c.createGain();
+      o.frequency.setValueAtTime(f * 1.6, t + dt); o.frequency.exponentialRampToValueAtTime(f, t + dt + 0.08);
+      g.gain.setValueAtTime(0.0001, t + dt); g.gain.exponentialRampToValueAtTime(v, t + dt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.2);
+      o.connect(g).connect(this.sfxBus); o.start(t + dt); o.stop(t + dt + 0.22);
     }
   }
 
@@ -265,8 +342,30 @@ export class AudioSys {
   }
 
   private playStep(s: Song, i: number, t: number, sd: number) {
+    const A = CONFIG.audio;
+    const I = s.layers ? this.intensity : 0;
     const b = s.bass[i % s.bass.length];
-    if (b) this.note(NOTE(b), t, sd * 1.8, 'triangle', 0.16);
+    if (b) {
+      this.note(NOTE(b), t, sd * (s.layers ? 0.9 : 1.8), 'triangle', 0.16);
+      // 적이 많아지면 한 옥타브 위 베이스가 겹쳐 더 거칠게
+      if (I > A.layerAt[0]) this.note(NOTE(b + 12), t, sd * 0.7, 'square', 0.03);
+    }
+    // 낮게 깔리는 지속음 (마디 시작마다)
+    if (s.drone && i % 16 === 0) {
+      const d = s.drone[Math.floor(i / 16) % s.drone.length];
+      this.note(NOTE(d), t, sd * 16, 'sawtooth', 0.035);
+      this.note(NOTE(d) * 1.007, t, sd * 16, 'sawtooth', 0.03);
+    }
+    // 화음 찌르기
+    if (s.stab?.steps.includes(i)) {
+      const ch = s.stab.chords[Math.floor(i / 16) % s.stab.chords.length];
+      for (const n of ch) this.note(NOTE(n), t, sd * 0.9, 'sawtooth', 0.022);
+    }
+    // 아주 긴박하면 높은 현악 트레몰로 (16분음표로 떨림)
+    if (s.stab && I > A.layerAt[1]) {
+      const ch = s.stab.chords[Math.floor(i / 16) % s.stab.chords.length];
+      this.note(NOTE(ch[0] + 24 + (i % 2 ? 7 : 0)), t, sd * 0.8, 'sawtooth', 0.018 * I);
+    }
     const l = s.lead[i % s.lead.length];
     if (l) this.note(NOTE(l), t, sd * 2.5, s.wave, s.leadVol);
     if (s.arp && i % 2 === 0) {
@@ -277,11 +376,15 @@ export class AudioSys {
       const c = this.ctx!;
       const o = c.createOscillator(); const g = c.createGain();
       o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
-      g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      g.gain.setValueAtTime(s.kickVol ?? 0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
       o.connect(g).connect(this.musicBus); o.start(t); o.stop(t + 0.16);
     }
-    if (s.snare.includes(i)) this.hiss(0.12, { vol: 0.12, freq: 1800, type: 'bandpass', bus: this.musicBus, at: t });
-    if (s.hat.includes(i)) this.hiss(0.04, { vol: 0.04, freq: 7000, type: 'highpass', bus: this.musicBus, at: t });
+    // 몇 루프마다 마지막 반 마디를 스네어로 몰아친다 (점점 세게)
+    const fill = s.fillEvery && this.loop % s.fillEvery === s.fillEvery - 1 && i >= s.steps - 8;
+    if (fill) this.hiss(0.1, { vol: 0.06 + 0.02 * (i - (s.steps - 8)), freq: 1800, type: 'bandpass', bus: this.musicBus, at: t });
+    else if (s.snare.includes(i)) this.hiss(0.12, { vol: 0.13, freq: 1800, type: 'bandpass', bus: this.musicBus, at: t });
+    // 하이햇: 박자 사이(뒷박)를 강조
+    if (s.hat.includes(i)) this.hiss(0.035, { vol: i % 2 ? 0.05 : 0.025, freq: 7000, type: 'highpass', bus: this.musicBus, at: t });
   }
 }
 
