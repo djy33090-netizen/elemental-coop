@@ -569,3 +569,13 @@ canvas { display: block; }
 .cset { margin-top: 6px; font-size: 12px; color: #a8b0c8; }
 .cset.complete { color: #7dff9a; font-weight: 800; }
 .cset.done { color: #6a7088; }
+.rcoin { color: #ffd84a; } .rcurse { color: #ff7090; font-weight: 800; }
+.float.coin { font-size: 14px; color: #ffd84a; font-weight: 800; }
+/* 특별한 방 제단 */
+.wlabel.altar { white-space: pre-line; text-align: center; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 9px; background: rgba(14, 10, 20, 0.8); border: 1px solid #888; color: #eee; line-height: 1.35; }
+.wlabel.altar.shop { border-color: #ffd040; color: #ffeaa0; }
+.wlabel.altar.curse { border-color: #b050ff; color: #e2c0ff; }
+.wlabel.altar.challenge { border-color: #ff5050; color: #ffc0c0; }
+.wlabel.altar.timer { font-size: 18px; font-weight: 900; }
+.wlabel.altar.timer.hurry { color: #ff6060; animation: pulse 0.4s infinite alternate; }
+.touch .wlabel.altar { font-size: 10px; }

@@ -3,7 +3,7 @@ import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
 import { makeElite } from '../entities/Elite';
-import { generateDungeon, floorStyle, type DungeonData, type Room, type Feature } from './Generator';
+import { generateDungeon, floorStyle, type DungeonData, type Room, type Feature, type Altar } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { WorldMesh } from './WorldMesh';
 import type { LightSource } from '../render/LightPool';
@@ -21,6 +21,9 @@ import type { Enemy } from '../entities/Enemy';
 interface PlateRt { f: Feature; mesh: THREE.Mesh; pressed: boolean }
 interface TorchRt { f: Feature; lit: boolean; windT: number; litT: number; flame: THREE.Group; glow: THREE.PointLight | null; shield: boolean }
 interface ChestRt { f: Feature; lid: THREE.Object3D; opened: boolean }
+/** 특별한 방의 제단 (도전·저주·상점 진열대) */
+export interface AltarRt { a: Altar; i: number; top: THREE.Object3D; used: boolean; hold: number; denied: boolean }
+const ALTAR_COLOR = { challenge: 0xff5050, curse: 0xb050ff, shop: 0xffd040 };
 
 const HINT: Record<string, string> = {
   icewall: '두꺼운 얼음이 출구를 막았다 — 불로 녹이거나 브론·테라가 깨부수자',
@@ -49,6 +52,9 @@ export class Dungeon {
   plates: PlateRt[] = [];
   torches: TorchRt[] = [];
   chests: ChestRt[] = [];
+  altars: AltarRt[] = [];
+  /** 진행 중인 도전 (방 번호 → 남은 시간) */
+  private challenges = new Map<number, { t: number; warned: boolean }>();
   portal: { x: number; z: number; mesh: THREE.Group } | null = null;
   bosses: BossBar[] = [];
   private clearText = '쌍둥이 수호자 격파!';
@@ -123,6 +129,17 @@ export class Dungeon {
       this.root.add(g);
       this.chests.push({ f, lid, opened: false });
     }
+    this.data.altars.forEach((a, i) => {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      g.add(part([[0, 0.2, 0, 1.0, 0.4, 1.0, 0x6a6470], [0, 0.55, 0, 0.6, 0.4, 0.6, 0x8a8494], [0, 0.8, 0, 0.84, 0.12, 0.84, 0x6a6470]], mat));
+      const top = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), new THREE.MeshBasicMaterial({ color: new THREE.Color(ALTAR_COLOR[a.kind]).multiplyScalar(2) }));
+      top.position.y = 1.35;
+      g.add(top);
+      g.position.set(a.x, 0, a.z);
+      this.root.add(g);
+      this.altars.push({ a, i, top, used: false, hold: 0, denied: false });
+    });
   }
 
   themeAt(x: number, z: number): ThemeId { return this.mesh.themeAt(x, z); }
@@ -324,7 +341,7 @@ export class Dungeon {
     return w.players.filter((p) => this.grid.room(Math.round(p.x), Math.round(p.z)) === r.id);
   }
 
-  private spawnCombat(r: Room, w: World) {
+  private spawnCombat(r: Room, w: World, forceElites = -1) {
     const D = CONFIG.dungeon;
     const area = (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1);
     const mul = Math.min(D.enemyAreaMaxMul, Math.max(1, area / D.enemyAreaRef));
@@ -364,6 +381,7 @@ export class Dungeon {
     const chance = Math.min(E.max, E.chance + (w.floor - 1) * E.perFloor);
     let elites = Math.random() < chance ? 1 : 0;
     if (elites && w.floor >= E.twoFrom && Math.random() < chance * 0.5) elites++;
+    if (forceElites >= 0) elites = forceElites;
     groups[groups.length - 1].elites = elites;
     this.waves.set(r.id, { list: groups.slice(1), total: waves, all: r.spawn?.length ? r.spawn : zones });
     this.spawnGroup(r, w, groups[0].kinds, groups[0].zone, groups[0].elites);
@@ -447,7 +465,7 @@ export class Dungeon {
           if (r.gate === 'icewall' && r.liquidKind) t += `\n${r.liquidKind === Liquid.LAVA ? '용암' : '물'}은 얼음 마법사가 얼려야 건널 수 있다`;
           w.ui.banner(t, 6);
         }
-        if (r.type === 'treasure') w.ui.banner('보물방!', 2);
+        if (r.type === 'treasure') w.ui.banner(r.special === 'shop' ? '상점방 — 동전으로 물건을 산다 (진열대 위에 서 있기)' : r.special === 'curse' ? '저주방 — 큰 힘에는 대가가 따른다' : r.special === 'challenge' ? '도전방 — 제단에 올라서면 시간 제한 전투' : '보물방!', 3);
         if (r.type === 'combat') w.ui.banner('전투방 — 둘 다 들어오면 문이 닫힌다', 2.5);
         if (r.type === 'boss') w.ui.banner('보스방 — 둘 다 들어오면 전투 시작', 3);
       }
@@ -593,6 +611,8 @@ export class Dungeon {
       }
     }
 
+    this.updateAltars(dt, w);
+
     // 보물 상자
     for (const c of this.chests) {
       if (c.opened) { c.lid.rotation.x = Math.max(-1.9, c.lid.rotation.x - dt * 6); continue; }
@@ -631,7 +651,7 @@ export class Dungeon {
     const r = this.rooms[e.room];
     if (!r) return false;
     if (r.type === 'boss') return e.boss && this.bosses.every((b) => b.dead);
-    if (r.type !== 'combat' || r.state !== 'active') return false;
+    if ((r.type !== 'combat' && r.special !== 'challenge') || r.state !== 'active') return false;
     if (this.waves.get(r.id)?.list.length) return false;
     return !w.enemies.some((o) => !o.dead && o.room === r.id);
   }
@@ -649,6 +669,117 @@ export class Dungeon {
       w.onRoomCleared(r);
       w.onBossCleared(w.floor);
     }
+  }
+
+  /** 제단 위에 hold초 서 있으면 작동한다 (상점은 동전이 모자라면 거절) */
+  private updateAltars(dt: number, w: World) {
+    const S = CONFIG.specialRooms;
+    for (const al of this.altars) {
+      al.top.rotation.y += dt * 1.5;
+      al.top.position.y = al.used ? 0.95 : 1.35 + Math.sin(this.time * 2 + al.i) * 0.08;
+      if (al.used) continue;
+      const on = w.players.some((p) => p.alive() && Math.hypot(p.x - al.a.x, p.z - al.a.z) < 0.9);
+      if (!on) { al.hold = 0; al.denied = false; continue; }
+      if (al.denied) continue;
+      al.hold += dt;
+      if (Math.random() < dt * 20) w.particles.burst(al.a.x, 1.3, al.a.z, ALTAR_COLOR[al.a.kind], 1, 1.5, 0.1, 0.4, -1);
+      if (al.hold >= S.hold) this.useAltar(al, w);
+    }
+    // 진행 중인 도전
+    for (const [rid, c] of this.challenges) {
+      const r = this.rooms[rid];
+      c.t -= dt;
+      const left = this.waves.get(rid)?.list.length || w.enemies.some((e) => !e.dead && e.room === rid);
+      if (!left) {
+        this.challenges.delete(rid);
+        r.state = 'cleared';
+        this.setRoomDoors(r, true);
+        w.addCoins(S.challengeCoins, r.cx, 2, r.cz);
+        w.ui.banner(`도전 성공! 동전 +${S.challengeCoins} · 희귀 강화`, 3);
+        sfx('solve');
+        w.onReward('rare');
+      } else if (c.t <= 0) {
+        this.challenges.delete(rid);
+        this.waves.delete(rid);
+        for (const e of w.enemies) if (!e.dead && e.room === rid) {
+          e.dead = true;
+          e.status.clearVisual(e);
+          w.scene.remove(e.group);
+          w.particles.burst(e.x, e.y + 0.5, e.z, 0x8080a0, 10, 2, 0.12, 0.5, 2);
+        }
+        r.state = 'cleared';
+        this.setRoomDoors(r, true);
+        w.ui.banner('도전 실패... 시간이 다 됐다', 3);
+        sfx('fall');
+      } else if (c.t <= 10 && !c.warned) {
+        c.warned = true;
+        w.ui.banner('10초 남았다!', 1.5);
+        sfx('alarm', 0.6);
+      }
+    }
+  }
+
+  private useAltar(al: AltarRt, w: World) {
+    const S = CONFIG.specialRooms;
+    const r = this.rooms[al.a.room];
+    if (al.a.kind === 'shop') {
+      const item = S.shop[al.a.slot];
+      if (w.stats.coins < item.cost) {
+        al.denied = true;
+        w.ui.floatText(`동전이 부족해요 (${w.stats.coins}/${item.cost})`, al.a.x, 2.2, al.a.z, 'fail');
+        sfx('blocked', 0.6);
+        return;
+      }
+      w.stats.coins -= item.cost;
+      sfx('buy');
+      w.ui.banner(`${item.name} 구입!`, 2);
+      if (item.id === 'heal') for (const p of w.players) { if (p.downed) p.revive(w, 1); else p.heal(p.maxHp, w); }
+      else if (item.id === 'gauge') w.addCoopGauge(50);
+      else w.onReward('rare');
+    } else if (al.a.kind === 'curse') {
+      w.curse = S.curseDamage;
+      sfx('roar', 0.6);
+      w.shake(0.5);
+      w.ui.banner(`저주를 받았다! 전설 강화 — 이 층에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%`, 4);
+      w.onReward('legend');
+    } else {
+      // 도전 시작: 문이 닫히고 정예가 섞인 무리가 몰려온다
+      r.state = 'active';
+      this.clearDoorway(r, w);
+      this.setRoomDoors(r, false);
+      this.spawnCombat(r, w, S.challengeElites);
+      this.challenges.set(r.id, { t: S.challengeTime, warned: false });
+      w.ui.banner(`도전! ${S.challengeTime}초 안에 모두 처치하라`, 3);
+      sfx('alarm');
+    }
+    this.markAltarUsed(al.i, w);
+    w.onAltar(al.i);
+  }
+
+  markAltarUsed(i: number, w: World) {
+    const al = this.altars[i];
+    if (!al || al.used) return;
+    al.used = true;
+    ((al.top as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(0x40404a);
+    w.particles.burst(al.a.x, 1.3, al.a.z, ALTAR_COLOR[al.a.kind], 30, 3, 0.14, 0.7, 3);
+  }
+
+  /** 제단 위 안내 문구 */
+  altarText(al: AltarRt, w: World): string {
+    const S = CONFIG.specialRooms;
+    const bar = al.hold > 0 && !al.denied ? `\n${'▰'.repeat(Math.round((al.hold / S.hold) * 6))}${'▱'.repeat(6 - Math.round((al.hold / S.hold) * 6))}` : '';
+    if (al.a.kind === 'shop') {
+      const it = S.shop[al.a.slot];
+      return `${it.name} · 동전 ${it.cost}\n${it.desc}${w.stats.coins < it.cost ? ' (동전 부족)' : ''}${bar}`;
+    }
+    if (al.a.kind === 'curse') return `저주 제단 — 올라서면\n전설 강화 + 이 층에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%${bar}`;
+    return `도전 제단 — 올라서면 시작\n${S.challengeTime}초 안에 모두 처치 → 희귀 강화 + 동전 ${S.challengeCoins}${bar}`;
+  }
+
+  /** 진행 중인 도전의 남은 시간 (화면 표시용) */
+  challengeLeft(): { t: number; x: number; z: number } | null {
+    for (const [rid, c] of this.challenges) { const r = this.rooms[rid]; return { t: c.t, x: r.cx, z: r.cz }; }
+    return null;
   }
 
   private spawnPortal(x: number, z: number) {

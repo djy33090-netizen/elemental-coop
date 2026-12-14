@@ -35,6 +35,7 @@ export class Hud {
   /** 큰 알림이 떠 있는 중인가 */
   get bannerOn() { return this.bannerT > 0; }
   private bossWrap = h('div', 'bosses');
+  private floorHtml = '';
   private bosses: { e: BossBar; fill: HTMLElement; el: HTMLElement }[] = [];
   private arrows: HTMLElement[] = [];
   private revive: HTMLElement[] = [];
@@ -266,7 +267,8 @@ export class Hud {
       }
     });
     const R = w.stats.reactions;
-    this.floorEl.innerHTML = `${w.floor}층 · 처치 ${w.stats.kills} · <span class="rs">증기 ${R.steam}</span> · <span class="rc">산산조각 ${R.shatter}</span>`;
+    const fl = `${w.floor}층 · 처치 ${w.stats.kills} · <span class="rcoin">동전 ${w.stats.coins}</span> · <span class="rs">증기 ${R.steam}</span> · <span class="rc">산산조각 ${R.shatter}</span>${w.curse > 1 ? ` · <span class="rcurse">저주: 받는 피해 +${Math.round((w.curse - 1) * 100)}%</span>` : ''}`;
+    if (fl !== this.floorHtml) { this.floorHtml = fl; this.floorEl.innerHTML = fl; }
     // 적 머리 위 상태 아이콘
     this.labels.forEach((l) => (l.seen = false));
     for (const e of w.enemies) {
@@ -276,6 +278,16 @@ export class Hud {
       const en = e as Enemy;
       if (en.affix) this.label(`el${e.id}`, `정예 · ${AFFIX_INFO[en.affix].name}${en.enragedElite ? '!' : ''}`, e.x, e.y + e.height * en.sizeMul + 0.95, e.z, `elite ${AFFIX_INFO[en.affix].css}`);
       this.gauge(e as Enemy);
+    }
+    // 특별한 방: 제단 안내 · 도전 남은 시간
+    const d = w.dungeon;
+    if (d) {
+      for (const al of d.altars) {
+        if (al.used || !d.rooms[al.a.room].explored) continue;
+        this.label(`alt${al.i}`, d.altarText(al, w), al.a.x, 2.4, al.a.z, `altar ${al.a.kind}`);
+      }
+      const ch = d.challengeLeft();
+      if (ch) this.label('chal', `남은 시간 ${Math.ceil(ch.t)}초`, ch.x, 3.4, ch.z, `altar challenge timer${ch.t <= 10 ? ' hurry' : ''}`);
     }
     w.players.forEach((p, i) => {
       const b = this.barks[i];

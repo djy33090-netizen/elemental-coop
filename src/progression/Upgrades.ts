@@ -53,9 +53,9 @@ function rollRarity(u: Upgrade, floor: number): Rarity {
 }
 
 /** 캐릭터 하나에게 보여줄 선택지 3개 (협동 강화는 최대 1개) */
-export function rollChoices(p: Player, floor: number, exclude: Upgrade[] = []): RolledUpgrade[] {
+export function rollChoices(p: Player, floor: number, exclude: Upgrade[] = [], minRarity: Rarity = 'common'): RolledUpgrade[] {
   const ex = new Set(exclude.map((u) => u.id));
-  const pool = UPGRADES.filter((u) => (u.for === p.kind || u.for === 'both') && !(u.once && taken.has(u.id)) && !ex.has(u.id) && (!u.staff || u.staff === p.staffId));
+  const pool = UPGRADES.filter((u) => (u.for === p.kind || u.for === 'both') && !(u.once && taken.has(u.id)) && !ex.has(u.id) && !(u.once && minRarity !== 'common') && (!u.staff || u.staff === p.staffId));
   const own = pool.filter((u) => !u.coop).sort(() => Math.random() - 0.5);
   const coop = pool.filter((u) => u.coop).sort(() => Math.random() - 0.5);
   const out = own.slice(0, 2);
@@ -65,7 +65,9 @@ export function rollChoices(p: Player, floor: number, exclude: Upgrade[] = []): 
     if (!next) break;
     out.push(next);
   }
-  return out.sort(() => Math.random() - 0.5).map((u) => ({ ...u, rarity: rollRarity(u, floor), have: setCount(p, u.set) }));
+  const order: Rarity[] = ['common', 'rare', 'legend'];
+  const atLeast = (r: Rarity, u: Upgrade): Rarity => (u.once ? 'common' : order[Math.max(order.indexOf(r), order.indexOf(minRarity))]);
+  return out.sort(() => Math.random() - 0.5).map((u) => ({ ...u, rarity: atLeast(rollRarity(u, floor), u), have: setCount(p, u.set) }));
 }
 
 /** 강화 적용: 등급만큼 효과를 겹친다. 세트가 완성되면 보너스 이름을 돌려준다 */

@@ -358,6 +358,26 @@ export const CONFIG = {
     /** 퍼즐 중에 몰려오는 적: 처음 몇 마리 + 몇 초마다 더 (방 안 최대 수) */
     enemies: { first: 3, every: 11, per: 2, max: 6, perFloor: 1 },
   },
+  /** 특별한 방: 보물방이 chance 확률로 도전·저주·상점 중 하나가 된다 */
+  specialRooms: {
+    chance: 0.6,
+    kinds: ['challenge', 'curse', 'shop'],
+    /** 제단 위에 이만큼 서 있어야 작동 (초) */
+    hold: 1.2,
+    shopGap: 3,
+    /** 도전방: 제한 시간, 정예 수, 보상 동전 */
+    challengeTime: 40, challengeElites: 2, challengeCoins: 20,
+    /** 저주: 다음 층까지 받는 피해 배율 */
+    curseDamage: 1.3,
+    /** 상점 물건 (가격은 동전) */
+    shop: [
+      { id: 'heal', name: '회복 물약', desc: '둘 다 HP 가득', cost: 12 },
+      { id: 'card', name: '강화 카드', desc: '희귀 이상 강화 하나', cost: 28 },
+      { id: 'gauge', name: '원소 정수', desc: '협동 게이지 +50', cost: 15 },
+    ],
+  },
+  /** 동전: 적을 쓰러뜨리면 떨어진다 (둘이 함께 쓴다) */
+  coins: { chance: 0.55, elite: 6, boss: 25 },
   /** 강화 카드: 희귀(효과 2배)·전설(효과 3배) 확률과 세트 효과 */
   upgradeRarity: {
     rare: 0.2, legend: 0.05,

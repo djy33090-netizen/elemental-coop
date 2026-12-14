@@ -1,3 +1,4 @@
+import type { Rarity } from '../content/types';
 import type { BarkEvent, StoryTrigger } from '../content/story/types';
 import * as THREE from 'three';
 import { audio, sfx } from './Audio';
@@ -31,6 +32,10 @@ export interface Stats {
   time: number;
   reactions: Record<ReactionId, number>;
   maxChain: number; // 가장 길게 이어진 산산조각 연쇄
+  /** 둘이 함께 쓰는 동전 */
+  coins: number;
+  /** 가장 길게 이어진 연속 처치 */
+  maxStreak: number;
 }
 
 /** 협동 강화 (두 사람이 공유) */
@@ -63,7 +68,7 @@ export interface DamageOpts {
   stun?: number; // 기절 시간
 }
 
-export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: Object.fromEntries(REACTION_IDS.map((id) => [id, 0])) as Record<ReactionId, number>, maxChain: 0 });
+export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: Object.fromEntries(REACTION_IDS.map((id) => [id, 0])) as Record<ReactionId, number>, maxChain: 0, coins: 0, maxStreak: 0 });
 export const newCoop = (): CoopMods => ({ reviveSpeed: 1, statusTime: 1, steamRadius: 1, shatterMult: 1, shardMult: 1, gaugeMult: 1, fusionMult: 1, reactionHeal: 0 });
 
 /** 게임 한 판의 모든 상태를 묶는 컨텍스트. 시스템들은 이것만 받아서 일한다. */
@@ -102,6 +107,12 @@ export class World {
   private timers: { t: number; fn: () => void }[] = [];
   private hitSfxT = 0;
   onRoomCleared: (r: Room) => void = () => {};
+  /** 특별한 방 보상: 강화 카드 (최소 등급) */
+  onReward: (minRarity: Rarity) => void = () => {};
+  /** 제단을 썼다 (온라인: 친구 화면에도 표시) */
+  onAltar: (i: number) => void = () => {};
+  /** 저주: 이 층에서 받는 피해 배율 (다음 층에서 풀린다) */
+  curse = 1;
   /** 원소 반응이 터질 때 (온라인: 친구 화면에도 보낸다) */
   onReaction: (id: ReactionId, x: number, y: number, z: number) => void = () => {};
   /** 층 보스를 쓰러뜨렸을 때 (캐릭터 해금) */
@@ -287,6 +298,10 @@ export class World {
     if (big) this.shake(1);
     e.onDeath(this);
     if (e.elite) { eliteReward(e, this); if (e.affix === 'split') eliteSplit(e, this); }
+    // 동전
+    const C = CONFIG.coins;
+    const coins = big ? C.boss : e.elite ? C.elite : Math.random() < C.chance ? 1 : 0;
+    if (coins) this.addCoins(coins, e.x, e.y + e.height, e.z);
     else if (!big && Math.random() < CONFIG.drops.heartChance) this.pickups.heart(e.x, e.y, e.z);
     this.dungeon.onEnemyKilled(e, this);
     this.countStreak(e);
@@ -302,10 +317,17 @@ export class World {
     }
   }
 
+  addCoins(n: number, x: number, y: number, z: number) {
+    this.stats.coins += n;
+    this.particles.burst(x, y, z, 0xffd040, Math.min(20, 3 + n), 2.5, 0.1, 0.5, 3);
+    if (n > 1) this.ui.floatText(`+${n} 동전`, x, y + 0.4, z, 'coin');
+  }
+
   /** 연속 처치: 이어질수록 소리가 높아지고, 일정 수마다 협동 게이지 보상 */
   private countStreak(e: Enemy) {
     const S = CONFIG.feel.streak, k = this.streak;
     k.n = k.t > 0 ? k.n + 1 : 1;
+    this.stats.maxStreak = Math.max(this.stats.maxStreak, k.n);
     k.t = S.window;
     if (k.n >= S.show) { this.ui.streak(k.n); audio.streak(k.n); }
     this.onStreak(k.n);
@@ -318,7 +340,7 @@ export class World {
 
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
     if (!p.alive() || (p.iframes > 0 && !ignoreIframes)) return;
-    amount *= p.armor * p.damageTakenMul();
+    amount *= p.armor * p.damageTakenMul() * this.curse;
     // 보호막이 먼저 막는다
     if (p.shield > 0) {
       const absorb = Math.min(p.shield, amount);

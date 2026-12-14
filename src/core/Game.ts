@@ -41,6 +41,7 @@ import { PartnerAI } from '../coop/Partner';
 import { applyLeash } from '../coop/Leash';
 import { staffById, defaultStaff } from '../content/staffs';
 import { slot } from '../skills/Skill';
+import type { Rarity } from '../content/types';
 import { rollChoices, applyUpgrade, resetUpgrades, packChoice, unpackChoice, type RolledUpgrade } from '../progression/Upgrades';
 import type { Stats } from './World';
 import { PauseMenu } from '../ui/PauseMenu';
@@ -81,6 +82,8 @@ export class Game {
   private charSel: CharSelect | null = null;
   revive = new Revive();
   pendingUpgrades = 0;
+  /** 특별한 방 보상: 다음 강화 화면의 최소 등급 (순서대로) */
+  private rewardQueue: Rarity[] = [];
   upgradeDelay = 0;
   /** 다음 강화까지 깬 일반 방 수 */
   upgradeProgress = 0;
@@ -247,6 +250,8 @@ export class Game {
     this.netInfo.style.display = 'none';
     container.appendChild(this.netInfo);
     this.partner = new PartnerAI(this.world, () => 1 - this.active);
+    this.world.onReward = (r) => { this.rewardQueue.push(r); this.pendingUpgrades++; this.upgradeDelay = 1.2; };
+    this.world.onAltar = (i) => { if (this.role === 'host') this.net?.send({ t: 'alt', i }); };
     this.world.onRoomCleared = (r) => { this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
     this.world.onStory = (t) => this.playStory(t);
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
@@ -488,6 +493,7 @@ export class Game {
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
     this.pendingUpgrades = 0;
+    this.rewardQueue = [];
     this.upgradeProgress = 0;
     this.closeCutscene();
     this.closeCamp();
@@ -523,6 +529,7 @@ export class Game {
   /** 층의 모든 것을 치운다 */
   private clearFloor() {
     const w = this.world;
+    w.curse = 1;
     w.dungeon?.dispose();
     w.projectiles.clear();
     w.zones.clear();
@@ -896,8 +903,9 @@ export class Game {
   private openUpgrade() {
     this.pendingUpgrades--;
     const ps = this.world.players;
-    const first = rollChoices(ps[0], this.world.floor);
-    const second = rollChoices(ps[1], this.world.floor, first.filter((u) => u.coop));
+    const minR = this.rewardQueue.shift() ?? 'common';
+    const first = rollChoices(ps[0], this.world.floor, [], minR);
+    const second = rollChoices(ps[1], this.world.floor, first.filter((u) => u.coop), minR);
     const hint = (m: string) => m === 'touch' ? '카드를 눌러 선택' : m === 'pad' ? '스틱 ◀▶ · A 선택' : m === 'keys' ? '◀▶ · 넘패드1 선택' : 'A/D · Space 선택 (클릭도 가능)';
     if (this.role === 'host') {
       this.menu.open(ps, [first, second], [hint(this.hud.keyModes[0]), '친구가 고르는 중'], false);
@@ -1301,6 +1309,7 @@ export class Game {
         }
         break;
       }
+      case 'alt': if (this.role === 'guest') w.dungeon?.markAltarUsed(m.i as number, w); break;
       case 'tg': if (this.role === 'guest') for (const a of m.l as number[][]) w.telegraphs.replay(a); break;
       case 'fin': if (this.role === 'guest') { this.rig.punch = m.big ? 1.5 : 1; w.shake(m.big ? 1.2 : 0.6); } break;
       case 'stk': if (this.role === 'guest') this.hud.streak(Math.max(0, (m.n as number) >= CONFIG.feel.streak.show ? m.n as number : 0)); break;

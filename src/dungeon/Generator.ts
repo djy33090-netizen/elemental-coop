@@ -42,7 +42,13 @@ export interface Room {
   spawn?: { x0: number; z0: number; x1: number; z1: number }[];
   /** 지역 테마: 층 안에서 숲 → 얼음 동굴 → 용암 던전 순으로 깊어진다 */
   theme: ThemeId;
+  /** 특별한 방 (보물방 자리에 놓인다) */
+  special?: SpecialRoom;
 }
+
+export type SpecialRoom = 'challenge' | 'curse' | 'shop';
+/** 제단: 특별한 방의 장치 (상점은 진열대 3개) */
+export interface Altar extends Feature { kind: SpecialRoom; slot: number }
 
 export interface Feature { x: number; z: number; room: number }
 /** 바람: dir 방향으로 분다 (월드 기준 단위 벡터) */
@@ -58,6 +64,7 @@ export interface DungeonData {
   iceGates: { room: number; cells: number[] }[]; // 녹여야 하는 얼음 벽
   goals: { room: number; cells: Set<number> }[]; // 액체 건너편 (모두 도착하면 해결)
   chests: Feature[];
+  altars: Altar[];
   corridors: { x: number; z: number }[]; // 미니맵용 복도 타일
   /** 순환 통로 (a: 앞쪽 방, b: 뒤쪽 방 — b에 도착하면 열린다) */
   shortcuts: { a: number; b: number }[];
@@ -399,6 +406,16 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     doors: [], state: 'idle', explored: false, theme: themeOf(n.tier, mainLen, style.themes),
   }));
 
+  // 특별한 방: 보물방 몇 개를 도전방·저주방·상점방으로 (층마다 종류별 최대 1개)
+  {
+    const S = CONFIG.specialRooms;
+    const kinds = shuffle([...S.kinds] as SpecialRoom[]);
+    for (const r of rooms) {
+      if (r.type !== 'treasure' || !kinds.length) continue;
+      if (rnd() < S.chance) r.special = kinds.shift();
+    }
+  }
+
   // 3) 방 깎기
   for (const r of rooms) {
     for (let z = r.z0 - 1; z <= r.z1 + 1; z++) for (let x = r.x0 - 1; x <= r.x1 + 1; x++) {
@@ -409,7 +426,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
   }
 
   const data: DungeonData = {
-    seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], corridors: [], shortcuts: [],
+    seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], altars: [], corridors: [], shortcuts: [],
     props: [], crates: [], vents: [], rollers: [], landmarks: [], styleName: style.name,
   };
   const iceTile = (x: number, z: number) => { grid.set(x, z, Tile.ICE); grid.iceHp[grid.idx(x, z)] = CONFIG.puzzle.iceTileHp; };
@@ -518,7 +535,13 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
       pit: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) { grid.set(x, z, Tile.PIT); has.terrain = true; } },
       carve: (u, q) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.WALL) grid.set(x, z, Tile.FLOOR); },
       liquid: (u, q, kind) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR && grid.levelAt(x, z) === 0) { grid.setLiquid(x, z, kind ?? liquidOf(r)); has.terrain = true; } },
-      chest: (u, q) => { const [x, z] = W(u, q); data.chests.push({ x, z, room: r.id }); },
+      chest: (u, q) => {
+        const [x, z] = W(u, q);
+        if (!r.special) { data.chests.push({ x, z, room: r.id }); return; }
+        if (r.special !== 'shop') { data.altars.push({ x, z, room: r.id, kind: r.special, slot: 0 }); return; }
+        // 상점: 가운데 줄에 진열대 3개
+        for (let k = 0; k < 3; k++) { const [sx, sz] = W(u + (k - 1) * CONFIG.specialRooms.shopGap, q); data.altars.push({ x: sx, z: sz, room: r.id, kind: 'shop', slot: k }); }
+      },
       height: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) { grid.level[grid.idx(x, z)] = Math.max(-2, Math.min(2, lv)); has.terrain = true; } },
       stair: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) { grid.level[grid.idx(x, z)] = lv; grid.stair[grid.idx(x, z)] = 1; } },
       rail: (u, q) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR) grid.rail[grid.idx(x, z)] = 1; },

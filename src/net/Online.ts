@@ -75,6 +75,8 @@ export function makeSnapshot(w: World) {
     pr: w.projectiles.list.map((p) => [PROJ_TYPES.indexOf(p.type), r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz)]),
     g: Math.round(w.coopGauge),
     k: w.stats.kills,
+    c: w.stats.coins,
+    cu: w.curse,
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
@@ -164,6 +166,8 @@ export class SnapshotView {
       w.projectiles.mirror(s.pr);
       w.coopGauge = s.g;
       w.stats.kills = s.k;
+      w.stats.coins = s.c ?? 0;
+      w.curse = s.cu ?? 1;
     } else {
       w.projectiles.coast(dt);
     }
