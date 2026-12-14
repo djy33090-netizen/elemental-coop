@@ -3,7 +3,7 @@ import type { RoomTemplate } from './types';
 /** 전투방: 네 기둥 + (웅덩이 또는 구덩이) — 예전 전투방을 템플릿으로 옮긴 것 */
 export const COMBAT_ROOMS: RoomTemplate[] = [
   {
-    id: 'combat_pillars', type: 'combat', size: 'medium', allowBranch: true,
+    id: 'combat_pillars', type: 'combat', size: 'medium', weight: 3, allowBranch: true,
     variants: { mirror: true, rotate: true },
     // 가운데는 비워 두고 바깥쪽 고리에서 나온다
     spawnZones: [

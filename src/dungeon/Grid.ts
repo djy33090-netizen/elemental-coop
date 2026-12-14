@@ -19,6 +19,10 @@ export const enum Obj {
 export const enum Liquid { NONE = 0, LAVA = 1, WATER = 2 }
 
 export const BLOCKED = 99;
+/** 구멍(떨어지는 곳)의 높이. 바닥 높이 -2 ~ 2와 겹치지 않게 아주 낮게 둔다 */
+export const HOLE = -10;
+/** 이보다 낮으면 구멍 */
+export const HOLE_LIMIT = -5;
 
 /** 타일 격자. 타일 (x,z)의 중심은 월드 좌표 (x, z). */
 export class Grid {
@@ -29,6 +33,12 @@ export class Grid {
   liquid: Uint8Array; // LIQUID 타일 종류
   frozen: Float32Array; // 얼어 있는 남은 시간 (LIQUID)
   iceHp: Float32Array; // ICE 타일 남은 체력
+  /** 바닥 높이 단계 (-2 ~ 2). 1단 = 블록 1개 */
+  level: Int8Array;
+  /** 난간: 걸어서는 못 넘지만 투사체는 지나간다 (바닥 칸 위에 얹힌다) */
+  rail: Uint8Array;
+  /** 계단·경사로 칸 (그림·지도용 표시) */
+  stair: Uint8Array;
   version = 0; // 타일 렌더러가 다시 그려야 하는지 판단
 
   constructor(readonly w: number, readonly h: number) {
@@ -40,7 +50,14 @@ export class Grid {
     this.liquid = new Uint8Array(n);
     this.frozen = new Float32Array(n);
     this.iceHp = new Float32Array(n);
+    this.level = new Int8Array(n);
+    this.rail = new Uint8Array(n);
+    this.stair = new Uint8Array(n);
   }
+  /** 칸의 바닥 높이 (렌더·소품·장판 위치용. 구멍이어도 원래 바닥 높이) */
+  levelAt(x: number, z: number) { return this.inside(x, z) ? this.level[this.idx(x, z)] : 0; }
+  /** 올라설 수 있는 바닥인가 (벽·구멍·닫힌 문이 아님) */
+  solid(x: number, z: number) { const b = this.baseHeight(x, z); return b > HOLE_LIMIT && b < BLOCKED; }
 
   inside(x: number, z: number) { return x >= 0 && z >= 0 && x < this.w && z < this.h; }
   idx(x: number, z: number) { return z * this.w + x; }
@@ -77,10 +94,10 @@ export class Grid {
     if (!this.inside(x, z)) return BLOCKED;
     const i = this.idx(x, z);
     switch (this.tiles[i] as Tile) {
-      case Tile.FLOOR: return 0;
-      case Tile.DOOR: return this.open[i] ? 0 : BLOCKED;
-      case Tile.LIQUID: return this.frozen[i] > 0 ? 0 : -1;
-      case Tile.PIT: case Tile.ABYSS: return -1;
+      case Tile.FLOOR: return this.level[i];
+      case Tile.DOOR: return this.open[i] ? this.level[i] : BLOCKED;
+      case Tile.LIQUID: return this.frozen[i] > 0 ? this.level[i] : HOLE;
+      case Tile.PIT: case Tile.ABYSS: return HOLE;
       default: return BLOCKED;
     }
   }
@@ -89,11 +106,12 @@ export class Grid {
   topHeight(x: number, z: number): number {
     const b = this.baseHeight(x, z);
     if (b >= BLOCKED) return b;
-    if (this.getObj(x, z) === Obj.ICEWALL) return Math.max(b, 0) + 2.5;
+    if (this.getObj(x, z) === Obj.ICEWALL) return Math.max(b, this.levelAt(x, z)) + 2.5;
+    if (this.rail[this.idx(x, z)]) return b + 1.5;
     return b;
   }
 
-  isHole(x: number, z: number) { return this.topHeight(x, z) < -0.5; }
+  isHole(x: number, z: number) { return this.topHeight(x, z) < HOLE_LIMIT; }
 
   /** 투사체 높이 y가 이 칸을 통과할 수 있는가. 얼음벽은 따로 판정한다 */
   projectilePasses(x: number, z: number, y: number) {

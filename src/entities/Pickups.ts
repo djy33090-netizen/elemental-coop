@@ -25,8 +25,9 @@ export class Pickups {
     this.list = this.list.filter((it) => {
       it.t += dt;
       it.vy -= 18 * dt;
-      it.y = Math.max(0.3, it.y + it.vy * dt);
-      if (it.y <= 0.3) it.vy = Math.abs(it.vy) * 0.3 < 0.8 ? 0 : Math.abs(it.vy) * 0.3;
+      const floor = (w.grid.solid(Math.round(it.x), Math.round(it.z)) ? w.grid.baseHeight(Math.round(it.x), Math.round(it.z)) : 0) + 0.3;
+      it.y = Math.max(floor, it.y + it.vy * dt);
+      if (it.y <= floor) it.vy = Math.abs(it.vy) * 0.3 < 0.8 ? 0 : Math.abs(it.vy) * 0.3;
       const p = w.players.filter((q) => q.alive()).sort((a, b) => a.dist(it) - b.dist(it))[0];
       if (p && it.t > 0.4) {
         const d = p.dist(it);

@@ -5,6 +5,13 @@ const ROOM_COLOR: Record<string, string> = {
   start: '#5c8fa8', combat: '#b0596e', puzzle: '#4fb0b8', treasure: '#e0c050', boss: '#d0304a',
 };
 
+/** 높이만큼 밝게(+)/어둡게(-) */
+function shade(hex: string, k: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (c: number) => Math.round(k > 0 ? c + (255 - c) * k : c * (1 + k));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+
 /** 던전을 위에서 본 그림 (방 종류별 색, 복도 회색, 지름길 점선, 순서 번호) */
 export function drawMapPreview(cv: HTMLCanvasElement, d: DungeonData, size = 280) {
   const g = d.grid;
@@ -23,7 +30,11 @@ export function drawMapPreview(cv: HTMLCanvasElement, d: DungeonData, size = 280
     else if (t === Tile.ICE) col = '#a8e8ff';
     else if (t === Tile.PIT) col = '#000';
     else if (t === Tile.LIQUID) col = '#3070c0';
+    else if (g.stair[g.idx(x, z)]) col = '#d8c8a0';
+    else if (g.rail[g.idx(x, z)]) col = '#8a6a40';
     else if (rid >= 0) col = ROOM_COLOR[d.rooms[rid].type] ?? '#888';
+    const lv = g.level[g.idx(x, z)];
+    if (lv && t === Tile.FLOOR && !g.stair[g.idx(x, z)]) col = shade(col, lv * 0.22);
     c.fillStyle = col;
     c.fillRect(x * s, z * s, Math.ceil(s), Math.ceil(s));
   }

@@ -22,9 +22,9 @@ export class IceWalls {
     let n = 0;
     for (const { x, z } of cells) {
       const g = w.grid;
-      if (g.baseHeight(x, z) !== 0 || g.getObj(x, z) !== 0 || w.actorOnCell(x, z) || w.dungeon.isFeatureCell(x, z)) continue;
+      if (!g.solid(x, z) || g.getObj(x, z) !== 0 || w.actorOnCell(x, z) || w.dungeon.isFeatureCell(x, z)) continue;
       const mesh = new THREE.Mesh(geo, this.mat.clone());
-      mesh.position.set(x, 0, z);
+      mesh.position.set(x, g.baseHeight(x, z), z);
       mesh.scale.y = 0.05;
       mesh.castShadow = true;
       this.scene.add(mesh);

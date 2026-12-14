@@ -39,7 +39,7 @@ function streamReach(p: Player, w: World, range: number) {
   for (let t = 0.5; t <= range; t += 0.5) {
     const cx = Math.round(p.x + sx * t), cz = Math.round(p.z + sz * t);
     g.freeze(cx, cz);
-    if (!g.projectilePasses(cx, cz, 0.8)) return t;
+    if (!g.projectilePasses(cx, cz, 0.8 + g.levelAt(Math.round(p.x), Math.round(p.z)))) return t;
   }
   return range;
 }

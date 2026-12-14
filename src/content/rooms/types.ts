@@ -24,6 +24,14 @@ export interface RoomBuilder {
   /** 액체 (없으면 지역 테마에 맞는 액체: 용암 지역은 용암, 나머지는 물) */
   liquid: (u: number, v: number, kind?: Liquid) => void;
   chest: (u: number, v: number) => void;
+  /** 바닥 높이 (-2 ~ 2). 벽 앞 2칸 띠는 문·장식 때문에 항상 0단으로 남는다 */
+  height: (u: number, v: number, level: number) => void;
+  /** 계단·경사로 칸 (높이 + 표시) */
+  stair: (u: number, v: number, level: number) => void;
+  /** 난간: 걸어서 못 넘고 투사체는 지나간다 */
+  rail: (u: number, v: number) => void;
+  /** 이 칸 높이 (변형 적용) */
+  levelOf: (u: number, v: number) => number;
 }
 
 export interface RoomTemplate {
@@ -32,6 +40,8 @@ export interface RoomTemplate {
   size: SizeClass;
   /** 이 템플릿만의 고정 크기 [가로, 세로] (홀수). 없으면 등급 범위에서 고른다 */
   fixed?: [number, number];
+  /** 가로세로를 같게 (원형 방) */
+  square?: boolean;
   /** 같은 종류 안에서 뽑힐 비율 */
   weight?: number;
   /** 문을 둘 수 있는 벽 (없으면 네 벽 모두) */

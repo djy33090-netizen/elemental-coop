@@ -1,7 +1,8 @@
 import GUI from 'lil-gui';
 import { CONFIG } from '../config';
 import { drawMapPreview } from './MapPreview';
-import type { DungeonData } from '../dungeon/Generator';
+import { genDebug, type DungeonData } from '../dungeon/Generator';
+import { ROOM_TEMPLATES } from '../content/rooms';
 
 /** 패널이 게임에 바라는 것 (게임 쪽 코드를 직접 알지 않게) */
 export interface DebugHost {
@@ -35,6 +36,10 @@ export class DebugPanel {
       map.add(this.map, 'seed').name('시드').listen();
       map.add({ go: () => host.rebuildFloor(Math.floor(this.map.seed) >>> 0) }, 'go').name('이 시드로 다시 생성');
       map.add({ go: () => host.rebuildFloor((this.map.seed = Math.floor(Math.random() * 1e9))) }, 'go').name('새 시드');
+      // 템플릿 하나만 시험: 같은 종류 방을 모두 이 템플릿으로
+      const opts: Record<string, string> = { '끔': '' };
+      for (const t of ROOM_TEMPLATES) opts[`${t.id} (${t.type})`] = t.id;
+      map.add(genDebug, 'forceTemplate', opts).name('템플릿 시험').onChange(() => host.rebuildFloor(Math.floor(this.map.seed) >>> 0));
       this.preview.className = 'map-preview';
       this.preview.style.cssText = 'display:block;margin:4px auto;image-rendering:pixelated;max-width:100%';
       (map as unknown as { $children: HTMLElement }).$children.appendChild(this.preview);

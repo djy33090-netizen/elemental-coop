@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
-import type { Grid } from '../dungeon/Grid';
+import { HOLE_LIMIT, type Grid } from '../dungeon/Grid';
 
 /** 원(반지름 r)이 (x,z)에 있을 수 있는가 */
 export function canOccupy(grid: Grid, x: number, z: number, r: number, curTop: number, stepUp: number, allowHole: boolean): boolean {
@@ -12,7 +12,7 @@ export function canOccupy(grid: Grid, x: number, z: number, r: number, curTop: n
     if ((nx - x) ** 2 + (nz - z) ** 2 >= r * r - 1e-6) continue;
     const top = grid.topHeight(cx, cz);
     if (top > curTop + stepUp + 1e-3) return false;
-    if (top < -0.5 && !allowHole) return false;
+    if (top < HOLE_LIMIT && !allowHole) return false;
   }
   return true;
 }
@@ -46,7 +46,7 @@ export abstract class Actor {
   /** 축 분리 이동. 반환: 실제로 움직였는지 */
   move(grid: Grid, dx: number, dz: number, allowHole = false): boolean {
     const g = this.groundTop(grid);
-    const cur = g > -0.5 ? g : this.y;
+    const cur = g > HOLE_LIMIT ? g : this.y;
     let moved = false;
     if (dx && canOccupy(grid, this.x + dx, this.z, this.radius, cur, this.stepUp, allowHole)) { this.x += dx; moved = true; }
     if (dz && canOccupy(grid, this.x, this.z + dz, this.radius, cur, this.stepUp, allowHole)) { this.z += dz; moved = true; }
@@ -68,7 +68,7 @@ export abstract class Actor {
       if (hitWall) { this.kbx *= 0.3; this.kbz *= 0.3; }
     } else { this.kbx = 0; this.kbz = 0; }
     const top = this.groundTop(grid);
-    if (top > -0.5) {
+    if (top > HOLE_LIMIT && top < 50) {
       if (top > this.y) this.y = Math.min(top, this.y + dt * 10);
       else this.y = Math.max(top, this.y - dt * 12);
     }

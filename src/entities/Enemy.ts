@@ -1,3 +1,4 @@
+import { HOLE_LIMIT } from '../dungeon/Grid';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { Actor, canOccupy } from './Actor';
@@ -41,12 +42,12 @@ export abstract class Enemy extends Actor {
   constructor(hp: number) {
     super(voxelMaterial());
     this.hp = this.maxHp = hp;
-    this.stepUp = 0.5;
+    this.stepUp = CONFIG.world.stepUp;
   }
 
   setup(x: number, z: number, w: World, room: number) {
     this.x = x; this.z = z; this.room = room;
-    this.y = Math.max(0, w.grid.topHeight(Math.round(x), Math.round(z)));
+    this.y = w.grid.solid(Math.round(x), Math.round(z)) ? w.grid.topHeight(Math.round(x), Math.round(z)) : 0;
     const s = 1 + (w.floor - 1) * CONFIG.scaling.hpPerFloor;
     this.hp = this.maxHp = Math.round(this.maxHp * s);
     this.dmgMul = 1 + (w.floor - 1) * CONFIG.scaling.dmgPerFloor;
@@ -86,7 +87,7 @@ export abstract class Enemy extends Actor {
     for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
       const dx = Math.sin(a + off) * step, dz = Math.cos(a + off) * step;
       const top = this.groundTop(w.grid);
-      if (canOccupy(w.grid, this.x + dx, this.z + dz, this.radius, Math.max(top, 0), this.stepUp, this.floats)) {
+      if (canOccupy(w.grid, this.x + dx, this.z + dz, this.radius, top > HOLE_LIMIT && top < 50 ? top : this.y, this.stepUp, this.floats)) {
         this.x += dx; this.z += dz;
         return true;
       }

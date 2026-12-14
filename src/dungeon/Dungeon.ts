@@ -183,7 +183,10 @@ export class Dungeon {
   }
 
   private spawnCombat(r: Room, w: World) {
-    const n = Math.min(11, 3 + w.floor + Math.floor(Math.random() * 3));
+    const D = CONFIG.dungeon;
+    const area = (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1);
+    const mul = Math.min(D.enemyAreaMaxMul, Math.max(1, area / D.enemyAreaRef));
+    const n = Math.min(D.enemyMax, Math.round((3 + w.floor + Math.floor(Math.random() * 3)) * mul));
     const lvl = r.tier + (w.floor - 1) * 4; // 뒤쪽 방 / 높은 층일수록 다양한 적
     const table: [EnemySpawn, number][] = [
       ['slime', 4], ['archer', 3],
@@ -205,7 +208,7 @@ export class Dungeon {
         const a = r.spawn?.length ? r.spawn[Math.floor(Math.random() * r.spawn.length)] : { x0: r.x0 + 1, x1: r.x1 - 1, z0: r.z0 + 1, z1: r.z1 - 1 };
         const x = a.x0 + Math.floor(Math.random() * (a.x1 - a.x0 + 1));
         const z = a.z0 + Math.floor(Math.random() * (a.z1 - a.z0 + 1));
-        if (this.grid.topHeight(x, z) !== 0 || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z)) continue;
+        if (!this.grid.solid(x, z) || this.grid.rail[this.grid.idx(x, z)] || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z)) continue;
         if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
         if (w.enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) continue;
         w.spawnEnemy(k, x, z, r.id);

@@ -107,6 +107,9 @@ interface Link { a: number; b: number; dir: Dir; la: number; lb: number; path: [
 /** 생성기 작업판 크기 (배치는 여기서 하고 마지막에 잘라 낸다) */
 const WORK = 1024, ORIGIN = 512;
 
+/** 개발용: 이 템플릿을 같은 종류 방에 강제로 쓴다 (빈 문자열이면 끔) */
+export const genDebug = { forceTemplate: '' };
+
 /** team: 이번 판 캐릭터 종류. 팀이 풀 수 있는 퍼즐만 낸다 */
 export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']): DungeonData {
   const hasFire = team.includes('fire'), hasIce = team.includes('ice');
@@ -124,6 +127,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
   const cw = (C.corridorWidth - 1) / 2; // 복도 반폭
 
   const pickTemplate = (type: RoomType) => {
+    const forced = genDebug.forceTemplate && templatesFor(type).find((t) => t.id === genDebug.forceTemplate);
+    if (forced) return forced;
     const list = templatesFor(type);
     const total = list.reduce((a, t) => a + (t.weight ?? 1), 0);
     let x = rnd() * total;
@@ -142,7 +147,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     const variant: Variant = { mirror: !!tpl.variants?.mirror && rnd() < 0.5, rot: tpl.variants?.rotate ? ri(0, 3) : 0 };
     let tw: number, th: number;
     if (tpl.fixed) [tw, th] = tpl.fixed;
-    else { const [a, b] = C.sizes[tpl.size]; tw = odd(a, b); th = rnd() < 0.5 ? tw : odd(a, b); }
+    else { const [a, b] = C.sizes[tpl.size]; tw = odd(a, b); th = rnd() < 0.5 || tpl.square ? tw : odd(a, b); }
     const [w, h] = variant.rot & 1 ? [th, tw] : [tw, th];
     return { id: nodes.length, type, tpl, variant, w, h, main, order, tier, parent, x0: 0, z0: 0, x1: 0, z1: 0, cx: 0, cz: 0 };
   };
@@ -331,7 +336,9 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
         nodes.length = save.nodes; links.length = save.links;
       }
     }
-    if (placed < C.branches[0]) continue;
+    // 시도가 반을 넘기면 조건을 풀어 준다 (곁가지·지름길을 붙일 방이 적은 경우)
+    const relax = attempt > C.attempts / 2;
+    if (placed < C.branches[0] && !relax) continue;
 
     // 순환 통로 (메인 방끼리, 두 칸 이상 떨어진 방)
     const nLoop = ri(C.loops[0], C.loops[1]);
@@ -342,7 +349,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     }
     let loops = 0;
     for (const [a, b] of shuffle(pairs)) { if (loops >= nLoop) break; if (tryLoop(a, b)) loops++; }
-    if (loops < C.loops[0]) continue;
+    if (loops < C.loops[0] && !relax) continue;
     ok = true;
   }
   if (!ok) throw new Error(`던전 배치 실패 (seed ${seed})`);
@@ -428,12 +435,17 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     const [tw, th] = v.rot & 1 ? [n.h, n.w] : [n.w, n.h];
     const W = (u: number, q: number): [number, number] => { const [a, b] = xform(v, u, q); return [r.cx + a, r.cz + b]; };
     const inside = (x: number, z: number) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
+    const inBand = (x: number, z: number) => x >= r.x0 + 2 && x <= r.x1 - 2 && z >= r.z0 + 2 && z <= r.z1 - 2;
     n.tpl.build?.({
       hu: (tw - 1) / 2, hv: (th - 1) / 2, rnd, ri, pick,
       wall: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) grid.set(x, z, Tile.WALL); },
       pit: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) grid.set(x, z, Tile.PIT); },
-      liquid: (u, q, kind) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR) grid.setLiquid(x, z, kind ?? liquidOf(r)); },
+      liquid: (u, q, kind) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR && grid.levelAt(x, z) === 0) grid.setLiquid(x, z, kind ?? liquidOf(r)); },
       chest: (u, q) => { const [x, z] = W(u, q); data.chests.push({ x, z, room: r.id }); },
+      height: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) grid.level[grid.idx(x, z)] = Math.max(-2, Math.min(2, lv)); },
+      stair: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) { grid.level[grid.idx(x, z)] = lv; grid.stair[grid.idx(x, z)] = 1; } },
+      rail: (u, q) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR) grid.rail[grid.idx(x, z)] = 1; },
+      levelOf: (u, q) => { const [x, z] = W(u, q); return grid.levelAt(x, z); },
     });
     if (n.tpl.spawnZones) {
       const hu = (tw - 1) / 2, hv = (th - 1) / 2;

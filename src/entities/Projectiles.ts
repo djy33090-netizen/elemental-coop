@@ -104,10 +104,16 @@ export class Projectiles {
     for (const p of this.list) { p.x += p.vx * dt; p.z += p.vz * dt; p.mesh.position.set(p.x, p.y, p.z); }
   }
 
+  /** 쏜 자리의 바닥 높이 (World가 연결한다) */
+  levelAt: (x: number, z: number) => number = () => 0;
+
   spawn(type: ProjType, x: number, z: number, angle: number, speed: number, range: number, dmg: number, owner: Proj['owner'], opts: Partial<Proj> = {}) {
     const mesh = this.take(type);
+    // 높이: 쏜 자리 바닥 + 0.8. 높은 곳에서 쏘면 사거리가 늘어난다
+    const lv = this.levelAt(x, z);
+    if (lv >= CONFIG.world.highGroundLevel) range *= 1 + CONFIG.world.highGroundRange;
     const p: Proj = {
-      type, mesh, x, y: 0.8, z, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed, life: range / speed,
+      type, mesh, x, y: 0.8 + lv, z, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed, life: range / speed,
       dmg, owner, element: 'none', radius: type === 'fireball' ? 0.4 : type === 'orb' || type === 'frost' ? 0.25 : 0.2, lastCell: -1, ...opts,
     };
     if (type === 'iceArrow') p.pierce = new Set();
@@ -187,7 +193,7 @@ export class Projectiles {
       if (!alive) { this.release(p); return false; }
       p.mesh.position.set(p.x, p.y, p.z);
       if (p.type === 'fireball' || p.type === 'orb') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 6; }
-      if (p.type === 'cyclone') { p.mesh.rotation.y += dt * 14; p.mesh.position.y = 0.65; }
+      if (p.type === 'cyclone') { p.mesh.rotation.y += dt * 14; p.mesh.position.y = p.y - 0.15; }
       if (p.type === 'spray') p.mesh.scale.setScalar(1 + (1 - p.life / 0.35) * 1.6);
       const d = this.defs[p.type];
       if (d.trail && Math.random() < dt * (d.trailRate ?? 20)) w.particles.burst(p.x, p.y, p.z, d.trail, 1, 0.3, p.type === 'fireball' ? 0.2 : 0.09, 0.3, 0.3);

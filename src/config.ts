@@ -21,7 +21,11 @@ export const CONFIG = {
     shakeDecay: 6,
   },
   world: {
-    stepUp: 0.6,
+    /** 걸어서 오를 수 있는 높이: 1단(블록 1개)까지. 2단 이상은 계단·경사로 */
+    stepUp: 1.05,
+    /** 높은 곳(바닥 1단 이상)에서 쏘면 사거리 +20% */
+    highGroundRange: 0.2,
+    highGroundLevel: 1,
     fallDamage: 10,
     lavaDamage: 18,
   },
@@ -142,6 +146,10 @@ export const CONFIG = {
     /** 방 사이 빈 칸 (복도 길이) */
     gap: [3, 9] as [number, number],
     corridorWidth: 3,
+    /** 전투방 적 수: 넓이가 기준(21×21)보다 크면 늘린다 */
+    enemyAreaRef: 441,
+    enemyAreaMaxMul: 1.8,
+    enemyMax: 16,
     /** 크기 등급별 한 변 길이 (홀수로 맞춘다) */
     sizes: {
       small: [11, 13] as [number, number],

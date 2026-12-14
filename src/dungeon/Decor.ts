@@ -91,6 +91,7 @@ export class Decor {
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (wallish(grid.get(x + dx, z + dz))) ao += 0.16;
         const grassy = blobNoise(x, z) + ao * 0.8 > 0.74;
         const hv = H(x, z, 1);
+        if (grid.levelAt(x, z) !== 0 || grid.rail[grid.idx(x, z)] || grid.stair[grid.idx(x, z)]) continue;
         if (grassy && hv < 0.55) tuft(x, 0, z, 5);
         if (grassy && hv > 0.88) {
           // 꽃

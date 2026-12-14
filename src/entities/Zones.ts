@@ -34,14 +34,14 @@ export class Zones {
   // ── 불길 (불길 대시, 메테오) ──
   addFlame(x: number, z: number, t: number, by: Player | null, w: World) {
     const cx = Math.round(x), cz = Math.round(z);
-    if (w.grid.baseHeight(cx, cz) !== 0 && !w.grid.isLiquid(cx, cz)) return;
+    if (!w.grid.solid(cx, cz) && !w.grid.isLiquid(cx, cz)) return;
     if (w.grid.melt(cx, cz)) { sfx('melt', 0.4); w.particles.burst(cx, 0.2, cz, 0xf0f8ff, 6, 2, 0.15, 0.5, 2); }
-    if (w.grid.baseHeight(cx, cz) !== 0) return;
+    if (!w.grid.solid(cx, cz)) return;
     const key = w.grid.idx(cx, cz);
     const f = this.flames.get(key);
     if (f) { f.t = Math.max(f.t, t); f.by = by ?? f.by; return; }
     const mesh = new THREE.Mesh(flameGeo, flameMat);
-    mesh.position.set(cx, 0.04, cz);
+    mesh.position.set(cx, w.grid.levelAt(cx, cz) + 0.04, cz);
     this.scene.add(mesh);
     this.flames.set(key, { x: cx, z: cz, t, tick: 0, by, mesh });
   }
@@ -78,7 +78,7 @@ export class Zones {
   addMeteor(x: number, z: number, by: Player, w: World) {
     const C = CONFIG.fire.meteor;
     const r = C.radius * by.mods.areaMul;
-    w.telegraphs.circle(x, 0, z, r, C.delay, 0xff6020);
+    w.telegraphs.circle(x, w.grid.levelAt(Math.round(x), Math.round(z)), z, r, C.delay, 0xff6020);
     const rock = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff5a10).multiplyScalar(2) }));
     rock.position.set(x + 4, 14, z - 4);
     this.scene.add(rock);
@@ -93,7 +93,7 @@ export class Zones {
     const disc = new THREE.Mesh(this.patchGeo, this.patchMat.clone());
     disc.rotation.x = -Math.PI / 2;
     disc.scale.setScalar(r);
-    disc.position.set(x, 0.05, z);
+    disc.position.set(x, w.grid.levelAt(Math.round(x), Math.round(z)) + 0.05, z);
     this.scene.add(disc);
     this.patches.push({ x, z, r, t, t0: t, tick: 0, by, disc });
     w.particles.burst(x, 0.2, z, 0xe0f8ff, 10, r * 1.5, 0.1, 0.4, 1);

@@ -1,3 +1,4 @@
+import { HOLE_LIMIT } from '../dungeon/Grid';
 import * as THREE from 'three';
 import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
@@ -109,7 +110,7 @@ export abstract class Player extends Actor {
 
   setPosition(x: number, z: number, w: World) {
     this.x = x; this.z = z;
-    this.y = Math.max(0, w.grid.topHeight(Math.round(x), Math.round(z)));
+    this.y = w.grid.solid(Math.round(x), Math.round(z)) ? w.grid.topHeight(Math.round(x), Math.round(z)) : 0;
     this.lastSafe = { x, z };
     this.falling = 0;
     this.kbx = this.kbz = 0;
@@ -253,7 +254,7 @@ export abstract class Player extends Actor {
       this.falling = 0.45;
       sfx('fall');
       if (w.grid.isLiquid(cx, cz)) w.particles.burst(this.x, 0, this.z, w.grid.liquid[w.grid.idx(cx, cz)] === 1 ? 0xff7a20 : 0x4ab0ff, 18, 3, 0.14, 0.6, 4);
-    } else if (!w.grid.isLiquid(cx, cz) && canOccupy(w.grid, this.x, this.z, this.radius + 0.15, 0, 1000, false) && this.groundTop(w.grid) > -0.5) {
+    } else if (!w.grid.isLiquid(cx, cz) && canOccupy(w.grid, this.x, this.z, this.radius + 0.15, 0, 1000, false) && this.groundTop(w.grid) > HOLE_LIMIT) {
       this.lastSafe = { x: this.x, z: this.z };
     }
     this.aimMarker.visible = true;

@@ -133,6 +133,14 @@ export class WorldMesh {
     };
     const walk = (t: Tile) => t !== Tile.WALL && t !== Tile.VOID && t !== Tile.ICE && t !== Tile.DOOR;
     const lowWall = (x: number, z: number) => walk(T(x - 1, z)) || walk(T(x, z - 1)) || walk(T(x - 1, z - 1));
+    const L = (x: number, z: number) => grid.levelAt(x, z);
+    /** 벽 둘레 바닥 중 가장 높은 단 (벽을 그만큼 올린다) */
+    const nearLevel = (x: number, z: number) => {
+      let m = 0;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (walk(T(x + dx, z + dz))) m = Math.max(m, L(x + dx, z + dz));
+      return m;
+    };
+    const STAIR = block('slab', 'cobble');
 
     const vol = new DenseVolume(-M, Y_MIN, -M, W + M - 1, Y_MAX, Hh + M - 1);
     const details: number[] = []; // x,y,z,sx,sy,sz,r,g,b
@@ -156,21 +164,35 @@ export class WorldMesh {
       const rid = grid.room(x, z);
       const boss = rid >= 0 && rooms[rid].type === 'boss';
       if (t === Tile.LIQUID) { column(x, z, -4, p); vol.set(x, -3, z, p.bed); continue; }
-      column(x, z, -2, p);
+      const lv = L(x, z);
       if (t === Tile.WALL) {
-        if (lowWall(x, z)) { vol.set(x, -1, z, p.wall); vol.set(x, 0, z, p.lowCap); continue; }
-        vol.fill(x, -1, z, x, 1, z, p.wall);
-        vol.set(x, 2, z, p.cap);
-        if (this.themeAt(x, z) === 'forest' && blobNoise(x, z, 4, 21) > 0.35 && hash(x, z, 4) < 0.3) vol.set(x, 3, z, LEAVES);
+        column(x, z, -2, p);
+        const up = nearLevel(x, z);
+        if (lowWall(x, z)) { if (up > 0) vol.fill(x, -1, z, x, up - 1, z, p.wall); vol.set(x, -1 + up, z, p.wall); vol.set(x, up, z, p.lowCap); continue; }
+        vol.fill(x, -1, z, x, 1 + up, z, p.wall);
+        vol.set(x, 2 + up, z, p.cap);
+        if (this.themeAt(x, z) === 'forest' && blobNoise(x, z, 4, 21) > 0.35 && hash(x, z, 4) < 0.3) vol.set(x, 3 + up, z, LEAVES);
         continue;
       }
-      if (t === Tile.DOOR) { vol.set(x, -1, z, PLANK); continue; }
+      column(x, z, lv - 2, p);
+      if (t === Tile.DOOR) { vol.set(x, lv - 1, z, PLANK); continue; }
+      if (grid.stair[grid.idx(x, z)]) { vol.set(x, lv - 1, z, STAIR); continue; }
+      if (lv !== 0) vol.set(x, lv - 2, z, p.cliff);
       // 바닥: 얼룩 잡음으로 주 재질 / 보조 / 돌
       const n = blobNoise(x, z);
       const f = boss ? (hash(x, z, 31) < 0.3 ? p.floorAlt : p.floor) : n > 0.5 ? p.floor : n > 0.3 ? p.floorAlt : p.floorStone;
-      vol.set(x, -1, z, f);
+      vol.set(x, lv - 1, z, f);
+      // 난간: 기둥 + 가로대 (걸어서는 못 넘고 투사체는 지나간다)
+      if (grid.rail[grid.idx(x, z)]) {
+        put(details, x, lv + 0.45, z, 0.18, 0.9, 0.18, 0x6a5a48, 0.1);
+        const rx = grid.rail[grid.idx(x + 1, z)] ? 1 : 0, rz = grid.rail[grid.idx(x, z + 1)] ? 1 : 0;
+        if (rx) put(details, x + 0.5, lv + 0.75, z, 1, 0.12, 0.12, 0x7a6a54, 0.1);
+        if (rz) put(details, x, lv + 0.75, z + 0.5, 0.12, 0.12, 1, 0x7a6a54, 0.1);
+        if (!rx && !rz) put(details, x, lv + 0.75, z, 0.5, 0.12, 0.5, 0x7a6a54, 0.1);
+        continue;
+      }
       // 바닥 장식: 돌 부스러기, 뼈
-      if (rid >= 0 && t === Tile.FLOOR) {
+      if (rid >= 0 && t === Tile.FLOOR && lv === 0) {
         const hv = hash(x, z, 77);
         const ox = (hash(x, z, 5) - 0.5) * 0.6, oz = (hash(x, z, 6) - 0.5) * 0.6;
         if (hv < 0.05) { put(details, x + ox, 0.04, z + oz, 0.18, 0.08, 0.18, 0x6a6e80, 0.2); put(details, x + ox + 0.15, 0.03, z + oz - 0.1, 0.12, 0.06, 0.12, 0x7a7e90, 0.2); }
@@ -292,7 +314,7 @@ export class WorldMesh {
       const t = g.tiles[i] as Tile;
       if (t === Tile.ICE) {
         const c = new THREE.Color(hash(x, z, 7) > 0.5 ? 0xc8f0ff : 0xa8e0f8);
-        ice.push(x, 0.75, z, 0.96, 1.5, 0.96, c.r, c.g, c.b);
+        ice.push(x, 0.75 + g.levelAt(x, z), z, 0.96, 1.5, 0.96, c.r, c.g, c.b);
       } else if (t === Tile.DOOR && !g.open[i]) {
         const walk = (tt: Tile) => tt !== Tile.WALL && tt !== Tile.VOID && tt !== Tile.ICE && tt !== Tile.DOOR;
         const low = walk(g.get(x - 1, z)) || walk(g.get(x, z - 1)) || walk(g.get(x - 1, z - 1));

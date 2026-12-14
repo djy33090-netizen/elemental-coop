@@ -89,6 +89,7 @@ export class World {
 
   constructor(readonly scene: THREE.Scene) {
     this.projectiles = new Projectiles(scene);
+    this.projectiles.levelAt = (x, z) => (this.grid ? this.grid.levelAt(Math.round(x), Math.round(z)) : 0);
     this.particles = new Particles(scene);
     this.telegraphs = new Telegraphs(scene);
     this.zones = new Zones(scene);
@@ -120,6 +121,7 @@ export class World {
 
   /** 투사체 높이 y로 두 점 사이가 막혀 있는지 */
   lineOfSight(x0: number, z0: number, x1: number, z1: number, y: number) {
+    y += this.grid.levelAt(Math.round(x0), Math.round(z0)); // 쏘는 자리 바닥 기준 높이
     const d = Math.hypot(x1 - x0, z1 - z0);
     const n = Math.ceil(d / 0.3);
     for (let i = 1; i < n; i++) {
@@ -142,7 +144,7 @@ export class World {
     for (let r = 0; r < 12; r++)
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        if (this.grid.get(cx + dx, cz + dz) === Tile.FLOOR && this.grid.topHeight(cx + dx, cz + dz) === 0) return { x: cx + dx, z: cz + dz };
+        if (this.grid.get(cx + dx, cz + dz) === Tile.FLOOR && this.grid.solid(cx + dx, cz + dz) && !this.grid.rail[this.grid.idx(cx + dx, cz + dz)]) return { x: cx + dx, z: cz + dz };
       }
     return { x, z };
   }
