@@ -31,6 +31,7 @@ interface Palette {
   terrainTop: BlockDef; terrainBody: BlockDef;
 }
 const BARK = block('bark'), LEAVES = block('leaves'), PLANK = block('plank'), PACKED = block('packedIce');
+const DLEAVES = block('darkLeaves'), AMETHYST = block('amethyst');
 const PALETTES: Record<ThemeId, Palette> = {
   forest: {
     floor: block('grassTop', 'grassSide', 'dirt'), floorAlt: block('dirt'), floorStone: block('cobble'),
@@ -49,6 +50,30 @@ const PALETTES: Record<ThemeId, Palette> = {
     wall: block('brick'), cap: block('brick'), lowCap: block('brick'),
     cliff: block('basalt'), deep: block('basalt'), bed: block('basalt'),
     terrainTop: block('basalt'), terrainBody: block('basalt'),
+  },
+  storm: {
+    floor: block('slate'), floorAlt: block('copper'), floorStone: block('cobble'),
+    wall: block('stormBrick'), cap: block('slate', 'stormBrick'), lowCap: block('slate', 'stormBrick'),
+    cliff: block('rock'), deep: block('deep'), bed: block('rock'),
+    terrainTop: block('slate', 'rock'), terrainBody: block('rock'),
+  },
+  desert: {
+    floor: block('sand'), floorAlt: block('sandBrick'), floorStone: block('sandstone'),
+    wall: block('sandBrick'), cap: block('sand', 'sandstone'), lowCap: block('sand', 'sandstone'),
+    cliff: block('sandstone'), deep: block('sandstone'), bed: block('sand'),
+    terrainTop: block('sand', 'sandstone'), terrainBody: block('sandstone'),
+  },
+  crystal: {
+    floor: block('crystalFloor'), floorAlt: block('crystalFloor'), floorStone: block('rock'),
+    wall: block('amethyst'), cap: block('amethyst'), lowCap: block('amethyst'),
+    cliff: block('deep'), deep: block('deep'), bed: block('deep'),
+    terrainTop: block('amethyst'), terrainBody: block('deep'),
+  },
+  dark: {
+    floor: block('darkGrassTop', 'darkGrassSide', 'darkDirt'), floorAlt: block('darkDirt'), floorStone: block('mossy'),
+    wall: block('rock'), cap: block('darkGrassTop', 'darkGrassSide', 'rock'), lowCap: block('darkGrassTop', 'darkGrassSide', 'rock'),
+    cliff: block('darkDirt'), deep: block('rock'), bed: block('darkDirt'),
+    terrainTop: block('darkGrassTop', 'darkGrassSide', 'darkDirt'), terrainBody: block('rock'),
   },
 };
 
@@ -172,7 +197,8 @@ export class WorldMesh {
         if (lowWall(x, z)) { if (up > 0) vol.fill(x, -1, z, x, up - 1, z, p.wall); vol.set(x, -1 + up, z, p.wall); vol.set(x, up, z, p.lowCap); continue; }
         vol.fill(x, -1, z, x, 1 + up, z, p.wall);
         vol.set(x, 2 + up, z, p.cap);
-        if (this.themeAt(x, z) === 'forest' && blobNoise(x, z, 4, 21) > 0.35 && hash(x, z, 4) < 0.3) vol.set(x, 3 + up, z, LEAVES);
+        const wt = this.themeAt(x, z);
+        if ((wt === 'forest' || wt === 'dark') && blobNoise(x, z, 4, 21) > 0.35 && hash(x, z, 4) < 0.3) vol.set(x, 3 + up, z, wt === 'dark' ? DLEAVES : LEAVES);
         continue;
       }
       column(x, z, lv - 2, p);
@@ -216,9 +242,11 @@ export class WorldMesh {
       for (let y = Y_MIN; y < h - 1; y++) vol.set(x, y, z, y < -2 ? p.deep : p.terrainBody);
       vol.set(x, h - 1, z, p.terrainTop);
       const r = hash(x, z, 7);
-      if (th === 'forest') {
-        if (room > 50 && dist[k] >= 1 && treeSpot(x, z)) this.tree(vol, x, h, z);
-        else if (room >= h + 1.2 && r > 0.82 && dist[k] >= 1) vol.set(x, h, z, LEAVES);
+      if (th === 'forest' || th === 'dark') {
+        const lv = th === 'dark' ? DLEAVES : LEAVES;
+        if (room > 50 && dist[k] >= 1 && treeSpot(x, z)) this.tree(vol, x, h, z, lv);
+        else if (room >= h + 1.2 && r > 0.82 && dist[k] >= 1) vol.set(x, h, z, lv);
+        else if (th === 'dark') { if (room >= h + 1 && r < 0.04 && dist[k] >= 1 && dist[k] <= 6) this.crystal(glowBoxes, x, h, z, 0x40a0ff); }
         else if (dist[k] <= 6 && r > 0.45 && room >= h + 0.6) {
           const n = 2 + Math.floor(hash(x, z, 13) * 3);
           for (let i = 0; i < n; i++) {
@@ -231,6 +259,21 @@ export class WorldMesh {
         // 얼음 기둥과 빛나는 수정
         if (room >= h + 2.2 && r > 0.88 && dist[k] >= 1) vol.fill(x, h, z, x, h + (r > 0.95 ? 1 : 0), z, PACKED);
         else if (room >= h + 1 && r < 0.05 && dist[k] >= 1 && dist[k] <= 6) this.crystal(glowBoxes, x, h, z, 0x60d8ff);
+      } else if (th === 'crystal') {
+        // 자수정 기둥과 분홍·청록 수정
+        if (room >= h + 2.2 && r > 0.88 && dist[k] >= 1) vol.fill(x, h, z, x, h + (r > 0.95 ? 1 : 0), z, AMETHYST);
+        else if (room >= h + 1 && r < 0.08 && dist[k] >= 1 && dist[k] <= 7) this.crystal(glowBoxes, x, h, z, r < 0.04 ? 0xff70e0 : 0x60f0ff);
+      } else if (th === 'desert') {
+        // 선인장과 무너진 기둥
+        if (room >= h + 2.2 && r > 0.93 && dist[k] >= 1) vol.fill(x, h, z, x, h + 1, z, p.wall);
+        else if (dist[k] <= 6 && r < 0.06 && room >= h + 1.2) {
+          put(plants, x, h + 0.45, z, 0.26, 0.9, 0.26, 0x4a8a3a, 0.1);
+          put(plants, x + 0.2, h + 0.6, z, 0.16, 0.3, 0.12, 0x4a8a3a, 0.1);
+        }
+      } else if (th === 'storm') {
+        // 부서진 탑 기둥과 구리 피뢰침
+        if (room >= h + 2.2 && r > 0.9 && dist[k] >= 1) vol.fill(x, h, z, x, h + (r > 0.96 ? 2 : 1), z, p.wall);
+        else if (room >= h + 1.5 && r < 0.03 && dist[k] >= 1 && dist[k] <= 6) this.crystal(glowBoxes, x, h, z, 0xb0a0ff);
       } else if (room >= h + 1.5 && r > 0.9 && dist[k] >= 1) {
         vol.set(x, h, z, p.terrainBody); // 현무암 덩어리
       }
@@ -271,7 +314,7 @@ export class WorldMesh {
     this.glows.push({ x, y: y + 1, z, color, intensity: 4, distance: 5, mode: 'pulse' });
   }
 
-  private tree(vol: DenseVolume, x: number, h: number, z: number) {
+  private tree(vol: DenseVolume, x: number, h: number, z: number, leaves: BlockDef = LEAVES) {
     const trunkH = 2 + Math.floor(hash(x, z, 61) * 2);
     vol.fill(x, h, z, x, h + trunkH - 1, z, BARK);
     const top = h + trunkH;
@@ -281,7 +324,7 @@ export class WorldMesh {
         const corner = Math.abs(dx) === rr && Math.abs(dz) === rr;
         if (corner && hash(x + dx, z + dz, 70 + dy) < 0.75) continue;
         if (dy === 0 && Math.abs(dx) + Math.abs(dz) > 3 && hash(x + dx, z + dz, 80) < 0.5) continue;
-        if (!vol.has(x + dx, top - 1 + dy, z + dz)) vol.set(x + dx, top - 1 + dy, z + dz, LEAVES);
+        if (!vol.has(x + dx, top - 1 + dy, z + dz)) vol.set(x + dx, top - 1 + dy, z + dz, leaves);
       }
     }
   }

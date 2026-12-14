@@ -2,7 +2,7 @@ import { CONFIG, type FloorStyle } from '../config';
 import { characterById, type Ability } from '../content/characters';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { PROPS, PROP_SETS } from '../content/props';
-import type { ThemeId } from '../render/Themes';
+import { THEME_IDS, type ThemeId } from '../render/Themes';
 import { templatesFor, type RoomTemplate, type Side } from '../content/rooms';
 
 export type RoomType = 'start' | 'combat' | 'puzzle' | 'treasure' | 'boss';
@@ -93,11 +93,34 @@ export function mulberry32(seed: number) {
   };
 }
 
-/** 이 층의 스타일 (층 스타일 목록을 돌아가며 쓴다) */
+/** 이번 판의 지역 섞기 시드 (호스트가 정하고 친구 폰에 보낸다) */
+let runSeed = 0;
+let runOrder: number[] = [];
+export function setRunSeed(seed: number) {
+  runSeed = seed >>> 0;
+  const list = CONFIG.dungeon.floorStyles;
+  const rest = list.map((_, i) => i).slice(1);
+  if (CONFIG.dungeon.shuffleStyles) {
+    const r = mulberry32(runSeed || 1);
+    for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  }
+  runOrder = [0, ...rest];
+}
+export function getRunSeed() { return runSeed; }
+setRunSeed(0);
+
+/** 이 층의 스타일: 1층은 고정, 그다음은 이번 판에 섞인 순서 (한 바퀴 돌면 다시) */
 export function floorStyle(floor: number): FloorStyle {
   if (floor === CONFIG.dungeon.finalFloor) return CONFIG.dungeon.finalStyle;
   const list = CONFIG.dungeon.floorStyles;
-  return list[(Math.max(1, floor) - 1) % list.length];
+  const f = Math.max(1, floor) - 1;
+  return list[runOrder[f % runOrder.length] ?? f % list.length];
+}
+
+/** 이 층의 보스 */
+export function floorBoss(floor: number) {
+  const b = CONFIG.dungeon.bossByFloor;
+  return b[Math.min(b.length, Math.max(1, floor)) - 1];
 }
 
 /** 메인 경로 순서로 테마를 나눈다: 앞 1/3 · 가운데 · 뒤(보스 포함)를 층 스타일의 지역으로 */
@@ -625,7 +648,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     }
   }
   // 7) 지역 랜드마크: 테마 지역마다 1~2개, 넓은 방 가운데 근처의 빈 3×3 자리
-  for (const th of ['forest', 'ice', 'lava'] as ThemeId[]) {
+  for (const th of THEME_IDS) {
     const hosts = shuffle(rooms.filter((r) => r.theme === th && r.main && (r.type === 'combat' || r.type === 'start') && r.size !== 'small'));
     const want = Math.min(hosts.length, hosts.length >= 4 ? 2 : 1);
     let placed = 0;

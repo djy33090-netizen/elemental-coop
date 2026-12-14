@@ -118,7 +118,8 @@ export class Decor {
       const key = x + ',' + z;
       if (used.has(key)) continue;
       const vine = (nx: number, nz: number) => {
-        if (theme === 'lava') {
+        if (theme === 'desert' || theme === 'crystal') return;
+        if (theme === 'lava' || theme === 'storm') {
           // 사슬: 벽 위에서 늘어뜨림
           const len = 6 + Math.floor(H(x, z, 12) * 8);
           for (let i = 0; i < len; i++) {
@@ -147,8 +148,8 @@ export class Decor {
     }
     for (const r of rooms) {
       // 수정 무리 (퍼즐/보물/보스 방 구석) — 빛나서 블룸을 받는다
-      if (r.type === 'puzzle' || r.type === 'treasure' || r.type === 'boss' || r.theme === 'ice') {
-        const col = r.type === 'boss' ? 0xff5aa0 : r.type === 'treasure' ? 0xffd060 : 0x60e0ff;
+      if (r.type === 'puzzle' || r.type === 'treasure' || r.type === 'boss' || r.theme === 'ice' || r.theme === 'crystal') {
+        const col = r.type === 'boss' ? 0xff5aa0 : r.type === 'treasure' ? 0xffd060 : r.theme === 'crystal' ? 0xff70e0 : 0x60e0ff;
         for (const [cx, cz] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1]]) {
           if (avoid(cx, cz) || grid.get(cx, cz) !== Tile.FLOOR) continue;
           const ox = cx === r.x0 ? -0.25 : 0.25, oz = cz === r.z0 ? -0.25 : 0.25;

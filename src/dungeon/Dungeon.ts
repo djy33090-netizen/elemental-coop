@@ -3,7 +3,7 @@ import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
 import { makeElite } from '../entities/Elite';
-import { generateDungeon, floorStyle, type DungeonData, type Room, type Feature, type Altar } from './Generator';
+import { generateDungeon, floorBoss, type DungeonData, type Room, type Feature, type Altar } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { WorldMesh } from './WorldMesh';
 import type { LightSource } from '../render/LightPool';
@@ -410,7 +410,7 @@ export class Dungeon {
   }
 
   private spawnBoss(r: Room, w: World) {
-    const kind = floorStyle(w.floor).boss;
+    const kind = floorBoss(w.floor);
     let intro: string;
     if (kind === 'twins') {
       const fire = new Guardian('fire'), ice = new Guardian('ice');
@@ -429,7 +429,7 @@ export class Dungeon {
       this.clearText = BOSS_TEXT[kind].clear;
     }
     // 두 바퀴째(5층~)는 고대 보스: 더 일찍 격노하고 더 아프다
-    if (kind !== 'king' && w.floor > CONFIG.dungeon.floorStyles.length) {
+    if (kind !== 'king' && w.floor >= CONFIG.dungeon.ancientFrom) {
       const B = CONFIG.bosses;
       for (const b of this.bosses) {
         b.name = `고대 ${b.name}`;

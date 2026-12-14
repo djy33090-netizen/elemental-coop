@@ -3,7 +3,7 @@ import { Color } from 'three';
 // 지역(테마)별 분위기: 조명, 안개, 색 보정, 떠다니는 입자, 블록 재질.
 // 방마다 테마가 있고, 카메라 초점이 있는 방의 테마로 천천히 바뀐다.
 
-export type ThemeId = 'lava' | 'ice' | 'forest';
+export type ThemeId = 'lava' | 'ice' | 'forest' | 'storm' | 'desert' | 'crystal' | 'dark';
 
 export interface Theme {
   id: ThemeId;
@@ -17,7 +17,7 @@ export interface Theme {
   grade: { shadow: [number, number, number]; high: [number, number, number]; sat: number; contrast: number; vignette: number };
   bloom: number;
   exposure: number;
-  particles: 'embers' | 'snow' | 'fireflies';
+  particles: 'embers' | 'snow' | 'fireflies' | 'rain' | 'dust' | 'sparkle' | 'spores';
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -51,9 +51,49 @@ export const THEMES: Record<ThemeId, Theme> = {
     bloom: 0.8, exposure: 1.1,
     particles: 'fireflies',
   },
+  // 폭풍 탑: 보라·남색, 차가운 번갯빛
+  storm: {
+    id: 'storm', name: '폭풍 탑',
+    sky: 0x5a5890, ground: 0x14121e, hemi: 0.7,
+    sun: 0xb8b0ff, sunInt: 0.65,
+    fog: 0x08081a,
+    grade: { shadow: [0.9, 0.9, 1.2], high: [1.02, 1.0, 1.12], sat: 1.0, contrast: 1.1, vignette: 0.5 },
+    bloom: 1.1, exposure: 1.2,
+    particles: 'rain',
+  },
+  // 모래 유적: 따뜻하고 가장 밝은 지역
+  desert: {
+    id: 'desert', name: '모래 유적',
+    sky: 0xc8b89a, ground: 0x3a2a18, hemi: 0.55,
+    sun: 0xffd090, sunInt: 1.6,
+    fog: 0x1a120a,
+    grade: { shadow: [1.0, 0.94, 0.9], high: [1.1, 1.0, 0.82], sat: 1.02, contrast: 1.06, vignette: 0.4 },
+    bloom: 0.75, exposure: 1.1,
+    particles: 'dust',
+  },
+  // 수정 동굴: 어두운 보랏빛 속 분홍·청록 수정 빛
+  crystal: {
+    id: 'crystal', name: '수정 동굴',
+    sky: 0x8a6ab0, ground: 0x1a1024, hemi: 0.85,
+    sun: 0xd8b0ff, sunInt: 0.75,
+    fog: 0x0a0612,
+    grade: { shadow: [1.05, 0.88, 1.2], high: [1.05, 1.0, 1.1], sat: 1.12, contrast: 1.1, vignette: 0.5 },
+    bloom: 1.3, exposure: 1.2,
+    particles: 'sparkle',
+  },
+  // 어둠의 숲: 아주 어둡다 (화로를 켜면 밝아진다)
+  dark: {
+    id: 'dark', name: '어둠의 숲',
+    sky: 0x2a3450, ground: 0x080a0c, hemi: 0.35,
+    sun: 0x6a80c0, sunInt: 0.3,
+    fog: 0x030507,
+    grade: { shadow: [0.85, 0.95, 1.15], high: [0.98, 1.0, 1.05], sat: 0.85, contrast: 1.12, vignette: 0.7 },
+    bloom: 1.2, exposure: 1.05,
+    particles: 'spores',
+  },
 };
 
-export const THEME_IDS: ThemeId[] = ['forest', 'ice', 'lava'];
+export const THEME_IDS: ThemeId[] = ['forest', 'ice', 'lava', 'storm', 'desert', 'crystal', 'dark'];
 
 /** 현재 분위기 값. 카메라 초점의 테마 쪽으로 천천히 섞인다 (방을 넘어갈 때 부드럽게) */
 export class ThemeBlend {

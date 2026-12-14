@@ -21,6 +21,19 @@ export const PROPS: Record<string, PropDef> = {
   brazier: { solid: true, boxes: [[0, 0.3, 0, 0.3, 0.6, 0.3, 0x3a3a44], [0, 0.65, 0, 0.7, 0.14, 0.7, 0x2a2a30], [0, 0.8, 0, 0.4, 0.2, 0.4, 0xffa030]], light: { color: 0xff8a3a, intensity: 10, distance: 9, y: 1.2 } },
   obsidian: { solid: true, boxes: [[0, 0.4, 0, 0.6, 0.8, 0.5, 0x1a1420], [0.15, 0.9, 0, 0.3, 0.3, 0.3, 0x2a2030]] },
   chain: { boxes: [[0, 0.05, 0, 0.6, 0.08, 0.12, 0x4a4a52], [0.2, 0.05, 0.15, 0.12, 0.08, 0.4, 0x5a5a64]] },
+  // 폭풍 탑
+  rod: { solid: true, boxes: [[0, 0.1, 0, 0.5, 0.2, 0.5, 0x3a3c50], [0, 0.8, 0, 0.1, 1.4, 0.1, 0x9a6a40], [0, 1.55, 0, 0.18, 0.18, 0.18, 0xc8c0ff]], light: { color: 0xa090ff, intensity: 4, distance: 6, y: 1.6 } },
+  coil: { solid: true, boxes: [[0, 0.3, 0, 0.6, 0.6, 0.6, 0x4aa088], [0, 0.3, 0, 0.66, 0.1, 0.66, 0x9a6a40], [0, 0.5, 0, 0.66, 0.1, 0.66, 0x9a6a40]] },
+  // 모래 유적
+  pot: { solid: true, boxes: [[0, 0.25, 0, 0.5, 0.5, 0.5, 0xc0703a], [0, 0.55, 0, 0.3, 0.12, 0.3, 0xa85e30], [0, 0.3, 0, 0.54, 0.06, 0.54, 0x6a3a1e]] },
+  cactus: { solid: true, boxes: [[0, 0.5, 0, 0.3, 1, 0.3, 0x4a8a3a], [0.25, 0.6, 0, 0.2, 0.14, 0.14, 0x4a8a3a], [0.32, 0.8, 0, 0.14, 0.4, 0.14, 0x4a8a3a]] },
+  obelisk: { solid: true, boxes: [[0, 0.1, 0, 0.7, 0.2, 0.7, 0xb08a58], [0, 0.85, 0, 0.4, 1.3, 0.4, 0xd2b07a], [0, 1.6, 0, 0.24, 0.24, 0.24, 0xe8c890]] },
+  // 수정 동굴
+  shard: { solid: true, boxes: [[0, 0.45, 0, 0.3, 0.9, 0.3, 0xff70d8], [0.2, 0.25, 0.05, 0.2, 0.5, 0.2, 0xc050ff]], light: { color: 0xff70e0, intensity: 3, distance: 5, y: 1 } },
+  geode: { boxes: [[0, 0.1, 0, 0.5, 0.2, 0.4, 0x3a2a50], [0, 0.22, 0, 0.3, 0.06, 0.24, 0x80f0ff]] },
+  // 어둠의 숲
+  glowshroom: { boxes: [[0, 0.18, 0, 0.12, 0.36, 0.12, 0xc8d0d8], [0, 0.4, 0, 0.44, 0.12, 0.44, 0x40a0ff]], light: { color: 0x40a0ff, intensity: 2.5, distance: 4, y: 0.6 } },
+  deadtree: { solid: true, boxes: [[0, 0.6, 0, 0.36, 1.2, 0.36, 0x2a2420], [0.25, 1.1, 0, 0.4, 0.1, 0.1, 0x2a2420], [-0.15, 0.9, 0.2, 0.1, 0.1, 0.36, 0x2a2420]] },
 };
 
 /** 테마별 소품 묶음 — 방마다 묶음 하나를 골라 바꿔 끼운다 (소품 교체 변형) */
@@ -28,6 +41,10 @@ export const PROP_SETS: Record<ThemeId, string[][]> = {
   forest: [['barrel', 'stump', 'mushroom'], ['stump', 'mushroom', 'bones'], ['barrel', 'rubble', 'mushroom']],
   ice: [['icicle', 'snowman', 'bones'], ['crystal', 'icicle', 'rubble'], ['barrel', 'icicle', 'bones']],
   lava: [['brazier', 'obsidian', 'chain'], ['barrel', 'bones', 'chain'], ['obsidian', 'rubble', 'bones']],
+  storm: [['rod', 'coil', 'chain'], ['rod', 'rubble', 'barrel'], ['coil', 'chain', 'rubble']],
+  desert: [['pot', 'cactus', 'bones'], ['obelisk', 'pot', 'rubble'], ['cactus', 'bones', 'pot']],
+  crystal: [['shard', 'geode', 'rubble'], ['crystal', 'shard', 'geode'], ['shard', 'bones', 'rubble']],
+  dark: [['deadtree', 'glowshroom', 'bones'], ['stump', 'glowshroom', 'mushroom'], ['deadtree', 'rubble', 'glowshroom']],
 };
 
 /** 지역 랜드마크: 멀리서도 알아보는 큰 구조물 (3×3 칸을 막는다) */
@@ -61,5 +78,42 @@ export const LANDMARKS: Record<ThemeId, PropDef> = {
       [0.62, 1.4, 0.2, 0.06, 1.6, 0.06, 0xff7a20], [-0.62, 1.2, -0.1, 0.06, 1.2, 0.06, 0xff7a20],
     ],
     light: { color: 0xff6a20, intensity: 11, distance: 11, y: 2.4 },
+  },
+  storm: {
+    // 번개를 부르는 피뢰 탑
+    solid: true,
+    boxes: [
+      [0, 0.25, 0, 2.6, 0.5, 2.6, 0x34344c], [0, 1.4, 0, 1.0, 1.8, 1.0, 0x40425e], [0, 2.6, 0, 0.6, 0.6, 0.6, 0x9a6a40],
+      [0, 3.5, 0, 0.14, 1.4, 0.14, 0xc8a070], [0, 4.25, 0, 0.36, 0.36, 0.36, 0xd8d0ff],
+      [0.55, 1.6, 0.55, 0.12, 1.2, 0.12, 0x4aa088], [-0.55, 1.6, -0.55, 0.12, 1.2, 0.12, 0x4aa088],
+    ],
+    light: { color: 0xa898ff, intensity: 11, distance: 12, y: 4.2 },
+  },
+  desert: {
+    // 모래에 반쯤 묻힌 거대한 석상 머리
+    solid: true,
+    boxes: [
+      [0, 0.2, 0, 2.8, 0.4, 2.8, 0xd2b07a], [0, 1.3, 0, 1.8, 1.8, 1.6, 0xc8a470], [0, 2.35, 0, 1.9, 0.3, 1.7, 0x4a6aa0],
+      [-0.45, 1.6, 0.81, 0.35, 0.18, 0.02, 0x2a1e14], [0.45, 1.6, 0.81, 0.35, 0.18, 0.02, 0x2a1e14], [0, 1.1, 0.85, 0.25, 0.5, 0.12, 0xb08a58],
+      [-1.0, 1.3, 0, 0.2, 1.2, 0.9, 0x4a6aa0], [1.0, 1.3, 0, 0.2, 1.2, 0.9, 0x4a6aa0],
+    ],
+  },
+  crystal: {
+    // 분홍·청록 거대 수정 무리
+    solid: true,
+    boxes: [
+      [0, 0.25, 0, 2.6, 0.5, 2.6, 0x3a2a50], [0, 1.7, 0, 0.9, 2.8, 0.9, 0xff70d8], [0.75, 1.1, 0.4, 0.5, 1.6, 0.5, 0x60f0ff],
+      [-0.7, 1.0, -0.5, 0.45, 1.4, 0.45, 0xc050ff], [0.3, 0.8, -0.9, 0.35, 1.0, 0.35, 0x60f0ff], [0, 3.4, 0, 0.5, 0.8, 0.5, 0xffb0f0],
+    ],
+    light: { color: 0xff80e8, intensity: 11, distance: 12, y: 3 },
+  },
+  dark: {
+    // 등불이 걸린 죽은 거목
+    solid: true,
+    boxes: [
+      [0, 0.25, 0, 2.6, 0.5, 2.6, 0x1e1a16], [0, 2.0, 0, 1.1, 3.4, 1.1, 0x2a2420], [0.9, 3.2, 0, 1.4, 0.3, 0.3, 0x2a2420],
+      [-0.8, 2.8, 0.3, 1.2, 0.26, 0.26, 0x2a2420], [1.45, 2.8, 0, 0.3, 0.4, 0.3, 0x6ac8ff], [0, 3.9, 0, 0.6, 0.6, 0.6, 0x1e3a34],
+    ],
+    light: { color: 0x6ac8ff, intensity: 9, distance: 10, y: 2.8 },
   },
 };

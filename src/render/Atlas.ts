@@ -7,11 +7,14 @@ import * as THREE from 'three';
  */
 export type TileName =
   | 'cobble' | 'brick' | 'dirt' | 'grassTop' | 'grassSide' | 'snowTop' | 'snowSide' | 'rock' | 'basalt'
-  | 'iceBrick' | 'packedIce' | 'plank' | 'leaves' | 'bark' | 'mossy' | 'deep' | 'slab';
+  | 'iceBrick' | 'packedIce' | 'plank' | 'leaves' | 'bark' | 'mossy' | 'deep' | 'slab'
+  | 'slate' | 'copper' | 'stormBrick' | 'sand' | 'sandstone' | 'sandBrick' | 'amethyst' | 'crystalFloor'
+  | 'darkGrassTop' | 'darkGrassSide' | 'darkLeaves' | 'darkDirt';
 
-const TILES: TileName[] = ['cobble', 'brick', 'dirt', 'grassTop', 'grassSide', 'snowTop', 'snowSide', 'rock', 'basalt', 'iceBrick', 'packedIce', 'plank', 'leaves', 'bark', 'mossy', 'deep', 'slab'];
+const TILES: TileName[] = ['cobble', 'brick', 'dirt', 'grassTop', 'grassSide', 'snowTop', 'snowSide', 'rock', 'basalt', 'iceBrick', 'packedIce', 'plank', 'leaves', 'bark', 'mossy', 'deep', 'slab',
+  'slate', 'copper', 'stormBrick', 'sand', 'sandstone', 'sandBrick', 'amethyst', 'crystalFloor', 'darkGrassTop', 'darkGrassSide', 'darkLeaves', 'darkDirt'];
 export const VARIANTS = 3;
-const N = 16, CELL = 32, COLS = 8, SIZE = 256;
+const N = 16, CELL = 32, COLS = 16, SIZE = 512;
 
 type RGB = [number, number, number];
 type Px = (x: number, y: number, r: () => number, v: number) => RGB;
@@ -48,6 +51,9 @@ function cells(seed: number, n: number) {
 const GRASS = [hex(0x5a8a34), hex(0x6a9a3c), hex(0x4e7c2e), hex(0x78a846)];
 const DIRT = [hex(0x7a5634), hex(0x6a4a2c), hex(0x8a6440), hex(0x5c3e26)];
 const SNOW = [hex(0xe8f0f8), hex(0xd8e4f0), hex(0xf4f8ff), hex(0xc8d8ea)];
+const SAND = [hex(0xe0c48a), hex(0xd4b67a), hex(0xe8ce98), hex(0xc8a86c)];
+const DGRASS = [hex(0x2a4a3e), hex(0x30564a), hex(0x243e36), hex(0x386050)];
+const DDIRT = [hex(0x3a2e28), hex(0x30261f), hex(0x44362e), hex(0x2a211b)];
 
 const PAINT: Record<TileName, (v: number) => Px> = {
   // 회색 4~5톤 자갈
@@ -130,6 +136,66 @@ const PAINT: Record<TileName, (v: number) => Px> = {
     };
   },
   deep: () => (_x, _y, r) => mul(hex(0x2a2830), 0.85 + r() * 0.3),
+  // 폭풍 탑: 짙은 청회색 판석
+  slate: (v) => (x, y, r) => {
+    const big = ((x >> 3) + (y >> 3) + v) % 2;
+    if (x % 8 === 7 || y % 8 === 7) return mul(hex(0x1c1c2a), 0.9 + r() * 0.2);
+    return mul(big ? hex(0x4a4c66) : hex(0x42445c), (x % 8 === 0 || y % 8 === 0 ? 1.1 : 0.95) + r() * 0.08);
+  },
+  // 녹슨 구리판 (청록 녹 + 리벳)
+  copper: (v) => (x, y, r) => {
+    if ((x === 2 || x === 13) && (y === 2 || y === 13)) return hex(0xc8a070);
+    if (x === 0 || y === 0) return mul(hex(0x2a4a44), 0.9);
+    const rust = r() < 0.12 + ((x * 3 + y * 5 + v) % 7) * 0.02;
+    return mul(rust ? hex(0x5a9a88) : mix(hex(0x4a6a70), hex(0x52747a), r()), 0.9 + r() * 0.1);
+  },
+  stormBrick: (v) => (x, y, r) => {
+    const row = Math.floor(y / 4), off = row % 2 ? 4 : 0;
+    if (y % 4 === 3 || (x + off + v * 2) % 8 === 7) return mul(hex(0x14141e), 0.9 + r() * 0.2);
+    const k = (Math.floor((x + off) / 8) + row + v) % 3;
+    return mul([hex(0x3a3c56), hex(0x34344c), hex(0x40425e)][k], (y % 4 === 0 ? 1.1 : 0.95) + r() * 0.08);
+  },
+  sand: () => (_x, _y, r) => mul(SAND[Math.floor(r() * 4)], 0.94 + r() * 0.1),
+  // 사암: 가로 줄무늬 지층
+  sandstone: (v) => (_x, y, r) => {
+    const band = (y + v) % 5;
+    return mul(band === 0 ? hex(0xb08a58) : band < 3 ? hex(0xd2b07a) : hex(0xc8a470), 0.93 + r() * 0.1);
+  },
+  sandBrick: (v) => (x, y, r) => {
+    const row = Math.floor(y / 8), off = row % 2 ? 8 : 0;
+    if (y % 8 === 7 || (x + off + v * 4) % 16 === 15) return mul(hex(0x8a6a40), 0.9 + r() * 0.1);
+    return mul(mix(hex(0xd8b880), hex(0xe4c890), r()), y % 8 === 0 ? 1.06 : 0.95 + r() * 0.06);
+  },
+  // 자수정 바위: 보랏빛 돌에 반짝이는 수정 조각
+  amethyst: (v) => {
+    const vo = cells(400 + v, 6);
+    return (x, y, r) => {
+      const [id, edge] = vo(x, y);
+      if (edge < 0.8) return mul(hex(0x1e1428), 0.9 + r() * 0.2);
+      if ((id + v) % 5 === 0 && edge > 1.4) return mul(mix(hex(0xa060e0), hex(0xd080e0), r()), 1.0 + r() * 0.1);
+      return mul(mix(hex(0x5a4478), hex(0x684e88), (id % 3) / 3), 0.92 + r() * 0.1);
+    };
+  },
+  crystalFloor: (v) => {
+    const vo = cells(500 + v, 8);
+    return (x, y, r) => {
+      const [id, edge] = vo(x, y);
+      if (edge < 0.7) return r() < 0.06 ? hex(0x80e0f0) : mul(hex(0x2e2444), 0.95);
+      return mul(mix(hex(0x56467a), hex(0x625286), (id % 4) / 4), 0.94 + r() * 0.08);
+    };
+  },
+  darkGrassTop: () => (_x, _y, r) => mul(DGRASS[Math.floor(r() * 4)], 0.9 + r() * 0.14),
+  darkGrassSide: (v) => {
+    const drip = Array.from({ length: N }, (_, i) => 3 + ((i * 7 + v * 3) % 5 === 0 ? 2 : (i * 5 + v) % 3 === 0 ? 1 : 0));
+    return (x, y, r) => (y < drip[x] ? mul(DGRASS[Math.floor(r() * 4)], 0.88 + r() * 0.12) : mul(DDIRT[Math.floor(r() * 4)], 0.88 + r() * 0.12));
+  },
+  darkLeaves: () => (_x, _y, r) => {
+    const k = r();
+    if (k < 0.22) return mul(hex(0x0c1a16), 0.9 + r() * 0.2);
+    if (k > 0.97) return hex(0x60c8ff);
+    return mul(mix(hex(0x1e3a34), hex(0x2a4a40), r()), 0.95);
+  },
+  darkDirt: () => (_x, _y, r) => mul(DDIRT[Math.floor(r() * 4)], 0.92 + r() * 0.12),
   slab: (v) => (x, y, r) => {
     const edge = x === 0 || y === 0 || x === 15 || y === 15 || (v === 1 && x === 8);
     return mul(hex(0x8a8a90), edge ? 0.72 : 0.97 + r() * 0.06);

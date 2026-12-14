@@ -31,6 +31,7 @@ import { World, newStats, newCoop } from './World';
 import { CameraRig } from './CameraRig';
 import { Keyboard, Mouse, P1Source, P2KeySource, GamepadSource, MergedSource, type InputSource, type PlayerCommand } from './Input';
 import { Dungeon } from '../dungeon/Dungeon';
+import { setRunSeed, getRunSeed } from '../dungeon/Generator';
 import { Hud } from '../ui/Hud';
 import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, type Mode, type Kind } from '../ui/Menus';
 import { Net, type NetMsg } from '../net/Net';
@@ -178,8 +179,8 @@ export class Game {
       this.charLights.push(l);
       this.scene.add(l);
     }
-    for (const k of ['embers', 'snow', 'fireflies'] as AmbientKind[]) {
-      const n = { embers: 140, snow: 220, fireflies: 45 }[k];
+    for (const k of ['embers', 'snow', 'fireflies', 'rain', 'dust', 'sparkle', 'spores'] as AmbientKind[]) {
+      const n = { embers: 140, snow: 220, fireflies: 45, rain: 260, dust: 120, sparkle: 70, spores: 60 }[k];
       const a = new AmbientParticles(k, Math.round(n * (this.touch ? 0.5 : 1)), { x0: 0, x1: 1, z0: 0, z1: 1, y0: 0, y1: 1 });
       a.points.visible = false;
       this.ambient.push(a);
@@ -488,6 +489,8 @@ export class Game {
     this.mode = mode;
     if (resetInputs) this.setupInputs();
     resetUpgrades();
+    // 이번 판의 지역 순서를 섞는다
+    setRunSeed(Math.floor(Math.random() * 1e9));
     const w = this.world;
     w.floor = 1;
     w.stats = newStats();
@@ -530,7 +533,7 @@ export class Game {
       const g = w.grid;
       this.gridSent = { tiles: g.tiles.slice(), open: g.open.slice(), fr: g.frozen.slice() };
       this.snapT = 0;
-      this.net?.send({ t: 'floor', seed: this.seed, floor: w.floor, kinds: this.kinds, staffs: this.staffs, fresh: w.floor === 1 });
+      this.net?.send({ t: 'floor', seed: this.seed, rs: getRunSeed(), floor: w.floor, kinds: this.kinds, staffs: this.staffs, fresh: w.floor === 1 });
     }
   }
 
@@ -1061,10 +1064,11 @@ export class Game {
     for (const a of this.ambient) {
       a.points.visible = !!d && a.kind === t.particles;
       if (!a.points.visible) continue;
-      const span = a.kind === 'fireflies' ? 10 : 13;
+      const span = a.kind === 'fireflies' || a.kind === 'spores' || a.kind === 'sparkle' ? 10 : 13;
       a.area.x0 = f.x - span; a.area.x1 = f.x + span; a.area.z0 = f.z - span; a.area.z1 = f.z + span;
-      a.area.y0 = a.kind === 'snow' ? -1 : a.kind === 'embers' ? -0.5 : 0.3;
-      a.area.y1 = a.kind === 'snow' ? 8 : a.kind === 'embers' ? 4.5 : 3;
+      const falls = a.kind === 'snow' || a.kind === 'rain';
+      a.area.y0 = falls ? -1 : a.kind === 'embers' ? -0.5 : 0.3;
+      a.area.y1 = falls ? 8 : a.kind === 'embers' ? 4.5 : 3;
       a.update(dt);
     }
   }
@@ -1395,6 +1399,7 @@ export class Game {
     }
     w.floor = m.floor as number;
     w.stats.floor = w.floor;
+    if (typeof m.rs === 'number') setRunSeed(m.rs);
     this.clearFloor();
     w.dungeon = new Dungeon(this.scene, m.seed as number, kinds, w.floor);
     w.grid = w.dungeon.grid;

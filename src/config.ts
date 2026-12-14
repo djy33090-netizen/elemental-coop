@@ -1,7 +1,7 @@
 /** 층 스타일 (CONFIG.dungeon.floorStyles) */
 export interface FloorStyle {
   name: string;
-  themes: ('forest' | 'ice' | 'lava')[];
+  themes: ('forest' | 'ice' | 'lava' | 'storm' | 'desert' | 'crystal' | 'dark')[];
   /** 메인 경로 방 수 (시작·보스 포함) */
   mainRooms: [number, number];
   /** 방 사이 빈 칸 (복도 길이) */
@@ -11,8 +11,8 @@ export interface FloorStyle {
   bend: number;
   puzzle: number;
   weights: Record<string, number>;
-  /** 이 층의 보스 */
-  boss: 'twins' | 'colossus' | 'magma' | 'warden' | 'king';
+  /** (예전 값, 지금은 bossByFloor를 쓴다) */
+  boss?: 'twins' | 'colossus' | 'magma' | 'warden' | 'king';
 }
 
 // 모든 밸런스 수치는 이 파일 한 곳에서 조정한다.
@@ -290,14 +290,28 @@ export const CONFIG = {
      */
     floorStyles: [
       { name: '이끼 숲길', themes: ['forest', 'forest', 'ice'], mainRooms: [7, 9], gap: [3, 6], loops: [1, 1], bend: 0.3, puzzle: 0.35,
-        weights: { pillar_forest: 3, plaza_circle: 2, islands: 2, maze: 0.3, canyon: 0.3, hall_L: 0.5 }, boss: 'twins' },
+        weights: { pillar_forest: 3, plaza_circle: 2, islands: 2, maze: 0.3, canyon: 0.3, hall_L: 0.5 } },
       { name: '얼어붙은 동굴', themes: ['ice', 'ice', 'ice'], mainRooms: [9, 11], gap: [5, 10], loops: [1, 2], bend: 0.8, puzzle: 0.45,
-        weights: { canyon: 3, maze: 2.5, collapsed: 2, gallery: 1.5, plaza_circle: 0.4, pillar_forest: 0.6 }, boss: 'colossus' },
+        weights: { canyon: 3, maze: 2.5, collapsed: 2, gallery: 1.5, plaza_circle: 0.4, pillar_forest: 0.6 } },
       { name: '불타는 심층', themes: ['lava', 'lava', 'lava'], mainRooms: [9, 12], gap: [3, 7], loops: [2, 2], bend: 0.5, puzzle: 0.35,
-        weights: { pit_bridges: 3, terraced: 3, islands: 2, hall_U: 1.5, maze: 0.4, combat_pillars: 0.5 }, boss: 'magma' },
+        weights: { pit_bridges: 3, terraced: 3, islands: 2, hall_U: 1.5, maze: 0.4, combat_pillars: 0.5 } },
       { name: '무너진 신전', themes: ['ice', 'forest', 'lava'], mainRooms: [10, 12], gap: [4, 9], loops: [2, 3], bend: 0.6, puzzle: 0.4,
-        weights: { hall_L: 3, hall_U: 3, gallery: 3, plaza_circle: 2, collapsed: 1.5, pillar_forest: 0.5 }, boss: 'warden' },
+        weights: { hall_L: 3, hall_U: 3, gallery: 3, plaza_circle: 2, collapsed: 1.5, pillar_forest: 0.5 } },
+      { name: '폭풍 탑', themes: ['storm', 'storm', 'storm'], mainRooms: [9, 11], gap: [3, 7], loops: [1, 2], bend: 0.5, puzzle: 0.35,
+        weights: { plaza_circle: 3, terraced: 2, pit_bridges: 2, gallery: 1.5, maze: 0.5 } },
+      { name: '모래 유적', themes: ['desert', 'desert', 'desert'], mainRooms: [9, 12], gap: [4, 8], loops: [1, 2], bend: 0.4, puzzle: 0.4,
+        weights: { hall_L: 2.5, hall_U: 2.5, collapsed: 2, islands: 1.5, canyon: 1.5, pillar_forest: 0.6 } },
+      { name: '수정 동굴', themes: ['crystal', 'crystal', 'crystal'], mainRooms: [9, 11], gap: [4, 9], loops: [1, 2], bend: 0.7, puzzle: 0.4,
+        weights: { canyon: 2.5, combat_pillars: 2, gallery: 2, maze: 1.5, plaza_circle: 1 } },
+      { name: '어둠의 숲', themes: ['dark', 'dark', 'dark'], mainRooms: [8, 10], gap: [3, 6], loops: [1, 2], bend: 0.5, puzzle: 0.3,
+        weights: { pillar_forest: 3, islands: 2, maze: 1.5, plaza_circle: 1.5, hall_L: 0.6 } },
     ] as FloorStyle[],
+    /** 판마다 섞기: 1층은 첫 스타일 고정, 2~7층은 나머지 스타일 중에서 무작위 (겹치지 않게) */
+    shuffleStyles: true,
+    /** 층별 보스 (지역이 섞여도 보스 순서는 그대로) */
+    bossByFloor: ['twins', 'colossus', 'magma', 'warden', 'twins', 'colossus', 'magma', 'king'] as ('twins' | 'colossus' | 'magma' | 'warden' | 'king')[],
+    /** 이 층부터 고대 보스 */
+    ancientFrom: 5,
     /** 마지막 층 (원소의 왕) */
     finalFloor: 8,
     finalStyle: { name: '왕의 심장', themes: ['ice', 'forest', 'lava'], mainRooms: [7, 8], gap: [3, 6], loops: [1, 2], bend: 0.5, puzzle: 0.3,

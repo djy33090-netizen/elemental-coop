@@ -106,7 +106,7 @@ export function runTestRoom(container: HTMLElement, themeId: ThemeId, quality: Q
   });
 
   // 지역 입자
-  const counts = { embers: 160, snow: 260, fireflies: 50 };
+  const counts = { embers: 160, snow: 260, fireflies: 50, rain: 260, dust: 120, sparkle: 70, spores: 60 };
   const ambient = new AmbientParticles(theme.particles, Math.round(counts[theme.particles] * (quality === 'low' ? 0.4 : 1)), room.particleArea);
   scene.add(ambient.points);
 
