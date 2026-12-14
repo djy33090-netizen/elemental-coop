@@ -21,13 +21,13 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'i_rate', name: '서리 활시위', desc: '기본 공격 속도 · 냉기 줄기 냉기 +25%', for: 'ice', apply: (p) => { p.mods.attackSpeed *= 1.25; } },
   { id: 'i_storm', name: '끝없는 겨울', desc: '블리자드 지속 +2초', for: 'ice', apply: (p) => { p.mods.ultTime *= 1.4; } },
   { id: 'i_hp', name: '얼음 갑옷', desc: '최대 HP +35, 초당 HP 1 회복', for: 'ice', apply: (p) => { p.maxHp += 35; p.hp += 35; p.mods.regen += 1; } },
-  // ⚔️ 전사
+  // 🛡️ 브론 (전사)
   { id: 'w_dmg', name: '무거운 대검', desc: '피해 +25%', for: 'warrior', apply: (p) => { p.mods.damage *= 1.25; } },
   { id: 'w_speed', name: '숙련된 검술', desc: '베기 속도 +20%', for: 'warrior', apply: (p) => { p.mods.attackSpeed *= 1.2; } },
-  { id: 'w_slam', name: '대지 분쇄', desc: '대지 강타 범위 +30%, 쿨타임 -20%', for: 'warrior', apply: (p) => { p.mods.areaMul *= 1.3; mulCd(p, 'slam', 0.8); } },
-  { id: 'w_charge', name: '멈출 수 없는 돌진', desc: '돌진 쿨타임 -35%', for: 'warrior', apply: (p) => mulCd(p, 'charge', 0.65) },
+  { id: 'w_taunt', name: '철벽', desc: '도발 범위 +30%, 쿨타임 -20%', for: 'warrior', apply: (p) => { p.mods.areaMul *= 1.3; mulCd(p, 'taunt', 0.8); } },
+  { id: 'w_charge', name: '멈출 수 없는 돌진', desc: '방패 돌진 쿨타임 -35%', for: 'warrior', apply: (p) => mulCd(p, 'charge', 0.65) },
   { id: 'w_armor', name: '강철 갑옷', desc: '최대 HP +40, 받는 피해 -10%', for: 'warrior', apply: (p) => { p.maxHp += 40; p.hp += 40; p.armor *= 0.9; } },
-  { id: 'w_whirl', name: '폭풍 회전', desc: '회전 베기 지속 +40%', for: 'warrior', apply: (p) => { p.mods.ultTime *= 1.4; } },
+  { id: 'w_split', name: '깊은 균열', desc: '대지 가르기 길이 +40%', for: 'warrior', apply: (p) => { p.mods.ultTime *= 1.4; } },
   { id: 'w_life', name: '전투의 함성', desc: '초당 HP 1 회복', for: 'warrior', once: true, apply: (p) => { p.mods.regen += 1; } },
   // 공통
   { id: 'b_ult', name: '마나의 샘', desc: '궁극기 충전 +40%', for: 'both', apply: (p) => { p.mods.ultCharge *= 1.4; } },

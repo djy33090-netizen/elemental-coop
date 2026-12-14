@@ -8,6 +8,7 @@ import type { CharacterDef } from '../content/characters/types';
 import { Obj, Tile } from '../dungeon/Grid';
 import type { World } from '../core/World';
 import type { PlayerCommand } from '../core/Input';
+import type { Element } from '../status/Status';
 
 const W = CONFIG.warrior;
 
@@ -16,38 +17,43 @@ export const cleave: SkillDef = {
   id: 'cleave', name: '대검 베기', icon: '⚔️', cooldown: W.cleave.cooldown, lock: 0.16,
   execute: (p, w) => (p as Warrior).cleave(w),
 };
-/** 스킬1 돌진: 앞으로 돌격하며 부딪힌 적을 날리고 기절 */
+/** 스킬1 방패 돌진: 방패를 앞세워 돌격하며 부딪힌 적을 날리고 기절 */
 export const charge: SkillDef = {
-  id: 'charge', name: '돌진', icon: '🐗', cooldown: W.charge.cooldown,
+  id: 'charge', name: '방패 돌진', icon: '🐗', cooldown: W.charge.cooldown,
   execute: (p, w) => (p as Warrior).charge(w),
 };
-/** 스킬2 대지 강타: 잠깐 모았다가 주변을 내려찍어 큰 피해 + 기절 */
-export const slam: SkillDef = {
-  id: 'slam', name: '대지 강타', icon: '🔨', cooldown: W.slam.cooldown, lock: W.slam.windup + 0.12,
-  execute: (p, w) => (p as Warrior).slam(w),
+/** 스킬2 도발: 주변 적의 표적을 자기에게 + 받는 피해 감소 */
+export const taunt: SkillDef = {
+  id: 'taunt', name: '도발', icon: '🛡️', cooldown: W.taunt.cooldown, lock: 0.25,
+  execute: (p, w) => (p as Warrior).doTaunt(w),
 };
-/** 궁극기 회전 베기: 몇 초간 돌면서 주변을 계속 벤다 */
-export const whirlwind: SkillDef = {
-  id: 'whirl', name: '회전 베기', icon: '🌪️', cooldown: 0,
-  execute: (p) => {
-    const wa = p as Warrior;
-    wa.whirlT = W.whirl.duration * p.mods.ultTime;
-    wa.whirlTick = 0;
-    sfx('swing');
-    return true;
-  },
+/** 궁극기 대지 가르기: 조준 방향으로 땅이 차례로 갈라지며 적을 띄우고 상태이상을 터뜨린다 */
+export const groundSplit: SkillDef = {
+  id: 'split', name: '대지 가르기', icon: '⛰️', cooldown: 0,
+  execute: (p, w) => (p as Warrior).groundSplit(w),
 };
+
+const IMBUE_COLOR: Partial<Record<Element, number>> = { fire: 0xff7a20, ice: 0x8ae8ff };
+const IMBUE_NAME: Partial<Record<Element, string>> = { fire: '불', ice: '얼음' };
+const EL_CODE: Element[] = ['none', 'fire', 'ice'];
 
 interface Slash { mesh: THREE.Mesh; t: number; life: number }
 
-/** ⚔️ 전사: 단단하고 느리다. 한 번 한 번이 무겁다 */
+/**
+ * 🛡️ 브론 (전사): 단단하고 느리다. 한 번 한 번이 무겁다.
+ * 원소 입히기: 동료의 원소 범위 안에 들어가면 8초 동안 베기에 그 원소가 붙는다.
+ * 폭발: 강타(heavy)는 적에게 걸린 상태이상을 터뜨린다 (빙결 → 산산조각, 화상 → 화염 분쇄)
+ */
 export class Warrior extends Player {
   combo = 0; // 다음 베기 번호 0,1,2
   private comboT = 9;
   private lastHit = 0;
-  whirlT = 0;
-  whirlTick = 0;
-  private slamT = 0;
+  /** 원소 입히기: 붙은 원소와 남은 시간 */
+  imbue: Element = 'none';
+  imbueT = 0;
+  /** 대지 가르기 자세 남은 시간 */
+  private splitT = 0;
+  private glow!: THREE.Mesh;
   private slashes: Slash[] = [];
   private slashMat: THREE.MeshBasicMaterial;
 
@@ -55,12 +61,23 @@ export class Warrior extends Player {
     super(index, def);
     this.radius = 0.34;
     buildWarrior(this);
+    // 원소 입히기 때 대검 칼날이 빛난다
+    this.glow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 1.26), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.glow.position.set(0, -0.42, 0.9);
+    this.glow.visible = false;
+    this.armR.add(this.glow);
     // 발광 임계값보다 어둡게: 블룸이 반원 전체를 번쩍이게 만들지 않도록
     this.slashMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2b0).multiplyScalar(0.8), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
   }
 
-  netExtra() { return [this.whirlT, this.slamT, this.combo]; }
-  setNetExtra(a: number[]) { this.whirlT = a[0] ?? 0; this.slamT = a[1] ?? 0; this.combo = a[2] ?? 0; }
+  netExtra() { return [this.tauntT, this.splitT, this.combo, EL_CODE.indexOf(this.imbue), this.imbueT]; }
+  setNetExtra(a: number[]) {
+    this.tauntT = a[0] ?? 0; this.splitT = a[1] ?? 0; this.combo = a[2] ?? 0;
+    this.imbue = EL_CODE[a[3] ?? 0] ?? 'none'; this.imbueT = a[4] ?? 0;
+    this.showImbue();
+  }
+
+  damageTakenMul() { return this.tauntT > 0 ? W.taunt.guard : 1; }
 
   cooldownOf(i: number) {
     if (i === 0) return (this.combo === 0 ? W.cleave.finisherCooldown : W.cleave.cooldown) / this.mods.attackSpeed;
@@ -70,23 +87,34 @@ export class Warrior extends Player {
   update(dt: number, w: World, cmd: PlayerCommand) {
     this.comboT += dt;
     if (this.comboT > W.cleave.comboWindow) this.combo = 0;
-    this.slamT = Math.max(0, this.slamT - dt);
+    this.splitT = Math.max(0, this.splitT - dt);
     super.update(dt, w, cmd);
-    if (this.whirlT > 0) {
-      if (!this.alive()) this.whirlT = 0;
-      else {
-        this.whirlT -= dt;
-        this.whirlTick -= dt;
-        if (this.whirlTick <= 0) {
-          this.whirlTick = W.whirl.tick;
-          const r = W.whirl.radius * this.mods.areaMul;
-          this.strike(w, r, Math.PI * 2, W.whirl.damage, 2.5, 0.2, false, true);
-          this.addSlash(w, Math.random() * Math.PI * 2, Math.PI * 1.6, r, 0.9, 0.2);
-          sfx('swing', 0.5);
-          w.particles.ring(this.x, 0.2, this.z, 0xffe0a0, r * 0.8, 14);
+    if (this.tauntT > 0) {
+      this.tauntT = this.alive() ? this.tauntT - dt : 0;
+      if (Math.random() < dt * 10) w.particles.burst(this.x, this.y + 0.2, this.z, 0xffd070, 1, 1.2, 0.1, 0.5, 2);
+    }
+    // 원소 입히기
+    if (this.alive()) {
+      const el = w.zones.elementAt(this.x, this.z, this, w);
+      if (el && el !== 'none') {
+        if (this.imbue !== el || this.imbueT <= 0) {
+          sfx('charge', 0.5);
+          w.ui.floatText(`원소 입히기: ${IMBUE_NAME[el] ?? ''}!`, this.x, this.y + 2.1, this.z, el);
+          w.particles.burst(this.x, this.y + 1, this.z, IMBUE_COLOR[el] ?? 0xffffff, 16, 3, 0.12, 0.5, 2);
         }
+        this.imbue = el;
+        this.imbueT = W.imbue.duration;
       }
     }
+    if (this.imbueT > 0) {
+      this.imbueT -= dt;
+      if (this.imbueT <= 0) this.imbue = 'none';
+      else if (Math.random() < dt * 14) {
+        const a = this.facing, d = 0.6 + Math.random() * 1.1;
+        w.particles.burst(this.x + Math.sin(a) * d, this.y + 0.6, this.z + Math.cos(a) * d, IMBUE_COLOR[this.imbue] ?? 0xffffff, 1, 0.6, 0.08, 0.35, 1.5);
+      }
+    }
+    this.showImbue();
     // 베기 잔상 페이드
     this.slashes = this.slashes.filter((s) => {
       s.t += dt;
@@ -110,7 +138,7 @@ export class Warrior extends Player {
         da = Math.atan2(Math.sin(da), Math.cos(da));
         if (Math.abs(da) > arc / 2) continue;
       }
-      w.damageEnemy(e, dmg * this.mods.damage, { by: this, element: 'none', kind: 'melee', knock, stun, heavy: true, big, quiet, fromX: this.x, fromZ: this.z });
+      w.damageEnemy(e, dmg * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'melee', knock, stun, heavy: true, big, quiet, fromX: this.x, fromZ: this.z });
       hits++;
     }
     // 얼음 장벽도 깨부순다
@@ -133,6 +161,22 @@ export class Warrior extends Player {
     return hits;
   }
 
+  /** 원소가 붙어 있으면 그 원소로 벤다 (화상·냉기도 같이) */
+  private imbueOpts(): { element: Element; burn?: number; chill?: number } {
+    if (this.imbueT <= 0 || this.imbue === 'none') return { element: 'none' };
+    if (this.imbue === 'fire') return { element: 'fire', burn: W.imbue.burn };
+    if (this.imbue === 'ice') return { element: 'ice', chill: W.imbue.chill };
+    return { element: this.imbue };
+  }
+
+  /** 대검 칼날 빛 */
+  private showImbue() {
+    if (!this.glow) return;
+    const on = this.imbueT > 0 && this.imbue !== 'none';
+    this.glow.visible = on;
+    if (on) (this.glow.material as THREE.MeshBasicMaterial).color.setHex(IMBUE_COLOR[this.imbue] ?? 0xffffff).multiplyScalar(1.6);
+  }
+
   /** 반원 모양의 베기 잔상 */
   private addSlash(w: World, center: number, arc: number, r: number, y: number, life: number) {
     const tc = center - Math.PI / 2;
@@ -145,7 +189,7 @@ export class Warrior extends Player {
   }
 
   cleave(w: World) {
-    if (this.whirlT > 0) return false;
+    if (this.splitT > 0) return false;
     const i = this.combo;
     this.lastHit = i;
     this.combo = (i + 1) % 3;
@@ -189,7 +233,7 @@ export class Warrior extends Player {
       for (const e of [...ww.enemies]) {
         if (e.dead || e.spawnT > 0 || hit.has(e.id) || Math.hypot(e.x - this.x, e.z - this.z) > 1.1 + e.radius) continue;
         hit.add(e.id);
-        ww.damageEnemy(e, C.damage * this.mods.damage, { by: this, element: 'none', kind: 'charge', knock: C.knock, stun: C.stun, heavy: true, big: true, fromX: this.x - Math.sin(a), fromZ: this.z - Math.cos(a) });
+        ww.damageEnemy(e, C.damage * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'charge', knock: C.knock, stun: C.stun, heavy: true, big: true, fromX: this.x - Math.sin(a), fromZ: this.z - Math.cos(a) });
         ww.shake(0.35);
       }
     };
@@ -198,23 +242,59 @@ export class Warrior extends Player {
     return true;
   }
 
-  slam(w: World) {
-    const C = W.slam;
+  doTaunt(w: World) {
+    const C = W.taunt;
     const r = C.radius * this.mods.areaMul;
-    this.slamT = C.windup;
-    w.telegraphs.circle(this.x, 0.05, this.z, r, C.windup, 0xffc040, () => ({ x: this.x, z: this.z }));
-    sfx('charge', 0.5);
-    w.later(C.windup, () => {
-      if (!this.alive()) return;
-      const hits = this.strike(w, r, Math.PI * 2, C.damage, 6, C.stun, true);
-      w.particles.ring(this.x, 0.15, this.z, 0xffd080, r, 36);
-      w.particles.ring(this.x, 0.4, this.z, 0xa08a70, r * 0.8, 24);
-      w.particles.burst(this.x, 0.2, this.z, 0x8a7a6a, 40, r * 2.2, 0.2, 0.8, 5);
-      w.particles.burst(this.x, 0.2, this.z, 0x6a5a4a, 20, r * 1.5, 0.28, 0.9, 6);
-      sfx('bossSlam');
-      w.shake(0.85);
-      w.hitstop(hits ? 0.13 : 0.06);
-    });
+    this.tauntT = C.duration;
+    let n = 0;
+    for (const e of w.enemies) {
+      if (e.dead || this.dist(e) > r) continue;
+      e.target = this;
+      n++;
+      w.ui.floatText('!', e.x, e.y + e.height + 0.4, e.z, 'taunt');
+    }
+    w.particles.ring(this.x, 0.2, this.z, 0xffd070, r, 40);
+    w.particles.ring(this.x, 0.6, this.z, 0xffa040, r * 0.6, 24);
+    w.ui.floatText(n ? `도발! (${n})` : '도발!', this.x, this.y + 2.1, this.z, 'warrior big');
+    sfx('slam', 0.7);
+    sfx('charge', 0.6);
+    w.shake(0.3);
+    this.swing = 1;
+    return true;
+  }
+
+  groundSplit(w: World) {
+    const C = W.split;
+    const a = this.aimAngle;
+    this.facing = a;
+    this.splitT = C.windup + 0.25;
+    const len = C.length * this.mods.ultTime;
+    const ox = this.x, oz = this.z;
+    const sx = Math.sin(a), sz = Math.cos(a);
+    sfx('charge', 0.6);
+    const hit = new Set<number>();
+    const steps = Math.ceil(len / 0.9);
+    for (let i = 1; i <= steps; i++) {
+      w.later(C.windup + i * C.step, () => {
+        const d = i * 0.9, x = ox + sx * d, z = oz + sz * d;
+        const cx = Math.round(x), cz = Math.round(z);
+        if (w.grid.get(cx, cz) === Tile.WALL) return; // 벽 너머로는 안 간다
+        w.particles.burst(x, 0.1, z, 0x8a7a6a, 8, 4, 0.18, 0.6, 7);
+        w.particles.burst(x, 0.1, z, 0xffd080, 4, 3, 0.1, 0.4, 5);
+        if (i % 3 === 0) sfx('slam', 0.5);
+        for (const e of [...w.enemies]) {
+          if (e.dead || e.spawnT > 0 || hit.has(e.id)) continue;
+          const px = e.x - ox, pz = e.z - oz, along = px * sx + pz * sz;
+          if (along < 0 || along > d + 0.5) continue;
+          if (Math.abs(px * sz - pz * sx) > C.width + e.radius) continue;
+          hit.add(e.id);
+          w.damageEnemy(e, C.damage * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'split', knock: C.knock, stun: C.stun, heavy: true, big: true, fromX: x - sx, fromZ: z - sz });
+        }
+        if (w.dungeon.features.hitCrate(cx, cz, C.damage, w)) return;
+        if (w.grid.get(cx, cz) === Tile.ICE) w.dungeon.damageIce(cx, cz, C.damage * W.iceDamage, w);
+      });
+    }
+    w.later(C.windup, () => { sfx('bossSlam'); w.shake(0.9); w.hitstop(0.08); });
     return true;
   }
 
@@ -222,14 +302,9 @@ export class Warrior extends Player {
     super.pose(dt);
     if (this.downed) return;
     this.orb.visible = false;
-    if (this.whirlT > 0) {
-      this.body.rotation.y += dt * 22;
-      this.armR.rotation.x = -1.5;
-      this.armL.rotation.x = -1.2;
-      return;
-    }
     this.body.rotation.y = 0;
-    if (this.slamT > 0) {
+    if (this.tauntT > 0 && this.swing <= 0) this.armL.rotation.x = -1.3; // 방패를 앞으로
+    if (this.splitT > 0) {
       // 대검을 머리 위로 들어 올린다
       this.armR.rotation.x = -2.9; this.armL.rotation.x = -2.7;
       this.body.position.y = -0.05;
@@ -281,7 +356,14 @@ function buildWarrior(p: Player) {
     [0, 1.02, 0.1, 0.24, 0.06, 0.2, skin],
   ];
   b.add(part(torso, mat));
-  p.armL = pivotPart(-0.38, 1.0, 0, [[0, 0.02, 0, 0.26, 0.16, 0.3, steel], [0, -0.2, 0, 0.16, 0.34, 0.18, dark], [0, -0.4, 0.02, 0.15, 0.1, 0.15, 0x6a5040]], mat);
+  p.armL = pivotPart(-0.38, 1.0, 0, [
+    [0, 0.02, 0, 0.26, 0.16, 0.3, steel], [0, -0.2, 0, 0.16, 0.34, 0.18, dark], [0, -0.4, 0.02, 0.15, 0.1, 0.15, 0x6a5040],
+    // 둥근 방패 (팔 바깥쪽)
+    [-0.12, -0.28, 0.08, 0.06, 0.56, 0.46, 0x7a5030],
+    [-0.15, -0.28, 0.08, 0.02, 0.6, 0.5, gold],
+    [-0.16, -0.28, 0.08, 0.03, 0.46, 0.36, red],
+    [-0.18, -0.28, 0.08, 0.03, 0.14, 0.14, gold],
+  ], mat);
   p.armR = pivotPart(0.38, 1.0, 0, [
     [0, 0.02, 0, 0.26, 0.16, 0.3, steel], [0, -0.2, 0, 0.16, 0.34, 0.18, dark], [0, -0.4, 0.02, 0.15, 0.1, 0.15, 0x6a5040],
     // 대검: 손잡이, 코등이, 넓은 칼날

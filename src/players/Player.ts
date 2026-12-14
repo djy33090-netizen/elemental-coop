@@ -287,6 +287,10 @@ export abstract class Player extends Actor {
   }
   /** 캐릭터별 추가 동작 상태 (전사 회전 베기 등) — 온라인 동기화용 */
   netExtra(): number[] { return []; }
+  /** 받는 피해 추가 배율 (도발·대지 갑옷 등 잠깐 켜지는 효과) */
+  damageTakenMul() { return 1; }
+  /** 도발 남은 시간: 0보다 크면 주변 적이 이 캐릭터만 노린다 */
+  tauntT = 0;
   setNetExtra(_a: number[]) {}
 
   /** 발사 위치 (지팡이 끝 근처) */

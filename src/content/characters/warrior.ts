@@ -1,26 +1,27 @@
 import { CONFIG } from '../../config';
-import { Warrior, cleave, charge, slam, whirlwind } from '../../players/Warrior';
+import { Warrior, cleave, charge, taunt, groundSplit } from '../../players/Warrior';
 import type { CharacterDef } from './types';
 
 const W = CONFIG.warrior;
 
-/** ⚔️ 전사: 단단하고 느리다. 한 번 한 번이 무겁다 (고유 모델·연속 베기는 Warrior 클래스) */
+/** 🛡️ 브론 (전사): 가장 단단하다. 동료의 원소를 무기에 입히고, 강타로 상태이상을 터뜨린다 (고유 모델·동작은 Warrior 클래스) */
 export const warrior: CharacterDef = {
   id: 'warrior',
-  name: '전사',
+  name: '브론',
   title: '전사',
-  icon: '⚔️',
-  role: '근접 · 묵직한 한 방',
-  desc: '3연속 대검 베기 · 돌진 · 대지 강타 · 회전 베기<br>빙결 적을 치면 산산조각, 화상 적을 치면 화염 분쇄',
+  icon: '🛡️',
+  role: '근접 · 탱커',
+  desc: '3연속 대검 베기 · 방패 돌진 · 도발 · 대지 가르기<br>동료의 불길·눈보라에 들어가면 대검에 원소가 붙는다. 강타로 빙결은 산산조각, 화상은 화염 분쇄',
   element: 'none',
   stats: { hp: W.hp, speed: W.speed, color: W.color, ultPerDamage: W.ultPerDamage, armor: W.armor },
-  skills: [cleave, charge, slam],
-  ult: whirlwind,
+  skills: [cleave, charge, taunt],
+  ult: groundSplit,
   create: (i) => new Warrior(i, warrior),
   ai: {
     melee: true,
     keep: 0,
-    skill: ({ td, near, ready }) => (td > 3 && td < 6.5 && ready[0] ? [1, 1.5] : near >= 2 && ready[1] ? [2, 1.5] : null),
+    // 돌진은 멀리 있는 적에게, 도발은 적이 몰려올 때
+    skill: ({ td, near, ready }) => (td > 3 && td < 6.5 && ready[0] ? [1, 1.5] : near >= 2 && ready[1] ? [2, 2] : null),
   },
-  ui: { cursor: 0xffd070, light: 4 },
+  ui: { cursor: 0xffd070, light: 4, lightColor: 0xffc890 },
 };

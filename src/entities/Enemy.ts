@@ -68,6 +68,10 @@ export abstract class Enemy extends Actor {
   onDeath(_w: World) {}
 
   pickTarget(w: World) {
+    // 도발 중인 캐릭터가 가까이 있으면 그쪽만 노린다
+    const tr = CONFIG.warrior.taunt.radius * 1.3;
+    const taunter = w.players.find((p) => p.alive() && p.tauntT > 0 && this.dist(p) < tr);
+    if (taunter) { this.target = taunter; return; }
     let best: Player | null = null;
     for (const p of w.players) {
       if (!p.alive()) continue;
@@ -184,7 +188,7 @@ export abstract class Enemy extends Actor {
     } else {
       this.body.rotation.z = 0;
       if (!this.target || !this.target.alive()) this.pickTarget(w);
-      else if (Math.random() < dt * 0.5) this.pickTarget(w);
+      else if (this.target.tauntT <= 0 && Math.random() < dt * 0.5) this.pickTarget(w);
       if (this.target) this.think(dt * Math.max(0.35, slow), w, this.target);
     }
     // 적끼리 겹치지 않게

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
-import { applyBurn, applyChill } from '../status/Status';
+import { applyBurn, applyChill, type Element } from '../status/Status';
 import { trigger, vaporVeil } from '../coop/reactions';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
@@ -58,6 +58,18 @@ export class Zones {
     let n = 0;
     for (const [k, f] of this.flames) if (Math.hypot(f.x - x, f.z - z) <= r) { this.removeFlame(k); n++; }
     return n;
+  }
+
+  /**
+   * (x,z)에 깔린 동료의 원소 범위 (브론의 원소 입히기). self가 만든 것은 제외.
+   * 불길·메테오 불 = 불 / 눈보라·빙판 = 얼음
+   */
+  elementAt(x: number, z: number, self: Player, w: World): Element | null {
+    const f = this.flames.get(w.grid.idx(Math.round(x), Math.round(z)));
+    if (f && f.by && f.by !== self) return 'fire';
+    for (const b of this.blizzards) if (b.by !== self && Math.hypot(b.x - x, b.z - z) <= b.r) return 'ice';
+    for (const pt of this.patches) if (pt.by && pt.by !== self && Math.hypot(pt.x - x, pt.z - z) <= pt.r) return 'ice';
+    return null;
   }
 
   // ── 눈보라 ──

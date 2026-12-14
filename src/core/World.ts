@@ -222,7 +222,7 @@ export class World {
 
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
     if (!p.alive() || (p.iframes > 0 && !ignoreIframes)) return;
-    amount *= p.armor;
+    amount *= p.armor * p.damageTakenMul();
     p.hp -= Math.round(amount);
     sfx('hurt');
     p.flash = CONFIG.feel.flashTime * 1.5;

@@ -50,6 +50,8 @@ export class Status {
   burnTick = 0;
   burnDps = CONFIG.status.burnDps;
   chill = 0; // 냉기 게이지 0..100
+  chillBy: Player | null = null; // 마지막으로 냉기를 건 캐릭터
+  frozenBy: Player | null = null; // 얼린 캐릭터
   sinceChill = 99; // 마지막으로 냉기를 받은 뒤 지난 시간
   frozen = 0; // 남은 시간
   frozenMax = 0;
@@ -120,6 +122,7 @@ export function applyChill(e: Enemy, w: World, by: Player | null, amount: number
   if (s.frozen > 0 || s.weak > 0 || s.freezeImmune > 0 || s.chillImmune > 0) return;
   s.chill = Math.min(CONFIG.chill.max, s.chill + amount);
   s.sinceChill = 0;
+  s.chillBy = by;
   if (s.chill >= CONFIG.chill.max) {
     if (e.boss) weaken(e, w);
     else freeze(e, w, by);
@@ -130,6 +133,7 @@ export function freeze(e: Enemy, w: World, by: Player | null) {
   const s = e.status;
   const C = CONFIG.chill;
   s.chill = 0;
+  s.frozenBy = by ?? s.chillBy;
   s.frozen = s.frozenMax = (e.elite ? C.eliteFreezeTime : C.freezeTime) * w.coop.statusTime * (by?.mods.freezeTime ?? 1);
   s.burn = 0; // 얼면 불이 꺼진다
   s.showFrozen(e, true);

@@ -70,7 +70,7 @@ export const CONFIG = {
     blizzard: { duration: 5, radius: 4.5, range: 9, tick: 0.5, damage: 4, chillEvery: 2 },
     ultPerDamage: 0.22,
   },
-  /** ⚔️ 전사: 느리지만 한 방이 무겁다. 근접 연속 베기 + 기절 */
+  /** 🛡️ 브론 (전사): 느리지만 한 방이 무겁다. 근접 연속 베기 + 기절 + 도발 */
   warrior: {
     hp: 160,
     speed: 4.4,
@@ -78,8 +78,12 @@ export const CONFIG = {
     armor: 0.8, // 받는 피해 배율
     cleave: { cooldown: 0.38, finisherCooldown: 0.8, damage: [14, 16, 34], range: 2.0, arc: 2.0, knock: [3, 4, 9], stun: [0, 0, 0.8], windup: 0.09, comboWindow: 0.9 },
     charge: { cooldown: 6, distance: 6, time: 0.34, damage: 20, stun: 1.0, knock: 9 },
-    slam: { cooldown: 7, windup: 0.45, damage: 42, radius: 2.9, stun: 1.4 },
-    whirl: { duration: 3.5, tick: 0.25, damage: 10, radius: 2.3, speedMul: 1.1 },
+    /** 스킬2 도발: 주변 적이 브론만 노린다 + 받는 피해 감소 */
+    taunt: { cooldown: 9, duration: 4, radius: 7, guard: 0.6 },
+    /** 궁극기 대지 가르기: 조준 방향으로 땅이 차례로 갈라진다 (상태이상 폭발) */
+    split: { length: 9, width: 1.3, damage: 48, stun: 1.2, knock: 6, step: 0.05, windup: 0.3 },
+    /** 동료의 원소 범위(불길·눈보라·빙판 등) 안에 들어가면 무기에 원소가 붙는다 */
+    imbue: { duration: 8, burn: 2.5, chill: 20 },
     iceDamage: 1.6, // 얼음 장벽에 주는 피해 배율
     ultPerDamage: 0.16,
   },

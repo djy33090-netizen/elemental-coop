@@ -25,5 +25,5 @@ export const ciel: CharacterDef = {
     keep: 4,
     skill: ({ td, near, ready }) => (near >= 1 && ready[0] ? [1, 1.2] : td < 5 && Math.random() < 0.02 && ready[1] ? [2, 2] : null),
   },
-  ui: { cursor: 0x8ae8ff, light: 7 },
+  ui: { cursor: 0x8ae8ff, light: 7, lightColor: 0x6ad8ff },
 };

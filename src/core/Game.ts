@@ -34,8 +34,6 @@ import type { Stats } from './World';
 
 type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result';
 
-/** 캐릭터가 들고 다니는 빛 */
-const CHAR_LIGHT: Record<string, number> = { fire: 0xff7a30, ice: 0x6ad8ff, warrior: 0xffc890 };
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -588,7 +586,7 @@ export class Game {
       w.players.forEach((p, i) => {
         const l = this.charLights[i];
         if (!l) return;
-        l.color.setHex(CHAR_LIGHT[p.kind] ?? 0xffffff);
+        l.color.setHex(p.def.ui.lightColor);
         l.position.set(p.x, p.y + 1.4, p.z);
         l.intensity = p.dead ? 0 : p.def.ui.light;
       });

@@ -318,6 +318,7 @@ canvas { display: block; }
 .tpad.warrior .tbase.fixed.on { background: rgba(255,200,90,0.18); }
 .float.warrior { font-size: 16px; color: #ffd070; }
 .float.warrior.big { font-size: 26px; }
+.float.taunt { font-size: 22px; color: #ff5040; }
 .r-crush b { color: #fff4d0; -webkit-text-stroke: 1.5px #b8501a; text-shadow: 0 0 14px #ffa040; }
 .overlay .rr.r-crush td:first-child { color: #ffd0a0; }
 

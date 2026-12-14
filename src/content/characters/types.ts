@@ -44,6 +44,6 @@ export interface CharacterDef {
   look?: MageLook;
   create?(index: number): Player;
   ai: CharacterAi;
-  /** 화면 표시: 조준 커서 색, 캐릭터 주변 빛 세기 */
-  ui: { cursor: number; light: number };
+  /** 화면 표시: 조준 커서 색, 캐릭터가 들고 다니는 빛의 색·세기 */
+  ui: { cursor: number; light: number; lightColor: number };
 }

@@ -36,8 +36,10 @@ export function trigger(id: ReactionId, x: number, y: number, z: number, w: Worl
 export function elementalHit(e: Enemy, element: Element, w: World, by?: Player, heavy = false): { mult: number; consumed: boolean; flat?: number } {
   const s = e.status;
   if ((element === 'none' && !heavy) || s.lock > 0 || e.dead) return { mult: 1, consumed: false };
+  // 같은 캐릭터 혼자서는 반응을 못 일으킨다: 상태이상을 건 쪽과 터뜨리는 쪽이 달라야 한다 (환경이 건 것은 누구나)
+  const other = (src: Player | null) => !src || !by || src !== by;
   // 산산조각: 빙결된 적을 불(또는 전사의 강타)로 → 일반 적 즉사, 엘리트는 최대 체력의 40%
-  if ((element === 'fire' || heavy) && s.frozen > 0) {
+  if ((element === 'fire' || heavy) && s.frozen > 0 && other(s.frozenBy)) {
     const C = CONFIG.reactions.shatter;
     s.frozen = 0;
     s.chill = 0;
@@ -48,15 +50,15 @@ export function elementalHit(e: Enemy, element: Element, w: World, by?: Player, 
     if (e.boss) return { mult: C.bossMult * w.coop.shatterMult, consumed: true };
     return { mult: 1, consumed: true, flat: e.elite ? Math.ceil(e.maxHp * C.eliteRatio * w.coop.shatterMult) : e.hp + 1 };
   }
-  // 화염 분쇄: 화상인 적을 전사가 강타 → 폭발하며 주변에 화상이 번진다
-  if (heavy && element === 'none' && s.burn > 0) {
+  // 화염 분쇄: 화상인 적을 브론이 강타 → 폭발하며 주변에 화상이 번진다
+  if (heavy && element !== 'ice' && s.burn > 0 && other(s.burnBy)) {
     s.burn = 0;
     s.lock = CONFIG.reactions.lockout;
     flameCrush(e, w, by);
     return { mult: 1.5, consumed: true };
   }
   // 증기 폭발: 화상인 적에게 얼음 / 냉기 게이지가 있는 적에게 불 (게이지가 많을수록 넓게)
-  if ((element === 'ice' && s.burn > 0) || (element === 'fire' && s.chilled)) {
+  if ((element === 'ice' && s.burn > 0 && other(s.burnBy)) || (element === 'fire' && s.chilled && other(s.chillBy))) {
     const C = CONFIG.reactions.steam;
     const scale = element === 'fire' ? C.minScale + (C.maxScale - C.minScale) * (s.chill / CONFIG.chill.max) : 1;
     s.burn = 0; s.chill = 0;

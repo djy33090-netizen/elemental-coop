@@ -25,5 +25,5 @@ export const luca: CharacterDef = {
     keep: 5,
     skill: ({ td, near, ready }) => (td > 3 && td < 9 && ready[0] ? [1, 1.5] : near >= 2 && ready[1] ? [2, 1.5] : null),
   },
-  ui: { cursor: 0xffa050, light: 7 },
+  ui: { cursor: 0xffa050, light: 7, lightColor: 0xff7a30 },
 };
