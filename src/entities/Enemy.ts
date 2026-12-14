@@ -6,6 +6,7 @@ import { voxelMaterial } from '../core/Voxel';
 import { Status, updateStatus, type Element } from '../status/Status';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
+import { eliteTick, type Affix } from './Elite';
 
 export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'guardian';
 
@@ -20,6 +21,12 @@ export abstract class Enemy extends Actor {
   boss = false;
   /** 엘리트: 빙결이 짧고 산산조각이 즉사 대신 최대 체력 비율 피해 */
   elite = false;
+  /** 정예 특성 */
+  affix: Affix | null = null;
+  enragedElite = false;
+  /** 정예: 크기·이동 배율 */
+  sizeMul = 1;
+  speedMul = 1;
   immune: Element | null = null; // 이 원소의 피해와 상태이상을 받지 않음
   statusImmune: Element | null = null; // 상태이상만 받지 않음 (보스)
   /** 원소별 받는 피해 배율 (보스) */
@@ -145,7 +152,7 @@ export abstract class Enemy extends Actor {
   }
 
   moveAngle(a: number, speed: number, dt: number, w: World) {
-    const step = speed * this.status.speedMul * dt;
+    const step = speed * this.status.speedMul * this.speedMul * dt;
     if (step <= 0) return false;
     for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
       const dx = Math.sin(a + off) * step, dz = Math.cos(a + off) * step;
@@ -163,11 +170,12 @@ export abstract class Enemy extends Actor {
     this.immuneT -= dt;
     if (this.spawnT > 0) {
       this.spawnT -= dt;
-      this.group.scale.setScalar(Math.max(0.01, 1 - this.spawnT / 0.6));
+      this.group.scale.setScalar(Math.max(0.01, 1 - this.spawnT / 0.6) * this.sizeMul);
       this.physics(dt, w.grid, false);
       return;
     }
-    this.group.scale.setScalar(1);
+    this.group.scale.setScalar(this.sizeMul);
+    if (this.elite) eliteTick(this, w);
     updateStatus(this, dt, w);
     if (this.dead) return;
     const s = this.status;
@@ -232,7 +240,7 @@ export abstract class Enemy extends Actor {
     this.animT += dt;
     this.group.position.set(this.x, this.y, this.z);
     this.group.rotation.y = this.facing;
-    this.group.scale.setScalar(this.spawnT > 0 ? Math.max(0.01, 1 - this.spawnT / 0.6) : 1);
+    this.group.scale.setScalar((this.spawnT > 0 ? Math.max(0.01, 1 - this.spawnT / 0.6) : 1) * this.sizeMul);
     const s = this.status;
     if (this.flash > 0) { this.flash -= dt; this.mat.emissive.setRGB(1, 1, 1); }
     else if (s.frozen > 0) this.mat.emissive.setRGB(0.2, 0.45, 0.6);
