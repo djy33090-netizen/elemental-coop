@@ -164,7 +164,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(this.touch ? 1.5 : 2, window.devicePixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // 이 three 버전에서는 PCFSoft가 없어져 어차피 PCF로 바뀐다 (경고 없애기)
     container.appendChild(this.renderer.domElement);
     this.mouse = new Mouse(this.renderer.domElement);
     this.scene.background = new THREE.Color(0x0c161c);

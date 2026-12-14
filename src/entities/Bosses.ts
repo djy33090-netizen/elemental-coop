@@ -157,6 +157,8 @@ export class FrostColossus extends FloorBoss {
   private chargeA = 0;
   private hitSet = new Set<Player>();
   private exposedT = 0;
+  private leapFrom = { x: 0, z: 0 };
+  private leapTo = { x: 0, z: 0 };
 
   constructor() {
     super(BC.colossus.hp);
@@ -201,6 +203,18 @@ export class FrostColossus extends FloorBoss {
   protected choose(w: World, t: Player) {
     const d = this.dist(t);
     const r = Math.random();
+    const L = this.C.leap;
+    if (d > 4 && Math.random() < L.chance) {
+      // 도약: 표적이 서 있는 자리로 뛰어올라 내려찍기
+      const s = w.findSolidNear(t.x, t.z);
+      this.leapFrom = { x: this.x, z: this.z };
+      this.leapTo = { x: s.x, z: s.z };
+      this.faceTo(s.x, s.z);
+      this.start('leap', L.wind);
+      w.telegraphs.circle(s.x, w.grid.levelAt(Math.round(s.x), Math.round(s.z)), s.z, L.radius, L.wind, 0x60c0ff);
+      sfx('roar', 0.4);
+      return;
+    }
     if (d < 3.4 && r < 0.45) {
       this.start('slam', this.C.slamWind);
       w.telegraphs.circle(this.x, 0, this.z, this.C.slamRadius, this.C.slamWind, 0x60c0ff, () => ({ x: this.x, z: this.z }));
@@ -240,6 +254,21 @@ export class FrostColossus extends FloorBoss {
         if (this.enraged) this.ring(w);
         this.finish();
       }
+    } else if (this.act === 'leap') {
+      const L = this.C.leap, k = 1 - Math.max(0, this.actT) / L.wind;
+      // 처음 30%는 웅크리고, 나머지 동안 날아간다
+      const f = Math.max(0, (k - 0.3) / 0.7);
+      this.x = this.leapFrom.x + (this.leapTo.x - this.leapFrom.x) * f;
+      this.z = this.leapFrom.z + (this.leapTo.z - this.leapFrom.z) * f;
+      if (this.actT <= 0) {
+        this.x = this.leapTo.x; this.z = this.leapTo.z;
+        this.groundHit(w, this.x, this.z, L.radius, L.damage, 'ice', 0xbff0ff);
+        for (const p of w.players) if (p.alive() && this.dist(p) < L.radius + p.radius) p.knock(p.x - this.x, p.z - this.z, 6);
+        sfx('bossSlam');
+        w.shake(0.8);
+        if (this.enraged) this.ring(w);
+        this.finish(0.3);
+      }
     } else if (this.act === 'icicles') {
       if (this.actT <= 0) this.finish();
     } else if (this.act === 'stunned') {
@@ -271,11 +300,26 @@ export class FrostColossus extends FloorBoss {
     sfx('iceShot', 0.8);
   }
 
-  protected extraFlag() { return this.act === 'stunned' ? 8 : 0; }
-  setNetFlag(n: number) { super.setNetFlag(n); this.act = n & 8 ? 'stunned' : null; }
+  protected extraFlag() { return (this.act === 'stunned' ? 8 : 0) | (this.act === 'leap' ? 16 : 0); }
+  /** 친구 화면에서 방장 상태를 받아 움직이는 중 */
+  private puppetMode = false;
+  setNetFlag(n: number) {
+    super.setNetFlag(n);
+    this.puppetMode = true;
+    const leap = (n & 16) !== 0;
+    if (leap && this.act !== 'leap') this.actT = this.C.leap.wind; // 친구 화면: 점프 모양만
+    this.act = n & 8 ? 'stunned' : leap ? 'leap' : null;
+  }
 
-  protected animate() {
+  protected animate(dt: number) {
     const stunned = this.act === 'stunned';
+    // 도약: 포물선으로 떠오른다 (친구 화면은 시간을 직접 줄인다)
+    if (this.act === 'leap') {
+      const L = this.C.leap;
+      if (this.puppetMode) this.actT -= dt;
+      const k = 1 - Math.max(0, this.actT) / L.wind, f = Math.max(0, (k - 0.3) / 0.7);
+      this.body.position.y = k < 0.3 ? -0.25 * (k / 0.3) : Math.sin(f * Math.PI) * L.height;
+    } else this.body.position.y = 0;
     const lift = this.act === 'slam' ? -2.6 : this.act === 'chargeWind' || this.act === 'charge' ? -1.2 : Math.sin(this.animT * 2) * 0.2;
     this.armL.rotation.x = lift;
     this.armR.rotation.x = this.act === 'slam' ? lift : -lift * 0.5;
@@ -341,6 +385,28 @@ export class MagmaLord extends FloorBoss {
 
   protected choose(w: World, t: Player) {
     const r = Math.random();
+    const E = this.C.eruption;
+    if (Math.random() < E.chance) {
+      // 분화 고리: 바깥으로 퍼지는 불기둥 고리. 고리마다 빈칸이 있어 그 사이로 피한다
+      this.start('erupt', E.wind + E.rings.length * E.every);
+      sfx('quake', 0.6);
+      const x0 = this.x, z0 = this.z;
+      let gapA = Math.random() * Math.PI * 2;
+      E.rings.forEach((R, i) => {
+        const n = Math.max(6, Math.round((Math.PI * 2 * R) / 1.5));
+        const gap0 = Math.round((gapA / (Math.PI * 2)) * n);
+        const tt = E.wind + i * E.every;
+        for (let k = 0; k < n; k++) {
+          if (((k - gap0) % n + n) % n < E.gap + (this.enraged ? 0 : 1)) continue;
+          const a = (k / n) * Math.PI * 2, x = x0 + Math.sin(a) * R, z = z0 + Math.cos(a) * R;
+          if (!w.grid.inside(Math.round(x), Math.round(z)) || !w.grid.solid(Math.round(x), Math.round(z))) continue;
+          w.telegraphs.circle(x, w.grid.levelAt(Math.round(x), Math.round(z)), z, E.radius, tt, 0xff4010);
+          w.later(tt, () => { if (this.dead) return; w.particles.burst(x, 0.4, z, 0xff8a20, 8, 4, 0.16, 0.6, 5); this.groundHit(w, x, z, E.radius, E.damage, 'fire', 0xff6a20); });
+        }
+        gapA += 1.4 + Math.random() * 0.8;
+      });
+      return;
+    }
     if (r < 0.35) {
       // 잠수: 표적 발밑으로
       this.start('sink', 0.5);
@@ -396,7 +462,7 @@ export class MagmaLord extends FloorBoss {
           this.actT = this.C.sweepTime;
         } else this.finish();
       }
-    } else if (this.act === 'meteors') {
+    } else if (this.act === 'meteors' || this.act === 'erupt') {
       if (this.actT <= 0) this.finish();
     } else if (this.act === 'rise') {
       if (this.actT <= 0) this.finish();
@@ -535,6 +601,31 @@ export class StormWarden extends FloorBoss {
       this.blinkT = this.C.blinkEvery;
       this.start('blink', 0.5);
       w.particles.burst(this.x, 1.3, this.z, 0xc0a0ff, 24, 3, 0.15, 0.5, 2);
+      return;
+    }
+    const X = this.C.cross;
+    if (Math.random() < X.chance) {
+      // 번개 십자: 보스에서 뻗는 줄을 따라 번개 (격노하면 대각선까지 8줄)
+      const n = this.enraged ? 8 : 4, base = Math.atan2(t.x - this.x, t.z - this.z); // 한 줄은 표적을 곧장 노린다
+      const x0 = this.x, z0 = this.z, y0 = w.grid.levelAt(Math.round(x0), Math.round(z0));
+      this.start('cross', X.wind + 0.3);
+      sfx('magic', 0.6);
+      for (let i = 0; i < n; i++) {
+        const a = base + (i / n) * Math.PI * 2;
+        w.telegraphs.sector(x0, y0, z0, X.length, a, (X.width * 2) / X.length, X.wind, 0xc080ff);
+        w.later(X.wind, () => {
+          if (this.dead) return;
+          const ex = x0 + Math.sin(a) * X.length, ez = z0 + Math.cos(a) * X.length;
+          w.bolt(x0, 1.4, z0, ex, 0.6, ez, 0xe0c0ff);
+          for (const p of w.players) {
+            if (!p.alive()) continue;
+            const px = p.x - x0, pz = p.z - z0, along = px * Math.sin(a) + pz * Math.cos(a), side = Math.abs(px * Math.cos(a) - pz * Math.sin(a));
+            // 예고 모양(부채꼴)과 같게: 멀수록 넓다
+            if (along > 0 && along < X.length && side < Math.max(0.4, along * (X.width / X.length)) + p.radius) w.damagePlayer(p, X.damage * this.dmgMul, x0, z0);
+          }
+        });
+      }
+      w.later(X.wind, () => { if (!this.dead) { sfx('thunder', 0.8); w.shake(0.35); } });
       return;
     }
     if (Math.random() < 0.5) {
@@ -728,6 +819,22 @@ export class ElementKing extends FloorBoss {
 
   protected choose(w: World, t: Player) {
     const el = this.element, C = this.C, col = this.color;
+    const S = C.stalk;
+    if (Math.random() < S.chance) {
+      // 추적 문장: 플레이어마다 서 있던 자리에 차례로 문장이 찍힌다 → 계속 움직여야 한다
+      this.start('wait', S.count * S.every + S.delay);
+      sfx('magic', 0.7);
+      for (let i = 0; i < S.count + (this.enraged ? 2 : 0); i++) w.later(i * S.every, () => {
+        if (this.dead) return;
+        for (const p of w.players) {
+          if (!p.alive()) continue;
+          const x = p.x, z = p.z, y = w.grid.levelAt(Math.round(x), Math.round(z)), e = this.element;
+          w.telegraphs.circle(x, y, z, S.radius, S.delay, this.color);
+          w.later(S.delay, () => { if (!this.dead) this.groundHit(w, x, z, S.radius, S.damage, e, KING_COLOR[e]); });
+        }
+      });
+      return;
+    }
     const alt = Math.random() < 0.5;
     if (el === 'fire') {
       if (alt) { this.start('volley', 0.6); }

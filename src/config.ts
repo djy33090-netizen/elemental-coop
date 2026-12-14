@@ -268,6 +268,8 @@ export const CONFIG = {
       volley: 7, volleyDamage: 12, volleySpeed: 9,
       rain: 8, rainRadius: 1.5, rainDamage: 18,
       spikeDamage: 17, novaRadius: 3.6, novaDamage: 20, quakeDamage: 18,
+      /** 추적 문장: 플레이어가 서 있던 자리에 every초마다 문장이 찍히고 delay초 뒤 터진다 */
+      stalk: { chance: 0.22, count: 4, every: 0.42, delay: 0.9, radius: 1.6, damage: 16 },
     },
     colossus: {
       hp: 1500, speed: 1.7, resistIce: 0.25, weakFire: 1.4,
@@ -276,6 +278,8 @@ export const CONFIG = {
       slamWind: 0.8, slamRadius: 3.4, slamDamage: 18,
       icicles: 6, icicleRadius: 1.3, icicleDamage: 16,
       summon: 2, ringBullets: 16, bulletDamage: 10,
+      /** 도약 내려찍기: 표적 자리로 뛰어올라 내려찍는다 (격노하면 착지 때 얼음 탄막) */
+      leap: { chance: 0.2, wind: 1.1, radius: 3, damage: 22, height: 5 },
     },
     magma: {
       hp: 1450, speed: 2.1, resistFire: 0.2, weakIce: 1.45,
@@ -283,6 +287,8 @@ export const CONFIG = {
       sweepTime: 1.4, sweepShots: 22, sweepArc: 2.4, sweepDamage: 10,
       meteors: 7, meteorRadius: 1.5, meteorDamage: 17,
       summon: 2, enrageMeteors: 11,
+      /** 분화 고리: 보스 둘레로 불기둥 고리가 차례로 퍼진다. 고리마다 gap개 빈칸(안전한 길)이 돌아간다 */
+      eruption: { chance: 0.22, rings: [2.4, 4.2, 6.0], gap: 2, every: 0.45, wind: 0.85, radius: 0.85, damage: 16 },
     },
     warden: {
       hp: 1350, speed: 2.4,
@@ -291,6 +297,8 @@ export const CONFIG = {
       strikeRadius: 1.5, strikeDamage: 18, strikeWind: 1.0,
       volley: 5, volleyDamage: 11, volleySpeed: 9,
       blinkEvery: 7,
+      /** 번개 십자: 보스에서 4줄(격노 8줄) 예고 뒤 번개가 줄을 따라 내리친다 */
+      cross: { chance: 0.25, wind: 1.0, length: 11, width: 0.9, damage: 18 },
     },
   },
   drops: { heartChance: 0.14, heartHeal: 18, magnet: 2.5, despawn: 20 },
