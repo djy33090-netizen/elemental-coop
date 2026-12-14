@@ -9,7 +9,7 @@ export type Sfx =
   | 'fireBolt' | 'iceShot' | 'fireball' | 'freeze' | 'shatter' | 'steam' | 'meteor' | 'blizzard' | 'fusion'
   | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
   | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale'
-  | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'thump';
+  | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade';
 
 export type Track = 'none' | 'explore' | 'battle' | 'boss' | 'final';
 
@@ -372,6 +372,11 @@ export class AudioSys {
       case 'hitIce': this.tone(2600 * r, 0.07, { type: 'triangle', vol: 0.07 * v, slide: 0.8 }); this.tone(3900 * r, 0.05, { type: 'sine', vol: 0.05 * v, delay: 0.015 }); break;
       case 'hitBolt': this.hiss(0.06, { vol: 0.14 * v, freq: 7000, type: 'highpass' }); this.tone(1100 * r, 0.05, { type: 'square', vol: 0.05 * v, slide: 1.8 }); break;
       case 'hitEarth': this.tone(95 * r, 0.14, { type: 'triangle', vol: 0.28 * v, slide: 0.5 }); this.hiss(0.09, { vol: 0.14 * v, freq: 500 }); break;
+      case 'hitWind': this.hiss(0.1, { vol: 0.14 * v, freq: 2200 * r, type: 'bandpass', slide: 2.2, q: 2 }); break;
+      // 🌀 바람: 칼날 휙 / 돌풍 훅 / 회오리 우웅
+      case 'blade': this.hiss(0.1, { vol: 0.1 * v, freq: 3000 * r, type: 'bandpass', slide: 0.4, q: 3 }); this.tone(700 * r, 0.06, { type: 'sine', vol: 0.03 * v, slide: 1.6 }); break;
+      case 'gust': this.hiss(0.45, { vol: 0.32 * v, freq: 500, type: 'bandpass', slide: 5, q: 0.9 }); this.tone(180, 0.3, { type: 'sine', vol: 0.1 * v, slide: 2 }); break;
+      case 'whirl': this.hiss(1.2, { vol: 0.22 * v, freq: 700, type: 'bandpass', slide: 2.5, q: 4 }); this.tone(120, 1, { type: 'triangle', vol: 0.08 * v, slide: 1.8, attack: 0.15 }); break;
       // 처치: 몸이 꺼지는 낮은 쿵
       case 'thump': this.tone(75, 0.22, { type: 'sine', vol: 0.4 * v, slide: 0.45 }); break;
       case 'dodge': this.hiss(0.12, { vol: 0.12 * v, freq: 1500, type: 'bandpass', slide: 2 }); break;

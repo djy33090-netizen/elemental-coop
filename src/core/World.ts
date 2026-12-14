@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { audio, sfx, type Sfx } from './Audio';
 
 /** 원소별로 기본 타격음 위에 겹치는 소리 */
-const HIT_LAYER: Partial<Record<string, Sfx>> = { fire: 'hitFire', ice: 'hitIce', lightning: 'hitBolt', earth: 'hitEarth' };
+const HIT_LAYER: Partial<Record<string, Sfx>> = { fire: 'hitFire', ice: 'hitIce', lightning: 'hitBolt', earth: 'hitEarth', wind: 'hitWind' };
 import { eliteReward, eliteSplit } from '../entities/Elite';
 import { CONFIG } from '../config';
 import { Tile, type Grid } from '../dungeon/Grid';
@@ -23,7 +23,7 @@ import { Telegraphs } from './Telegraphs';
 import { Fusion } from '../coop/Fusion';
 import { elementalHit, type ReactionId } from '../coop/reactions';
 import { REACTION_IDS } from '../content/reactions';
-import { applyBurn, applyChill, applyShock, applyPress, ELEMENT_COLOR, type Element } from '../status/Status';
+import { applyBurn, applyChill, applyShock, applyPress, applyGust, ELEMENT_COLOR, type Element } from '../status/Status';
 import type { Hud } from '../ui/Hud';
 
 export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman';
@@ -71,6 +71,7 @@ export interface DamageOpts {
   chill?: number; // 냉기 스택
   shock?: number; // ⚡ 감전 시간
   press?: number; // 🪨 압박 시간
+  gust?: number; // 🌀 휩쓸림 시간
   noReact?: boolean; // 원소 반응 판정 안 함 (반응 자체의 피해 등)
   quiet?: boolean; // 작은 소리/연출
   big?: boolean; // 큰 숫자
@@ -276,6 +277,7 @@ export class World {
       if (o.chill) applyChill(e, this, o.by ?? null, o.chill);
       if (o.shock) applyShock(e, this, o.by ?? null, o.shock);
       if (o.press) applyPress(e, this, o.by ?? null, o.press);
+      if (o.gust) applyGust(e, this, o.by ?? null, o.gust);
       // 감전된 적이 번개를 또 맞으면 옆 적 하나에게 튄다
       if (el === 'lightning' && wasShocked && o.kind !== 'chain' && !o.noReact) this.chainLightning(e, dmg * CONFIG.status.shockChain.ratio, o.by);
     }
@@ -392,7 +394,7 @@ export class World {
   }
 
   /** 범위 공격: 적 피해 + 지형 반응 (불: 얼음 녹이기·횃불 점화 / 얼음: 액체 얼리기) */
-  explode(x: number, z: number, r: number, dmg: number, element: Element, by: Player | undefined, o: { burn?: number; chill?: number; shock?: number; press?: number; stun?: number; knock?: number; kind: string; quiet?: boolean }) {
+  explode(x: number, z: number, r: number, dmg: number, element: Element, by: Player | undefined, o: { burn?: number; chill?: number; shock?: number; press?: number; gust?: number; stun?: number; knock?: number; kind: string; quiet?: boolean }) {
     if (element === 'fire') {
       this.particles.burst(x, 0.6, z, 0xff7a20, 30, r * 2, 0.2, 0.7, 4);
       this.particles.burst(x, 0.6, z, 0xffd060, 12, r * 1.5, 0.14, 0.5, 3);
@@ -401,7 +403,7 @@ export class World {
     }
     for (const e of [...this.enemies]) {
       if (e.dead || Math.hypot(e.x - x, e.z - z) > r + e.radius) continue;
-      this.damageEnemy(e, dmg * (by?.mods.damage ?? 1), { by, element, kind: o.kind, burn: o.burn, chill: o.chill, shock: o.shock, press: o.press, stun: o.stun, knock: o.knock, fromX: x, fromZ: z, quiet: o.quiet, big: !o.quiet });
+      this.damageEnemy(e, dmg * (by?.mods.damage ?? 1), { by, element, kind: o.kind, burn: o.burn, chill: o.chill, shock: o.shock, press: o.press, gust: o.gust, stun: o.stun, knock: o.knock, fromX: x, fromZ: z, quiet: o.quiet, big: !o.quiet });
     }
     const g = this.grid;
     for (let cz = Math.round(z - r); cz <= Math.round(z + r); cz++)

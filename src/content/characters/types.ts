@@ -5,7 +5,7 @@ import type { Element } from '../../status/Status';
 import type { MageLook } from '../../players/models';
 
 /** 캐릭터 id. 온라인 메시지·저장 데이터·지팡이·강화의 `for`에 그대로 쓰인다 */
-export type CharacterId = 'fire' | 'ice' | 'warrior' | 'nova' | 'terra';
+export type CharacterId = 'fire' | 'ice' | 'warrior' | 'nova' | 'terra' | 'wind';
 
 /** 퍼즐을 풀 수 있는 능력: burn 불 붙이기·얼음 녹이기 / freeze 액체 얼리기 / smash 얼음 깨부수기 */
 export type Ability = 'burn' | 'freeze' | 'smash';

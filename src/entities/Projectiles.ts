@@ -10,7 +10,7 @@ import { STAFF_STATS } from '../content/staffs';
 
 const STAFF_BOUNCE_RANGE = STAFF_STATS.bounce.bounceRange;
 
-export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock';
+export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock' | 'blade';
 
 export interface Proj {
   type: ProjType;
@@ -32,6 +32,10 @@ export interface Proj {
   chill?: number;
   shock?: number;
   press?: number;
+  gust?: number;
+  /** 회오리: 이 반경 안의 적을 초당 pull만큼 끌어당긴다 */
+  pull?: number;
+  pullR?: number;
   stun?: number;
   knock?: number;
   quiet?: boolean;
@@ -44,7 +48,7 @@ export interface Proj {
 }
 
 // 온라인 동기화가 순서 번호를 쓰므로 새 종류는 끝에 추가
-export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock'];
+export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock', 'blade'];
 
 const glow = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 
@@ -69,6 +73,7 @@ export class Projectiles {
       shard: { geo: box(0.2, 0.2, 0.42), mat: glow(0x60c8ff, 2.2), trail: 0xbff0ff, trailRate: 30 },
       frostBall: { geo: box(0.32, 0.32, 0.32), mat: glow(0xa8ecff, 2.0), trail: 0xe0f8ff, trailRate: 35 },
       spark: { geo: box(0.3, 0.3, 0.3), mat: glow(0xfff080, 2.6), trail: 0xffe860, trailRate: 45 },
+      blade: { geo: box(0.7, 0.08, 0.22), mat: glow(0xa8ffd0, 2.2), trail: 0xd8fff0, trailRate: 40 },
       rock: { geo: box(0.42, 0.38, 0.42), mat: new THREE.MeshLambertMaterial({ color: 0x8a6a4a, emissive: 0x201408 }), trail: 0x9a7a5a, trailRate: 18 },
       cyclone: { geo: new THREE.CylinderGeometry(0.9, 0.35, 1.3, 8, 1, true), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfeeff).multiplyScalar(1.3), transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), trail: 0xe8f8ff, trailRate: 40 },
     };
@@ -138,6 +143,17 @@ export class Projectiles {
         // 회오리: 일정 간격마다 같은 적을 다시 때릴 수 있다
         p.tick -= dt;
         if (p.tick <= 0) { p.tick = p.tickT; p.pierce?.clear(); }
+      }
+      // 바람 회오리: 주변 적을 가운데로 끌어당긴다 (보스·무거운 적은 약하게)
+      if (p.pull && p.owner === 'player') {
+        const R = p.pullR ?? 2;
+        for (const e of w.enemies) {
+          if (e.dead || e.untargetable) continue;
+          const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+          if (d > R || d < 0.3) continue;
+          const k = p.pull * dt * (e.boss || e.heavy ? 0.25 : 1) / d;
+          e.move(g, dx * k, dz * k, e.floats);
+        }
       }
       for (let s = 0; s < sub && alive; s++) {
         const k = dt / sub;
@@ -228,7 +244,7 @@ export class Projectiles {
       // 폭발은 explodeFireball에서
     } else if (p.kind) {
       if (p.hit) p.hit.add(e);
-      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, shock: p.shock, press: p.press, stun: p.stun, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, fromX: p.x - p.vx, fromZ: p.z - p.vz });
+      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, shock: p.shock, press: p.press, gust: p.gust, stun: p.stun, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     }
   }
 

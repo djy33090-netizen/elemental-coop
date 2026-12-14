@@ -202,7 +202,7 @@ export class Hazards {
     const c = this.crystals[i];
     const C = CONFIG.hazards.crystal;
     this.pulseFx(i, el, w);
-    this.events.push([2, i, ['fire', 'ice', 'lightning', 'earth'].indexOf(el)]);
+    this.events.push([2, i, ['fire', 'ice', 'lightning', 'earth', 'wind'].indexOf(el)]);
     for (const e of [...w.enemies]) {
       if (e.dead || e.untargetable || Math.hypot(e.x - c.x, e.z - c.z) > C.radius + e.radius) continue;
       w.damageEnemy(e, C.damage * (by?.mods.damage ?? 1), {
@@ -211,6 +211,7 @@ export class Hazards {
         chill: el === 'ice' ? CONFIG.chill.perHit : undefined,
         shock: el === 'lightning' ? CONFIG.status.shockTime : undefined,
         press: el === 'earth' ? CONFIG.status.pressTime : undefined,
+        gust: el === 'wind' ? CONFIG.status.gustTime : undefined,
       });
     }
   }
@@ -228,7 +229,7 @@ export class Hazards {
   /** 친구 폰: 방장이 보낸 사건 재생 */
   replay(e: number[], w: World) {
     if (e[0] === 1) this.light(e[1], w);
-    else if (e[0] === 2) this.pulseFx(e[1], (['fire', 'ice', 'lightning', 'earth'][e[2]] ?? 'lightning') as Element, w);
+    else if (e[0] === 2) this.pulseFx(e[1], (['fire', 'ice', 'lightning', 'earth', 'wind'][e[2]] ?? 'lightning') as Element, w);
     else if (e[0] === 3) this.boltFx(e[1] / 10, e[2] / 10, w);
   }
 

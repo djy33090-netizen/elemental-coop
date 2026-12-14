@@ -5,11 +5,11 @@ import type { World } from '../core/World';
 import type { Enemy } from '../entities/Enemy';
 import type { Player } from '../players/Player';
 
-export type Element = 'fire' | 'ice' | 'lightning' | 'earth' | 'none';
+export type Element = 'fire' | 'ice' | 'lightning' | 'earth' | 'wind' | 'none';
 
 /** 원소별 색 (파티클·피해 숫자) */
-export const ELEMENT_COLOR: Record<Element, number> = { fire: 0xff8a30, ice: 0xbff0ff, lightning: 0xffe860, earth: 0xc09060, none: 0xffffff };
-export const ELEMENT_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지', none: '' };
+export const ELEMENT_COLOR: Record<Element, number> = { fire: 0xff8a30, ice: 0xbff0ff, lightning: 0xffe860, earth: 0xc09060, wind: 0x9ef0c0, none: 0xffffff };
+export const ELEMENT_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지', wind: '바람', none: '' };
 
 /** 빙결 얼음 블록의 금: 0(막 얼음) ~ 3(곧 풀림). 픽셀 텍스처 4장을 미리 만든다 */
 let crackTex: THREE.CanvasTexture[] | null = null;
@@ -68,6 +68,8 @@ export class Status {
   staggerCd = 0; // 감전 경직이 너무 자주 걸리지 않게
   press = 0; // 🪨 압박 남은 시간: 느려지고 받는 피해 증가
   pressBy: Player | null = null;
+  gust = 0; // 🌀 휩쓸림 남은 시간: 조금 느려지고, 다른 원소를 맞으면 주변으로 퍼진다
+  gustBy: Player | null = null;
   lock = 0; // 원소 반응 잠깐 잠금
   private cube: THREE.Mesh | null = null;
   private crack = -1;
@@ -83,6 +85,7 @@ export class Status {
     else if (this.chill > 0) m = C.slow[0];
     if (this.weak > 0) m = Math.min(m, C.bossWeakSlow);
     if (this.press > 0) m = Math.min(m, CONFIG.status.pressSlow);
+    if (this.gust > 0) m = Math.min(m, CONFIG.status.gustSlow);
     return m;
   }
 
@@ -145,6 +148,14 @@ export function applyPress(e: Enemy, w: World, by: Player | null, t = CONFIG.sta
   s.pressBy = by;
 }
 
+/** 🌀 휩쓸림: 조금 느려지고, 다른 원소 공격을 맞으면 주변으로 퍼지는 반응 */
+export function applyGust(e: Enemy, w: World, by: Player | null, t = CONFIG.status.gustTime) {
+  if (e.immune === 'wind' || e.dead) return;
+  const s = e.status;
+  s.gust = Math.max(s.gust, t * w.coop.statusTime);
+  s.gustBy = by;
+}
+
 /** 냉기 게이지를 amount만큼 올린다. 100이 되면 빙결 (보스는 얼어붙은 약점) */
 export function applyChill(e: Enemy, w: World, by: Player | null, amount: number) {
   if (e.immune === 'ice' || e.statusImmune === 'ice' || e.dead || amount <= 0) return;
@@ -196,6 +207,10 @@ export function updateStatus(e: Enemy, dt: number, w: World) {
     s.press -= dt;
     if (Math.random() < dt * 5) w.particles.burst(e.x, e.y + e.height + 0.1, e.z, 0xa08060, 1, 0.5, 0.1, 0.5, -1);
   }
+  if (s.gust > 0) {
+    s.gust -= dt;
+    if (Math.random() < dt * 7) { const a = Math.random() * Math.PI * 2; w.particles.burst(e.x + Math.cos(a) * e.radius * 1.2, e.y + e.height * Math.random(), e.z + Math.sin(a) * e.radius * 1.2, 0xc8ffe0, 1, 1.2, 0.07, 0.35, -0.5); }
+  }
   if (s.burn > 0) {
     s.burn -= dt;
     s.burnTick -= dt;
@@ -235,6 +250,7 @@ export function statusIcons(e: Enemy) {
   if (s.burn > 0) t += '🔥';
   if (s.shock > 0) t += '⚡';
   if (s.press > 0) t += '🪨';
+  if (s.gust > 0) t += '🌀';
   if (s.blind > 0) t += '💨';
   if (e.stun > 0 && s.frozen <= 0) t += '💫';
   return t;

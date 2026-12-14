@@ -43,6 +43,12 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 't_armor', set: 'guard', name: '두꺼운 껍질', desc: '대지 갑옷 쿨타임 -30%', for: 'terra', apply: (p) => mulCd(p, 'armor', 0.7) },
   { id: 't_area', set: 'elem', name: '넓은 붕괴', desc: '대지 붕괴 범위 +30%', for: 'terra', apply: (p) => { p.mods.areaMul *= 1.3; } },
   { id: 't_hp', set: 'guard', name: '바위 피부', desc: '최대 HP +35, 초당 HP 1 회복', for: 'terra', apply: (p) => { p.maxHp += 35; p.hp += 35; p.mods.regen += 1; } },
+  { id: 'w_rate', set: 'power', name: '가벼운 손끝', desc: '바람 칼날 속도 +20%', for: 'wind', apply: (p) => { p.mods.attackSpeed *= 1.2; } },
+  { id: 'w_multi', set: 'power', name: '세 갈래 바람', desc: '바람 칼날이 2개씩 나간다', for: 'wind', once: true, apply: (p) => { p.mods.multiShot += 1; } },
+  { id: 'w_gale', set: 'swift', name: '순풍', desc: '돌풍 쿨타임 -35%', for: 'wind', apply: (p) => mulCd(p, 'gale', 0.65) },
+  { id: 'w_area', set: 'elem', name: '큰 회오리', desc: '회오리·폭풍의 눈 범위 +30%', for: 'wind', apply: (p) => { p.mods.areaMul *= 1.3; } },
+  { id: 'w_eye', set: 'elem', name: '긴 폭풍', desc: '폭풍의 눈 지속 +40%', for: 'wind', apply: (p) => { p.mods.ultTime *= 1.4; } },
+  { id: 'w_hp', set: 'guard', name: '깃털 망토', desc: '최대 HP +25', for: 'wind', apply: (p) => { p.maxHp += 25; p.hp += 25; } },
   // 공통
   { id: 'b_ult', set: 'swift', name: '마나의 샘', desc: '궁극기 충전 +40%', for: 'both', apply: (p) => { p.mods.ultCharge *= 1.4; } },
   { id: 'b_speed', set: 'swift', name: '바람의 장화', desc: '이동 속도 +12%', for: 'both', apply: (p) => { p.mods.speed *= 1.12; } },

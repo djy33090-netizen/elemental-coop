@@ -1,3 +1,4 @@
+import { CONFIG } from '../config';
 import * as THREE from 'three';
 import { audio } from './Audio';
 
@@ -33,7 +34,8 @@ export class Telegraphs {
     group.position.set(x, y + 0.03, z);
     inner.scale.setScalar(0.01);
     this.list.push({ group, inner, time: 0, dur, follow });
-    if (!this.mute) audio.warn(dur, radius);
+    // 아주 긴 표시(아군 궁극기 범위 등)는 경고음 없이
+    if (!this.mute && dur <= CONFIG.audio.warnMaxTime) audio.warn(dur, radius);
     this.relay?.([0, x, y, z, radius, dur, color]);
   }
 

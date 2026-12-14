@@ -4,7 +4,7 @@ import { sfx } from '../core/Audio';
 import type { World } from '../core/World';
 import type { Enemy } from '../entities/Enemy';
 import type { Player } from '../players/Player';
-import { applyChill, type Element } from '../status/Status';
+import { applyChill, applyBurn, applyShock, applyPress, type Element } from '../status/Status';
 import { REACTIONS, RULES, type ReactionId } from '../content/reactions';
 import { codex } from '../progression/Codex';
 
@@ -147,7 +147,80 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     trigger('rupture', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
     return { mult: 1.5, consumed: true };
   },
+  // 🌀 바람 반응: 휩쓸림과 다른 원소가 만나면 그 원소가 주변으로 퍼진다
+  firewhirl: (e, _el, w, by) => {
+    const C = CONFIG.reactions.firewhirl;
+    e.status.gust = 0;
+    swirl(e, w, 0xff8a30, C.radius);
+    for (const o of near(e, w, C.radius)) {
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'firewhirl', noReact: true, big: o === e });
+      if (!o.dead) applyBurn(o, w, null, C.burn);
+    }
+    trigger('firewhirl', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  frostgale: (e, _el, w, by) => {
+    const C = CONFIG.reactions.frostgale;
+    e.status.gust = 0;
+    swirl(e, w, 0xc8f4ff, C.radius);
+    for (const o of near(e, w, C.radius)) {
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'frostgale', noReact: true, big: o === e });
+      if (!o.dead) applyChill(o, w, null, C.chill);
+    }
+    trigger('frostgale', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  thunderhead: (e, _el, w, by) => {
+    const C = CONFIG.reactions.thunderhead;
+    e.status.gust = 0;
+    swirl(e, w, 0xfff080, C.radius);
+    for (const o of near(e, w, C.radius)) {
+      if (o !== e) w.bolt(e.x, e.y + 1.6, e.z, o.x, o.y + 0.8, o.z, 0xfff080);
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'thunderhead', noReact: true, stun: C.stun, big: o === e });
+      if (!o.dead) applyShock(o, w, null);
+    }
+    trigger('thunderhead', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  sandstorm: (e, _el, w, by) => {
+    const C = CONFIG.reactions.sandstorm;
+    e.status.gust = 0;
+    swirl(e, w, 0xe0c080, C.radius);
+    w.particles.burst(e.x, 0.6, e.z, 0xd8b070, 30, 4, 0.2, 0.9, 1);
+    for (const o of near(e, w, C.radius)) {
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'sandstorm', noReact: true, big: o === e });
+      if (!o.dead) { applyPress(o, w, null); o.status.blind = Math.max(o.status.blind, C.blind); }
+    }
+    trigger('sandstorm', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  // 🌀 휩쓸림 + 브론 강타 = 폭풍 강타: 돌풍이 터지며 멀리 날린다
+  tempest: (e, _el, w, by) => {
+    const C = CONFIG.reactions.tempest;
+    e.status.gust = 0;
+    swirl(e, w, 0xa0ffd0, C.radius);
+    for (const o of near(e, w, C.radius)) {
+      if (o === e) continue;
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'tempest', noReact: true, stun: C.stun, knock: C.knock, fromX: e.x, fromZ: e.z, big: true });
+    }
+    trigger('tempest', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1.5, consumed: true };
+  },
 };
+
+/** 반경 안의 살아 있는 적 (가운데 적 포함) */
+function near(e: Enemy, w: World, r: number) {
+  return w.enemies.filter((o) => !o.dead && (o === e || Math.hypot(o.x - e.x, o.z - e.z) <= r + o.radius));
+}
+
+/** 회오리 모양 파티클: 바닥 고리 + 위로 감겨 올라가는 점들 */
+function swirl(e: Enemy, w: World, color: number, r: number) {
+  w.particles.ring(e.x, 0.15, e.z, color, r, 28);
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 4, rr = r * (1 - i / 22);
+    w.particles.burst(e.x + Math.cos(a) * rr, 0.3 + i * 0.12, e.z + Math.sin(a) * rr, i % 3 ? color : 0xe8fff4, 1, 1.5, 0.12, 0.5, -0.5);
+  }
+}
 
 /**
  * 원소 공격이 적에게 닿기 직전에 부른다. RULES(반응표)를 위에서부터 보고 처음 맞는 반응 하나를 터뜨린다.

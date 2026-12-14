@@ -149,6 +149,21 @@ export const CONFIG = {
     collapse: { delay: 0.8, radius: 4, range: 8, damage: 60, stun: 1.5 },
     ultPerDamage: 0.18,
   },
+  /** 🌀 실피 (바람 마법사): 빠르고 가볍다. 꿰뚫는 바람 칼날로 휩쓸고, 다른 원소를 주변에 퍼뜨린다 */
+  wind: {
+    hp: 85,
+    speed: 5.8,
+    color: 0x6ee0a8,
+    /** 기본 공격 바람 칼날: 적을 꿰뚫고 지나간다 */
+    blade: { cooldown: 0.28, damage: 6, speed: 20, range: 10 },
+    /** 스킬1 돌풍: 앞쪽 부채꼴로 밀쳐 내고 적 투사체를 날려 버린다 (arc = 한쪽 각도, 라디안) */
+    gale: { cooldown: 5, range: 5, arc: 0.9, damage: 10, knock: 8 },
+    /** 스킬2 회오리: 천천히 나아가며 주변 적을 끌어당기고 tick초마다 피해 */
+    tornado: { cooldown: 8, speed: 3, range: 9, radius: 0.9, damage: 5, tick: 0.35, pull: 3.5, pullRange: 2.6 },
+    /** 궁극기 폭풍의 눈: 조준한 자리에 큰 소용돌이 (끌어당김 + 피해) */
+    eye: { duration: 5, radius: 4.5, range: 9, every: 0.35, damage: 8, pull: 4.5 },
+    ultPerDamage: 0.16,
+  },
   ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */ },
 
   // ── 상태이상 ──
@@ -160,6 +175,8 @@ export const CONFIG = {
     pressTime: 4, // 🪨 압박 유지 시간
     pressSlow: 0.7, // 압박 중 이동 속도 배율
     pressDamage: 1.25, // 압박 중 받는 피해 배율
+    gustTime: 3, // 🌀 휩쓸림 유지 시간
+    gustSlow: 0.85, // 휩쓸린 적 속도 배율
     burnTime: 3,
     burnDps: 6,
   },
@@ -192,6 +209,11 @@ export const CONFIG = {
     magnet: { radius: 3.2, time: 3, pull: 3.5, every: 0.5, damage: 6, gauge: 14 }, // ⚡+🪨 자기 폭풍
     overload: { damage: 30, radius: 2.6, stun: 1.2, gauge: 14 }, // ⚡ 감전 + 브론 강타
     rupture: { damage: 34, radius: 3, stun: 1, knock: 7, gauge: 14 }, // 🪨 압박 + 브론 강타
+    firewhirl: { damage: 16, radius: 3, burn: 4, gauge: 14 }, // 🌀+🔥 화염 회오리: 화상이 주변으로 번진다
+    frostgale: { damage: 14, radius: 3.2, chill: 45, gauge: 14 }, // 🌀+❄️ 서리 돌풍: 주변에 큰 냉기
+    thunderhead: { damage: 14, radius: 3.4, stun: 0.6, gauge: 14 }, // 🌀+⚡ 뇌운: 주변 모두 감전
+    sandstorm: { damage: 12, radius: 3.2, blind: 3, gauge: 14 }, // 🌀+🪨 모래 폭풍: 압박 + 앞을 못 봄
+    tempest: { damage: 28, radius: 3, knock: 8, stun: 0.6, gauge: 14 }, // 🌀 휩쓸림 + 브론 강타
     unison: { damage: 40, radius: 5, pulses: 3, every: 0.5 }, // 루카+시엘 말고 다른 두 사람의 합체 궁극기
     lockout: 0.25, // 같은 적에게 반응이 연달아 터지지 않는 시간
   },
@@ -376,6 +398,7 @@ export const CONFIG = {
     sfxReverb: 0.45,
     /** 이 시간(초) 이상 걸리는 공격 예고에만 경고음 */
     warnMinTime: 0.45,
+    warnMaxTime: 3,
     warnVol: 0.05,
   },
   /** 강화 선택 빈도: 일반 방(전투·퍼즐)은 이 수만큼 깨야 한 번. 보물·보스는 바로 한 번 */

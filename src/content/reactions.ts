@@ -6,7 +6,8 @@ import type { Element, Status } from '../status/Status';
 import type { Player } from '../players/Player';
 
 export type ReactionId = 'steam' | 'shatter' | 'vapor' | 'crush' | 'fusion'
-  | 'plasma' | 'lava' | 'conduct' | 'permafrost' | 'magnet' | 'overload' | 'rupture' | 'unison';
+  | 'plasma' | 'lava' | 'conduct' | 'permafrost' | 'magnet' | 'overload' | 'rupture' | 'unison'
+  | 'firewhirl' | 'frostgale' | 'thunderhead' | 'sandstorm' | 'tempest';
 
 export interface ReactionDef {
   id: ReactionId;
@@ -50,6 +51,16 @@ export const REACTION_DEFS: ReactionDef[] = [
     desc: '동료가 건 감전을 브론이 강타로 터뜨린다. 쌓인 전기가 한꺼번에 터져 주변 적을 기절시킨다' },
   { id: 'rupture', name: 'RUPTURE!', kr: '지각 파열', combo: '🪨 압박 + 🛡️ 강타', kind: 'detonate', color: 0xd09050, cls: 'r-rupture', sfx: [['quake', 0.9], ['bossSlam', 0.5]], shake: 0.7, hitstop: 0.08,
     desc: '동료가 건 압박을 브론이 강타로 터뜨린다. 땅이 터지며 주변 적을 크게 밀쳐 낸다' },
+  { id: 'firewhirl', name: 'FIRE WHIRL!', kr: '화염 회오리', combo: '🌀 + 🔥', kind: 'element', color: 0xff9050, cls: 'r-firewhirl', sfx: [['gust', 0.8], ['ignite', 0.7]], shake: 0.45, hitstop: 0.05,
+    desc: '휩쓸린 적에게 불, 또는 화상 입은 적에게 바람. 불이 회오리를 타고 주변 적 모두에게 번진다' },
+  { id: 'frostgale', name: 'FROST GALE!', kr: '서리 돌풍', combo: '🌀 + ❄️', kind: 'element', color: 0xc0f0ff, cls: 'r-frostgale', sfx: [['gust', 0.8], ['freeze', 0.7]], shake: 0.45, hitstop: 0.05,
+    desc: '휩쓸린 적에게 얼음, 또는 냉기 걸린 적에게 바람. 차가운 바람이 주변 적 모두에게 큰 냉기를 퍼뜨린다' },
+  { id: 'thunderhead', name: 'THUNDERHEAD!', kr: '뇌운', combo: '🌀 + ⚡', kind: 'element', color: 0xe8f080, cls: 'r-thunderhead', sfx: [['gust', 0.7], ['thunder', 0.7]], shake: 0.5, hitstop: 0.06,
+    desc: '휩쓸린 적에게 번개, 또는 감전된 적에게 바람. 번개 구름이 퍼져 주변 적 모두를 감전시키고 잠깐 멈춘다' },
+  { id: 'sandstorm', name: 'SANDSTORM!', kr: '모래 폭풍', combo: '🌀 + 🪨', kind: 'element', color: 0xe0c080, cls: 'r-sandstorm', sfx: [['gust', 0.8], ['rock', 0.7]], shake: 0.45, hitstop: 0.05,
+    desc: '휩쓸린 적에게 바위, 또는 압박받는 적에게 바람. 모래바람이 주변 적을 짓누르고 앞을 못 보게 한다' },
+  { id: 'tempest', name: 'TEMPEST!', kr: '폭풍 강타', combo: '🌀 휩쓸림 + 🛡️ 강타', kind: 'detonate', color: 0xa0ffd0, cls: 'r-tempest', sfx: [['gust', 1], ['heavyHit', 0.8]], shake: 0.6, hitstop: 0.08,
+    desc: '동료가 건 휩쓸림을 브론이 강타로 터뜨린다. 돌풍이 터지며 주변 적을 멀리 날려 버린다' },
   { id: 'unison', name: 'UNISON BURST!', kr: '합체 궁극기', combo: '아무 두 동료 궁극기', kind: 'fusion', color: 0xffffff, cls: 'r-unison', sfx: [['explode', 1], ['charge', 0.6]], shake: 1, hitstop: 0.1,
     desc: '협동 게이지가 가득 찼을 때 붙어서 둘이 동시에 궁극기. 두 사람의 원소가 섞인 큰 폭발이 세 번 터진다' },
   { id: 'fusion', name: 'ABSOLUTE VORTEX!', kr: '극한의 소용돌이', combo: '🔥 루카 + ❄️ 시엘 궁극기', kind: 'fusion', color: 0xff80ff, cls: 'r-fusion', sfx: [], shake: 1, hitstop: 0.12,
@@ -78,6 +89,7 @@ export const RULES: { id: ReactionId; when(h: HitInfo): boolean }[] = [
   // 감전 + 강타 / 압박 + 강타 (브론)
   { id: 'overload', when: (h) => h.heavy && h.s.shock > 0 && h.other(h.s.shockBy) },
   { id: 'rupture', when: (h) => h.heavy && h.s.press > 0 && h.other(h.s.pressBy) },
+  { id: 'tempest', when: (h) => h.heavy && h.s.gust > 0 && h.other(h.s.gustBy) },
   // 화상 + 얼음 / 냉기 + 불
   { id: 'steam', when: (h) => (h.element === 'ice' && h.s.burn > 0 && h.other(h.s.burnBy)) || (h.element === 'fire' && h.s.chilled && h.other(h.s.chillBy)) },
   // 화상 + 번개 / 감전 + 불
@@ -90,4 +102,9 @@ export const RULES: { id: ReactionId; when(h: HitInfo): boolean }[] = [
   { id: 'permafrost', when: (h) => (h.element === 'earth' && (h.s.chilled || h.s.frozen > 0) && h.other(h.s.frozen > 0 ? h.s.frozenBy : h.s.chillBy)) || (h.element === 'ice' && h.s.press > 0 && h.other(h.s.pressBy)) },
   // 압박 + 번개 / 감전 + 바위
   { id: 'magnet', when: (h) => (h.element === 'lightning' && h.s.press > 0 && h.other(h.s.pressBy)) || (h.element === 'earth' && h.s.shock > 0 && h.other(h.s.shockBy)) },
+  // 🌀 바람: 휩쓸린 적에게 다른 원소 / 다른 상태이상 걸린 적에게 바람 → 주변으로 퍼진다
+  { id: 'firewhirl', when: (h) => (h.element === 'fire' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && h.s.burn > 0 && h.other(h.s.burnBy)) },
+  { id: 'frostgale', when: (h) => (h.element === 'ice' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && (h.s.chilled || h.s.frozen > 0) && h.other(h.s.frozen > 0 ? h.s.frozenBy : h.s.chillBy)) },
+  { id: 'thunderhead', when: (h) => (h.element === 'lightning' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && h.s.shock > 0 && h.other(h.s.shockBy)) },
+  { id: 'sandstorm', when: (h) => (h.element === 'earth' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && h.s.press > 0 && h.other(h.s.pressBy)) },
 ];

@@ -641,3 +641,27 @@ canvas { display: block; }
 .xbtn.hardbtn.on { background: rgba(220,50,50,0.45); color: #fff; }
 .extras { flex-wrap: wrap; }
 .touch .mcard { padding: 6px 10px; } .touch .micon { font-size: 22px; }
+
+/* 🌀 실피 (바람) */
+.panel.wind { border-color: #6ee0a8; background: linear-gradient(160deg, rgba(20,56,44,0.82), rgba(10,12,22,0.75)); }
+.wind .pname { color: #b8ffd8; }
+.wind .hpfill { background: linear-gradient(#b8ffd8, #2f8a68); }
+.wind .skill .icon { color: #c8ffe0; }
+.wind .skill .ultfill { background: linear-gradient(#e8fff4, #60c0a0); }
+.wind .skill.ult.ready { border-color: #a8ffd0; }
+.up-col.wind { border: 2px solid #6ee0a8; }
+.tpad.wind .tbtn { border-color: rgba(110,224,168,0.9); }
+.tpad.wind .ticon { color: #c8ffe0; }
+.tpad.wind .tfill { background: linear-gradient(#e8fff4, #60c0a0); }
+.float.wind { font-size: 16px; color: #b8ffd8; }
+.float.wind.big { font-size: 26px; }
+.float.dmg-wind { font-size: 15px; color: #b8ffd8; }
+.float.big.dmg-wind { font-size: 24px; color: #a8ffd0; }
+.card.char.wind.sel { border-color: #6ee0a8; }
+.cs-box.sp-wind { border-color: #5ac090; } .cs-box.sp-wind .cs-name { color: #c8ffe0; }
+.wlabel.bark.p-wind { border-color: #4ab088; }
+.r-firewhirl b { color: #fff0e0; -webkit-text-stroke: 1.5px #c04a10; text-shadow: 0 0 14px #ff9050; }
+.r-frostgale b { color: #f0fcff; -webkit-text-stroke: 1.5px #3a88b0; text-shadow: 0 0 14px #a0e8ff; }
+.r-thunderhead b { color: #fffbe0; -webkit-text-stroke: 1.5px #8a8a20; text-shadow: 0 0 14px #f0f080; }
+.r-sandstorm b { color: #fff4e0; -webkit-text-stroke: 1.5px #8a6a30; text-shadow: 0 0 14px #e0c080; }
+.r-tempest b { color: #f0fff8; -webkit-text-stroke: 1.5px #2a8a60; text-shadow: 0 0 14px #a0ffd0; }

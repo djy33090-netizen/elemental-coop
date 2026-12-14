@@ -35,7 +35,7 @@ export const groundSplit: SkillDef = {
 
 const IMBUE_COLOR = ELEMENT_COLOR;
 const IMBUE_NAME = ELEMENT_NAME;
-const EL_CODE: Element[] = ['none', 'fire', 'ice', 'lightning', 'earth'];
+const EL_CODE: Element[] = ['none', 'fire', 'ice', 'lightning', 'earth', 'wind'];
 
 interface Slash { mesh: THREE.Mesh; t: number; life: number }
 
