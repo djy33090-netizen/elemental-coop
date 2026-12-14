@@ -61,7 +61,8 @@ export class Warrior extends Player {
     this.radius = 0.34;
     this.slots = [slot(cleave), slot(charge), slot(slam)];
     buildWarrior(this);
-    this.slashMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0c0).multiplyScalar(2.2), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    // 발광 임계값보다 어둡게: 블룸이 반원 전체를 번쩍이게 만들지 않도록
+    this.slashMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2b0).multiplyScalar(0.8), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
   }
 
   cooldownOf(i: number) {
@@ -93,7 +94,7 @@ export class Warrior extends Player {
     this.slashes = this.slashes.filter((s) => {
       s.t += dt;
       const k = s.t / s.life;
-      (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - k) * 0.9;
+      (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - k) * 0.55;
       s.mesh.scale.setScalar(1 + k * 0.15);
       if (k >= 1) { w.scene.remove(s.mesh); s.mesh.geometry.dispose(); (s.mesh.material as THREE.Material).dispose(); return false; }
       return true;

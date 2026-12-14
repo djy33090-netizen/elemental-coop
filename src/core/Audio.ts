@@ -85,7 +85,36 @@ export class AudioSys {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.timer = window.setInterval(() => this.schedule(), 25);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    // 아이폰: 앱을 내렸다 오면 'interrupted' 상태가 되므로 running이 아니면 항상 다시 켠다
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    this.iosPlayback();
+  }
+
+  private silent: HTMLAudioElement | null = null;
+  /**
+   * 아이폰 무음 스위치가 켜져 있어도 소리가 나게 한다.
+   * 1) 지원하는 iOS(16.4+)는 오디오 세션을 '재생' 종류로 바꾼다.
+   * 2) 그 밖에는 소리 없는 오디오 요소를 반복 재생해 같은 효과를 낸다 (사용자 입력 안에서만 허용됨).
+   */
+  private iosPlayback() {
+    try {
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession) { nav.audioSession.type = 'playback'; return; }
+      if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) return;
+      if (!this.silent) {
+        // 0.1초짜리 무음 WAV
+        const n = 800, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+        const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+        str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+        v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+        str(36, 'data'); v.setUint32(40, n * 2, true);
+        this.silent = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+        this.silent.loop = true;
+        this.silent.setAttribute('playsinline', '');
+      }
+      if (this.silent.paused) this.silent.play().catch(() => {});
+    } catch { /* 소리 없이도 게임은 동작 */ }
   }
 
   toggleMute() {

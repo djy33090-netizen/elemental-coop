@@ -165,8 +165,10 @@ export class Game {
     document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
     const unlock = () => { audio.unlock(); if (this.state === 'title') audio.music('explore'); };
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
+    // 아이폰 사파리는 손을 뗄 때(touchend/click)만 소리 허용으로 인정하므로 모두 듣는다
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock);
+    // 다른 앱에 다녀오면 다시 켠다
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) audio.unlock(); });
     this.muteBtn = document.createElement('button');
     this.muteBtn.className = 'mute';
     this.muteBtn.setAttribute('aria-label', '소리 켜기/끄기');
