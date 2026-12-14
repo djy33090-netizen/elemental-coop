@@ -245,6 +245,12 @@ export class Dungeon {
     }
   }
 
+  /** 아직 안 풀린 퍼즐방의 압력판 위인가 (AI 동료가 자리를 지킨다) */
+  onLivePlate(x: number, z: number) {
+    const cx = Math.round(x), cz = Math.round(z);
+    return this.plates.some((p) => p.f.x === cx && p.f.z === cz && this.rooms[p.f.room]?.state !== 'cleared');
+  }
+
   private solve(r: Room, w: World) {
     if (r.state === 'cleared') return;
     r.state = 'cleared';

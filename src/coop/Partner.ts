@@ -6,7 +6,8 @@ const S2 = Math.SQRT1_2;
 
 /**
  * 1인 모드의 AI 동료. 키보드/패드처럼 PlayerCommand를 만들어 낸다.
- * follow: 따라오며 싸움 / wait: 그 자리에서 싸움 (압력판 등)
+ * follow: 따라오며 싸움 / wait: 그 자리에서 움직이지 않고 싸움
+ * 안 풀린 압력판 위에 서 있으면 모드와 상관없이 자리를 지킨다 (1인으로 두 발판 밟기)
  */
 export class PartnerAI implements InputSource {
   readonly label = 'AI';
@@ -60,6 +61,7 @@ export class PartnerAI implements InputSource {
 
     let mx = 0, mz = 0;
     const dl = me.dist(lead);
+    const hold = this.mode === 'wait' || !!w.dungeon?.onLivePlate(me.x, me.z);
     if (this.mode === 'follow') {
       if (dl > 5) { mx += (lead.x - me.x) / dl * 1.5; mz += (lead.z - me.z) / dl * 1.5; }
       else if (dl < 1.6) { mx -= (lead.x - me.x) / dl; mz -= (lead.z - me.z) / dl; }
@@ -95,6 +97,7 @@ export class PartnerAI implements InputSource {
         if (crowd >= 3 || tgt.boss) c.ult = true;
       }
     }
+    if (hold) return c;
     if (mx || mz) this.go(mx, mz, c);
     if (near >= 2 && me.dodgeCd <= 0 && Math.random() < 0.02) c.dodge = true;
     return c;
