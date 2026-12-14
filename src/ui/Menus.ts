@@ -3,6 +3,8 @@ import { CHARACTERS, type CharacterId } from '../content/characters';
 import { sfx } from '../core/Audio';
 import { REACTION_DEFS } from '../content/reactions';
 import { codex } from '../progression/Codex';
+import { josa } from './josa';
+import { unlocks } from '../progression/Unlocks';
 import type { Upgrade } from '../progression/Upgrades';
 import type { Player } from '../players/Player';
 import type { Stats } from '../core/World';
@@ -123,7 +125,7 @@ export class CharSelect {
       const col = h('div', `up-col sel-col p${i}`);
       col.append(h('div', 'up-title', titles ? titles[i] : solo ? (i ? 'AI 동료' : '나') : `P${i + 1}`), h('div', 'up-keys', keyHint[i]));
       const cards = CHARACTERS.map((c, k) => {
-        const card = h('div', `card char ${c.id}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.title} <small>${c.role}</small></div><div class="cdesc">${c.desc}</div></div>`);
+        const card = h('div', `card char ${c.id}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.title} · ${c.role}</small></div><div class="cdesc">${c.desc}</div>${c.unlock ? `<div class="clock">🔒 ${c.unlock.text}</div>` : ''}</div>`);
         // 지팡이 고르기 (불·얼음 마법사)
         const staffs = staffsFor(c.id);
         if (staffs.length) {
@@ -149,7 +151,7 @@ export class CharSelect {
         }
         card.addEventListener('click', () => {
           if (this.localCol !== null && i !== this.localCol) return;
-          if (this.done[i] || this.taken(i, k)) return;
+          if (this.done[i] || this.taken(i, k) || this.locked(i, k)) return;
           if (solo && i === 1 && !this.done[0]) return;
           this.sel[i] = k;
           this.confirm(i);
@@ -164,15 +166,27 @@ export class CharSelect {
     });
     this.el.append(row);
     parent.appendChild(this.el);
+    // 지난번 고른 캐릭터가 없거나 잠겨 있으면 열린 캐릭터로
+    [0, 1].forEach((i) => { if (this.sel[i] < 0 || this.locked(i, this.sel[i]) || (i === 1 && this.sel[1] === this.sel[0])) this.sel[i] = this.nextFree(i, -1, 1, this.sel[1 - i]); });
     this.render();
   }
 
   private taken(i: number, k: number) { return this.done[1 - i] && this.sel[1 - i] === k; }
+  /** 이 기기에서 아직 열리지 않은 캐릭터 (온라인에서 친구 칸은 친구 기기가 판단) */
+  locked(i: number, k: number) { return (this.localCol === null || this.localCol === i) && !unlocks.has(CHARACTERS[k].id); }
+  /** k 다음(d 방향)의 고를 수 있는 캐릭터 */
+  private nextFree(i: number, k: number, d: number, avoid = -1) {
+    const n = CHARACTERS.length;
+    for (let t = 0; t < n; t++) {
+      k = (k + d + n) % n;
+      if (!this.taken(i, k) && !this.locked(i, k) && k !== avoid) return k;
+    }
+    return Math.max(0, k);
+  }
 
   move(i: number, d: number) {
     if (this.done[i]) return;
-    let k = this.sel[i];
-    for (let n = 0; n < 3; n++) { k = (k + d + 3) % 3; if (!this.taken(i, k)) break; }
+    const k = this.nextFree(i, this.sel[i], d);
     this.sel[i] = k;
     sfx('ui');
     this.render();
@@ -197,12 +211,12 @@ export class CharSelect {
 
   confirm(i: number) {
     if (this.done[i]) return;
-    if (this.taken(i, this.sel[i])) return;
+    if (this.taken(i, this.sel[i]) || this.locked(i, this.sel[i])) return;
     this.done[i] = true;
     sfx('pick');
     // 상대가 같은 캐릭터를 가리키고 있으면 옆으로 옮긴다
     const o = 1 - i;
-    if (!this.done[o] && this.sel[o] === this.sel[i]) this.sel[o] = (this.sel[i] + 1) % 3;
+    if (!this.done[o] && this.sel[o] === this.sel[i]) this.sel[o] = this.nextFree(o, this.sel[i], 1);
     this.render();
     this.notify(i);
     if (this.localCol === o && !this.done[o]) this.notify(o);
@@ -216,9 +230,11 @@ export class CharSelect {
       c.cards.forEach((card, k) => {
         card.classList.toggle('sel', k === this.sel[i]);
         card.classList.toggle('taken', this.taken(i, k));
+        card.classList.toggle('locked', this.locked(i, k));
+        card.classList.toggle('unlocked', !!CHARACTERS[k].unlock && !this.locked(i, k));
       });
       const st = staffById(this.chosenStaff(i));
-      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].title}${st ? ` · ${st.title}` : ''}` : '';
+      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].name}${st ? ` · ${st.title}` : ''}` : '';
       c.el.classList.toggle('done', this.done[i]);
       for (const chip of this.chips[i]) {
         const s2 = staffById(chip.dataset.s)!;
@@ -284,7 +300,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
     </div>`;
   el.innerHTML = `
     <h1><span class="tf">불</span>과 <span class="ti">얼음</span></h1>
-    <div class="sub">2인 협동 쿼터뷰 복셀 던전 액션 — 불 마법사 · 얼음 마법사 · 전사 중 둘을 골라 함께</div>
+    <div class="sub">2인 협동 쿼터뷰 복셀 던전 액션 — 원소 영웅 ${CHARACTERS.filter((c) => unlocks.has(c.id)).length}/${CHARACTERS.length}명 중 둘을 골라 함께 · 보스를 쓰러뜨리면 새 동료가 합류한다</div>
     <div class="modes">
       <button class="mode solo">1인 플레이<small>${touch ? 'AI 동료와 함께' : 'K 키'}</small></button>
       <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>
@@ -315,8 +331,8 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
       <tr><td>도달 층</td><td>${s.floor}층</td></tr>
       <tr><td>처치 수</td><td>${s.kills}</td></tr>
       ${rows}
-      <tr><td>${players[0]?.displayName ?? 'P1'}가 부활시킨 횟수</td><td>${s.revives[0]}</td></tr>
-      <tr><td>${players[1]?.displayName ?? 'P2'}가 부활시킨 횟수</td><td>${s.revives[1]}</td></tr>
+      <tr><td>${josa(players[0]?.displayName ?? 'P1', '이/가')} 부활시킨 횟수</td><td>${s.revives[0]}</td></tr>
+      <tr><td>${josa(players[1]?.displayName ?? 'P2', '이/가')} 부활시킨 횟수</td><td>${s.revives[1]}</td></tr>
       <tr><td>최대 산산조각 연쇄</td><td>${s.maxChain ?? 0}연쇄</td></tr>
       <tr><td>플레이 시간</td><td>${Math.floor(t / 60)}분 ${t % 60}초</td></tr>
     </table>

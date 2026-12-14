@@ -92,6 +92,8 @@ export class World {
   onRoomCleared: (r: Room) => void = () => {};
   /** 원소 반응이 터질 때 (온라인: 친구 화면에도 보낸다) */
   onReaction: (id: ReactionId, x: number, y: number, z: number) => void = () => {};
+  /** 층 보스를 쓰러뜨렸을 때 (캐릭터 해금) */
+  onBossCleared: (floor: number) => void = () => {};
   nextFloor: () => void = () => {};
 
   constructor(readonly scene: THREE.Scene) {

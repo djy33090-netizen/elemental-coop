@@ -26,6 +26,7 @@ export const terra: CharacterDef = {
     // 적이 몰려오면 갑옷, 가까운 적 앞에 기둥
     skill: ({ td, near, ready }) => (near >= 2 && ready[1] ? [2, 2] : td < 6 && ready[0] && Math.random() < 0.05 ? [1, 2] : null),
   },
+  unlock: { floor: 6, text: '6층 보스를 쓰러뜨리면 합류' },
   abilities: ['smash'],
   ui: { cursor: 0xd0a060, light: 5, lightColor: 0xe0b070 },
 };

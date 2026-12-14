@@ -23,6 +23,7 @@ export const warrior: CharacterDef = {
     // 돌진은 멀리 있는 적에게, 도발은 적이 몰려올 때
     skill: ({ td, near, ready }) => (td > 3 && td < 6.5 && ready[0] ? [1, 1.5] : near >= 2 && ready[1] ? [2, 2] : null),
   },
+  unlock: { floor: 1, text: '1층 보스를 쓰러뜨리면 합류' },
   abilities: ['smash'],
   ui: { cursor: 0xffd070, light: 4, lightColor: 0xffc890 },
 };

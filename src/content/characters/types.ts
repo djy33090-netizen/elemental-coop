@@ -51,4 +51,6 @@ export interface CharacterDef {
   abilities: Ability[];
   /** 화면 표시: 조준 커서 색, 캐릭터가 들고 다니는 빛의 색·세기 */
   ui: { cursor: number; light: number; lightColor: number };
+  /** 해금 조건: 이 층의 보스를 쓰러뜨리면 열린다. 없으면 처음부터 열림 */
+  unlock?: { floor: number; text: string };
 }

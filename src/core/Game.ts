@@ -3,6 +3,8 @@ import { createPlayer } from '../content/characters';
 import { codexScreen } from '../ui/CodexScreen';
 import { REACTIONS, type ReactionId } from '../content/reactions';
 import { codex } from '../progression/Codex';
+import { josa } from '../ui/josa';
+import { unlocks } from '../progression/Unlocks';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -191,6 +193,11 @@ export class Game {
     };
     // 원소 반응: 친구 화면에도 이름을 띄우고 도감에 기록
     this.world.onReaction = (id, x, y, z) => { if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
+    // 층 보스 처치 → 캐릭터 해금 (기기마다 저장. 친구 기기에도 알린다)
+    this.world.onBossCleared = (floor) => {
+      if (this.role === 'host') this.net?.send({ t: 'unl', floor });
+      this.unlockAfterBoss(floor, banner);
+    };
     this.netInfo = document.createElement('div');
     this.netInfo.className = 'netinfo';
     this.netInfo.style.display = 'none';
@@ -372,6 +379,14 @@ export class Game {
     this.view.reset(w);
   }
 
+  /** 해금 안내는 기기마다 다르므로 친구 화면으로 넘기지 않는 배너(show)로 띄운다 */
+  private unlockAfterBoss(floor: number, show: (text: string, dur?: number) => void) {
+    const got = unlocks.onBossCleared(floor);
+    if (!got.length) return;
+    sfx('pick');
+    setTimeout(() => show(`새 동료 합류! ${got.map((c) => `${c.icon} ${c.name}(${c.title})`).join(', ')} — 다음 판부터 고를 수 있다`, 5), 5200);
+  }
+
   nextFloor() {
     const w = this.world;
     w.floor++;
@@ -487,7 +502,7 @@ export class Game {
       this.hud.banner(`${w.players[this.active].displayName} 조작`, 1.2);
     };
     if (raw[0].swap && other.alive()) swapTo();
-    else if (me.downed && other.alive()) { swapTo(); this.hud.banner(`${me.displayName}가 쓰러졌다! 옆에서 ${this.touch ? '조준 스틱' : 'F'}를 꾹 눌러 부활`, 3); }
+    else if (me.downed && other.alive()) { swapTo(); this.hud.banner(`${josa(me.displayName, '이/가')} 쓰러졌다! 옆에서 ${this.touch ? '조준 스틱' : 'F'}를 꾹 눌러 부활`, 3); }
     if (raw[0].follow) {
       this.partner.mode = this.partner.mode === 'follow' ? 'wait' : 'follow';
       this.hud.banner(this.partner.mode === 'follow' ? '동료: 따라오기' : '동료: 대기', 1.2);
@@ -929,6 +944,7 @@ export class Game {
         break;
       }
       case 'ban': this.hud.banner(m.text as string, m.dur as number); break;
+      case 'unl': if (this.role === 'guest') this.unlockAfterBoss(m.floor as number, (t, d) => this.hud.banner(t, d)); break;
       case 'rx': {
         const R = REACTIONS[m.id as ReactionId];
         if (!R || this.role !== 'guest') break;

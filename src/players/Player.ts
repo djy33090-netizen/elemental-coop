@@ -84,7 +84,7 @@ export abstract class Player extends Actor {
     super(voxelMaterial());
     const st = def.stats;
     this.kind = def.id;
-    this.displayName = def.title;
+    this.displayName = def.name;
     this.element = def.element;
     this.ultDef = def.ult;
     this.ultPerDamage = st.ultPerDamage;

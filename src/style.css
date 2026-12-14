@@ -433,3 +433,16 @@ canvas { display: block; }
 .r-overload b { color: #fffce0; -webkit-text-stroke: 1.5px #a08a00; text-shadow: 0 0 14px #fff060; }
 .r-rupture b { color: #fff0d8; -webkit-text-stroke: 1.5px #7a5020; text-shadow: 0 0 14px #d09050; }
 .r-unison b { color: #ffffff; -webkit-text-stroke: 1.5px #7a6aa0; text-shadow: 0 0 16px #ffffff; }
+/* 캐릭터 해금 */
+.card.char .clock { display: none; font-size: 12px; color: #ffd27a; margin-top: 4px; }
+.card.char.locked { opacity: 0.45; filter: grayscale(0.9); cursor: not-allowed; }
+.card.char.locked .clock { display: block; }
+.card.char.locked .cdesc, .card.char.locked .staffs, .card.char.locked .sdesc { display: none; }
+.card.char.nova.sel { border-color: #c8a0ff; }
+.card.char.terra.sel { border-color: #c0a070; }
+@media (max-height: 520px) {
+  .charsel h2 { margin: 0; font-size: 20px; }
+  .charsel .sub { margin-bottom: 6px; font-size: 12px; }
+  .card.char:not(.sel) .cdesc, .card.char:not(.sel) .staffs, .card.char:not(.sel) .sdesc { display: none; }
+  .card.char .cicon { font-size: 26px; width: 34px; }
+}

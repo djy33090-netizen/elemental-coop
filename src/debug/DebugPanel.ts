@@ -1,3 +1,4 @@
+import { unlocks } from '../progression/Unlocks';
 import GUI from 'lil-gui';
 import { CONFIG } from '../config';
 import { drawMapPreview } from './MapPreview';
@@ -31,6 +32,8 @@ export class DebugPanel {
     stream.add(CONFIG.ice.stream, 'drain', 5, 80, 1).name('초당 소모');
     stream.add(CONFIG.ice.stream, 'regen', 5, 120, 1).name('초당 회복');
     stream.add(CONFIG.ice.stream, 'overheat', 0, 5, 0.1).name('과열(초)');
+    const prog = this.gui.addFolder('진행');
+    prog.add(unlocks, 'all').name('캐릭터 모두 해금 (다음 선택 화면부터)').onChange((v: boolean) => unlocks.setAll(v));
     if (host) {
       const map = this.gui.addFolder('맵');
       map.add(this.map, 'seed').name('시드').listen();

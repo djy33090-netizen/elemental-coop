@@ -587,6 +587,7 @@ export class Dungeon {
       this.spawnPortal(r.cx, r.cz);
       sfx('portal');
       w.onRoomCleared(r);
+      w.onBossCleared(w.floor);
     }
   }
 
