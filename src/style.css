@@ -579,3 +579,8 @@ canvas { display: block; }
 .wlabel.altar.timer { font-size: 18px; font-weight: 900; }
 .wlabel.altar.timer.hurry { color: #ff6060; animation: pulse 0.4s infinite alternate; }
 .touch .wlabel.altar { font-size: 10px; }
+/* 기록 */
+.newrec { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 900; padding: 1px 7px; border-radius: 9px; background: linear-gradient(90deg, #ffb02a, #ff5a7a); color: #fff; animation: pulse 0.6s infinite alternate; }
+.records { margin-top: 10px; font-size: 13px; color: #ffe08a; text-align: center; }
+.records small { color: #aab; }
+.touch .records { font-size: 11px; }

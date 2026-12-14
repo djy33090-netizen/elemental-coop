@@ -42,6 +42,7 @@ import { applyLeash } from '../coop/Leash';
 import { staffById, defaultStaff } from '../content/staffs';
 import { slot } from '../skills/Skill';
 import type { Rarity } from '../content/types';
+import { records } from '../progression/Records';
 import { rollChoices, applyUpgrade, resetUpgrades, packChoice, unpackChoice, type RolledUpgrade } from '../progression/Upgrades';
 import type { Stats } from './World';
 import { PauseMenu } from '../ui/PauseMenu';
@@ -240,6 +241,8 @@ export class Game {
     this.world.onReaction = (id, x, y, z) => { if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
     // 층 보스 처치 → 캐릭터 해금 (기기마다 저장. 친구 기기에도 알린다)
     this.world.onBossCleared = (floor) => {
+      const st = this.world.stats, ft = st.time - st.floorT0;
+      if (ft > 1 && (st.bestFloorTime <= 0 || ft < st.bestFloorTime)) st.bestFloorTime = ft;
       if (this.role === 'host') this.net?.send({ t: 'unl', floor });
       this.bond(CONFIG.story.relPoints.boss);
       this.playStory('bossClear');
@@ -512,6 +515,7 @@ export class Game {
     this.clearFloor();
     this.seed = seed ?? (this.seed * 1103515245 + 12345) >>> 0;
     w.dungeon = new Dungeon(this.scene, this.seed, this.kinds, w.floor);
+    w.stats.floorT0 = w.stats.time;
     w.grid = w.dungeon.grid;
     this.debug?.refreshMap();
     const starts = w.dungeon.startPositions();
@@ -943,7 +947,7 @@ export class Game {
     this.state = 'result';
     this.cursor.visible = false;
     this.touchPads.forEach((t) => t.show(false));
-    this.overlay = resultScreen(this.container, this.world.stats, this.world.players, false, this.touch, () => {
+    this.overlay = resultScreen(this.container, this.world.stats, this.world.players, false, this.touch, records.submit(this.world.stats), () => {
       if (this.state === 'result') this.newRun();
     });
   }
@@ -1354,7 +1358,7 @@ export class Game {
         this.cursor.visible = false;
         this.touchPads.forEach((t) => t.show(false));
         this.overlay?.remove();
-        this.overlay = resultScreen(this.container, w.stats, w.players, false, this.touch, () => {});
+        this.overlay = resultScreen(this.container, w.stats, w.players, false, this.touch, records.submit(w.stats), () => {});
         { const st = this.overlay.querySelector('.start'); if (st) st.textContent = '방장이 다시 시작하면 함께 시작해요'; }
         break;
     }

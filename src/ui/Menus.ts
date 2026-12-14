@@ -7,6 +7,7 @@ import { josa } from './josa';
 import { unlocks } from '../progression/Unlocks';
 import { RARITY_INFO, SET_INFO, type RolledUpgrade } from '../progression/Upgrades';
 import { CONFIG } from '../config';
+import { records, fmtTime, type RecordKey } from '../progression/Records';
 import type { Player } from '../players/Player';
 import type { Stats } from '../core/World';
 
@@ -284,6 +285,13 @@ export class Lobby {
   remove() { this.el.remove(); }
 }
 
+/** 타이틀 화면의 최고 기록 한 줄 (한 판도 안 했으면 비움) */
+function recordLine() {
+  const R = records.get();
+  if (!R.runs) return '';
+  return `<div class="records">🏆 최고 기록 · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 처치 ${R.maxStreak} · 산산조각 ${R.maxChain}연쇄${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''} <small>(${R.runs}판)</small></div>`;
+}
+
 export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex') => void) {
   const el = h('div', 'overlay title');
   const ctl = touch ? `
@@ -312,6 +320,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
       <button class="mode online">온라인 같이하기<small>각자 자기 폰으로</small></button>
     </div>
     <div class="extras"><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button></div>
+    ${recordLine()}
     ${ctl}
     <div class="tips">핵심 콤보: 얼음 마법사가 냉기 줄기로 <b>빙결</b>🧊 → 불 마법사가 쏘면 <b>산산조각</b> (일반 적 즉사, 파편이 옆 적을 얼려 연쇄) · 반쯤 언 적에게 불 = <b>증기 폭발</b> · 화상 적에게 얼음 = 증기 폭발 · 화상 적에게 전사 강타 = <b>화염 분쇄</b><br>
       반응으로 협동 게이지를 채우고, 붙어서 <b>둘이 동시에 궁극기</b> → 합체 궁극기 <b>극한의 소용돌이</b></div>
@@ -325,7 +334,9 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
   return el;
 }
 
-export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], cleared: boolean, touch: boolean, onRestart: () => void) {
+export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], cleared: boolean, touch: boolean, best: Set<RecordKey>, onRestart: () => void) {
+  const nb = (k: RecordKey) => (best.has(k) ? ' <span class="newrec">신기록!</span>' : '');
+  const R = records.get();
   const el = h('div', 'overlay result');
   const t = Math.floor(s.time);
   // 이번 판에 일어난 반응만 (반응 종류가 많아서)
@@ -333,14 +344,18 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
   el.innerHTML = `
     <h1>${cleared ? '승리!' : '게임 오버'}</h1>
     <table>
-      <tr><td>도달 층</td><td>${s.floor}층</td></tr>
-      <tr><td>처치 수</td><td>${s.kills}</td></tr>
+      <tr><td>도달 층</td><td>${s.floor}층${nb('bestFloor')}</td></tr>
+      <tr><td>처치 수</td><td>${s.kills}${nb('mostKills')}</td></tr>
+      <tr><td>최대 연속 처치</td><td>${s.maxStreak ?? 0}${nb('maxStreak')}</td></tr>
+      <tr><td>모은 동전</td><td>${s.coinsEarned ?? 0}${nb('mostCoins')}</td></tr>
+      ${s.bestFloorTime ? `<tr><td>가장 빨리 돌파한 층</td><td>${fmtTime(s.bestFloorTime)}${nb('fastestFloor')}</td></tr>` : ''}
       ${rows}
       <tr><td>${josa(players[0]?.displayName ?? 'P1', '이/가')} 부활시킨 횟수</td><td>${s.revives[0]}</td></tr>
       <tr><td>${josa(players[1]?.displayName ?? 'P2', '이/가')} 부활시킨 횟수</td><td>${s.revives[1]}</td></tr>
-      <tr><td>최대 산산조각 연쇄</td><td>${s.maxChain ?? 0}연쇄</td></tr>
+      <tr><td>최대 산산조각 연쇄</td><td>${s.maxChain ?? 0}연쇄${nb('maxChain')}</td></tr>
       <tr><td>플레이 시간</td><td>${Math.floor(t / 60)}분 ${t % 60}초</td></tr>
     </table>
+    <div class="records">이 기기 최고 기록 · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 ${R.maxStreak} · 동전 ${R.mostCoins}${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''}</div>
     <div class="start">${touch ? '화면을 눌러 다시 시작' : 'Space / 패드 A 를 눌러 다시 시작'}</div>`;
   setTimeout(() => el.addEventListener('click', onRestart), 600);
   parent.appendChild(el);

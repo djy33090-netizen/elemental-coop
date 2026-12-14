@@ -36,6 +36,11 @@ export interface Stats {
   coins: number;
   /** 가장 길게 이어진 연속 처치 */
   maxStreak: number;
+  /** 이번 판에 모은 동전 (쓴 것 포함) */
+  coinsEarned: number;
+  /** 이번 층을 시작한 시각 / 가장 빨리 보스를 쓰러뜨린 층의 걸린 시간(초) */
+  floorT0: number;
+  bestFloorTime: number;
 }
 
 /** 협동 강화 (두 사람이 공유) */
@@ -68,7 +73,7 @@ export interface DamageOpts {
   stun?: number; // 기절 시간
 }
 
-export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: Object.fromEntries(REACTION_IDS.map((id) => [id, 0])) as Record<ReactionId, number>, maxChain: 0, coins: 0, maxStreak: 0 });
+export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: Object.fromEntries(REACTION_IDS.map((id) => [id, 0])) as Record<ReactionId, number>, maxChain: 0, coins: 0, maxStreak: 0, coinsEarned: 0, floorT0: 0, bestFloorTime: 0 });
 export const newCoop = (): CoopMods => ({ reviveSpeed: 1, statusTime: 1, steamRadius: 1, shatterMult: 1, shardMult: 1, gaugeMult: 1, fusionMult: 1, reactionHeal: 0 });
 
 /** 게임 한 판의 모든 상태를 묶는 컨텍스트. 시스템들은 이것만 받아서 일한다. */
@@ -319,6 +324,7 @@ export class World {
 
   addCoins(n: number, x: number, y: number, z: number) {
     this.stats.coins += n;
+    this.stats.coinsEarned += n;
     this.particles.burst(x, y, z, 0xffd040, Math.min(20, 3 + n), 2.5, 0.1, 0.5, 3);
     if (n > 1) this.ui.floatText(`+${n} 동전`, x, y + 0.4, z, 'coin');
   }
