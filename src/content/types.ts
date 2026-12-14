@@ -21,8 +21,6 @@ export interface StaffDef extends SkillDef {
   /** 지팡이 이름 (캐릭터 선택 화면) */
   title: string;
   desc: string;
-  /** 누르고 있다 떼는 방식(차징)이면: 매 프레임 호출. execute 대신 직접 발사·쿨타임 처리 */
-  hold?(p: Player, w: World, dt: number, held: boolean): void;
 }
 
 /**

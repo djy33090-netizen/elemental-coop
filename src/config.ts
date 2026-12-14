@@ -43,6 +43,10 @@ export const CONFIG = {
     speed: 4.7,
     color: 0x4ab8ff,
     arrow: { cooldown: 0.38, damage: 7, speed: 17, range: 12 },
+    /** 기본 공격 냉기 줄기: 피해는 아주 낮고 '얼리기'가 역할 */
+    stream: { range: 6, width: 0.3, spread: 0.1, chillPerSec: 70, tick: 0.6, damage: 1, resource: 100, drain: 25, regen: 35, overheat: 1.5 },
+    /** 스킬1 고드름 창: 먼 적에게 냉기를 한 번에 */
+    spear: { cooldown: 4, damage: 5, chill: 50, speed: 22, range: 14 },
     nova: { cooldown: 6, damage: 10, radius: 2.9, push: 8 },
     wall: { cooldown: 8, duration: 6, width: 3, hp: 45 },
     blizzard: { duration: 5, radius: 4.5, range: 9, tick: 0.5, damage: 4, chillEvery: 2 },
@@ -67,17 +71,27 @@ export const CONFIG = {
   status: {
     burnTime: 3,
     burnDps: 6,
-    chillTime: 3,
-    slowPerStack: 0.2,
-    freezeStacks: 3,
+  },
+  /** 냉기 게이지 (적마다 0~100). 100이 되면 빙결 */
+  chill: {
+    max: 100,
+    decay: 30, // 맞지 않으면 초당 감소
+    decayDelay: 0.25, // 마지막으로 맞은 뒤 이 시간이 지나야 줄기 시작
+    slow: [0.8, 0.5, 0.12], // 1~33 / 34~66 / 67~99 일 때 속도 배율
+    perHit: 34, // 서리 폭발 등 '한 번 냉기'의 양
     freezeTime: 2,
-    bossFreezeTime: 0.7,
+    eliteFreezeTime: 1,
+    immuneTime: 3, // 빙결이 풀린 뒤 빙결 면역
+    bossWeakTime: 4, // 보스: 게이지 100 → 얼어붙은 약점
+    bossWeakFireMult: 2.5,
+    bossWeakSlow: 0.5,
+    bossImmuneTime: 8,
   },
 
   // ── 원소 반응 (src/coop/reactions.ts) ──
   reactions: {
-    steam: { damage: 30, radius: 2.3, knock: 5, gauge: 12 },
-    shatter: { mult: 3, shardDamage: 16, radius: 2.4, gauge: 18 },
+    steam: { damage: 30, radius: 2.3, knock: 5, gauge: 12, minScale: 0.5, maxScale: 1.5 }, // 냉기 게이지에 비례한 범위
+    shatter: { eliteRatio: 0.4, bossMult: 3, shardDamage: 16, radius: 2, shardChill: 30, gauge: 18, chainWindow: 2.5 },
     vapor: { radius: 3, duration: 3, gauge: 15 },
     crush: { damage: 26, radius: 2.4, knock: 6, burn: 3, gauge: 14 }, // 화염 분쇄: 화상 적을 전사가 강타
     lockout: 0.25, // 같은 적에게 반응이 연달아 터지지 않는 시간

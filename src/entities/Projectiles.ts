@@ -206,7 +206,7 @@ export class Projectiles {
     if (p.type === 'bolt') {
       w.damageEnemy(e, p.dmg, { by: p.by, element: 'fire', kind: 'bolt', burn: p.burn ?? CONFIG.fire.bolt.burn, knock: 0.6, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     } else if (p.type === 'iceArrow') {
-      w.damageEnemy(e, p.dmg, { by: p.by, element: 'ice', kind: 'arrow', chill: 1, knock: 1, fromX: p.x - p.vx, fromZ: p.z - p.vz });
+      w.damageEnemy(e, p.dmg, { by: p.by, element: 'ice', kind: 'arrow', chill: p.chill ?? CONFIG.chill.perHit, knock: 1, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     } else if (p.type === 'fireball') {
       // 폭발은 explodeFireball에서
     } else if (p.kind) {

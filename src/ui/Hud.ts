@@ -150,6 +150,26 @@ export class Hud {
   }
   clearLabels() { this.labels.forEach((l) => l.el.remove()); this.labels.clear(); }
 
+  /** 적 머리 위 냉기 게이지 바 (빙결 중엔 반짝, 면역 중엔 금 간 얼음) */
+  private gauge(e: Enemy) {
+    const s = e.status;
+    const immune = s.freezeImmune > 0 || s.chillImmune > 0;
+    if (s.chill <= 0 && s.frozen <= 0 && s.weak <= 0 && !immune) return;
+    const id = `cg${e.id}`;
+    let l = this.labels.get(id);
+    if (!l) {
+      l = { el: h('div', 'wlabel cgauge', '<div class="cbar"><div class="cfill"></div></div><span class="crk">🧊</span>'), x: 0, y: 0, z: 0, seen: true };
+      this.root.append(l.el);
+      this.labels.set(id, l);
+    }
+    const fill = l.el.querySelector('.cfill') as HTMLElement;
+    const k = s.frozen > 0 ? s.frozen / Math.max(0.01, s.frozenMax) : s.weak > 0 ? s.weak / CONFIG.chill.bossWeakTime : s.chill / CONFIG.chill.max;
+    fill.style.width = `${Math.round(k * 100)}%`;
+    l.el.classList.toggle('frozen', s.frozen > 0 || s.weak > 0);
+    l.el.classList.toggle('immune', immune && s.frozen <= 0);
+    l.x = e.x; l.y = e.y + e.height + 0.15; l.z = e.z; l.seen = true;
+  }
+
   update(dt: number, w: World) {
     if (!this.camera) return;
     w.players.forEach((p, i) => {
@@ -164,7 +184,10 @@ export class Hud {
       P.el.classList.toggle('downed', p.downed);
       p.slots.forEach((s, k) => {
         const tot = p.cooldownOf(k);
-        P.skills[k].cd.style.height = `${tot > 0 && k > 0 ? (s.cd / tot) * 100 : 0}%`;
+        // 냉기 줄기: 기본 공격 칸이 자원 게이지 (과열이면 빨강)
+        const res = k === 0 && s.def.id === 'stream' ? 1 - p.frost.v / CONFIG.ice.stream.resource : 0;
+        P.skills[k].cd.style.height = `${k === 0 ? res * 100 : tot > 0 ? (s.cd / tot) * 100 : 0}%`;
+        P.skills[k].el.classList.toggle('over', k === 0 && p.frost.over > 0 && s.def.id === 'stream');
         P.skills[k].key.textContent = keys[k];
       });
       const ult = P.skills[3];
@@ -217,7 +240,8 @@ export class Hud {
     for (const e of w.enemies) {
       if (e.dead) continue;
       const icons = statusIcons(e as Enemy);
-      if (icons) this.label(`st${e.id}`, icons, e.x, e.y + e.height + 0.45, e.z, 'status');
+      if (icons) this.label(`st${e.id}`, icons, e.x, e.y + e.height + 0.5, e.z, 'status');
+      this.gauge(e as Enemy);
     }
     this.labels.forEach((l, id) => {
       if (!l.seen) { l.el.remove(); this.labels.delete(id); return; }

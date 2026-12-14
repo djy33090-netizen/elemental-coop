@@ -7,25 +7,76 @@ import type { Player } from '../players/Player';
 
 export type Element = 'fire' | 'ice' | 'none';
 
-/** 적 하나의 상태이상: 화상 · 냉기(스택) · 빙결 · 수증기(시야 차단) */
+/** 빙결 얼음 블록의 금: 0(막 얼음) ~ 3(곧 풀림). 픽셀 텍스처 4장을 미리 만든다 */
+let crackTex: THREE.CanvasTexture[] | null = null;
+function cracks() {
+  if (crackTex) return crackTex;
+  crackTex = [];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const lines: [number, number][][] = [];
+  for (let k = 0; k < 4; k++) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 16;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#bfefff';
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle = '#e8fbff';
+    for (let i = 0; i < 18; i++) g.fillRect(Math.floor(rnd() * 16), Math.floor(rnd() * 16), 1, 1);
+    // 단계마다 금이 하나씩 늘어난다 (이전 금은 그대로)
+    if (k > 0) {
+      const path: [number, number][] = [];
+      let x = 3 + Math.floor(rnd() * 10), y = 0;
+      while (y < 16) { path.push([x, y]); y++; x = Math.max(0, Math.min(15, x + Math.floor(rnd() * 3) - 1)); }
+      lines.push(path);
+    }
+    g.fillStyle = '#ffffff';
+    for (const path of lines) for (const [x, y] of path) g.fillRect(x, y, 1, 1);
+    g.fillStyle = '#5aa8d0';
+    for (const path of lines) for (const [x, y] of path) if (x < 15) g.fillRect(x + 1, y, 1, 1);
+    const t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.colorSpace = THREE.SRGBColorSpace;
+    crackTex.push(t);
+  }
+  return crackTex;
+}
+
+/** 적 하나의 상태이상: 화상 · 냉기 게이지(0~100) · 빙결 · 수증기(시야 차단) */
 export class Status {
   burn = 0; // 남은 시간
   burnBy: Player | null = null;
   burnTick = 0;
   burnDps = CONFIG.status.burnDps;
-  chill = 0; // 스택 (0..3)
-  chillT = 0;
+  chill = 0; // 냉기 게이지 0..100
+  sinceChill = 99; // 마지막으로 냉기를 받은 뒤 지난 시간
   frozen = 0; // 남은 시간
+  frozenMax = 0;
+  freezeImmune = 0; // 빙결이 풀린 뒤 면역 (금 간 얼음 아이콘)
+  weak = 0; // 보스: 얼어붙은 약점 남은 시간
+  chillImmune = 0; // 보스: 약점이 끝난 뒤 냉기 면역
   blind = 0; // 수증기 장막 안 (Zones가 매 프레임 갱신)
   lock = 0; // 원소 반응 잠깐 잠금
   private cube: THREE.Mesh | null = null;
+  private crack = -1;
 
   get chilled() { return this.chill > 0 && this.frozen <= 0; }
   /** 이동/공격 속도 배율 */
-  get speedMul() { return this.frozen > 0 ? 0 : 1 - this.chill * CONFIG.status.slowPerStack; }
+  get speedMul() {
+    const C = CONFIG.chill;
+    if (this.frozen > 0) return 0;
+    let m = 1;
+    if (this.chill >= 67) m = C.slow[2];
+    else if (this.chill >= 34) m = C.slow[1];
+    else if (this.chill > 0) m = C.slow[0];
+    if (this.weak > 0) m = Math.min(m, C.bossWeakSlow);
+    return m;
+  }
 
   clearVisual(e: Enemy) {
-    if (this.cube) { e.group.remove(this.cube); this.cube.geometry.dispose(); this.cube = null; }
+    if (this.cube) { e.group.remove(this.cube); this.cube.geometry.dispose(); (this.cube.material as THREE.Material).dispose(); this.cube = null; }
+    this.crack = -1;
   }
 
   showFrozen(e: Enemy, on: boolean) {
@@ -33,11 +84,23 @@ export class Status {
       const s = e.radius * 2 + 0.35;
       this.cube = new THREE.Mesh(
         new THREE.BoxGeometry(s, e.height + 0.3, s),
-        new THREE.MeshLambertMaterial({ color: 0xbff0ff, transparent: true, opacity: 0.55, emissive: 0x2a6a8a, depthWrite: false }),
+        new THREE.MeshLambertMaterial({ color: 0xffffff, map: cracks()[0], transparent: true, opacity: 0.62, emissive: 0x2a6a8a, depthWrite: false }),
       );
       this.cube.position.y = (e.height + 0.3) / 2;
+      this.crack = 0;
       e.group.add(this.cube);
     } else if (!on) this.clearVisual(e);
+  }
+
+  /** 빙결 남은 시간 → 금 단계 (방장·친구 화면 공통) */
+  updateFrozenVisual(e: Enemy) {
+    this.showFrozen(e, this.frozen > 0);
+    if (!this.cube) return;
+    const k = this.frozenMax > 0 ? Math.min(3, Math.floor((1 - this.frozen / this.frozenMax) * 4)) : 0;
+    if (k !== this.crack) {
+      this.crack = k;
+      (this.cube.material as THREE.MeshLambertMaterial).map = cracks()[k];
+    }
   }
 }
 
@@ -50,24 +113,39 @@ export function applyBurn(e: Enemy, w: World, by: Player | null, t = CONFIG.stat
   s.burnDps = (dps ?? CONFIG.status.burnDps) * (by?.mods.burnDmg ?? 1);
 }
 
-export function applyChill(e: Enemy, w: World, by: Player | null, stacks = 1) {
-  if (e.immune === 'ice' || e.statusImmune === 'ice' || e.dead) return;
+/** 냉기 게이지를 amount만큼 올린다. 100이 되면 빙결 (보스는 얼어붙은 약점) */
+export function applyChill(e: Enemy, w: World, by: Player | null, amount: number) {
+  if (e.immune === 'ice' || e.statusImmune === 'ice' || e.dead || amount <= 0) return;
   const s = e.status;
-  if (s.frozen > 0) { s.frozen = Math.max(s.frozen, 0.3); return; }
-  s.chill = Math.min(CONFIG.status.freezeStacks, s.chill + stacks);
-  s.chillT = CONFIG.status.chillTime * w.coop.statusTime;
-  if (s.chill >= CONFIG.status.freezeStacks) freeze(e, w, by);
+  if (s.frozen > 0 || s.weak > 0 || s.freezeImmune > 0 || s.chillImmune > 0) return;
+  s.chill = Math.min(CONFIG.chill.max, s.chill + amount);
+  s.sinceChill = 0;
+  if (s.chill >= CONFIG.chill.max) {
+    if (e.boss) weaken(e, w);
+    else freeze(e, w, by);
+  }
 }
 
-export function freeze(e: Enemy, w: World, _by: Player | null) {
+export function freeze(e: Enemy, w: World, by: Player | null) {
   const s = e.status;
+  const C = CONFIG.chill;
   s.chill = 0;
-  s.frozen = (e.boss ? CONFIG.status.bossFreezeTime : CONFIG.status.freezeTime) * w.coop.statusTime * (_by?.mods.freezeTime ?? 1);
+  s.frozen = s.frozenMax = (e.elite ? C.eliteFreezeTime : C.freezeTime) * w.coop.statusTime * (by?.mods.freezeTime ?? 1);
   s.burn = 0; // 얼면 불이 꺼진다
   s.showFrozen(e, true);
   sfx('freeze', 0.7);
   w.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0xbff0ff, 14, 2.5, 0.12, 0.6, 2);
   w.ui.floatText('빙결!', e.x, e.y + e.height + 0.5, e.z, 'ice');
+}
+
+/** 보스: 얼지 않는 대신 '얼어붙은 약점' — 느려지고 불 피해를 더 받는다 */
+function weaken(e: Enemy, w: World) {
+  const s = e.status;
+  s.chill = 0;
+  s.weak = CONFIG.chill.bossWeakTime;
+  sfx('freeze', 0.9);
+  w.particles.burst(e.x, e.y + e.height * 0.6, e.z, 0xbff0ff, 30, 3, 0.16, 0.8, 2);
+  w.ui.floatText('얼어붙은 약점! 불로 공격!', e.x, e.y + e.height + 0.8, e.z, 'ice');
 }
 
 /** 매 프레임 상태이상 진행 (화상 피해, 냉기 감소, 빙결 해제) */
@@ -84,25 +162,33 @@ export function updateStatus(e: Enemy, dt: number, w: World) {
       w.damageEnemy(e, s.burnDps * 0.5, { element: 'fire', kind: 'burn', by: s.burnBy ?? undefined, noReact: true, quiet: true });
     }
   }
+  const C = CONFIG.chill;
+  s.freezeImmune = Math.max(0, s.freezeImmune - dt);
+  s.chillImmune = Math.max(0, s.chillImmune - dt);
   if (s.frozen > 0) {
     s.frozen -= dt;
     if (s.frozen <= 0) {
-      s.showFrozen(e, false);
+      s.frozen = 0;
+      s.chill = 0;
+      s.freezeImmune = C.immuneTime;
       w.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0xbff0ff, 8, 2, 0.1, 0.4, 2);
     }
+  } else if (s.weak > 0) {
+    s.weak -= dt;
+    if (Math.random() < dt * 12) w.particles.burst(e.x + (Math.random() - 0.5) * e.radius * 2, e.y + e.height * Math.random(), e.z + (Math.random() - 0.5) * e.radius * 2, 0xbff0ff, 1, 0.5, 0.1, 0.6, 0.3);
+    if (s.weak <= 0) { s.weak = 0; s.chillImmune = C.bossImmuneTime; }
   } else if (s.chill > 0) {
-    s.chillT -= dt;
-    if (Math.random() < dt * 3 * s.chill) w.particles.burst(e.x, e.y + e.height, e.z, 0xd8f4ff, 1, 0.4, 0.06, 0.5, 0.2);
-    if (s.chillT <= 0) { s.chill--; s.chillT = s.chill > 0 ? 1.2 : 0; }
+    s.sinceChill += dt;
+    if (s.sinceChill > C.decayDelay) s.chill = Math.max(0, s.chill - C.decay * dt);
+    if (Math.random() < dt * s.chill * 0.08) w.particles.burst(e.x, e.y + e.height, e.z, 0xd8f4ff, 1, 0.4, 0.06, 0.5, 0.2);
   }
+  s.updateFrozenVisual(e);
 }
 
 /** 적 머리 위 아이콘 문자열 */
 export function statusIcons(e: Enemy) {
   const s = e.status;
   let t = '';
-  if (s.frozen > 0) t += '🧊';
-  else if (s.chill > 0) t += '❄'.repeat(s.chill);
   if (s.burn > 0) t += '🔥';
   if (s.blind > 0) t += '💨';
   if (e.stun > 0 && s.frozen <= 0) t += '💫';

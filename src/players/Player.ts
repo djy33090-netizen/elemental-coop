@@ -69,6 +69,10 @@ export abstract class Player extends Actor {
   /** 들고 있는 지팡이 id ('' = 지팡이 없음) */
   staffId = '';
   staffCharge = 0;
+  /** 냉기 줄기: 자원(0..max)·과열 남은 시간·피해 간격 */
+  frost = { v: CONFIG.ice.stream.resource, over: 0, tick: 0, on: false };
+  /** 냉기 줄기 원뿔 (처음 쓸 때 만든다) */
+  streamFx: THREE.Mesh | null = null;
   staffFull = 0;
   /** 유물: 회피 후 다음 기본 공격 강화 대기 */
   empower = false;
@@ -160,6 +164,8 @@ export abstract class Player extends Actor {
 
   update(dt: number, w: World, cmd: PlayerCommand) {
     this.cmd = cmd;
+    this.frost.on = false;
+    if (this.streamFx) this.streamFx.visible = false;
     this.animT += dt;
     for (const s of this.slots) s.cd = Math.max(0, s.cd - dt);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
@@ -225,7 +231,7 @@ export abstract class Player extends Actor {
       if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;
       if (this.lock <= 0) {
         const want = [cmd.fire, cmd.skill1, cmd.skill2];
-        const hold = (this.slots[0]?.def as { hold?: (p: Player, w: World, dt: number, held: boolean) => void }).hold;
+        const hold = this.slots[0]?.def.hold;
         if (hold) { hold(this, w, dt, cmd.fire); want[0] = false; }
         for (let i = 0; i < this.slots.length; i++) {
           const s = this.slots[i];

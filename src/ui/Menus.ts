@@ -98,7 +98,7 @@ export type Kind = 'fire' | 'ice' | 'warrior';
 
 export const CHARACTERS: { kind: Kind; name: string; icon: string; role: string; desc: string }[] = [
   { kind: 'fire', name: '불 마법사', icon: '🔥', role: '원거리 · 높은 피해', desc: '불꽃탄 연사 · 화염구 · 불길 대시 · 메테오<br>화상을 건다. 체력이 낮다' },
-  { kind: 'ice', name: '얼음 마법사', icon: '❄️', role: '원거리 · 제어', desc: '관통 얼음 화살 · 서리 폭발 · 얼음벽 · 블리자드<br>냉기 3스택 = 빙결. 체력이 높다' },
+  { kind: 'ice', name: '얼음 마법사', icon: '❄️', role: '원거리 · 제어', desc: '냉기 줄기 · 고드름 창 · 얼음벽 · 블리자드<br>냉기가 가득 차면 빙결 → 불로 깨면 산산조각. 체력이 높다' },
   { kind: 'warrior', name: '전사', icon: '⚔️', role: '근접 · 묵직한 한 방', desc: '3연속 대검 베기 · 돌진 · 대지 강타 · 회전 베기<br>빙결 적을 치면 산산조각, 화상 적을 치면 화염 분쇄' },
 ];
 
@@ -295,7 +295,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
       <button class="mode online">온라인 같이하기<small>각자 자기 폰으로</small></button>
     </div>
     ${ctl}
-    <div class="tips">원소 반응: 화상🔥 적에게 얼음 / 냉기❄ 적에게 불 = <b>증기 폭발</b> · 빙결🧊 적에게 불·전사 강타 = <b>산산조각</b> (3배) · 화상 적에게 전사 강타 = <b>화염 분쇄</b> · 불길 위 서리 폭발 = <b>수증기 장막</b><br>
+    <div class="tips">핵심 콤보: 얼음 마법사가 냉기 줄기로 <b>빙결</b>🧊 → 불 마법사가 쏘면 <b>산산조각</b> (일반 적 즉사, 파편이 옆 적을 얼려 연쇄) · 반쯤 언 적에게 불 = <b>증기 폭발</b> · 화상 적에게 얼음 = 증기 폭발 · 화상 적에게 전사 강타 = <b>화염 분쇄</b><br>
       반응으로 협동 게이지를 채우고, 붙어서 <b>둘이 동시에 궁극기</b> → 합체 궁극기 <b>극한의 소용돌이</b></div>
     ${dev && !touch ? '<div class="tips dev">[개발 모드] Tab: 키보드+마우스가 조작할 캐릭터 전환 · F2: 방의 적 제거 · F3: 다음 방 · F4: 게이지 가득</div>' : ''}
 `;
@@ -318,6 +318,7 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
       ${rows}
       <tr><td>${players[0]?.displayName ?? 'P1'}가 부활시킨 횟수</td><td>${s.revives[0]}</td></tr>
       <tr><td>${players[1]?.displayName ?? 'P2'}가 부활시킨 횟수</td><td>${s.revives[1]}</td></tr>
+      <tr><td>최대 산산조각 연쇄</td><td>${s.maxChain ?? 0}연쇄</td></tr>
       <tr><td>플레이 시간</td><td>${Math.floor(t / 60)}분 ${t % 60}초</td></tr>
     </table>
     <div class="start">${touch ? '화면을 눌러 다시 시작' : 'Space / 패드 A 를 눌러 다시 시작'}</div>`;

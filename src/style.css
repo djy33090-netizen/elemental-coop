@@ -354,3 +354,15 @@ canvas { display: block; }
 .charsel .schip.on { border-color: #ffe27a; background: rgba(255,226,122,0.18); }
 .charsel .sdesc { font-size: 11px; color: #c8c0a8; margin-top: 4px; }
 @media (max-height: 500px) { .charsel .schip { width: 26px; height: 26px; font-size: 14px; } .charsel .sdesc { font-size: 10px; } }
+/* 적 머리 위 냉기 게이지 */
+.wlabel.cgauge { display: flex; align-items: center; gap: 3px; }
+.cgauge .cbar { width: 34px; height: 5px; background: rgba(0,0,0,0.55); border: 1px solid rgba(160,230,255,0.6); border-radius: 2px; overflow: hidden; }
+.cgauge .cfill { height: 100%; width: 0; background: linear-gradient(90deg, #6ad0ff, #c8f4ff); }
+.cgauge.frozen .cfill { background: #e8fbff; animation: cg-blink 0.35s infinite alternate; }
+.cgauge .crk { display: none; position: relative; font-size: 11px; filter: grayscale(0.3); }
+.cgauge.immune .cbar { display: none; }
+.cgauge.immune .crk { display: inline-block; }
+.cgauge .crk::after { content: ''; position: absolute; left: 2px; right: 2px; top: 50%; height: 2px; background: #3a6a8a; transform: rotate(-35deg); }
+@keyframes cg-blink { from { opacity: 1; box-shadow: 0 0 4px #fff; } to { opacity: 0.55; } }
+.panel .skill.over .cd { background: rgba(255,60,40,0.55) !important; }
+.touch .cgauge .cbar { width: 26px; height: 4px; }

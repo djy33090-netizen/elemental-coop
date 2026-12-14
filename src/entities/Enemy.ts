@@ -17,6 +17,8 @@ export abstract class Enemy extends Actor {
   heavy = false; // 밀쳐내기 불가
   floats = false; // 구멍/액체 위로도 이동
   boss = false;
+  /** 엘리트: 빙결이 짧고 산산조각이 즉사 대신 최대 체력 비율 피해 */
+  elite = false;
   immune: Element | null = null; // 이 원소의 피해와 상태이상을 받지 않음
   statusImmune: Element | null = null; // 상태이상만 받지 않음 (보스)
   /** 원소별 받는 피해 배율 (보스) */
@@ -144,13 +146,22 @@ export abstract class Enemy extends Actor {
     // 상태이상 색 (번쩍임이 우선)
     if (this.flash <= 0) {
       if (s.burn > 0) this.mat.emissive.setRGB(0.45, 0.15, 0).multiplyScalar(0.6 + Math.sin(this.animT * 18) * 0.25);
-      else if (s.chill > 0 && s.frozen <= 0) this.mat.emissive.setRGB(0.05, 0.15, 0.3).multiplyScalar(s.chill);
-      else this.mat.emissive.setRGB(0, 0, 0);
+      else this.frostTint();
     }
     if (s.frozen <= 0) this.animate(dt * Math.max(0.3, slow));
   }
 
   setState(s: Enemy['state'], t: number) { this.state = s; this.stateT = t; }
+
+  /** 냉기 게이지만큼 서리가 덮인다 (67 이상이면 몸 전체가 하늘색), 보스 약점은 깜빡임 */
+  private frostTint() {
+    const s = this.status;
+    if (s.weak > 0) { this.mat.emissive.setRGB(0.15, 0.4, 0.6).multiplyScalar(0.7 + Math.sin(this.animT * 10) * 0.3); return; }
+    if (s.chill <= 0 || s.frozen > 0) { this.mat.emissive.setRGB(0, 0, 0); return; }
+    const k = s.chill / 100;
+    if (s.chill >= 67) this.mat.emissive.setRGB(0.22, 0.5, 0.7);
+    else this.mat.emissive.setRGB(0.05 * k * 3, 0.15 * k * 3, 0.3 * k * 3);
+  }
 
   /** 온라인 친구 화면: 방장이 보낸 위치·상태로 모습만 움직인다 */
   puppet(dt: number) {
@@ -162,8 +173,8 @@ export abstract class Enemy extends Actor {
     if (this.flash > 0) { this.flash -= dt; this.mat.emissive.setRGB(1, 1, 1); }
     else if (s.frozen > 0) this.mat.emissive.setRGB(0.2, 0.45, 0.6);
     else if (s.burn > 0) this.mat.emissive.setRGB(0.45, 0.15, 0).multiplyScalar(0.6 + Math.sin(this.animT * 18) * 0.25);
-    else if (s.chill > 0) this.mat.emissive.setRGB(0.05, 0.15, 0.3).multiplyScalar(s.chill);
-    else this.mat.emissive.setRGB(0, 0, 0);
+    else this.frostTint();
+    s.updateFrozenVisual(this);
     this.body.rotation.z = this.stun > 0 && s.frozen <= 0 ? Math.sin(this.animT * 30) * 0.08 : 0;
     if (s.frozen <= 0 && this.spawnT <= 0) this.animate(dt);
   }

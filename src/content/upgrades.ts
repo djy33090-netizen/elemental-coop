@@ -15,10 +15,10 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'f_hp', name: '내열 로브', desc: '최대 HP +20', for: 'fire', apply: (p) => { p.maxHp += 20; p.hp += 20; } },
   // ❄️ 얼음 마법사
   { id: 'i_freeze', name: '깊은 동결', desc: '빙결 시간 +50%', for: 'ice', apply: (p) => { p.mods.freezeTime *= 1.5; } },
-  { id: 'i_multi', name: '쌍둥이 화살', desc: '얼음 화살이 2갈래로 나간다 · 얼음벽 +1칸', for: 'ice', once: true, apply: (p) => { p.mods.multiShot += 1; } },
-  { id: 'i_nova', name: '혹한의 파동', desc: '서리 폭발·블리자드 범위 +30%', for: 'ice', apply: (p) => { p.mods.areaMul *= 1.3; } },
+  { id: 'i_multi', name: '쌍둥이 고드름', desc: '고드름 창이 2갈래로 나간다 · 얼음벽 +1칸', for: 'ice', once: true, apply: (p) => { p.mods.multiShot += 1; } },
+  { id: 'i_nova', name: '혹한의 파동', desc: '블리자드·빙판 범위 +30%', for: 'ice', apply: (p) => { p.mods.areaMul *= 1.3; } },
   { id: 'i_wall', name: '빙하 성벽', desc: '얼음벽 쿨타임 -35%', for: 'ice', apply: (p) => mulCd(p, 'wall', 0.65) },
-  { id: 'i_rate', name: '서리 활시위', desc: '기본 공격 속도 +25%', for: 'ice', apply: (p) => { p.mods.attackSpeed *= 1.25; } },
+  { id: 'i_rate', name: '서리 활시위', desc: '기본 공격 속도 · 냉기 줄기 냉기 +25%', for: 'ice', apply: (p) => { p.mods.attackSpeed *= 1.25; } },
   { id: 'i_storm', name: '끝없는 겨울', desc: '블리자드 지속 +2초', for: 'ice', apply: (p) => { p.mods.ultTime *= 1.4; } },
   { id: 'i_hp', name: '얼음 갑옷', desc: '최대 HP +35, 초당 HP 1 회복', for: 'ice', apply: (p) => { p.maxHp += 35; p.hp += 35; p.mods.regen += 1; } },
   // ⚔️ 전사
@@ -34,11 +34,11 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'b_speed', name: '바람의 장화', desc: '이동 속도 +12%', for: 'both', apply: (p) => { p.mods.speed *= 1.12; } },
   // 🤝 협동 강화
   { id: 'c_steam', name: '[협동] 고압 증기', desc: '증기 폭발 범위 +50%', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.steamRadius *= 1.5; } },
-  { id: 'c_shard', name: '[협동] 날카로운 파편', desc: '산산조각 파편 2배', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.shardMult *= 2; } },
-  { id: 'c_shatter', name: '[협동] 완전 분쇄', desc: '산산조각 피해 배율 +50%', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.shatterMult *= 1.5; } },
+  { id: 'c_shard', name: '[협동] 날카로운 파편', desc: '산산조각 파편 피해·냉기 2배', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.shardMult *= 2; } },
+  { id: 'c_shatter', name: '[협동] 완전 분쇄', desc: '산산조각이 엘리트·보스에게 주는 피해 +50%', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.shatterMult *= 1.5; } },
   { id: 'c_gauge', name: '[협동] 공명', desc: '협동 게이지 충전 +50%', for: 'both', coop: true, apply: (_p, w) => { w.coop.gaugeMult *= 1.5; } },
   { id: 'c_fusion', name: '[협동] 원소 융합', desc: '합체 궁극기 피해 +50%', for: 'both', coop: true, apply: (_p, w) => { w.coop.fusionMult *= 1.5; } },
-  { id: 'c_status', name: '[협동] 오래 남는 원소', desc: '화상·냉기·빙결 지속 +30%', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.statusTime *= 1.3; } },
+  { id: 'c_status', name: '[협동] 오래 남는 원소', desc: '화상·빙결 지속 +30%', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.statusTime *= 1.3; } },
   { id: 'c_heal', name: '[협동] 원소 치유', desc: '원소 반응 때마다 둘 다 HP 3 회복', for: 'both', coop: true, apply: (_p, w) => { w.coop.reactionHeal += 3; } },
   { id: 'c_revive', name: '[협동] 응급 처치', desc: '부활 시간 50% 단축', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.reviveSpeed *= 2; } },
 ];

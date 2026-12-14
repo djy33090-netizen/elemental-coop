@@ -66,7 +66,7 @@ export function makeSnapshot(w: World) {
     ]),
     e: w.enemies.filter((e) => !e.dead).map((e) => [
       e.id, ENEMY_KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.z), r2(e.facing), Math.round(e.hp), e.maxHp, r2(e.spawnT), r2(e.flash),
-      r2(e.status.burn), e.status.chill, r2(e.status.frozen), r2(e.stun), e.kind === 'guardian' ? ((e as Guardian).element === 'fire' ? 0 : 1) : 0,
+      r2(e.status.burn), Math.round(e.status.chill), r2(e.status.frozen), r2(e.stun), e.kind === 'guardian' ? ((e as Guardian).element === 'fire' ? 0 : 1) : 0, r2(e.status.weak), r2(e.status.freezeImmune + e.status.chillImmune),
     ]),
     pr: w.projectiles.list.map((p) => [PROJ_TYPES.indexOf(p.type), r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz)]),
     g: Math.round(w.coopGauge),
@@ -129,7 +129,11 @@ export class SnapshotView {
         o.tx = a[2]; o.ty = a[3]; o.tz = a[4];
         e.facing = a[5]; e.hp = a[6]; e.maxHp = a[7]; e.spawnT = a[8];
         if (a[9] > 0) e.flash = a[9];
-        e.status.burn = a[10]; e.status.chill = a[11]; e.status.frozen = a[12]; e.stun = a[13];
+        e.status.burn = a[10]; e.status.chill = a[11]; e.stun = a[13];
+        // 빙결: 금 단계를 그리려면 처음 얼었을 때 시간을 기억
+        if (a[12] > e.status.frozen + 0.2 || e.status.frozenMax <= 0) e.status.frozenMax = a[12];
+        e.status.frozen = a[12];
+        e.status.weak = a[15] ?? 0; e.status.freezeImmune = a[16] ?? 0;
       }
       for (const [id, o] of this.byId) {
         if (seen.has(id)) continue;

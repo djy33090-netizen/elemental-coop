@@ -2,7 +2,7 @@
 // 새 지팡이 = 아래 STAFFS에 항목 추가 (새 투사체 동작이 필요하면 entities/Projectiles.ts에도)
 import { sfx } from '../core/Audio';
 import { fireBolt } from '../skills/fireSkills';
-import { iceArrow } from '../skills/iceSkills';
+import { frostStream } from '../skills/iceSkills';
 import type { Player } from '../players/Player';
 import type { World } from '../core/World';
 import type { StaffDef } from './types';
@@ -12,9 +12,10 @@ export const STAFF_STATS = {
   shotgun: { cooldown: 0.75, pellets: 5, spread: 0.9, damage: 4.5, speed: 17, range: 6.5, burn: 1.5 },
   spray: { cooldown: 0.06, damage: 2.4, speed: 12, range: 4.2, jitter: 0.15, burn: 1 },
   snipe: { cooldown: 0.35, charge: 0.9, minCharge: 0.2, autoRelease: 0.35, minDamage: 18, maxDamage: 70, speed: 34, range: 18, burn: 3 },
-  bounce: { cooldown: 0.42, damage: 7, speed: 17, range: 11, bounces: 3, bounceRange: 5 },
-  field: { cooldown: 0.5, damage: 6, speed: 14, range: 9, patchRadius: 1.4, patchTime: 3.5 },
-  cyclone: { cooldown: 1.1, damage: 7, speed: 5, range: 8, radius: 1.0, tick: 0.5 },
+  // 얼음 지팡이는 피해보다 냉기 게이지(0~100)를 올리는 방식이 다르다
+  bounce: { cooldown: 0.42, damage: 2, chill: 22, speed: 17, range: 11, bounces: 3, bounceRange: 5 },
+  field: { cooldown: 0.5, damage: 2, chill: 15, speed: 14, range: 9, patchRadius: 1.4, patchTime: 3.5, patchChill: 18 },
+  cyclone: { cooldown: 1.1, damage: 2, chill: 20, speed: 5, range: 8, radius: 1.0, tick: 0.5 },
 };
 const S = STAFF_STATS;
 
@@ -83,14 +84,14 @@ export const STAFFS: StaffDef[] = [
     },
   },
   // ── ❄️ 얼음 마법사 ──
-  { ...iceArrow, id: 'i_pierce', for: 'ice', title: '관통 지팡이', desc: '적을 꿰뚫는 얼음 화살 (기본)' },
+  { ...frostStream, id: 'i_stream', for: 'ice', title: '서리 지팡이', desc: '누르고 있는 동안 냉기 줄기. 적을 얼린다 (기본)' },
   {
     id: 'i_bounce', for: 'ice', title: '튕김 지팡이', name: '튕기는 파편', icon: '🔷', cooldown: S.bounce.cooldown,
     desc: '맞으면 가까운 다른 적에게 3번까지 튕긴다',
     execute(p, w) {
       const m = p.muzzle();
       for (const a of fan(p, 1 + p.mods.multiShot, 0.2)) {
-        w.projectiles.spawn('shard', m.x, m.z, a, S.bounce.speed, S.bounce.range, S.bounce.damage * p.mods.damage, 'player', { by: p, element: 'ice', chill: 1, bounces: S.bounce.bounces, hit: new Set(), kind: 'shard' });
+        w.projectiles.spawn('shard', m.x, m.z, a, S.bounce.speed, S.bounce.range, S.bounce.damage * p.mods.damage, 'player', { by: p, element: 'ice', chill: S.bounce.chill, bounces: S.bounce.bounces, hit: new Set(), kind: 'shard' });
       }
       sfx('iceShot', 0.55);
       return true;
@@ -102,7 +103,7 @@ export const STAFFS: StaffDef[] = [
     execute(p, w) {
       const m = p.muzzle();
       for (const a of fan(p, 1 + p.mods.multiShot, 0.25)) {
-        w.projectiles.spawn('frostBall', m.x, m.z, a, S.field.speed, S.field.range, S.field.damage * p.mods.damage, 'player', { by: p, element: 'ice', chill: 1, kind: 'frostBall' });
+        w.projectiles.spawn('frostBall', m.x, m.z, a, S.field.speed, S.field.range, S.field.damage * p.mods.damage, 'player', { by: p, element: 'ice', chill: S.field.chill, kind: 'frostBall' });
       }
       sfx('iceShot', 0.5);
       return true;
@@ -113,7 +114,7 @@ export const STAFFS: StaffDef[] = [
     desc: '느리게 나아가는 큰 회오리. 닿는 적을 계속 때린다',
     execute(p, w) {
       const m = p.muzzle();
-      w.projectiles.spawn('cyclone', m.x, m.z, p.aimAngle, S.cyclone.speed, S.cyclone.range, S.cyclone.damage * p.mods.damage, 'player', { by: p, element: 'ice', chill: 1, pierce: new Set(), radius: S.cyclone.radius, tickT: S.cyclone.tick, kind: 'cyclone', quiet: true, knock: 0.4 });
+      w.projectiles.spawn('cyclone', m.x, m.z, p.aimAngle, S.cyclone.speed, S.cyclone.range, S.cyclone.damage * p.mods.damage, 'player', { by: p, element: 'ice', chill: S.cyclone.chill, pierce: new Set(), radius: S.cyclone.radius, tickT: S.cyclone.tick, kind: 'cyclone', quiet: true, knock: 0.4 });
       sfx('nova', 0.4);
       return true;
     },

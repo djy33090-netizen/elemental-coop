@@ -5,6 +5,8 @@ import { applyBurn, applyChill } from '../status/Status';
 import { trigger, vaporVeil } from '../coop/reactions';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
+import { STAFF_STATS } from '../content/staffs';
+
 
 interface Flame { x: number; z: number; t: number; tick: number; by: Player | null; mesh: THREE.Mesh }
 interface Blizzard { x: number; z: number; r: number; t: number; tick: number; n: number; by: Player; disc: THREE.Mesh }
@@ -120,7 +122,7 @@ export class Zones {
         pt.tick = 0.6;
         for (const e of w.enemies) {
           if (e.dead || e.floats || Math.hypot(e.x - pt.x, e.z - pt.z) > pt.r + e.radius * 0.5) continue;
-          applyChill(e, w, pt.by, 1);
+          applyChill(e, w, pt.by, STAFF_STATS.field.patchChill);
         }
       }
       return true;
@@ -158,7 +160,7 @@ export class Zones {
             if (Math.hypot(cx - b.x, cz - b.z) <= b.r) w.grid.freeze(cx, cz);
         for (const e of [...w.enemies]) {
           if (e.dead || Math.hypot(e.x - b.x, e.z - b.z) > b.r + e.radius) continue;
-          w.damageEnemy(e, C.damage * b.by.mods.damage, { by: b.by, element: 'ice', kind: 'blizzard', chill: b.n % C.chillEvery === 0 ? 1 : 0, quiet: true });
+          w.damageEnemy(e, C.damage * b.by.mods.damage, { by: b.by, element: 'ice', kind: 'blizzard', chill: b.n % C.chillEvery === 0 ? CONFIG.chill.perHit : 0, quiet: true });
         }
       }
       (b.disc.material as THREE.MeshBasicMaterial).opacity = 0.18 * Math.min(1, b.t);
@@ -225,7 +227,7 @@ export class Zones {
         for (const e of [...w.enemies]) {
           if (e.dead || Math.hypot(e.x - v.x, e.z - v.z) > C.radius + e.radius) continue;
           w.damageEnemy(e, C.tickDamage * w.coop.fusionMult, { element: 'none', kind: 'fusion', noReact: true, quiet: true });
-          if (!e.dead) { applyBurn(e, w, null, 1.5); if (e.status.frozen <= 0) e.status.chill = Math.min(2, e.status.chill + 1), e.status.chillT = 2; }
+          if (!e.dead) { applyBurn(e, w, null, 1.5); if (e.status.chill < 66) applyChill(e, w, null, Math.min(20, 66 - e.status.chill)); }
         }
         w.shake(0.35);
       }
@@ -242,7 +244,7 @@ export class Zones {
         for (const e of [...w.enemies]) {
           if (e.dead || Math.hypot(e.x - v.x, e.z - v.z) > C.radius + 1 + e.radius) continue;
           w.damageEnemy(e, C.finalDamage * w.coop.fusionMult, { element: 'none', kind: 'fusion', noReact: true, big: true, knock: 6, fromX: v.x, fromZ: v.z });
-          if (!e.dead) applyChill(e, w, null, 3);
+          if (!e.dead) applyChill(e, w, null, CONFIG.chill.max);
         }
       }
     }

@@ -218,6 +218,7 @@ export class Game {
     this.showTitle();
     this.hud.root.style.display = 'none';
     if (this.dev) (window as unknown as { game: Game }).game = this;
+    if (this.dev) import('../debug/DebugPanel').then((m) => new m.DebugPanel());
     requestAnimationFrame(this.loop);
   }
 
@@ -287,7 +288,7 @@ export class Game {
     w.stats = newStats();
     w.coop = newCoop();
     w.coopGauge = 0;
-    w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); });
+    w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
     w.players = this.kinds.map((k, i) => this.makePlayer(k, i, this.staffs[i]));
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
     this.hud.buildPanels(w.players);
@@ -562,6 +563,7 @@ export class Game {
         l.position.set(p.x, p.y + 1.4, p.z);
         l.intensity = p.dead ? 0 : p.kind === 'warrior' ? 4 : 7;
       });
+      this.updateAimHints();
       this.hud.update(dt, w);
       if (this.role) this.touchPads[0]?.sync(w.players[this.me]);
       else if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow');
@@ -570,6 +572,45 @@ export class Game {
       this.updateAmbience(dt);
     }
     this.composer.render(dt);
+  }
+
+  /** 불 캐릭터의 조준선이 빙결된 적에 닿으면 주황색 조준선으로 알려 준다 (산산조각 기회) */
+  private aimLines: THREE.Mesh[] = [];
+  private updateAimHints() {
+    const w = this.world;
+    w.players.forEach((p, i) => {
+      let line = this.aimLines[i];
+      if (!line) {
+        const g = new THREE.PlaneGeometry(1, 1);
+        g.rotateX(-Math.PI / 2);
+        g.translate(0, 0, 0.5);
+        line = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a30).multiplyScalar(2), transparent: true, opacity: 0.75, depthWrite: false }));
+        line.renderOrder = 9;
+        this.scene.add(line);
+        this.aimLines[i] = line;
+      }
+      const mark = p.aimMarker.material as THREE.MeshBasicMaterial;
+      let hit: { d: number } | null = null;
+      if (p.element === 'fire' && p.alive()) {
+        const sx = Math.sin(p.aimAngle), sz = Math.cos(p.aimAngle);
+        for (const e of w.enemies) {
+          if (e.dead || e.status.frozen <= 0) continue;
+          const dx = e.x - p.x, dz = e.z - p.z, along = dx * sx + dz * sz;
+          if (along < 0 || along > 12 || Math.abs(dx * sz - dz * sx) > e.radius + 0.25) continue;
+          if (!hit || along < hit.d) hit = { d: along };
+        }
+        if (hit && !w.lineOfSight(p.x, p.z, p.x + sx * hit.d, p.z + sz * hit.d, 0.8)) hit = null;
+      }
+      line.visible = !!hit;
+      if (hit) {
+        line.position.set(p.x, p.y + 0.08, p.z);
+        line.rotation.y = p.aimAngle;
+        line.scale.set(0.09 + Math.sin(performance.now() / 90) * 0.02, 1, hit.d);
+      }
+      mark.color.setHex(hit ? 0xffa030 : p.color);
+      if (hit) mark.color.multiplyScalar(2);
+      p.aimMarker.scale.setScalar(hit ? 1.3 : 1);
+    });
   }
 
   /** 카메라 초점이 있는 곳의 테마로 조명·안개·색 보정·입자를 섞는다 */
@@ -856,7 +897,7 @@ export class Game {
     if (m.fresh || w.players.length !== kinds.length || kinds.some((k, i) => w.players[i].kind !== k || w.players[i].staffId !== (staffById(staffs[i])?.id ?? ''))) {
       w.stats = newStats();
       w.coop = newCoop();
-      w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); });
+      w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
       w.players = kinds.map((k, i) => this.makePlayer(k, i, staffs[i]));
       w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
       this.hud.buildPanels(w.players);

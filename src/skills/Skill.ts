@@ -9,6 +9,8 @@ export interface SkillDef {
   cooldown: number;
   lock?: number; // 사용 후 경직 시간
   execute(p: Player, w: World): boolean;
+  /** 누르고 있는 동안 계속 처리하는 방식(냉기 줄기·차징)이면: 매 프레임 호출. 발사·쿨타임은 스스로 처리 */
+  hold?(p: Player, w: World, dt: number, held: boolean): void;
 }
 
 export interface SkillSlot { def: SkillDef; cd: number }

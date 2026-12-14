@@ -26,6 +26,7 @@ export interface Stats {
   revives: [number, number]; // [P1이 부활시킨 횟수, P2가 부활시킨 횟수]
   time: number;
   reactions: Record<ReactionId, number>;
+  maxChain: number; // 가장 길게 이어진 산산조각 연쇄
 }
 
 /** 협동 강화 (두 사람이 공유) */
@@ -56,7 +57,7 @@ export interface DamageOpts {
   stun?: number; // 기절 시간
 }
 
-export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: { steam: 0, shatter: 0, vapor: 0, crush: 0, fusion: 0 } });
+export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: { steam: 0, shatter: 0, vapor: 0, crush: 0, fusion: 0 }, maxChain: 0 });
 export const newCoop = (): CoopMods => ({ reviveSpeed: 1, statusTime: 1, steamRadius: 1, shatterMult: 1, shardMult: 1, gaugeMult: 1, fusionMult: 1, reactionHeal: 0 });
 
 /** 게임 한 판의 모든 상태를 묶는 컨텍스트. 시스템들은 이것만 받아서 일한다. */
@@ -79,6 +80,8 @@ export class World {
   coopGauge = 0;
   hitstopT = 0;
   shakeT = 0;
+  shatterChain = 0;
+  lastShatterT = -99;
   private timers: { t: number; fn: () => void }[] = [];
   private hitSfxT = 0;
   onRoomCleared: (r: Room) => void = () => {};
@@ -161,19 +164,21 @@ export class World {
   damageEnemy(e: Enemy, amount: number, o: DamageOpts): number {
     if (e.dead || e.spawnT > 0) return 0;
     const el = o.element;
-    let mult = 1, consumed = false;
+    let mult = 1, consumed = false, flat: number | undefined;
     if (!o.noReact && (el !== 'none' || o.heavy)) {
       const r = elementalHit(e, el, this, o.by, o.heavy);
-      mult = r.mult; consumed = r.consumed;
+      mult = r.mult; consumed = r.consumed; flat = r.flat;
       if (e.dead) return 0;
     }
-    if (el !== 'none' && e.immune === el) {
+    // 보스의 얼어붙은 약점: 불 피해 증가
+    if (el === 'fire' && e.status.weak > 0) mult *= CONFIG.chill.bossWeakFireMult;
+    if (el !== 'none' && e.immune === el && flat === undefined) {
       if (e.showImmune(this)) sfx('immune', 0.5);
       this.particles.burst(e.x, e.y + e.height * 0.6, e.z, el === 'fire' ? 0xffa040 : 0xbff0ff, 2, 1.5, 0.08, 0.25, 1);
       return 0;
     }
     const res = e.resist[el];
-    let dmg = Math.max(1, Math.round(amount * mult * res));
+    let dmg = flat ?? Math.max(1, Math.round(amount * mult * res));
     const fx = o.fromX ?? o.by?.x ?? e.x, fz = o.fromZ ?? o.by?.z ?? e.z;
     e.hp -= dmg;
     e.flash = CONFIG.feel.flashTime;
