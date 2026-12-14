@@ -159,6 +159,9 @@ export class AudioSys {
 
   music(t: Track) { this.want = t; }
 
+  /** 방장: 친구 화면에도 들려줄 소리를 여기로 넘긴다 (온라인일 때만 설정) */
+  relay: ((kind: 'p' | 'w' | 'k', a: string | number, b: number) => void) | null = null;
+
   private musicLevel() { return Math.max(0.0001, settings.music * 0.92); }
   /** 설정의 효과음·배경음 볼륨을 바로 반영 */
   applyVolumes() {
@@ -215,6 +218,7 @@ export class AudioSys {
   }
 
   play(name: Sfx, vol = 1) {
+    if (name !== 'ui') this.relay?.('p', name, vol);
     if (!this.ctx || this.muted) return;
     const now = performance.now();
     if ((this.last.get(name) ?? 0) > now - 35) return; // 같은 소리 폭주 방지
@@ -336,6 +340,7 @@ export class AudioSys {
 
   /** 연속 처치: 이어질수록 반음씩 높아지는 짧은 소리 (두 옥타브까지) */
   streak(n: number) {
+    this.relay?.('k', n, 0);
     const c = this.ctx;
     if (!c || this.muted) return;
     const f = NOTE(72 + Math.min(24, n - 3));
@@ -346,6 +351,7 @@ export class AudioSys {
   private warnEnds: number[] = [];
   /** 공격 예고: 바닥 표시가 차오르는 동안 점점 높아지는 경고음 (큰 공격일수록 크게). 동시에 3개까지 */
   warn(dur: number, size: number) {
+    this.relay?.('w', dur, size);
     const c = this.ctx, A = CONFIG.audio;
     if (!c || this.muted || dur < A.warnMinTime) return;
     const t = c.currentTime;

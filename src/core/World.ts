@@ -90,6 +90,9 @@ export class World {
   slowT = 0;
   /** 화면 당김 요청 (게임이 카메라에 전달) */
   punch = 0;
+  /** 마지막 적 연출이 났을 때 (온라인: 친구 화면에도) */
+  onFinisher: (big: boolean) => void = () => {};
+  onStreak: (n: number) => void = () => {};
   /** 연속 처치 */
   streak = { n: 0, t: 0 };
   shakeT = 0;
@@ -131,7 +134,7 @@ export class World {
     this.hitSfxT -= dt;
     if (this.streak.t > 0) {
       this.streak.t -= dt;
-      if (this.streak.t <= 0) { this.streak.n = 0; this.ui.streak(0); }
+      if (this.streak.t <= 0) { this.streak.n = 0; this.ui.streak(0); this.onStreak(0); }
     }
   }
   clearTimers() { this.timers = []; }
@@ -280,6 +283,7 @@ export class World {
       const F = CONFIG.feel.finisher;
       this.slowT = big ? F.bossTime : F.time;
       this.punch = big ? 1.5 : 1;
+      this.onFinisher(big);
       this.shake(big ? 1.2 : 0.6);
       sfx('finale', big ? 1.2 : 0.9);
       this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0xffffff, big ? 60 : 30, big ? 9 : 6, 0.12, 0.9, 2);
@@ -292,6 +296,7 @@ export class World {
     k.n = k.t > 0 ? k.n + 1 : 1;
     k.t = S.window;
     if (k.n >= S.show) { this.ui.streak(k.n); audio.streak(k.n); }
+    this.onStreak(k.n);
     if (k.n % S.every === 0) {
       this.addCoopGauge(S.gauge);
       this.ui.floatText(`${k.n} 연속! 협동 게이지 +${S.gauge}`, e.x, e.y + e.height + 1, e.z, 'hint');

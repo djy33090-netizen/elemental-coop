@@ -1,4 +1,4 @@
-import { audio, sfx } from './Audio';
+import { audio, sfx, type Sfx } from './Audio';
 import { createPlayer } from '../content/characters';
 import { codexScreen } from '../ui/CodexScreen';
 import { REACTIONS, type ReactionId } from '../content/reactions';
@@ -104,6 +104,8 @@ export class Game {
   private pauseBtn!: HTMLButtonElement;
   private pauseReq = false;
   private padPrev: boolean[][] = [];
+  /** 친구에게 보낼 소리 [종류, 값, 값, ...] */
+  private fxQueue: (string | number)[] = [];
   private tutorial!: Tutorial;
   private tut = { moved: 0, last: null as { x: number; z: number } | null, react0: 0 };
   private muteLabel: () => void = () => {};
@@ -219,6 +221,10 @@ export class Game {
       banner(text, dur);
       if (this.role === 'host' && this.state !== 'select') this.net?.send({ t: 'ban', text, dur });
     };
+    // 방장의 소리·연출을 친구 화면에도 (소리는 모아서 프레임마다 한 번에 보낸다)
+    audio.relay = (kind, a, b) => { if (this.role === 'host' && this.net) this.fxQueue.push(kind, a, Math.round(b * 100) / 100); };
+    this.world.onFinisher = (big) => { if (this.role === 'host') this.net?.send({ t: 'fin', big }); };
+    this.world.onStreak = (n) => { if (this.role === 'host') this.net?.send({ t: 'stk', n }); };
     // 원소 반응: 친구 화면에도 이름을 띄우고 도감에 기록
     this.world.onReaction = (id, x, y, z) => { if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
     // 층 보스 처치 → 캐릭터 해금 (기기마다 저장. 친구 기기에도 알린다)
@@ -1200,6 +1206,7 @@ export class Game {
       else if (this.state === 'camp') { if (c.confirm) this.camp?.leave(); }
       else if (this.state === 'result' && c.confirm) this.newRun('duo', false);
       if (this.state === 'play' || this.state === 'upgrade' || this.state === 'story') this.sendState(dt);
+      else this.fxQueue = [];
       return;
     }
     // 친구 폰: 조작은 보내고, 화면은 받은 상태로 그린다
@@ -1229,6 +1236,7 @@ export class Game {
   /** 방장: 상태와 바뀐 바닥 칸을 보낸다 */
   private sendState(dt: number) {
     const w = this.world;
+    if (this.fxQueue.length) { this.net?.send({ t: 'fx', l: this.fxQueue }); this.fxQueue = []; }
     this.snapT -= dt;
     if (this.snapT <= 0) {
       this.snapT += 1 / SNAP_HZ;
@@ -1273,6 +1281,18 @@ export class Game {
         break;
       }
       case 'ban': this.hud.banner(m.text as string, m.dur as number); break;
+      case 'fx': {
+        if (this.role !== 'guest') break;
+        const l = m.l as (string | number)[];
+        for (let k = 0; k + 2 < l.length; k += 3) {
+          if (l[k] === 'p') audio.play(l[k + 1] as Sfx, l[k + 2] as number);
+          else if (l[k] === 'w') audio.warn(l[k + 1] as number, l[k + 2] as number);
+          else if (l[k] === 'k') audio.streak(l[k + 1] as number);
+        }
+        break;
+      }
+      case 'fin': if (this.role === 'guest') { this.rig.punch = m.big ? 1.5 : 1; w.shake(m.big ? 1.2 : 0.6); } break;
+      case 'stk': if (this.role === 'guest') this.hud.streak(Math.max(0, (m.n as number) >= CONFIG.feel.streak.show ? m.n as number : 0)); break;
       case 'camp': if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
       case 'campEnd': if (this.role === 'guest') this.closeCamp(); break;
       case 'cs': if (this.role === 'guest') this.showCutscene(m.play as ScenePlay, false); break;
