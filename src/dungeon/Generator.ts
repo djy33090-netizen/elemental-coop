@@ -578,7 +578,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     } else if (r.gate === 'torches') {
       const s = pick([-1, 1]);
       const vt = s * (half - 2);
-      for (const u of [6, 7]) { const [x, z] = L(u, vt); data.torches.push({ x, z, room: r.id }); }
+      // 횃불 세 개: 얼음벽 하나(폭 3)로 겨우 다 가릴 수 있게 나란히
+      for (const u of [5, 6, 7]) { const [x, z] = L(u, vt); data.torches.push({ x, z, room: r.id }); }
       // 바람은 반대편 벽에서 횃불 쪽으로 분다
       data.winds.push({ room: r.id, dir: [side[0] * s, side[1] * s] });
     } else {

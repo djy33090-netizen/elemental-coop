@@ -17,14 +17,14 @@ import type { World, EnemySpawn } from '../core/World';
 import type { Enemy } from '../entities/Enemy';
 
 interface PlateRt { f: Feature; mesh: THREE.Mesh; pressed: boolean }
-interface TorchRt { f: Feature; lit: boolean; windT: number; flame: THREE.Group; glow: THREE.PointLight | null; shield: boolean }
+interface TorchRt { f: Feature; lit: boolean; windT: number; litT: number; flame: THREE.Group; glow: THREE.PointLight | null; shield: boolean }
 interface ChestRt { f: Feature; lid: THREE.Object3D; opened: boolean }
 
 const HINT: Record<string, string> = {
-  icewall: '두꺼운 얼음이 출구를 막았다 — 불로 녹이거나 전사가 깨부수자',
-  liquid: '건너편으로! 얼음 화살·서리 폭발로 얼린 길은 5초 뒤 녹는다 — 둘 다 건너가면 문이 열린다',
-  torches: '횃불 두 개에 불을 붙여라 — 찬 바람이 불을 끈다. 얼음벽으로 바람을 막아 주자',
-  plates: '두 압력판을 동시에 밟으면 문이 열린다',
+  icewall: '두꺼운 얼음이 출구를 막았다 — 불로 녹이거나 브론·테라가 깨부수자',
+  liquid: '건너편으로! 얼음 화살·서리 폭발로 얼린 길은 5초 뒤 녹는다 — 둘 다 건너가 3초 버티면 문이 열린다',
+  torches: '횃불 세 개에 모두 불을 붙여라 — 찬 바람이 불을 끄고, 붙인 불도 곧 다 탄다. 얼음벽으로 바람을 막자',
+  plates: '두 압력판을 함께 밟고 3초 버텨라 — 적이 밀어내려 한다',
 };
 
 /** 던전 1층 분량의 런타임 상태: 방 진행, 문, 퍼즐 장치, 보스 */
@@ -106,7 +106,7 @@ export class Dungeon {
       flame.position.set(f.x, 1.05, f.z);
       flame.visible = false;
       this.root.add(base, flame);
-      this.torches.push({ f, lit: false, windT: 0, flame, glow: null, shield: false });
+      this.torches.push({ f, lit: false, windT: 0, litT: 0, flame, glow: null, shield: false });
     }
     for (const f of this.data.chests) {
       const g = new THREE.Group();
@@ -207,6 +207,7 @@ export class Dungeon {
       if (t.lit) continue;
       t.lit = true;
       t.windT = 0;
+      t.litT = 0;
       t.flame.visible = true;
       sfx('ignite');
       w.particles.burst(t.f.x, 1.1, t.f.z, 0xffa030, 18, 2.5, 0.14, 0.6, 3);
@@ -254,11 +255,47 @@ export class Dungeon {
   private solve(r: Room, w: World) {
     if (r.state === 'cleared') return;
     r.state = 'cleared';
-    const exit = r.doors.find((d) => d.toRoom === r.id + 1);
-    if (exit) this.setDoorTiles(exit, true);
-    w.ui.banner('퍼즐 해결! 문이 열렸다', 2.5);
+    this.hold.delete(r.id);
+    this.setRoomDoors(r, true);
+    const left = w.enemies.some((e) => !e.dead && e.room === r.id);
+    w.ui.banner(left ? '퍼즐 해결! 문이 열렸다 — 남은 적을 조심' : '퍼즐 해결! 문이 열렸다', 2.5);
     sfx('solve');
     w.onRoomCleared(r);
+  }
+
+  /** 퍼즐: 둘이 함께 버틴 시간 (방 번호 → 초) */
+  private hold = new Map<number, number>();
+  /** 퍼즐 중 다음 적이 몰려올 때까지 */
+  private puzzleSpawnT = new Map<number, number>();
+
+  /** 퍼즐방 적: 퍼즐을 푸는 동안 몇 초마다 몰려온다 */
+  private spawnPuzzleWave(r: Room, w: World, n: number) {
+    const P = CONFIG.puzzle.enemies;
+    const alive = w.enemies.filter((e) => !e.dead && e.room === r.id).length;
+    n = Math.min(n, P.max - alive);
+    if (n <= 0) return;
+    const lvl = r.tier + (w.floor - 1) * 4;
+    const table: [EnemySpawn, number][] = [['slime', 4], ['archer', 3], ['spirit', lvl >= 1 ? 2 : 0], ['golem', lvl >= 2 ? 1.5 : 0]];
+    const total = table.reduce((a, [, wt]) => a + wt, 0);
+    const kinds: EnemySpawn[] = [];
+    for (let i = 0; i < n; i++) { let x = Math.random() * total; for (const [k, wt] of table) { x -= wt; if (x <= 0) { kinds.push(k); break; } } }
+    this.spawnGroup(r, w, kinds, null);
+  }
+
+  /** 둘이 함께 버티는 퍼즐 (압력판·건너편 도착): 조건을 holdTime 동안 유지해야 풀린다 */
+  private holdPuzzle(r: Room, ok: boolean, x: number, z: number, w: World, dt: number) {
+    const H = CONFIG.puzzle.holdTime;
+    const prev = this.hold.get(r.id) ?? 0;
+    if (!ok) {
+      if (prev > 0.4) w.ui.floatText('끊겼다!', x, 2.2, z, 'fail');
+      this.hold.set(r.id, 0);
+      return;
+    }
+    const t = prev + dt;
+    this.hold.set(r.id, t);
+    if (Math.floor(t) !== Math.floor(prev) || prev === 0) w.ui.floatText(t >= H ? '완료!' : `${Math.ceil(H - t)}`, x, 2.4, z, 'hint');
+    if (Math.random() < dt * 20) w.particles.ring(x, 0.1, z, 0xffe080, 0.5 + (t / H) * 2, 8);
+    if (t >= H) this.solve(r, w);
   }
 
   private playersInRoom(w: World, r: Room) {
@@ -369,6 +406,23 @@ export class Dungeon {
         if (r.type === 'boss') w.ui.banner('보스방 — 둘 다 들어오면 전투 시작', 3);
       }
       const all = inside.length === w.players.length;
+      // 퍼즐방: 둘 다 들어오면 문이 닫히고 적이 몰려오기 시작한다
+      if (r.state === 'idle' && all && r.type === 'puzzle') {
+        r.state = 'active';
+        this.setRoomDoors(r, false);
+        const P = CONFIG.puzzle.enemies;
+        this.spawnPuzzleWave(r, w, P.first + Math.floor((w.floor - 1) * P.perFloor));
+        this.puzzleSpawnT.set(r.id, P.every);
+      }
+      if (r.state === 'active' && r.type === 'puzzle') {
+        const t = (this.puzzleSpawnT.get(r.id) ?? 0) - dt;
+        if (t <= 0) {
+          const P = CONFIG.puzzle.enemies;
+          this.spawnPuzzleWave(r, w, P.per + Math.floor((w.floor - 1) * P.perFloor * 0.5));
+          sfx('roar', 0.3);
+          this.puzzleSpawnT.set(r.id, P.every);
+        } else this.puzzleSpawnT.set(r.id, t);
+      }
       if (r.state === 'idle' && all && (r.type === 'combat' || r.type === 'boss')) {
         r.state = 'active';
         this.setRoomDoors(r, false);
@@ -419,17 +473,21 @@ export class Dungeon {
       if (r.state === 'cleared' || r.type !== 'puzzle') continue;
       if (r.gate === 'plates') {
         const ps = this.plates.filter((p) => p.f.room === r.id);
-        if (ps.length === 2 && ps.every((p) => p.pressed)) this.solve(r, w);
+        if (ps.length === 2) this.holdPuzzle(r, ps.every((p) => p.pressed), (ps[0].f.x + ps[1].f.x) / 2, (ps[0].f.z + ps[1].f.z) / 2, w, dt);
       } else if (r.gate === 'icewall') {
         const g = this.data.iceGates.find((q) => q.room === r.id);
         if (g && g.cells.every((i) => this.grid.tiles[i] !== Tile.ICE)) this.solve(r, w);
       } else if (r.gate === 'liquid') {
         const g = this.data.goals.find((q) => q.room === r.id);
         const alive = w.players.filter((p) => p.alive());
-        if (g && alive.length && alive.every((p) => p.falling <= 0 && g.cells.has(this.grid.idx(Math.round(p.x), Math.round(p.z))))) this.solve(r, w);
+        if (g && alive.length) {
+          const ok = alive.every((p) => p.falling <= 0 && g.cells.has(this.grid.idx(Math.round(p.x), Math.round(p.z))));
+          const c = alive[0];
+          this.holdPuzzle(r, ok, c.x, c.z, w, dt);
+        }
       } else if (r.gate === 'torches') {
         const ts = this.torches.filter((t) => t.f.room === r.id);
-        if (ts.length === 2 && ts.every((t) => t.lit)) this.solve(r, w);
+        if (ts.length >= 2 && ts.every((t) => t.lit)) this.solve(r, w);
       }
     }
 
@@ -455,6 +513,21 @@ export class Dungeon {
           m.position.set(Math.cos(a) * 0.12, ((this.time * 1.4 + i * 0.21) % 0.6), Math.sin(a) * 0.12);
         });
         if (Math.random() < dt * 8) w.particles.burst(t.f.x, 1.3, t.f.z, 0xffa030, 1, 0.4, 0.08, 0.6, 2);
+        // 다 타서 꺼진다 (퍼즐이 풀리기 전까지)
+        if (r.state !== 'cleared') {
+          t.litT += dt;
+          const left = CONFIG.puzzle.torchBurn - t.litT;
+          t.flame.scale.setScalar(Math.max(0.35, Math.min(1, left / 3)));
+          if (left <= 0) {
+            t.lit = false;
+            t.flame.visible = false;
+            t.flame.scale.setScalar(1);
+            sfx('melt', 0.4);
+            w.particles.burst(t.f.x, 1.2, t.f.z, 0x8a8a90, 10, 1.5, 0.15, 0.8, 2);
+            w.ui.floatText('다 타 버렸다!', t.f.x, 2, t.f.z, 'fail');
+            continue;
+          }
+        }
         if (r.state !== 'cleared' && wind && !t.shield) {
           // 바람에 흔들리다 꺼진다
           t.windT += dt;

@@ -242,7 +242,16 @@ export const CONFIG = {
     crate: { hp: 18, heartChance: 0.25 },
   },
   liquid: { freezeTime: 5, warnTime: 1.5 },
-  puzzle: { torchWindOut: 1.0, iceTileHp: 22 },
+  puzzle: {
+    torchWindOut: 1.0,
+    iceTileHp: 34,
+    /** 압력판·건너편 도착: 둘이 함께 이만큼 버텨야 풀린다 */
+    holdTime: 3,
+    /** 횃불은 붙인 뒤 이 시간이 지나면 다 타서 꺼진다 (그 전에 모두 붙여야) */
+    torchBurn: 9,
+    /** 퍼즐 중에 몰려오는 적: 처음 몇 마리 + 몇 초마다 더 (방 안 최대 수) */
+    enemies: { first: 3, every: 11, per: 2, max: 6, perFloor: 1 },
+  },
   scaling: {
     hpPerFloor: 0.35,
     dmgPerFloor: 0.2,
