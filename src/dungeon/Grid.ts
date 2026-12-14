@@ -14,6 +14,8 @@ export const enum Tile {
 export const enum Obj {
   NONE = 0,
   ICEWALL = 2, // 얼음 마법사의 얼음벽 스킬
+  CRATE = 3, // 부서지는 상자 (막지만 때리면 부서진다)
+  PROP = 4, // 막는 소품·랜드마크 (투사체는 지나간다)
 }
 
 export const enum Liquid { NONE = 0, LAVA = 1, WATER = 2 }
@@ -106,7 +108,10 @@ export class Grid {
   topHeight(x: number, z: number): number {
     const b = this.baseHeight(x, z);
     if (b >= BLOCKED) return b;
-    if (this.getObj(x, z) === Obj.ICEWALL) return Math.max(b, this.levelAt(x, z)) + 2.5;
+    const o = this.getObj(x, z);
+    if (o === Obj.ICEWALL) return Math.max(b, this.levelAt(x, z)) + 2.5;
+    if (o === Obj.CRATE) return b + 1.3;
+    if (o === Obj.PROP) return BLOCKED;
     if (this.rail[this.idx(x, z)]) return b + 1.5;
     return b;
   }
@@ -115,7 +120,9 @@ export class Grid {
 
   /** 투사체 높이 y가 이 칸을 통과할 수 있는가. 얼음벽은 따로 판정한다 */
   projectilePasses(x: number, z: number, y: number) {
-    return this.baseHeight(x, z) < y;
+    const b = this.baseHeight(x, z);
+    if (this.getObj(x, z) === Obj.CRATE && y < b + 1.3) return false;
+    return b < y;
   }
 
   stepUp() { return CONFIG.world.stepUp; }

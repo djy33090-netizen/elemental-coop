@@ -9,6 +9,7 @@ import type { LightSource } from '../render/LightPool';
 import type { ThemeId } from '../render/Themes';
 import { LiquidRenderer } from './LiquidRenderer';
 import { Pathfinder } from './Pathfinder';
+import { Features } from './Features';
 import { worldFx } from '../render/WorldFx';
 import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
@@ -36,6 +37,8 @@ export class Dungeon {
   decor: Decor;
   /** 적 길찾기 (높이·계단 고려) */
   paths: Pathfinder;
+  /** 소품·상자·장치 */
+  features: Features;
   static terrainReach = 13;
   /** 조명 후보 (매 프레임 LightPool이 가까운 것을 고른다) */
   private staticLights: LightSource[] = [];
@@ -71,7 +74,8 @@ export class Dungeon {
     this.mesh = new WorldMesh(scene, this.grid, this.rooms, Dungeon.terrainReach);
     this.liquids = new LiquidRenderer(scene, this.grid);
     this.decor = new Decor(scene, this.grid, this.rooms, (x, z) => this.mesh.themeAt(x, z), (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
-    this.staticLights = [...this.decor.lights, ...this.liquids.glows, ...this.mesh.glows];
+    this.features = new Features(scene, this.grid, this.data, this.rooms);
+    this.staticLights = [...this.decor.lights, ...this.liquids.glows, ...this.mesh.glows, ...this.features.lights];
     scene.add(this.root);
     this.buildFeatures();
   }
@@ -182,7 +186,7 @@ export class Dungeon {
   }
 
   isFeatureCell(x: number, z: number) {
-    const all = [...this.data.plates, ...this.data.torches, ...this.data.chests];
+    const all = [...this.data.plates, ...this.data.torches, ...this.data.chests, ...this.data.vents];
     if (all.some((f) => f.x === x && f.z === z)) return true;
     if (this.portal && Math.abs(this.portal.x - x) <= 1 && Math.abs(this.portal.z - z) <= 1) return true;
     return false;
@@ -254,6 +258,10 @@ export class Dungeon {
     const area = (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1);
     const mul = Math.min(D.enemyAreaMaxMul, Math.max(1, area / D.enemyAreaRef));
     const n = Math.min(D.enemyMax, Math.round((3 + w.floor + Math.floor(Math.random() * 3)) * mul));
+    // 무리 수: 넓은 방은 2~3무리가 서로 다른 방향에서
+    const [w0, w1] = D.waves[r.size] ?? [1, 1];
+    const waves = w0 + Math.floor(Math.random() * (w1 - w0 + 1));
+    const totalN = Math.round(n * (1 + 0.3 * (waves - 1)));
     const lvl = r.tier + (w.floor - 1) * 4; // 뒤쪽 방 / 높은 층일수록 다양한 적
     const table: [EnemySpawn, number][] = [
       ['slime', 4], ['archer', 3],
@@ -262,20 +270,39 @@ export class Dungeon {
     ];
     const kinds: EnemySpawn[] = [];
     const total = table.reduce((a, [, wt]) => a + wt, 0);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < totalN; i++) {
       let x = Math.random() * total;
       for (const [k, wt] of table) { x -= wt; if (x <= 0) { kinds.push(k); break; } }
     }
     // 원소 면역 적은 일찍 보여 준다 (역할 분담을 배우게)
     if (lvl >= 1 && !kinds.includes('spirit')) kinds[0] = 'spirit';
     if (lvl >= 2 && !kinds.includes('golem')) kinds[1] = 'golem';
+    // 방향: 소환 구역(없으면 사분면)을 섞어서 무리마다 다른 쪽
+    const zones = r.spawn?.length ? [...r.spawn] : [
+      { x0: r.x0 + 1, x1: r.cx - 2, z0: r.z0 + 1, z1: r.cz - 2 }, { x0: r.cx + 2, x1: r.x1 - 1, z0: r.z0 + 1, z1: r.cz - 2 },
+      { x0: r.x0 + 1, x1: r.cx - 2, z0: r.cz + 2, z1: r.z1 - 1 }, { x0: r.cx + 2, x1: r.x1 - 1, z0: r.cz + 2, z1: r.z1 - 1 },
+    ];
+    for (let i = zones.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [zones[i], zones[j]] = [zones[j], zones[i]]; }
+    const per = Math.ceil(kinds.length / waves);
+    const groups: { kinds: EnemySpawn[]; zone: typeof zones[number] | null }[] = [];
+    for (let k = 0; k < waves; k++) groups.push({ kinds: kinds.slice(k * per, (k + 1) * per), zone: waves > 1 ? zones[k % zones.length] : null });
+    this.waves.set(r.id, { list: groups.slice(1), total: waves, all: r.spawn?.length ? r.spawn : zones });
+    this.spawnGroup(r, w, groups[0].kinds, groups[0].zone);
+  }
+
+  /** 남은 무리 (방 번호 → 다음 무리들) */
+  private waves = new Map<number, { list: { kinds: EnemySpawn[]; zone: { x0: number; x1: number; z0: number; z1: number } | null }[]; total: number; all: { x0: number; x1: number; z0: number; z1: number }[] }>();
+
+  /** 적 한 무리를 놓는다. zone이 있으면 그 구역에서, 없으면 템플릿 소환 구역 아무 데나 */
+  private spawnGroup(r: Room, w: World, kinds: EnemySpawn[], zone: { x0: number; x1: number; z0: number; z1: number } | null) {
     for (const k of kinds) {
-      for (let tries = 0; tries < 40; tries++) {
-        // 템플릿의 소환 구역이 있으면 그 안에서, 없으면 방 전체에서
-        const a = r.spawn?.length ? r.spawn[Math.floor(Math.random() * r.spawn.length)] : { x0: r.x0 + 1, x1: r.x1 - 1, z0: r.z0 + 1, z1: r.z1 - 1 };
+      for (let tries = 0; tries < 60; tries++) {
+        const zs = r.spawn?.length ? r.spawn : [{ x0: r.x0 + 1, x1: r.x1 - 1, z0: r.z0 + 1, z1: r.z1 - 1 }];
+        // 정한 구역에서 먼저, 잘 안 되면 아무 구역
+        const a = zone && tries < 40 ? zone : zs[Math.floor(Math.random() * zs.length)];
         const x = a.x0 + Math.floor(Math.random() * (a.x1 - a.x0 + 1));
         const z = a.z0 + Math.floor(Math.random() * (a.z1 - a.z0 + 1));
-        if (!this.grid.solid(x, z) || this.grid.rail[this.grid.idx(x, z)] || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z)) continue;
+        if (!this.grid.solid(x, z) || this.grid.rail[this.grid.idx(x, z)] || this.grid.obj[this.grid.idx(x, z)] || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z)) continue;
         if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
         if (w.enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) continue;
         w.spawnEnemy(k, x, z, r.id);
@@ -310,6 +337,7 @@ export class Dungeon {
   update(dt: number, w: World) {
     this.time += dt;
     this.paths.beginFrame();
+    this.features.update(dt, w);
     this.mesh.update();
     this.liquids.update(dt);
 
@@ -336,7 +364,16 @@ export class Dungeon {
         if (r.type === 'combat') { this.spawnCombat(r, w); w.ui.banner('적을 모두 처치하라!', 2); }
         else { this.spawnBoss(r, w); this.bossIntro = r; }
       }
-      if (r.state === 'active' && r.type === 'combat' && !w.enemies.some((e) => !e.dead && e.room === r.id)) {
+      // 다음 무리: 남은 적이 적어지면 다른 방향에서 몰려온다
+      const wv = this.waves.get(r.id);
+      if (r.state === 'active' && wv?.list.length && w.enemies.filter((e) => !e.dead && e.room === r.id).length <= CONFIG.dungeon.waveNext) {
+        const g = wv.list.shift()!;
+        this.spawnGroup(r, w, g.kinds, g.zone);
+        w.ui.banner(`적 무리가 몰려온다! (${wv.total - wv.list.length}/${wv.total})`, 2);
+        sfx('roar', 0.4);
+        w.shake(0.2);
+      }
+      if (r.state === 'active' && r.type === 'combat' && !wv?.list.length && !w.enemies.some((e) => !e.dead && e.room === r.id)) {
         r.state = 'cleared';
         this.setRoomDoors(r, true);
         w.ui.banner('방 클리어!', 2);
@@ -491,6 +528,7 @@ export class Dungeon {
     this.mesh.dispose();
     this.liquids.dispose();
     this.decor.dispose();
+    this.features.dispose();
     this.scene.remove(this.root);
   }
 }

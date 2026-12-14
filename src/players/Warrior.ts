@@ -4,7 +4,7 @@ import { sfx } from '../core/Audio';
 import { part, pivotPart, type Box } from '../core/Voxel';
 import { Player } from './Player';
 import { slot, type SkillDef } from '../skills/Skill';
-import { Tile } from '../dungeon/Grid';
+import { Obj, Tile } from '../dungeon/Grid';
 import type { World } from '../core/World';
 import type { PlayerCommand } from '../core/Input';
 
@@ -123,7 +123,7 @@ export class Warrior extends Player {
     const g = w.grid;
     for (let cz = Math.round(this.z - range); cz <= Math.round(this.z + range); cz++)
       for (let cx = Math.round(this.x - range); cx <= Math.round(this.x + range); cx++) {
-        if (g.get(cx, cz) !== Tile.ICE) continue;
+        if (g.get(cx, cz) !== Tile.ICE && g.getObj(cx, cz) !== Obj.CRATE) continue;
         const dx = cx - this.x, dz = cz - this.z, d = Math.hypot(dx, dz);
         if (d > range + 0.5) continue;
         if (arc < Math.PI * 2 && d > 0.6) {
@@ -131,6 +131,7 @@ export class Warrior extends Player {
           da = Math.atan2(Math.sin(da), Math.cos(da));
           if (Math.abs(da) > arc / 2 + 0.3) continue;
         }
+        if (w.dungeon.features.hitCrate(cx, cz, dmg * this.mods.damage, w)) continue;
         w.dungeon.damageIce(cx, cz, dmg * W.iceDamage * this.mods.damage, w);
         w.particles.burst(cx, 0.8, cz, 0xd8f8ff, 6, 3, 0.12, 0.4, 2);
         hits++;

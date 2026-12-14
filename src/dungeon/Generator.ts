@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
-import { Grid, Liquid, Tile } from './Grid';
+import { Grid, Liquid, Obj, Tile } from './Grid';
+import { PROPS, PROP_SETS } from '../content/props';
 import type { ThemeId } from '../render/Themes';
 import { templatesFor, type RoomTemplate, type Side } from '../content/rooms';
 
@@ -57,6 +58,16 @@ export interface DungeonData {
   corridors: { x: number; z: number }[]; // 미니맵용 복도 타일
   /** 순환 통로 (a: 앞쪽 방, b: 뒤쪽 방 — b에 도착하면 열린다) */
   shortcuts: { a: number; b: number }[];
+  /** 소품 (막는 것은 격자에 Obj.PROP) */
+  props: { x: number; z: number; kind: string; room: number }[];
+  /** 부서지는 상자 칸 */
+  crates: number[];
+  /** 불기둥 함정 */
+  vents: Feature[];
+  /** 구르는 바위 길 (from → to 로 굴러간다) */
+  rollers: { room: number; x0: number; z0: number; x1: number; z1: number }[];
+  /** 지역 랜드마크 (3×3 가운데) */
+  landmarks: { x: number; z: number; room: number; theme: ThemeId }[];
 }
 
 export function mulberry32(seed: number) {
@@ -381,7 +392,10 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     }
   }
 
-  const data: DungeonData = { seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], corridors: [], shortcuts: [] };
+  const data: DungeonData = {
+    seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], corridors: [], shortcuts: [],
+    props: [], crates: [], vents: [], rollers: [], landmarks: [],
+  };
   const iceTile = (x: number, z: number) => { grid.set(x, z, Tile.ICE); grid.iceHp[grid.idx(x, z)] = CONFIG.puzzle.iceTileHp; };
 
   // 4) 복도 + 문
@@ -438,17 +452,82 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     const W = (u: number, q: number): [number, number] => { const [a, b] = xform(v, u, q); return [r.cx + a, r.cz + b]; };
     const inside = (x: number, z: number) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
     const inBand = (x: number, z: number) => x >= r.x0 + 2 && x <= r.x1 - 2 && z >= r.z0 + 2 && z <= r.z1 - 2;
+    // 채우기 규칙용: 이 방에 들어간 것의 종류
+    const has = { terrain: false, device: false, prop: false, breakable: false };
+    const free = (x: number, z: number) => inside(x, z) && grid.get(x, z) === Tile.FLOOR && !grid.obj[grid.idx(x, z)] && !grid.rail[grid.idx(x, z)] && !grid.stair[grid.idx(x, z)];
+    // 문 앞 3칸은 비워 둔다
+    const nearDoor = (x: number, z: number) => r.doors.some((d) => d.tiles.some((i) => Math.abs((i % grid.w) - x) + Math.abs(Math.floor(i / grid.w) - z) <= 3));
+    const propSet = pick(PROP_SETS[r.theme]);
+    const putProp = (x: number, z: number, kind: string) => {
+      if (!free(x, z) || nearDoor(x, z) || !PROPS[kind]) return false;
+      data.props.push({ x, z, kind, room: r.id });
+      if (PROPS[kind].solid) grid.obj[grid.idx(x, z)] = Obj.PROP;
+      has.prop = true;
+      return true;
+    };
+    const putCrate = (x: number, z: number) => {
+      if (!free(x, z) || nearDoor(x, z)) return false;
+      grid.obj[grid.idx(x, z)] = Obj.CRATE;
+      data.crates.push(grid.idx(x, z));
+      has.breakable = true;
+      return true;
+    };
+    /** 벽 바로 안쪽(벽가) 칸 하나를 무작위로 */
+    const edgeCell = (): [number, number] => {
+      const side = ri(0, 3);
+      if (side === 0) return [ri(r.x0, r.x1), r.z0];
+      if (side === 1) return [ri(r.x0, r.x1), r.z1];
+      if (side === 2) return [r.x0, ri(r.z0, r.z1)];
+      return [r.x1, ri(r.z0, r.z1)];
+    };
+    const scatterProps = (n: number) => { for (let k = 0, t = 0; k < n && t < n * 12; t++) { const [x, z] = edgeCell(); if (putProp(x, z, pick(propSet))) k++; } };
+    const scatterCrates = (n: number) => {
+      for (let k = 0, t = 0; k < n && t < n * 12; t++) {
+        const [x, z] = edgeCell();
+        if (!putCrate(x, z)) continue;
+        k++;
+        // 무더기: 옆에 한두 개 더
+        for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (rnd() < 0.35) putCrate(x + dx, z + dz);
+      }
+    };
+    const putVent = (x: number, z: number) => {
+      if (!free(x, z) || nearDoor(x, z) || grid.levelAt(x, z) !== 0) return false;
+      data.vents.push({ x, z, room: r.id });
+      has.device = true;
+      return true;
+    };
     n.tpl.build?.({
       hu: (tw - 1) / 2, hv: (th - 1) / 2, rnd, ri, pick,
-      wall: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) grid.set(x, z, Tile.WALL); },
-      pit: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) grid.set(x, z, Tile.PIT); },
-      liquid: (u, q, kind) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR && grid.levelAt(x, z) === 0) grid.setLiquid(x, z, kind ?? liquidOf(r)); },
+      wall: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) { grid.set(x, z, Tile.WALL); has.terrain = true; } },
+      pit: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) { grid.set(x, z, Tile.PIT); has.terrain = true; } },
+      carve: (u, q) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.WALL) grid.set(x, z, Tile.FLOOR); },
+      liquid: (u, q, kind) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR && grid.levelAt(x, z) === 0) { grid.setLiquid(x, z, kind ?? liquidOf(r)); has.terrain = true; } },
       chest: (u, q) => { const [x, z] = W(u, q); data.chests.push({ x, z, room: r.id }); },
-      height: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) grid.level[grid.idx(x, z)] = Math.max(-2, Math.min(2, lv)); },
+      height: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) { grid.level[grid.idx(x, z)] = Math.max(-2, Math.min(2, lv)); has.terrain = true; } },
       stair: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) { grid.level[grid.idx(x, z)] = lv; grid.stair[grid.idx(x, z)] = 1; } },
       rail: (u, q) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR) grid.rail[grid.idx(x, z)] = 1; },
       levelOf: (u, q) => { const [x, z] = W(u, q); return grid.levelAt(x, z); },
+      prop: (u, q, kind) => { putProp(...W(u, q), kind); },
+      scatterProps,
+      crate: (u, q) => { putCrate(...W(u, q)); },
+      scatterCrates,
+      vent: (u, q) => { putVent(...W(u, q)); },
+      roller: (q, dir) => {
+        const [ax, az] = W(-dir * tw, q), [bx, bz] = W(dir * tw, q);
+        const cl = (x: number, z: number): [number, number] => [Math.max(r.x0, Math.min(r.x1, x)), Math.max(r.z0, Math.min(r.z1, z))];
+        const [x0, z0] = cl(ax, az), [x1, z1] = cl(bx, bz);
+        data.rollers.push({ room: r.id, x0, z0, x1, z1 });
+        has.device = true;
+      },
     });
+    // 채우기 규칙: 넓은 방은 지형·장치·소품·부서지는 것 중 3가지 이상
+    if (n.tpl.size === 'large' && (r.type === 'combat' || r.type === 'start')) {
+      const want = CONFIG.dungeon.fillKinds;
+      const count = () => +has.terrain + +has.device + +has.prop + +has.breakable;
+      if (count() < want && !has.prop) scatterProps(ri(4, 7));
+      if (count() < want && !has.breakable) scatterCrates(ri(2, 4));
+      for (let t = 0; t < 20 && count() < want && !has.device; t++) putVent(ri(r.x0 + 3, r.x1 - 3), ri(r.z0 + 3, r.z1 - 3));
+    } else if (r.type === 'combat' && rnd() < 0.5) scatterProps(ri(1, 3));
     if (n.tpl.spawnZones) {
       const hu = (tw - 1) / 2, hv = (th - 1) / 2;
       r.spawn = n.tpl.spawnZones.map((zn) => {
@@ -502,6 +581,31 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
       const [ax, az] = L(u, -(half - 1));
       const [bx, bz] = L(u, half - 1);
       data.plates.push({ x: ax, z: az, room: r.id }, { x: bx, z: bz, room: r.id });
+    }
+  }
+  // 7) 지역 랜드마크: 테마 지역마다 1~2개, 넓은 방 가운데 근처의 빈 3×3 자리
+  for (const th of ['forest', 'ice', 'lava'] as ThemeId[]) {
+    const hosts = shuffle(rooms.filter((r) => r.theme === th && r.main && (r.type === 'combat' || r.type === 'start') && r.size !== 'small'));
+    const want = Math.min(hosts.length, hosts.length >= 4 ? 2 : 1);
+    let placed = 0;
+    for (const r of hosts) {
+      if (placed >= want) break;
+      const spots: [number, number][] = [];
+      for (let z = r.z0 + 3; z <= r.z1 - 3; z++) for (let x = r.x0 + 3; x <= r.x1 - 3; x++) spots.push([x, z]);
+      spots.sort((a, b) => Math.hypot(a[0] - r.cx, a[1] - r.cz) - Math.hypot(b[0] - r.cx, b[1] - r.cz));
+      for (const [x, z] of spots.slice(0, 80)) {
+        if (Math.abs(x - r.cx) <= 1 && Math.abs(z - r.cz) <= 1) continue; // 한가운데는 비운다
+        let ok = true;
+        for (let dz = -2; dz <= 2 && ok; dz++) for (let dx = -2; dx <= 2; dx++) {
+          const i = grid.idx(x + dx, z + dz);
+          if (grid.tiles[i] !== Tile.FLOOR || grid.obj[i] || grid.level[i] !== 0 || grid.stair[i] || grid.rail[i]) { ok = false; break; }
+        }
+        if (!ok) continue;
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) grid.obj[grid.idx(x + dx, z + dz)] = Obj.PROP;
+        data.landmarks.push({ x, z, room: r.id, theme: th });
+        placed++;
+        break;
+      }
     }
   }
   return data;

@@ -164,6 +164,11 @@ export const CONFIG = {
     enemyAreaRef: 441,
     enemyAreaMaxMul: 1.8,
     enemyMax: 16,
+    /** 넓은 방 채우기: 지형·장치·소품·부서지는 것 중 최소 몇 가지 */
+    fillKinds: 3,
+    /** 적 무리 수 (크기 등급별) / 남은 적이 이 수 이하면 다음 무리 */
+    waves: { small: [1, 1], medium: [1, 2], large: [2, 3], boss: [1, 1] } as Record<string, [number, number]>,
+    waveNext: 2,
     /** 크기 등급별 한 변 길이 (홀수로 맞춘다) */
     sizes: {
       small: [11, 13] as [number, number],
@@ -185,6 +190,12 @@ export const CONFIG = {
     /** 원거리 적이 높은 곳을 찾는 반경 / 간격(초) */
     highGroundSearch: 7,
     highGroundEvery: 1.2,
+  },
+  /** 방 장치 */
+  devices: {
+    vent: { idle: 3.2, warn: 0.9, fire: 1.0, damage: 12, tick: 0.45 },
+    roller: { interval: 4.5, warn: 1.3, speed: 8, damage: 16, knock: 7, radius: 0.9 },
+    crate: { hp: 18, heartChance: 0.25 },
   },
   liquid: { freezeTime: 5, warnTime: 1.5 },
   puzzle: { torchWindOut: 1.0, iceTileHp: 22 },

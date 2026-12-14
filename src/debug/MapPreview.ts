@@ -38,6 +38,14 @@ export function drawMapPreview(cv: HTMLCanvasElement, d: DungeonData, size = 280
     c.fillStyle = col;
     c.fillRect(x * s, z * s, Math.ceil(s), Math.ceil(s));
   }
+  // 소품·상자·함정·바위 길·랜드마크
+  const dot = (x: number, z: number, col: string, k = 0.8) => { c.fillStyle = col; c.fillRect((x - k / 2 + 0.5) * s - s / 2, (z - k / 2 + 0.5) * s - s / 2, k * s, k * s); };
+  for (const p of d.props) dot(p.x, p.z, '#9a9aa8', 0.6);
+  for (const i of d.crates) dot(i % g.w, Math.floor(i / g.w), '#b07a40');
+  for (const v of d.vents) dot(v.x, v.z, '#ff7030');
+  c.strokeStyle = 'rgba(255,90,40,0.8)'; c.lineWidth = Math.max(1, s * 0.6);
+  for (const r of d.rollers) { c.beginPath(); c.moveTo(r.x0 * s, r.z0 * s); c.lineTo(r.x1 * s, r.z1 * s); c.stroke(); }
+  for (const l of d.landmarks) { c.fillStyle = '#fff'; c.beginPath(); c.arc(l.x * s, l.z * s, Math.max(3, s * 2), 0, Math.PI * 2); c.fill(); c.fillStyle = '#ff60c0'; c.beginPath(); c.arc(l.x * s, l.z * s, Math.max(2, s * 1.3), 0, Math.PI * 2); c.fill(); }
   // 지름길: 두 방 중심을 점선으로
   c.setLineDash([4, 3]); c.strokeStyle = '#7dffb0'; c.lineWidth = 1.5;
   for (const sc of d.shortcuts) {

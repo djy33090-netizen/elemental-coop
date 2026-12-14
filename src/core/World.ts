@@ -255,6 +255,7 @@ export class World {
           if (g.get(cx, cz) === Tile.ICE) this.dungeon.damageIce(cx, cz, dmg, this);
         } else if (element === 'ice') g.freeze(cx, cz);
       }
+    this.dungeon.features.hitCratesIn(x, z, r, dmg, this);
     if (element === 'fire') {
       this.iceWalls.meltRadius(x, z, r, this);
       this.dungeon.tryIgnite(x, z, this, r);

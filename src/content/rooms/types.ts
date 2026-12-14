@@ -21,6 +21,8 @@ export interface RoomBuilder {
   pick: <T>(arr: T[]) => T;
   wall: (u: number, v: number) => void;
   pit: (u: number, v: number) => void;
+  /** 벽을 다시 바닥으로 */
+  carve: (u: number, v: number) => void;
   /** 액체 (없으면 지역 테마에 맞는 액체: 용암 지역은 용암, 나머지는 물) */
   liquid: (u: number, v: number, kind?: Liquid) => void;
   chest: (u: number, v: number) => void;
@@ -32,6 +34,18 @@ export interface RoomBuilder {
   rail: (u: number, v: number) => void;
   /** 이 칸 높이 (변형 적용) */
   levelOf: (u: number, v: number) => number;
+  /** 소품 하나 (종류는 content/props.ts) */
+  prop: (u: number, v: number, kind: string) => void;
+  /** 이 방 소품 묶음에서 골라 벽가에 n개 흩뿌린다 */
+  scatterProps: (n: number) => void;
+  /** 부서지는 상자 */
+  crate: (u: number, v: number) => void;
+  /** 상자 무더기 n개 (벽가) */
+  scatterCrates: (n: number) => void;
+  /** 불기둥 함정 (주기적으로 예고 후 불을 뿜는다) */
+  vent: (u: number, v: number) => void;
+  /** 구르는 바위 길: v 줄을 따라 u 방향(dir = ±1)으로 굴러간다 */
+  roller: (v: number, dir: number) => void;
 }
 
 export interface RoomTemplate {

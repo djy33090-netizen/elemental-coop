@@ -160,7 +160,11 @@ export class Projectiles {
           alive = this.hitStop(p, w);
           continue;
         }
-        if (!g.projectilePasses(cx, cz, p.y)) { alive = this.hitStop(p, w); continue; }
+        if (!g.projectilePasses(cx, cz, p.y)) {
+          w.dungeon.features.hitCrate(cx, cz, p.type === 'fireball' ? 999 : p.dmg, w); // 상자면 부서진다
+          alive = this.hitStop(p, w);
+          continue;
+        }
         if (p.owner === 'player') {
           for (const e of w.enemies) {
             if (e.dead || e.spawnT > 0 || p.pierce?.has(e)) continue;
