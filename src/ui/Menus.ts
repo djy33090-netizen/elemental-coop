@@ -313,7 +313,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
     </div>`;
   el.innerHTML = `
     <h1><span class="tf">불</span>과 <span class="ti">얼음</span></h1>
-    <div class="sub">2인 협동 쿼터뷰 복셀 던전 액션 — 원소 영웅 ${CHARACTERS.filter((c) => unlocks.has(c.id)).length}/${CHARACTERS.length}명 중 둘을 골라 함께 · 보스를 쓰러뜨리면 새 동료가 합류한다</div>
+    <div class="sub">2인 협동 쿼터뷰 복셀 던전 액션 — 원소 영웅 ${CHARACTERS.filter((c) => unlocks.has(c.id)).length}/${CHARACTERS.length}명 중 둘을 골라 함께${CONFIG.unlockAll ? '' : ' · 보스를 쓰러뜨리면 새 동료가 합류한다'}</div>
     <div class="modes">
       <button class="mode solo">1인 플레이<small>${touch ? 'AI 동료와 함께' : 'K 키'}</small></button>
       <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>

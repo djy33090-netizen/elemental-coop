@@ -64,9 +64,9 @@ export abstract class Enemy extends Actor {
   setup(x: number, z: number, w: World, room: number) {
     this.x = x; this.z = z; this.room = room;
     this.y = w.grid.solid(Math.round(x), Math.round(z)) ? w.grid.topHeight(Math.round(x), Math.round(z)) : 0;
-    const s = 1 + (w.floor - 1) * CONFIG.scaling.hpPerFloor;
+    const s = CONFIG.scaling.hp * (1 + (w.floor - 1) * CONFIG.scaling.hpPerFloor);
     this.hp = this.maxHp = Math.round(this.maxHp * s);
-    this.dmgMul = 1 + (w.floor - 1) * CONFIG.scaling.dmgPerFloor;
+    this.dmgMul = CONFIG.scaling.damage * (1 + (w.floor - 1) * CONFIG.scaling.dmgPerFloor);
     this.group.position.set(this.x, this.y, this.z);
     this.group.scale.setScalar(0.01);
   }

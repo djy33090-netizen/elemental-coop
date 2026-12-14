@@ -257,7 +257,7 @@ export const CONFIG = {
       blinkEvery: 7,
     },
   },
-  drops: { heartChance: 0.1, heartHeal: 18, magnet: 2.5, despawn: 20 },
+  drops: { heartChance: 0.14, heartHeal: 18, magnet: 2.5, despawn: 20 },
   dungeon: {
     /** 곁가지 수 / 곁가지가 2칸(전투 → 보물)일 확률 */
     branches: [2, 4] as [number, number],
@@ -404,7 +404,7 @@ export const CONFIG = {
   },
   /** 정예 적: 전투방마다 chance(+층마다 perFloor, 최대 max)로 등장. 3층부터는 두 마리까지 */
   elite: {
-    chance: 0.3, perFloor: 0.12, max: 0.75, twoFrom: 3,
+    chance: 0.25, perFloor: 0.1, max: 0.65, twoFrom: 3,
     hp: 2.6, damage: 1.35, size: 1.3, gauge: 12,
     swiftSpeed: 1.55, armorResist: 0.55, frenzyAt: 0.5, frenzySpeed: 1.4, frenzyDamage: 1.3,
     /** 분열: 쓰러지면 splitCount마리로 나뉜다 (원래 최대 체력의 splitHp 비율) */
@@ -413,7 +413,12 @@ export const CONFIG = {
     healRange: 5.5, healRate: 0.05,
   },
   scaling: {
-    hpPerFloor: 0.35,
-    dmgPerFloor: 0.2,
+    /** 적 전체 체력·피해 배율 (조금 쉽게: 체력 90%, 피해 80%) */
+    hp: 0.9,
+    damage: 0.8,
+    hpPerFloor: 0.3,
+    dmgPerFloor: 0.16,
   },
+  /** 모든 캐릭터를 처음부터 고를 수 있게 (보스 처치 해금 없이) */
+  unlockAll: true,
 };

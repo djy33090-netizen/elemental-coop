@@ -1,4 +1,5 @@
 import { CHARACTERS, type CharacterId } from '../content/characters';
+import { CONFIG } from '../config';
 
 /** 캐릭터 해금 상태 (기기에 저장). 처음부터 열린 캐릭터는 데이터의 unlock이 없는 캐릭터 */
 const KEY = 'ef-unlocks';
@@ -19,7 +20,7 @@ class Unlocks {
 
   has(id: CharacterId) {
     const d = CHARACTERS.find((c) => c.id === id);
-    return this.all || !d?.unlock || this.got.has(id);
+    return CONFIG.unlockAll || this.all || !d?.unlock || this.got.has(id);
   }
 
   /** 새로 열렸으면 true */
@@ -32,6 +33,7 @@ class Unlocks {
 
   /** 이 층의 보스를 쓰러뜨리면 열리는 캐릭터들 (새로 열린 것만) */
   onBossCleared(floor: number) {
+    if (CONFIG.unlockAll) return [];
     return CHARACTERS.filter((c) => c.unlock && c.unlock.floor <= floor && this.unlock(c.id));
   }
 
