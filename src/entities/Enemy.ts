@@ -199,7 +199,7 @@ export abstract class Enemy extends Actor {
       this.physics(dt, w.grid, false);
       return;
     }
-    this.group.scale.setScalar(this.sizeMul);
+    this.squash();
     if (this.elite) eliteTick(this, w, dt);
     this.showBarrier();
     updateStatus(this, dt, w);
@@ -249,6 +249,12 @@ export abstract class Enemy extends Actor {
     if (s.frozen <= 0) this.animate(dt * Math.max(0.3, slow));
   }
 
+  /** 맞으면 몸이 납작하게 눌렸다가 돌아온다 (번쩍임 시간 동안) */
+  private squash() {
+    const F = CONFIG.feel, k = Math.max(0, this.flash / F.flashTime), a = F.squash * k * (this.boss ? 0.35 : 1);
+    this.group.scale.set(this.sizeMul * (1 + a), this.sizeMul * (1 - a), this.sizeMul * (1 + a));
+  }
+
   setState(s: Enemy['state'], t: number) { this.state = s; this.stateT = t; }
 
   /** 냉기 게이지만큼 서리가 덮인다 (67 이상이면 몸 전체가 하늘색), 보스 약점은 깜빡임 */
@@ -266,7 +272,8 @@ export abstract class Enemy extends Actor {
     this.animT += dt;
     this.group.position.set(this.x, this.y, this.z);
     this.group.rotation.y = this.facing;
-    this.group.scale.setScalar((this.spawnT > 0 ? Math.max(0.01, 1 - this.spawnT / 0.6) : 1) * this.sizeMul);
+    if (this.spawnT > 0) this.group.scale.setScalar(Math.max(0.01, 1 - this.spawnT / 0.6) * this.sizeMul);
+    else this.squash();
     const s = this.status;
     if (this.flash > 0) { this.flash -= dt; this.mat.emissive.setRGB(1, 1, 1); }
     else if (s.frozen > 0) this.mat.emissive.setRGB(0.2, 0.45, 0.6);

@@ -264,6 +264,8 @@ export class World {
     }
     if (!o.quiet) { this.hitstop(o.big ? CONFIG.feel.hitstop * 2 : CONFIG.feel.hitstop * 0.5); this.shake(o.big ? 0.3 : 0.05); }
     this.particles.burst(e.x, e.y + e.height * 0.5, e.z, el === 'none' ? e.color : ELEMENT_COLOR[el], o.quiet ? 2 : 5, 3, 0.1, 0.4, 2);
+    // 맞은 자리에 하얀 불꽃 (큰 타격은 더 크게)
+    if (!o.quiet) this.particles.burst(e.x, e.y + e.height * 0.55, e.z, 0xffffff, o.big ? 6 : 2, o.big ? 6 : 4, o.big ? 0.14 : 0.09, 0.12, 0);
     const cls = (o.big ? 'big ' : '') + (res < 0.5 ? 'resist' : res > 1.2 ? 'weak' : el === 'none' ? 'dmg' : `dmg-${el}`);
     if (!o.quiet || dmg >= 5 || Math.random() < 0.35) this.ui.floatText(String(dmg), e.x + (Math.random() - 0.5) * 0.5, e.y + e.height + 0.3, e.z, cls);
     if (o.by) o.by.addUlt(dmg * o.by.ultPerDamage, this);
@@ -312,7 +314,7 @@ export class World {
     const frozen = e.status.frozen > 0;
     e.status.clearVisual(e);
     sfx(big ? 'explode' : frozen ? 'shatter' : 'enemyDie', frozen ? 0.5 : 1);
-    if (!big) sfx('thump', e.heavy ? 1 : 0.6);
+    if (!big) { sfx('thump', e.heavy ? 1 : 0.6); this.hitstop(CONFIG.feel.killStop); }
     // 빙결 상태에서 죽으면 얼음 조각으로 깨진다
     this.particles.burst(e.x, e.y + e.height * 0.5, e.z, frozen ? 0xd8f8ff : e.color, big ? 120 : 26, big ? 7 : 4, big ? 0.3 : 0.16, big ? 1.5 : 0.8, 4);
     if (frozen) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0x8ad8ff, 14, 5, 0.2, 0.7, 3);

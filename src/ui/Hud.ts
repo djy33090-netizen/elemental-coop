@@ -8,7 +8,7 @@ import type { World } from '../core/World';
 import { Minimap } from './Minimap';
 import { statusIcons } from '../status/Status';
 
-interface Floating { el: HTMLElement; x: number; y: number; z: number; t: number; life: number; rise: number }
+interface Floating { el: HTMLElement; x: number; y: number; z: number; t: number; life: number; rise: number; pop: number }
 
 export type KeyMode = 'mouse' | 'pad' | 'keys' | 'touch';
 const KEYS: Record<KeyMode, string[]> = {
@@ -153,7 +153,8 @@ export class Hud {
     const el = h('div', `float ${cls}`, text);
     this.root.append(el);
     const long = cls.startsWith('r-') || cls === 'hint' || cls === 'fusion-call';
-    this.floats.push({ el, x, y, z, t: 0, life: long ? 1.6 : 0.9, rise: long ? 0.6 : 1.2 });
+    const F = CONFIG.feel, num = cls.includes('dmg') || cls.includes('weak') || cls.includes('resist');
+    this.floats.push({ el, x, y, z, t: 0, life: long ? 1.6 : 0.9, rise: long ? 0.6 : 1.2, pop: num ? (cls.includes('big') ? F.numPop[1] : F.numPop[0]) : 1 });
     if (this.floats.length > 90) { const f = this.floats.shift()!; f.el.remove(); }
   }
 
@@ -262,7 +263,9 @@ export class Hud {
       f.t += dt;
       if (f.t > f.life) { f.el.remove(); return false; }
       const s = this.project(f.x, f.y + f.t * f.rise, f.z);
-      f.el.style.transform = `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)`;
+      // 피해 숫자: 크게 튀어나왔다가 제 크기로
+      const k = f.pop > 1 ? 1 + (f.pop - 1) * Math.max(0, 1 - f.t / CONFIG.feel.numPopTime) : 1;
+      f.el.style.transform = `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)${k !== 1 ? ` scale(${k.toFixed(3)})` : ''}`;
       f.el.style.opacity = String(Math.min(1, (f.life - f.t) * 4));
       return true;
     });

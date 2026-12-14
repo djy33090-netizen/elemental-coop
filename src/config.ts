@@ -53,6 +53,13 @@ export const CONFIG = {
     victoryDelay: 2.5,
     hitstop: 0.04,
     flashTime: 0.08,
+    /** 맞을 때 몸이 눌리는 정도 (보스는 1/3) */
+    squash: 0.22,
+    /** 피해 숫자가 튀어나오는 크기 배율 (보통·큰 타격)과 시간 */
+    numPop: [1.35, 1.8] as [number, number],
+    numPopTime: 0.14,
+    /** 적을 쓰러뜨릴 때 짧은 멈춤(초) */
+    killStop: 0.035,
     shakeDecay: 6,
     /** 방의 마지막 적·보스를 쓰러뜨리면 느린 화면: 시간(초, 실제 시간) · 느려지는 배율 · 화면 당김 */
     finisher: { time: 0.7, bossTime: 1.4, scale: 0.25, punch: 0.16 },
@@ -89,9 +96,9 @@ export const CONFIG = {
     color: 0x4ab8ff,
     arrow: { cooldown: 0.38, damage: 7, speed: 17, range: 12 },
     /** 기본 공격 냉기 줄기: 피해는 아주 낮고 '얼리기'가 역할 */
-    stream: { range: 6, width: 0.3, spread: 0.1, chillPerSec: 70, tick: 0.6, damage: 1, resource: 100, drain: 25, regen: 35, overheat: 1.5 },
+    stream: { range: 6, width: 0.3, spread: 0.1, chillPerSec: 70, tick: 0.6, damage: 5, resource: 100, drain: 25, regen: 35, overheat: 1.5 },
     /** 스킬1 고드름 창: 먼 적에게 냉기를 한 번에 */
-    spear: { cooldown: 4, damage: 5, chill: 50, speed: 22, range: 14 },
+    spear: { cooldown: 4, damage: 12, chill: 50, speed: 22, range: 14 },
     nova: { cooldown: 6, damage: 10, radius: 2.9, push: 8 },
     wall: { cooldown: 8, duration: 6, width: 3, hp: 45 },
     blizzard: { duration: 5, radius: 4.5, range: 9, tick: 0.5, damage: 4, chillEvery: 2 },
@@ -133,7 +140,7 @@ export const CONFIG = {
     speed: 4.2,
     color: 0xb08850,
     armor: 0.9,
-    rock: { cooldown: 0.75, damage: 15, speed: 11, range: 9, knock: 4 },
+    rock: { cooldown: 0.6, damage: 15, speed: 11, range: 9, knock: 4 },
     pillar: { cooldown: 3, range: 7, max: 4, duration: 12, hp: 80, damage: 14, knock: 6 },
     /** 대지 갑옷: 테라 + range 안 동료에게 보호막 (동료는 allyRatio배) */
     armor2: { cooldown: 10, duration: 4, shield: 45, range: 7, allyRatio: 0.8 },
