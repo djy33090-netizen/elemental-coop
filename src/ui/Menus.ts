@@ -1,4 +1,5 @@
 import { defaultStaff, staffById, staffsFor } from '../content/staffs';
+import { CHARACTERS, type CharacterId } from '../content/characters';
 import { sfx } from '../core/Audio';
 import { REACTIONS } from '../coop/reactions';
 import type { Upgrade } from '../progression/Upgrades';
@@ -94,13 +95,7 @@ export class UpgradeMenu {
 }
 
 export type Mode = 'duo' | 'solo';
-export type Kind = 'fire' | 'ice' | 'warrior';
-
-export const CHARACTERS: { kind: Kind; name: string; icon: string; role: string; desc: string }[] = [
-  { kind: 'fire', name: '불 마법사', icon: '🔥', role: '원거리 · 높은 피해', desc: '불꽃탄 연사 · 화염구 · 불길 대시 · 메테오<br>화상을 건다. 체력이 낮다' },
-  { kind: 'ice', name: '얼음 마법사', icon: '❄️', role: '원거리 · 제어', desc: '냉기 줄기 · 고드름 창 · 얼음벽 · 블리자드<br>냉기가 가득 차면 빙결 → 불로 깨면 산산조각. 체력이 높다' },
-  { kind: 'warrior', name: '전사', icon: '⚔️', role: '근접 · 묵직한 한 방', desc: '3연속 대검 베기 · 돌진 · 대지 강타 · 회전 베기<br>빙결 적을 치면 산산조각, 화상 적을 치면 화염 분쇄' },
-];
+export type Kind = CharacterId;
 
 /** 캐릭터 선택: 두 사람이 서로 다른 캐릭터를 고른다 (1인: 나 + AI 동료) */
 export class CharSelect {
@@ -119,7 +114,7 @@ export class CharSelect {
   private sdesc: HTMLElement[][] = [[], []];
 
   constructor(parent: HTMLElement, solo: boolean, keyHint: string[], prev?: Kind[], titles?: string[], prevStaffs?: string[]) {
-    if (prev) this.sel = prev.map((k) => CHARACTERS.findIndex((c) => c.kind === k));
+    if (prev) this.sel = prev.map((k) => CHARACTERS.findIndex((c) => c.id === k));
     prevStaffs?.forEach((id, i) => { const st = staffById(id); if (st) this.staff[i][st.for] = id; });
     this.el.innerHTML = `<h2>캐릭터 선택</h2><div class="sub">${solo ? '내 캐릭터를 고르고, 함께할 AI 동료를 고른다' : '서로 다른 캐릭터를 고른다'}</div>`;
     const row = h('div', 'up-row');
@@ -127,9 +122,9 @@ export class CharSelect {
       const col = h('div', `up-col sel-col p${i}`);
       col.append(h('div', 'up-title', titles ? titles[i] : solo ? (i ? 'AI 동료' : '나') : `P${i + 1}`), h('div', 'up-keys', keyHint[i]));
       const cards = CHARACTERS.map((c, k) => {
-        const card = h('div', `card char ${c.kind}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.role}</small></div><div class="cdesc">${c.desc}</div></div>`);
+        const card = h('div', `card char ${c.id}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.title} <small>${c.role}</small></div><div class="cdesc">${c.desc}</div></div>`);
         // 지팡이 고르기 (불·얼음 마법사)
-        const staffs = staffsFor(c.kind);
+        const staffs = staffsFor(c.id);
         if (staffs.length) {
           const row = h('div', 'staffs');
           for (const st of staffs) {
@@ -139,7 +134,7 @@ export class CharSelect {
             chip.addEventListener('click', (e) => {
               e.stopPropagation();
               if ((this.localCol !== null && i !== this.localCol) || this.done[i]) return;
-              this.staff[i][c.kind] = st.id;
+              this.staff[i][c.id] = st.id;
               sfx('ui');
               this.render();
               this.notify(i);
@@ -186,7 +181,7 @@ export class CharSelect {
   private notify(i: number) { if (this.localCol === i) this.onLocalChange(i, this.sel[i], this.done[i], this.chosenStaff(i)); }
 
   /** 이 칸이 고른 캐릭터의 지팡이 ('' = 지팡이 없는 캐릭터) */
-  chosenStaff(i: number) { return this.staff[i][CHARACTERS[this.sel[i]].kind] ?? ''; }
+  chosenStaff(i: number) { return this.staff[i][CHARACTERS[this.sel[i]].id] ?? ''; }
   chosenStaffs() { return [0, 1].map((i) => this.chosenStaff(i)); }
 
   /** 온라인: 상대가 고른 것을 반영 */
@@ -211,7 +206,7 @@ export class CharSelect {
     this.notify(i);
     if (this.localCol === o && !this.done[o]) this.notify(o);
     if (this.done.every(Boolean)) {
-      setTimeout(() => { this.el.remove(); this.onDone(this.sel.map((k) => CHARACTERS[k].kind)); }, 350);
+      setTimeout(() => { this.el.remove(); this.onDone(this.sel.map((k) => CHARACTERS[k].id)); }, 350);
     }
   }
 
@@ -222,7 +217,7 @@ export class CharSelect {
         card.classList.toggle('taken', this.taken(i, k));
       });
       const st = staffById(this.chosenStaff(i));
-      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].name}${st ? ` · ${st.title}` : ''}` : '';
+      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].title}${st ? ` · ${st.title}` : ''}` : '';
       c.el.classList.toggle('done', this.done[i]);
       for (const chip of this.chips[i]) {
         const s2 = staffById(chip.dataset.s)!;

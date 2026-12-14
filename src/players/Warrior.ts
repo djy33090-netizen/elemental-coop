@@ -3,7 +3,8 @@ import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
 import { part, pivotPart, type Box } from '../core/Voxel';
 import { Player } from './Player';
-import { slot, type SkillDef } from '../skills/Skill';
+import type { SkillDef } from '../skills/Skill';
+import type { CharacterDef } from '../content/characters/types';
 import { Obj, Tile } from '../dungeon/Grid';
 import type { World } from '../core/World';
 import type { PlayerCommand } from '../core/Input';
@@ -11,22 +12,22 @@ import type { PlayerCommand } from '../core/Input';
 const W = CONFIG.warrior;
 
 /** 기본 공격: 3연속 대검 베기 (좌→우, 우→좌, 내려찍기) */
-const cleave: SkillDef = {
+export const cleave: SkillDef = {
   id: 'cleave', name: '대검 베기', icon: '⚔️', cooldown: W.cleave.cooldown, lock: 0.16,
   execute: (p, w) => (p as Warrior).cleave(w),
 };
 /** 스킬1 돌진: 앞으로 돌격하며 부딪힌 적을 날리고 기절 */
-const charge: SkillDef = {
+export const charge: SkillDef = {
   id: 'charge', name: '돌진', icon: '🐗', cooldown: W.charge.cooldown,
   execute: (p, w) => (p as Warrior).charge(w),
 };
 /** 스킬2 대지 강타: 잠깐 모았다가 주변을 내려찍어 큰 피해 + 기절 */
-const slam: SkillDef = {
+export const slam: SkillDef = {
   id: 'slam', name: '대지 강타', icon: '🔨', cooldown: W.slam.cooldown, lock: W.slam.windup + 0.12,
   execute: (p, w) => (p as Warrior).slam(w),
 };
 /** 궁극기 회전 베기: 몇 초간 돌면서 주변을 계속 벤다 */
-const whirlwind: SkillDef = {
+export const whirlwind: SkillDef = {
   id: 'whirl', name: '회전 베기', icon: '🌪️', cooldown: 0,
   execute: (p) => {
     const wa = p as Warrior;
@@ -41,11 +42,6 @@ interface Slash { mesh: THREE.Mesh; t: number; life: number }
 
 /** ⚔️ 전사: 단단하고 느리다. 한 번 한 번이 무겁다 */
 export class Warrior extends Player {
-  readonly kind = 'warrior' as const;
-  readonly displayName = '전사';
-  readonly element = 'none' as const;
-  readonly ultDef = whirlwind;
-  readonly ultPerDamage = W.ultPerDamage;
   combo = 0; // 다음 베기 번호 0,1,2
   private comboT = 9;
   private lastHit = 0;
@@ -55,11 +51,9 @@ export class Warrior extends Player {
   private slashes: Slash[] = [];
   private slashMat: THREE.MeshBasicMaterial;
 
-  constructor(index: number) {
-    super(index, W.hp, W.speed, W.color);
-    this.armor = W.armor;
+  constructor(index: number, def: CharacterDef) {
+    super(index, def);
     this.radius = 0.34;
-    this.slots = [slot(cleave), slot(charge), slot(slam)];
     buildWarrior(this);
     // 발광 임계값보다 어둡게: 블룸이 반원 전체를 번쩍이게 만들지 않도록
     this.slashMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2b0).multiplyScalar(0.8), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });

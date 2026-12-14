@@ -1,4 +1,5 @@
 import { audio, sfx } from './Audio';
+import { createPlayer } from '../content/characters';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -18,9 +19,6 @@ import { World, newStats, newCoop } from './World';
 import { CameraRig } from './CameraRig';
 import { Keyboard, Mouse, P1Source, P2KeySource, GamepadSource, MergedSource, type InputSource, type PlayerCommand } from './Input';
 import { Dungeon } from '../dungeon/Dungeon';
-import { FireMage } from '../players/FireMage';
-import { Warrior } from '../players/Warrior';
-import { IceMage } from '../players/IceMage';
 import { Hud } from '../ui/Hud';
 import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, type Mode, type Kind } from '../ui/Menus';
 import { Net, type NetMsg } from '../net/Net';
@@ -389,7 +387,7 @@ export class Game {
       const ctl = this.world.players[this.role ? this.me : this.mode === 'solo' ? this.active : this.map.indexOf(0)];
       this.cursor.visible = this.state === 'play' && !!ctl?.alive();
       this.cursor.position.set(hit.x, 0.06, hit.z);
-      (this.cursor.material as THREE.MeshBasicMaterial).color.setHex(ctl?.kind === 'ice' ? 0x8ae8ff : ctl?.kind === 'warrior' ? 0xffd070 : 0xffa050).multiplyScalar(1.6);
+      (this.cursor.material as THREE.MeshBasicMaterial).color.setHex(ctl?.def.ui.cursor ?? 0xffa050).multiplyScalar(1.6);
     }
   }
 
@@ -592,7 +590,7 @@ export class Game {
         if (!l) return;
         l.color.setHex(CHAR_LIGHT[p.kind] ?? 0xffffff);
         l.position.set(p.x, p.y + 1.4, p.z);
-        l.intensity = p.dead ? 0 : p.kind === 'warrior' ? 4 : 7;
+        l.intensity = p.dead ? 0 : p.def.ui.light;
       });
       this.updateAimHints();
       this.hud.update(dt, w);
@@ -714,7 +712,7 @@ export class Game {
   }
 
   private makePlayer(k: Kind, i: number, staffId: string) {
-    const p = k === 'fire' ? new FireMage(i) : k === 'ice' ? new IceMage(i) : new Warrior(i);
+    const p = createPlayer(k, i);
     addSilhouette(p.group, CONFIG.view.silhouette[i] ?? 0xffffff);
     const st = staffById(staffId) ?? staffById(defaultStaff(k));
     if (st && st.for === k) { p.slots[0] = slot(st); p.staffId = st.id; }

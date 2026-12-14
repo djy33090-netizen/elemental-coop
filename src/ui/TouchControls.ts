@@ -1,4 +1,5 @@
 import { emptyCommand, type InputSource, type PlayerCommand } from '../core/Input';
+import { CHARACTERS } from '../content/characters';
 import type { Player } from '../players/Player';
 import { CONFIG } from '../config';
 
@@ -130,9 +131,7 @@ export class TouchPad implements InputSource {
   /** 버튼 아이콘/쿨타임/색을 조작 중인 캐릭터에 맞춘다 */
   sync(p: Player | null, follow?: boolean) {
     if (!p) return;
-    this.el.classList.toggle('fire', p.kind === 'fire');
-    this.el.classList.toggle('ice', p.kind === 'ice');
-    this.el.classList.toggle('warrior', p.kind === 'warrior');
+    for (const c of CHARACTERS) this.el.classList.toggle(c.id, p.kind === c.id);
     const map: [BtnId, number][] = [['fire', 0], ['skill1', 1], ['skill2', 2]];
     for (const [id, i] of map) {
       const b = this.btns.get(id);

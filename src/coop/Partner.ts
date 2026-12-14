@@ -69,27 +69,20 @@ export class PartnerAI implements InputSource {
     if (tgt) {
       c.aimWorld = { x: tgt.x, z: tgt.z };
       c.fire = true;
-      if (me.kind === 'warrior') {
-        // 전사: 붙어서 벤다
+      const ai = me.def.ai;
+      if (ai.melee) {
+        // 근접: 붙어서 벤다
         c.fire = td < 2.4;
         if (td > 1.5 && (this.mode === 'follow' ? dl < 9 : td < 4)) { mx += (tgt.x - me.x) / td * 1.4; mz += (tgt.z - me.z) / td * 1.4; }
       } else {
-        const keep = me.kind === 'fire' ? 5 : 4;
+        const keep = ai.keep;
         if (td < keep - 1.5) { mx -= (tgt.x - me.x) / td; mz -= (tgt.z - me.z) / td; }
         else if (td > 10 && this.mode === 'follow' && dl < 7) { mx += (tgt.x - me.x) / td * 0.6; mz += (tgt.z - me.z) / td * 0.6; }
       }
-      // 스킬
+      // 스킬 (캐릭터 데이터가 언제 쓸지 정한다)
       if (this.skillT <= 0) {
-        if (me.kind === 'warrior') {
-          if (td > 3 && td < 6.5 && me.slots[1].cd <= 0) { c.skill1 = true; this.skillT = 1.5; }
-          else if (near >= 2 && me.slots[2].cd <= 0) { c.skill2 = true; this.skillT = 1.5; }
-        } else if (me.kind === 'fire') {
-          if (td > 3 && td < 9 && me.slots[1].cd <= 0) { c.skill1 = true; this.skillT = 1.5; }
-          else if (near >= 2 && me.slots[2].cd <= 0) { c.skill2 = true; this.skillT = 1.5; }
-        } else {
-          if (near >= 1 && me.slots[1].cd <= 0) { c.skill1 = true; this.skillT = 1.2; }
-          else if (td < 5 && Math.random() < 0.02 && me.slots[2].cd <= 0) { c.skill2 = true; this.skillT = 2; }
-        }
+        const use = ai.skill({ td, near, ready: [me.slots[1].cd <= 0, me.slots[2].cd <= 0] });
+        if (use) { if (use[0] === 1) c.skill1 = true; else c.skill2 = true; this.skillT = use[1]; }
       }
       // 궁극기: 적이 모여 있거나 보스
       if (me.ultReady() && !w.fusion.fusionPossible(me, w)) {

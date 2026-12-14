@@ -6,7 +6,8 @@ import { Actor, canOccupy } from '../entities/Actor';
 import { voxelMaterial } from '../core/Voxel';
 import type { PlayerCommand } from '../core/Input';
 import type { World } from '../core/World';
-import type { SkillDef, SkillSlot } from '../skills/Skill';
+import { slot, type SkillDef, type SkillSlot } from '../skills/Skill';
+import type { CharacterDef, CharacterId } from '../content/characters/types';
 import type { Element } from '../status/Status';
 
 export interface PlayerMods {
@@ -29,14 +30,15 @@ export function defaultMods(): PlayerMods {
 
 const S2 = Math.SQRT1_2;
 
-export type PlayerKind = 'fire' | 'ice' | 'warrior';
+export type PlayerKind = CharacterId;
 
+/** 플레이어 캐릭터. 이름·능력치·스킬은 content/characters의 데이터(def)에서 온다 */
 export abstract class Player extends Actor {
-  abstract readonly kind: PlayerKind;
-  abstract readonly displayName: string;
-  abstract readonly element: Element;
-  abstract readonly ultDef: SkillDef;
-  abstract readonly ultPerDamage: number;
+  readonly kind: PlayerKind;
+  readonly displayName: string;
+  readonly element: Element;
+  readonly ultDef: SkillDef;
+  readonly ultPerDamage: number;
   readonly color: number;
   slots: SkillSlot[] = []; // [기본 발사, 스킬1, 스킬2]
   mods = defaultMods();
@@ -78,11 +80,20 @@ export abstract class Player extends Actor {
   /** 유물: 회피 후 다음 기본 공격 강화 대기 */
   empower = false;
 
-  constructor(readonly index: number, hp: number, speed: number, color: number) {
+  constructor(readonly index: number, readonly def: CharacterDef) {
     super(voxelMaterial());
-    this.hp = this.maxHp = hp;
-    this.baseSpeed = speed;
-    this.color = color;
+    const st = def.stats;
+    this.kind = def.id;
+    this.displayName = def.title;
+    this.element = def.element;
+    this.ultDef = def.ult;
+    this.ultPerDamage = st.ultPerDamage;
+    this.hp = this.maxHp = st.hp;
+    this.baseSpeed = st.speed;
+    this.color = st.color;
+    this.armor = st.armor ?? 1;
+    this.slots = def.skills.map(slot);
+    const color = st.color;
     this.radius = 0.3;
     // 발밑 조준 표시 (화살표)
     const g = new THREE.BufferGeometry();

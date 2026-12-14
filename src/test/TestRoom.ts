@@ -13,8 +13,7 @@ import { lavaMaterial, waterMaterial } from '../render/LavaMaterial';
 import { GradeShader } from '../render/Grade';
 import { AmbientParticles } from '../render/Ambient';
 import { THEMES, type ThemeId } from '../render/Themes';
-import { FireMage } from '../players/FireMage';
-import { IceMage } from '../players/IceMage';
+import { createPlayer } from '../content/characters';
 import type { Player } from '../players/Player';
 import { buildTestRoom, type LightSpec } from './rooms';
 
@@ -92,7 +91,7 @@ export function runTestRoom(container: HTMLElement, themeId: ThemeId, quality: Q
   for (const p of room.props) scene.add(p);
 
   // 플레이어 (조명 확인용, 제자리 대기) + 캐릭터 조명
-  const players: Player[] = [new FireMage(0), new IceMage(1)];
+  const players: Player[] = [createPlayer('fire', 0), createPlayer('ice', 1)];
   const charLight = [0xff7a30, 0x6ad8ff];
   players.forEach((p, i) => {
     const [x, z, rot] = room.spots[i];
