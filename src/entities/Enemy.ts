@@ -74,11 +74,68 @@ export abstract class Enemy extends Actor {
     this.target = best;
   }
 
-  /** 장애물이 있으면 옆으로 돌아서 이동 */
+  /** 길찾기 상태: 지나갈 칸 목록 */
+  private path: number[] = [];
+  private pathI = 0;
+  private pathT = 0;
+  private pathGoal = -1;
+  private vantageT = Math.random();
+  private vantage: { x: number; z: number } | null = null;
+
+  /** 곧장 갈 수 있으면 곧장, 아니면 A* 길을 따라 (계단을 돌아 올라온다) */
   moveToward(tx: number, tz: number, speed: number, dt: number, w: World, away = false) {
     let a = Math.atan2(tx - this.x, tz - this.z);
-    if (away) a += Math.PI;
+    if (away) return this.moveAngle(a + Math.PI, speed, dt, w);
+    const P = w.dungeon?.paths;
+    if (!P || P.straight(this.x, this.z, tx, tz, this.stepUp, this.floats)) {
+      this.path.length = 0;
+      return this.moveAngle(a, speed, dt, w);
+    }
+    const g = w.grid;
+    this.pathT -= dt;
+    const goal = g.idx(Math.round(tx), Math.round(tz));
+    const gx = this.pathGoal % g.w, gz = Math.floor(this.pathGoal / g.w);
+    if (this.pathT <= 0 || this.pathI >= this.path.length || Math.hypot(gx - tx, gz - tz) > 2) {
+      const p = P.find(this.x, this.z, tx, tz, this.stepUp, this.floats);
+      if (p) { this.path = p; this.pathI = 0; this.pathGoal = goal; this.pathT = CONFIG.path.repath + Math.random() * 0.3; }
+    }
+    while (this.pathI < this.path.length) {
+      const i = this.path[this.pathI];
+      const nx = i % g.w, nz = Math.floor(i / g.w);
+      if (Math.hypot(nx - this.x, nz - this.z) < 0.45) { this.pathI++; continue; }
+      a = Math.atan2(nx - this.x, nz - this.z);
+      break;
+    }
     return this.moveAngle(a, speed, dt, w);
+  }
+
+  /**
+   * 원거리 적: 지금보다 높은 곳 중 표적을 쏠 수 있는 자리를 찾는다 (가끔만).
+   * 반환: 가야 할 자리 (이미 충분히 높거나 없으면 null)
+   */
+  highGround(w: World, t: Player, keep: number, dt: number): { x: number; z: number } | 'hold' | null {
+    // 이미 표적보다 높은 곳에서 쏠 수 있으면 그 자리를 지킨다 (물러나다 떨어지지 않게)
+    const here = w.grid.levelAt(Math.round(this.x), Math.round(this.z)), there = w.grid.levelAt(Math.round(t.x), Math.round(t.z));
+    if (here > there && this.dist(t) <= keep + 3 && w.lineOfSight(this.x, this.z, t.x, t.z, 0.8)) return 'hold';
+    this.vantageT -= dt;
+    if (this.vantageT > 0) return this.vantage && Math.hypot(this.vantage.x - this.x, this.vantage.z - this.z) > 0.6 ? this.vantage : null;
+    this.vantageT = CONFIG.path.highGroundEvery;
+    this.vantage = null;
+    const g = w.grid, R = CONFIG.path.highGroundSearch;
+    const cx = Math.round(this.x), cz = Math.round(this.z);
+    const mine = g.levelAt(cx, cz);
+    let best = -1e9;
+    for (let z = cz - R; z <= cz + R; z++) for (let x = cx - R; x <= cx + R; x++) {
+      if (!g.inside(x, z) || g.room(x, z) !== this.room || !g.solid(x, z) || g.rail[g.idx(x, z)] || g.stair[g.idx(x, z)]) continue;
+      const lv = g.levelAt(x, z);
+      if (lv <= mine) continue;
+      const dt2 = Math.hypot(t.x - x, t.z - z);
+      if (dt2 < keep - 2 || dt2 > keep + 3) continue;
+      if (!w.lineOfSight(x, z, t.x, t.z, 0.8)) continue;
+      const score = lv * 3 - Math.hypot(x - this.x, z - this.z) * 0.4;
+      if (score > best) { best = score; this.vantage = { x, z }; }
+    }
+    return this.vantage;
   }
 
   moveAngle(a: number, speed: number, dt: number, w: World) {

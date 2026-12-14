@@ -160,6 +160,18 @@ export const CONFIG = {
     /** 배치 실패 시 다시 시도하는 횟수 */
     attempts: 120,
   },
+  /** 적 길찾기 */
+  path: {
+    /** 한 프레임에 모든 적이 합쳐 탐색할 수 있는 칸 수 */
+    nodesPerFrame: 2500,
+    /** 길 하나 찾을 때 최대 탐색 칸 수 */
+    maxNodes: 1500,
+    /** 길을 다시 찾는 간격(초) */
+    repath: 0.6,
+    /** 원거리 적이 높은 곳을 찾는 반경 / 간격(초) */
+    highGroundSearch: 7,
+    highGroundEvery: 1.2,
+  },
   liquid: { freezeTime: 5, warnTime: 1.5 },
   puzzle: { torchWindOut: 1.0, iceTileHp: 22 },
   scaling: {

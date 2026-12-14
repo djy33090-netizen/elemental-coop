@@ -79,7 +79,9 @@ export class Archer extends Enemy {
     if (this.state === 'chase') {
       this.faceTo(t.x, t.z);
       const K = this.C.keepDistance;
-      if (d > K + 1) this.moveToward(t.x, t.z, this.speed, dt, w);
+      const hg = this.highGround(w, t, K, dt);
+      if (hg === 'hold') { /* 높은 곳을 지킨다 */ } else if (hg) this.moveToward(hg.x, hg.z, this.speed, dt, w);
+      else if (d > K + 1) this.moveToward(t.x, t.z, this.speed, dt, w);
       else if (d < K - 1.5) this.moveToward(t.x, t.z, this.speed, dt, w, true);
       else if (!this.moveAngle(this.facing + (Math.PI / 2) * this.strafe, this.speed * 0.5, dt, w)) this.strafe *= -1;
       if (this.cd <= 0 && d < K + 4 && w.lineOfSight(this.x, this.z, t.x, t.z, 0.8)) this.setState('windup', 0.75);
@@ -134,7 +136,9 @@ export class FlameSpirit extends Enemy {
     if (this.state === 'chase') {
       this.faceTo(t.x, t.z);
       const K = this.C.keepDistance;
-      if (d > K + 1) this.moveToward(t.x, t.z, this.speed, dt, w);
+      const hg = this.highGround(w, t, K, dt);
+      if (hg === 'hold') { /* 높은 곳을 지킨다 */ } else if (hg) this.moveToward(hg.x, hg.z, this.speed, dt, w);
+      else if (d > K + 1) this.moveToward(t.x, t.z, this.speed, dt, w);
       else if (d < K - 1.5) this.moveToward(t.x, t.z, this.speed, dt, w, true);
       else if (!this.moveAngle(this.facing + (Math.PI / 2) * this.strafe, this.speed * 0.7, dt, w)) this.strafe *= -1;
       if (this.cd <= 0 && d < K + 4 && w.lineOfSight(this.x, this.z, t.x, t.z, 0.8)) { this.setState('windup', 0.6); sfx('magic', 0.4); }

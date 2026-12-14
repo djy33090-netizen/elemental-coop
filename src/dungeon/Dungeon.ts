@@ -8,6 +8,7 @@ import { WorldMesh } from './WorldMesh';
 import type { LightSource } from '../render/LightPool';
 import type { ThemeId } from '../render/Themes';
 import { LiquidRenderer } from './LiquidRenderer';
+import { Pathfinder } from './Pathfinder';
 import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
 import type { World, EnemySpawn } from '../core/World';
@@ -32,6 +33,8 @@ export class Dungeon {
   mesh: WorldMesh;
   liquids: LiquidRenderer;
   decor: Decor;
+  /** 적 길찾기 (높이·계단 고려) */
+  paths: Pathfinder;
   static terrainReach = 13;
   /** 조명 후보 (매 프레임 LightPool이 가까운 것을 고른다) */
   private staticLights: LightSource[] = [];
@@ -49,6 +52,7 @@ export class Dungeon {
     this.data = generateDungeon(seed, team);
     this.grid = this.data.grid;
     this.rooms = this.data.rooms;
+    this.paths = new Pathfinder(this.grid);
     this.mesh = new WorldMesh(scene, this.grid, this.rooms, Dungeon.terrainReach);
     this.liquids = new LiquidRenderer(scene, this.grid);
     this.decor = new Decor(scene, this.grid, this.rooms, (x, z) => this.mesh.themeAt(x, z), (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
@@ -242,6 +246,7 @@ export class Dungeon {
 
   update(dt: number, w: World) {
     this.time += dt;
+    this.paths.beginFrame();
     this.mesh.update();
     this.liquids.update(dt);
 
