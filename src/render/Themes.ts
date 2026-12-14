@@ -22,10 +22,10 @@ export const THEMES: Record<ThemeId, Theme> = {
   // 용암 던전: 검정과 주황의 강한 대비
   lava: {
     id: 'lava', name: '용암 던전',
-    sky: 0x2a2440, ground: 0x0c0806, hemi: 0.35,
-    sun: 0x8090c0, sunInt: 0.35,
+    sky: 0x46507a, ground: 0x1e1612, hemi: 1.1,
+    sun: 0x8090c0, sunInt: 0.7,
     fog: 0x07050a,
-    grade: { shadow: [0.85, 0.9, 1.15], high: [1.15, 0.98, 0.8], sat: 1.15, contrast: 1.12, vignette: 0.55 },
+    grade: { shadow: [0.92, 0.95, 1.08], high: [1.12, 0.98, 0.84], sat: 1.05, contrast: 1.12, vignette: 0.55 },
     bloom: 1.1, exposure: 1.15,
     particles: 'embers',
   },
