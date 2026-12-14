@@ -1,4 +1,5 @@
 import { audio, sfx, type Sfx, type Track } from './Audio';
+import { tickPassives } from '../content/passives';
 import { createPlayer } from '../content/characters';
 import { codexScreen } from '../ui/CodexScreen';
 import { REACTIONS, type ReactionId } from '../content/reactions';
@@ -1054,6 +1055,7 @@ export class Game {
         l.intensity = p.dead ? 0 : p.def.ui.light;
       });
       this.updateAimHints();
+      tickPassives(w, dt);
       this.hud.update(dt, w);
       this.fullMap.draw(w);
       if (this.role) this.touchPads[0]?.sync(w.players[this.me]);

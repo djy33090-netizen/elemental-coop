@@ -2,6 +2,7 @@ import type { Rarity } from '../content/types';
 import type { BarkEvent, StoryTrigger } from '../content/story/types';
 import * as THREE from 'three';
 import { audio, sfx, type Sfx } from './Audio';
+import { passiveDamageMul, passiveOnHurt, passiveOnKill } from '../content/passives';
 
 /** 원소별로 기본 타격음 위에 겹치는 소리 */
 const HIT_LAYER: Partial<Record<string, Sfx>> = { fire: 'hitFire', ice: 'hitIce', lightning: 'hitBolt', earth: 'hitEarth', wind: 'hitWind' };
@@ -314,6 +315,7 @@ export class World {
     this.scene.remove(e.group);
     const big = e.boss;
     const frozen = e.status.frozen > 0;
+    passiveOnKill(e, this);
     e.status.clearVisual(e);
     sfx(big ? 'explode' : frozen ? 'shatter' : 'enemyDie', frozen ? 0.5 : 1);
     if (!big) { sfx('thump', e.heavy ? 1 : 0.6); this.hitstop(CONFIG.feel.killStop); }
@@ -366,7 +368,7 @@ export class World {
 
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
     if (!p.alive() || (p.iframes > 0 && !ignoreIframes)) return;
-    amount *= p.armor * p.damageTakenMul() * this.curse;
+    amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this);
     // 보호막이 먼저 막는다
     if (p.shield > 0) {
       const absorb = Math.min(p.shield, amount);
@@ -386,6 +388,7 @@ export class World {
     this.shake(0.3);
     this.particles.burst(p.x, p.y + 0.6, p.z, 0xff4040, 8, 3, 0.1, 0.4, 2);
     this.ui.floatText(`-${Math.round(amount)}`, p.x, p.y + 1.6, p.z, 'hurt');
+    passiveOnHurt(p, this);
     if (p.hp <= 0) {
       p.goDown(this);
       const mate = this.players.find((q) => q !== p && q.alive());

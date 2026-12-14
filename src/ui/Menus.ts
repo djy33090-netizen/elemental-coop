@@ -1,3 +1,4 @@
+import { PASSIVES } from '../content/passives';
 import { defaultStaff, staffById, staffsFor } from '../content/staffs';
 import { CHARACTERS, type CharacterId } from '../content/characters';
 import { sfx } from '../core/Audio';
@@ -132,7 +133,7 @@ export class CharSelect {
       const col = h('div', `up-col sel-col p${i}`);
       col.append(h('div', 'up-title', titles ? titles[i] : solo ? (i ? 'AI 동료' : '나') : `P${i + 1}`), h('div', 'up-keys', keyHint[i]));
       const cards = CHARACTERS.map((c, k) => {
-        const card = h('div', `card char ${c.id}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.title} · ${c.role}</small></div><div class="cdesc">${c.desc}</div>${c.unlock ? `<div class="clock">🔒 ${c.unlock.text}</div>` : ''}</div>`);
+        const card = h('div', `card char ${c.id}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.title} · ${c.role}</small></div><div class="cdesc">${c.desc}</div><div class="cpass">✨ 패시브 · <b>${PASSIVES[c.id].icon} ${PASSIVES[c.id].name}</b> — ${PASSIVES[c.id].desc}</div>${c.unlock ? `<div class="clock">🔒 ${c.unlock.text}</div>` : ''}</div>`);
         // 지팡이 고르기 (불·얼음 마법사)
         const staffs = staffsFor(c.id);
         if (staffs.length) {

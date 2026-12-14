@@ -165,6 +165,15 @@ export const CONFIG = {
     ultPerDamage: 0.16,
   },
   ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */ },
+  /** ✨ 캐릭터 패시브 (늘 켜져 있는 고유 능력) */
+  passives: {
+    fire: { radius: 2.6, burn: 3 }, // 화상 입은 적이 쓰러지면 radius 안 적에게 burn초 화상
+    ice: { radius: 2.6, chill: 35 }, // 시엘이 맞으면 radius 안 적에게 냉기
+    warrior: { below: 0.35, mul: 0.7 }, // HP below 비율 아래에서 받는 피해 배율
+    nova: { cut: 0.6 }, // 감전된 적이 쓰러질 때 노바 스킬 쿨타임 감소(초)
+    terra: { still: 0.6, mul: 0.75 }, // still초 제자리면 받는 피해 배율
+    wind: { range: 7, speed: 1.12 }, // 실피 주변 range칸 안 동료(+실피) 이동 속도 배율
+  },
 
   // ── 상태이상 ──
   status: {

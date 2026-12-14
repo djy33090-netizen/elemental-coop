@@ -2,6 +2,7 @@ import { HOLE_LIMIT } from '../dungeon/Grid';
 import * as THREE from 'three';
 import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
+import { passiveSpeedMul } from '../content/passives';
 import { Actor, canOccupy } from '../entities/Actor';
 import { voxelMaterial } from '../core/Voxel';
 import type { PlayerCommand } from '../core/Input';
@@ -220,7 +221,7 @@ export abstract class Player extends Actor {
     } else {
       if (mag > 0.1) {
         const slow = (this.lock > 0 ? 0.4 : cmd.fire ? 0.8 : 1) * (w.dungeon?.hazards.slowAt(this.x, this.z) ?? 1);
-        const sp = this.baseSpeed * this.mods.speed * slow * dt;
+        const sp = this.baseSpeed * this.mods.speed * slow * passiveSpeedMul(this, w) * dt;
         this.move(w.grid, wx * sp, wz * sp);
         this.facing = Math.atan2(wx, wz);
         this.moving = true;

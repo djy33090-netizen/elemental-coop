@@ -1,6 +1,8 @@
 import { AFFIX_INFO } from '../entities/Elite';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
+import { PASSIVES, passiveActive } from '../content/passives';
+import type { CharacterId } from '../content/characters/types';
 import type { Player } from '../players/Player';
 import type { Enemy } from '../entities/Enemy';
 import type { BossBar } from '../entities/Bosses';
@@ -28,7 +30,7 @@ const h = (tag: string, cls = '', html = '') => {
 /** HTML 오버레이 HUD */
 export class Hud {
   root = h('div', 'hud');
-  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement }[] = [];
+  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement }[] = [];
   private floats: Floating[] = [];
   private bannerEl = h('div', 'banner');
   private bannerT = 0;
@@ -111,9 +113,12 @@ export class Hud {
         row.append(s);
         return { el: s, cd, key };
       });
-      el.append(name, bar, row);
+      const pd = PASSIVES[p.kind as CharacterId];
+      const pass = h('div', 'ppass', pd ? `${pd.icon} ${pd.name}` : '');
+      if (pd) pass.title = pd.desc;
+      el.append(name, pass, bar, row);
       this.root.append(el);
-      this.panels.push({ el, hp, hpText, skills, name, ultFill });
+      this.panels.push({ el, hp, hpText, skills, name, ultFill, pass });
     }
   }
 
@@ -229,6 +234,7 @@ export class Hud {
       P.hp.style.width = `${Math.max(0, p.hp / p.maxHp) * 100}%`;
       P.hpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
       P.el.classList.toggle('downed', p.downed);
+      P.pass.classList.toggle('on', passiveActive(p, w));
       p.slots.forEach((s, k) => {
         const tot = p.cooldownOf(k);
         // 냉기 줄기: 기본 공격 칸이 자원 게이지 (과열이면 빨강)
