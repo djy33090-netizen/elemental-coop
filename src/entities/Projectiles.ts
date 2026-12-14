@@ -5,12 +5,12 @@ import { Obj, Tile } from '../dungeon/Grid';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import type { Enemy } from './Enemy';
-import type { Element } from '../status/Status';
+import { ELEMENT_COLOR, type Element } from '../status/Status';
 import { STAFF_STATS } from '../content/staffs';
 
 const STAFF_BOUNCE_RANGE = STAFF_STATS.bounce.bounceRange;
 
-export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone';
+export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock';
 
 export interface Proj {
   type: ProjType;
@@ -30,17 +30,21 @@ export interface Proj {
   kind?: string; // 피해 종류 이름
   burn?: number;
   chill?: number;
+  shock?: number;
+  press?: number;
+  stun?: number;
   knock?: number;
   quiet?: boolean;
   big?: boolean;
   bounces?: number; // 남은 튕김 횟수
+  bounceRange?: number; // 튕겨 갈 적을 찾는 거리 (없으면 지팡이 기본값)
   hit?: Set<Enemy>; // 튕김: 이미 맞힌 적
   tickT?: number; // 회오리: 같은 적을 다시 때리는 간격
   tick?: number;
 }
 
 // 온라인 동기화가 순서 번호를 쓰므로 새 종류는 끝에 추가
-export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone'];
+export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock'];
 
 const glow = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 
@@ -64,6 +68,8 @@ export class Projectiles {
       snipe: { geo: box(0.2, 0.2, 1.1), mat: glow(0xffd070, 2.6), trail: 0xff8a30, trailRate: 90 },
       shard: { geo: box(0.2, 0.2, 0.42), mat: glow(0x60c8ff, 2.2), trail: 0xbff0ff, trailRate: 30 },
       frostBall: { geo: box(0.32, 0.32, 0.32), mat: glow(0xa8ecff, 2.0), trail: 0xe0f8ff, trailRate: 35 },
+      spark: { geo: box(0.3, 0.3, 0.3), mat: glow(0xfff080, 2.6), trail: 0xffe860, trailRate: 45 },
+      rock: { geo: box(0.42, 0.38, 0.42), mat: new THREE.MeshLambertMaterial({ color: 0x8a6a4a, emissive: 0x201408 }), trail: 0x9a7a5a, trailRate: 18 },
       cyclone: { geo: new THREE.CylinderGeometry(0.9, 0.35, 1.3, 8, 1, true), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfeeff).multiplyScalar(1.3), transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), trail: 0xe8f8ff, trailRate: 40 },
     };
   }
@@ -145,7 +151,7 @@ export class Projectiles {
         if (p.type === 'iceArrow' && newCell && g.freeze(cx, cz)) { w.particles.burst(cx, 0.05, cz, 0xd8f8ff, 6, 1.5, 0.12, 0.4, 1); sfx('freeze', 0.25); }
         // 얼음벽 (스킬)
         if (g.getObj(cx, cz) === Obj.ICEWALL) {
-          if (p.owner === 'enemy' || p.element === 'fire') {
+          if (p.owner === 'enemy' || p.element === 'fire' || p.element === 'earth') {
             if (p.element === 'fire' && p.owner === 'player') w.iceWalls.damageAt(cx, cz, p.type === 'fireball' ? 999 : p.dmg * 2, w);
             else w.particles.burst(p.x, p.y, p.z, 0xbff0ff, 5, 2, 0.08, 0.3, 1);
             alive = this.hitStop(p, w);
@@ -155,7 +161,7 @@ export class Projectiles {
         // 불 투사체: 횃불 점화, 얼음 타일 녹이기
         if (p.owner === 'player' && p.element === 'fire' && w.dungeon.tryIgnite(p.x, p.z, w)) { alive = this.hitStop(p, w); continue; }
         if (g.get(cx, cz) === Tile.ICE) {
-          if (p.owner === 'player' && p.element === 'fire') w.dungeon.damageIce(cx, cz, p.type === 'fireball' ? 999 : p.dmg * 1.5, w);
+          if (p.owner === 'player' && (p.element === 'fire' || p.element === 'earth')) w.dungeon.damageIce(cx, cz, p.type === 'fireball' ? 999 : p.dmg * 1.5, w);
           else w.particles.burst(p.x, p.y, p.z, 0xbff0ff, 4, 2, 0.08, 0.3, 1);
           alive = this.hitStop(p, w);
           continue;
@@ -167,7 +173,7 @@ export class Projectiles {
         }
         if (p.owner === 'player') {
           for (const e of w.enemies) {
-            if (e.dead || e.spawnT > 0 || p.pierce?.has(e)) continue;
+            if (e.dead || e.spawnT > 0 || p.pierce?.has(e) || p.hit?.has(e)) continue; // 튕김: 이미 맞힌 적은 다시 안 맞는다
             const hr = e.radius + p.radius;
             if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 > hr * hr) continue;
             if (p.y < e.y - 0.2 || p.y > e.y + e.height + 0.6) continue;
@@ -196,7 +202,7 @@ export class Projectiles {
       }
       if (!alive) { this.release(p); return false; }
       p.mesh.position.set(p.x, p.y, p.z);
-      if (p.type === 'fireball' || p.type === 'orb') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 6; }
+      if (p.type === 'fireball' || p.type === 'orb' || p.type === 'spark' || p.type === 'rock') { p.mesh.rotation.x += dt * 8; p.mesh.rotation.z += dt * 6; }
       if (p.type === 'cyclone') { p.mesh.rotation.y += dt * 14; p.mesh.position.y = p.y - 0.15; }
       if (p.type === 'spray') p.mesh.scale.setScalar(1 + (1 - p.life / 0.35) * 1.6);
       const d = this.defs[p.type];
@@ -208,7 +214,7 @@ export class Projectiles {
   /** 벽 등에 부딪혀 멈춤. 반환은 항상 false (살아 있지 않음) */
   private hitStop(p: Proj, w: World) {
     if (p.type === 'fireball' || p.type === 'frostBall') this.end(p, w);
-    else w.particles.burst(p.x - p.vx * 0.02, p.y, p.z - p.vz * 0.02, p.element === 'ice' ? 0xbff0ff : p.element === 'fire' ? 0xffa040 : 0xcccccc, 4, 2, 0.08, 0.3, 1);
+    else w.particles.burst(p.x - p.vx * 0.02, p.y, p.z - p.vz * 0.02, p.element === 'none' ? 0xcccccc : ELEMENT_COLOR[p.element], 4, 2, 0.08, 0.3, 1);
     return false;
   }
 
@@ -221,13 +227,13 @@ export class Projectiles {
       // 폭발은 explodeFireball에서
     } else if (p.kind) {
       if (p.hit) p.hit.add(e);
-      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, fromX: p.x - p.vx, fromZ: p.z - p.vz });
+      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, shock: p.shock, press: p.press, stun: p.stun, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     }
   }
 
   /** 튕김: 가까운 다른 적에게 방향을 바꾼다. 튕겼으면 true */
   private bounce(p: Proj, from: Enemy, w: World) {
-    let best: Enemy | null = null, bd = STAFF_BOUNCE_RANGE;
+    let best: Enemy | null = null, bd = p.bounceRange ?? STAFF_BOUNCE_RANGE;
     for (const e of w.enemies) {
       if (e === from || e.dead || e.spawnT > 0 || p.hit?.has(e)) continue;
       const d = Math.hypot(e.x - from.x, e.z - from.z);
@@ -240,8 +246,8 @@ export class Projectiles {
     p.x = from.x; p.z = from.z;
     p.life = Math.max(p.life, (bd + 1) / sp);
     p.mesh.rotation.y = a;
-    w.particles.burst(from.x, p.y, from.z, 0xbff0ff, 5, 2, 0.08, 0.3, 1);
-    sfx('iceShot', 0.25);
+    w.particles.burst(from.x, p.y, from.z, ELEMENT_COLOR[p.element], 5, 2, 0.08, 0.3, 1);
+    sfx(p.element === 'lightning' ? 'spark' : 'iceShot', 0.25);
     return true;
   }
 

@@ -394,3 +394,42 @@ canvas { display: block; }
 .overlay.codex { background: #070910; z-index: 6; justify-content: flex-start; }
 .ccard { background: #161a28; }
 .cclose { border-color: #8a7ac0; background: rgba(120,100,200,0.25); min-height: 48px; }
+
+/* ⚡ 노바 / 🪨 테라 */
+.panel.nova { border-color: #ffd84a; background: linear-gradient(160deg, rgba(50,30,80,0.82), rgba(10,12,22,0.75)); }
+.nova .pname { color: #fff080; }
+.nova .hpfill { background: linear-gradient(#fff080, #b08a10); }
+.nova .skill .icon { color: #fff0a0; }
+.nova .skill .ultfill { background: linear-gradient(#fffbd0, #c0a0ff); }
+.nova .skill.ult.ready { border-color: #fff080; }
+.up-col.nova { border: 2px solid #ffd84a; }
+.tpad.nova .tbtn { border-color: rgba(255,216,74,0.9); }
+.tpad.nova .ticon { color: #fff0a0; }
+.tpad.nova .tfill { background: linear-gradient(#fffbd0, #c0a0ff); }
+.float.nova, .float.lightning { font-size: 16px; color: #fff080; }
+.float.nova.big { font-size: 26px; }
+.float.dmg-lightning { font-size: 15px; color: #fff490; }
+.float.big.dmg-lightning { font-size: 24px; color: #ffe860; }
+.panel.terra { border-color: #b08850; background: linear-gradient(160deg, rgba(48,40,20,0.82), rgba(10,12,22,0.75)); }
+.terra .pname { color: #e8c890; }
+.terra .hpfill { background: linear-gradient(#d8b070, #7a5a2a); }
+.terra .skill .icon { color: #f0d8a0; }
+.terra .skill .ultfill { background: linear-gradient(#f0e0b0, #8ac050); }
+.terra .skill.ult.ready { border-color: #d0a060; }
+.up-col.terra { border: 2px solid #b08850; }
+.tpad.terra .tbtn { border-color: rgba(176,136,80,0.9); }
+.tpad.terra .ticon { color: #f0d8a0; }
+.tpad.terra .tfill { background: linear-gradient(#f0e0b0, #8ac050); }
+.float.terra, .float.earth { font-size: 16px; color: #e8c890; }
+.float.terra.big { font-size: 26px; }
+.float.dmg-earth { font-size: 15px; color: #e0c090; }
+.float.big.dmg-earth { font-size: 24px; color: #d8a860; }
+/* 새 반응 글자 */
+.r-plasma b { color: #ffe0f4; -webkit-text-stroke: 1.5px #c0308a; text-shadow: 0 0 14px #ff70c0; }
+.r-lava b { color: #ffe0c0; -webkit-text-stroke: 1.5px #b02800; text-shadow: 0 0 14px #ff5020; }
+.r-conduct b { color: #e8fcff; -webkit-text-stroke: 1.5px #1a7ab0; text-shadow: 0 0 14px #80e0ff; }
+.r-permafrost b { color: #f0f8ff; -webkit-text-stroke: 1.5px #4a7a9a; text-shadow: 0 0 14px #a0c8e0; }
+.r-magnet b { color: #f4e8ff; -webkit-text-stroke: 1.5px #7a40c0; text-shadow: 0 0 14px #c080ff; }
+.r-overload b { color: #fffce0; -webkit-text-stroke: 1.5px #a08a00; text-shadow: 0 0 14px #fff060; }
+.r-rupture b { color: #fff0d8; -webkit-text-stroke: 1.5px #7a5020; text-shadow: 0 0 14px #d09050; }
+.r-unison b { color: #ffffff; -webkit-text-stroke: 1.5px #7a6aa0; text-shadow: 0 0 16px #ffffff; }

@@ -13,6 +13,8 @@ interface Blizzard { x: number; z: number; r: number; t: number; tick: number; n
 interface Vapor { x: number; z: number; r: number; t: number }
 interface Meteor { x: number; z: number; t: number; by: Player; rock: THREE.Mesh }
 interface Patch { x: number; z: number; r: number; t: number; t0: number; tick: number; by: Player | null; disc: THREE.Mesh }
+interface Cloud { x: number; z: number; r: number; t: number; tick: number; by: Player; group: THREE.Group }
+interface Magnet { x: number; z: number; r: number; t: number; tick: number; by: Player | null; disc: THREE.Mesh }
 interface Vortex { x: number; z: number; t: number; tick: number; a: number; disc: THREE.Mesh }
 
 const flameGeo = new THREE.BoxGeometry(0.9, 0.06, 0.9);
@@ -26,6 +28,8 @@ export class Zones {
   meteors: Meteor[] = [];
   vortex: Vortex | null = null;
   patches: Patch[] = [];
+  clouds: Cloud[] = [];
+  magnets: Magnet[] = [];
   private patchMat = new THREE.MeshBasicMaterial({ color: 0xc8f0ff, transparent: true, opacity: 0.45, depthWrite: false });
   private patchGeo = new THREE.CircleGeometry(1, 20);
 
@@ -69,7 +73,40 @@ export class Zones {
     if (f && f.by && f.by !== self) return 'fire';
     for (const b of this.blizzards) if (b.by !== self && Math.hypot(b.x - x, b.z - z) <= b.r) return 'ice';
     for (const pt of this.patches) if (pt.by && pt.by !== self && Math.hypot(pt.x - x, pt.z - z) <= pt.r) return 'ice';
+    for (const c of this.clouds) if (c.by !== self && Math.hypot(c.x - x, c.z - z) <= c.r) return 'lightning';
+    if (w.iceWalls.rockNear(x, z, self, 1.6)) return 'earth';
     return null;
+  }
+
+  // ── 뇌운 (노바): 아래의 적에게 번개가 떨어진다 ──
+  addCloud(x: number, z: number, by: Player, w: World) {
+    const C = CONFIG.nova.cloud;
+    const r = C.radius * by.mods.areaMul;
+    const group = new THREE.Group();
+    const cmat = new THREE.MeshLambertMaterial({ color: 0x4a4860, emissive: 0x141020, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2, d = i ? r * 0.45 : 0;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 1.4), cmat);
+      m.position.set(Math.cos(a) * d, 4 + Math.random() * 0.4, Math.sin(a) * d);
+      group.add(m);
+    }
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 32), new THREE.MeshBasicMaterial({ color: 0xfff080, transparent: true, opacity: 0.12, depthWrite: false }));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.06;
+    group.add(disc);
+    group.position.set(x, w.grid.levelAt(Math.round(x), Math.round(z)), z);
+    this.scene.add(group);
+    this.clouds.push({ x, z, r, t: C.duration, tick: 0.2, by, group });
+  }
+
+  // ── 자기 폭풍 (번개+대지 반응): 적을 가운데로 끌어당기며 피해 ──
+  addMagnet(x: number, z: number, by: Player | null, w: World) {
+    const C = CONFIG.reactions.magnet;
+    const disc = new THREE.Mesh(new THREE.RingGeometry(C.radius * 0.2, C.radius, 36), new THREE.MeshBasicMaterial({ color: 0xc080ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(x, w.grid.levelAt(Math.round(x), Math.round(z)) + 0.07, z);
+    this.scene.add(disc);
+    this.magnets.push({ x, z, r: C.radius, t: C.time, tick: 0, by, disc });
   }
 
   // ── 눈보라 ──
@@ -124,6 +161,48 @@ export class Zones {
   }
 
   update(dt: number, w: World) {
+    // 뇌운
+    this.clouds = this.clouds.filter((c) => {
+      c.t -= dt;
+      c.group.rotation.y += dt * 0.3;
+      if (c.t <= 0) { this.scene.remove(c.group); return false; }
+      c.tick -= dt;
+      if (c.tick <= 0) {
+        c.tick = CONFIG.nova.cloud.every;
+        const inside = w.enemies.filter((e) => !e.dead && e.spawnT <= 0 && Math.hypot(e.x - c.x, e.z - c.z) <= c.r + e.radius);
+        if (inside.length) {
+          const e = inside[Math.floor(Math.random() * inside.length)];
+          w.bolt(e.x + (Math.random() - 0.5), 4, e.z + (Math.random() - 0.5), e.x, e.y + e.height * 0.5, e.z, 0xfff080);
+          w.particles.burst(e.x, e.y + 0.2, e.z, 0xffe860, 8, 3, 0.08, 0.25, 2);
+          w.damageEnemy(e, CONFIG.nova.cloud.damage * c.by.mods.damage, { by: c.by, element: 'lightning', kind: 'cloud', shock: CONFIG.status.shockTime, quiet: true });
+          sfx('spark', 0.6);
+        }
+      }
+      return true;
+    });
+    // 자기 폭풍
+    this.magnets = this.magnets.filter((m) => {
+      const C = CONFIG.reactions.magnet;
+      m.t -= dt;
+      m.disc.rotation.z += dt * 3;
+      if (m.t <= 0) { this.scene.remove(m.disc); (m.disc.material as THREE.Material).dispose(); return false; }
+      for (const e of w.enemies) {
+        if (e.dead || e.boss || e.heavy) continue;
+        const d = Math.hypot(e.x - m.x, e.z - m.z);
+        if (d > m.r + e.radius || d < 0.4) continue;
+        e.move(w.grid, ((m.x - e.x) / d) * C.pull * dt, ((m.z - e.z) / d) * C.pull * dt, e.floats);
+      }
+      if (Math.random() < dt * 20) { const a = Math.random() * Math.PI * 2; w.particles.burst(m.x + Math.cos(a) * m.r, 0.5, m.z + Math.sin(a) * m.r, 0xd0a0ff, 1, 1, 0.08, 0.3, 0); }
+      m.tick -= dt;
+      if (m.tick <= 0) {
+        m.tick = C.every;
+        for (const e of [...w.enemies]) {
+          if (e.dead || Math.hypot(e.x - m.x, e.z - m.z) > m.r + e.radius) continue;
+          w.damageEnemy(e, C.damage, { by: m.by ?? undefined, element: 'none', kind: 'magnet', noReact: true, quiet: true });
+        }
+      }
+      return true;
+    });
     // 빙판
     this.patches = this.patches.filter((pt) => {
       pt.t -= dt;
@@ -276,6 +355,9 @@ export class Zones {
     if (this.vortex) this.scene.remove(this.vortex.disc);
     for (const pt of this.patches) { this.scene.remove(pt.disc); (pt.disc.material as THREE.Material).dispose(); }
     this.patches = [];
+    this.clouds.forEach((c) => this.scene.remove(c.group));
+    this.magnets.forEach((m) => this.scene.remove(m.disc));
+    this.clouds = []; this.magnets = [];
     this.blizzards = []; this.vapors = []; this.meteors = []; this.vortex = null;
   }
 }

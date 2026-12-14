@@ -513,7 +513,7 @@ export class Game {
     if (w.hitstopT > 0) { w.hitstopT -= dt; return; }
 
     const prev = w.players.map((p) => ({ x: p.x, z: p.z }));
-    w.players.forEach((p, i) => p.update(dt, w, cmds[i]));
+    w.players.forEach((p, i) => { p.update(dt, w, cmds[i]); p.updateShield(dt, w.scene); });
     applyLeash(w, prev);
     for (const p of w.players) for (const e of w.enemies) {
       if (e.dead || p.downed || e.floats) continue;

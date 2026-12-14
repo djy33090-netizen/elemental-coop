@@ -8,7 +8,7 @@ import type { CharacterDef } from '../content/characters/types';
 import { Obj, Tile } from '../dungeon/Grid';
 import type { World } from '../core/World';
 import type { PlayerCommand } from '../core/Input';
-import type { Element } from '../status/Status';
+import { ELEMENT_COLOR, ELEMENT_NAME, type Element } from '../status/Status';
 
 const W = CONFIG.warrior;
 
@@ -33,9 +33,9 @@ export const groundSplit: SkillDef = {
   execute: (p, w) => (p as Warrior).groundSplit(w),
 };
 
-const IMBUE_COLOR: Partial<Record<Element, number>> = { fire: 0xff7a20, ice: 0x8ae8ff };
-const IMBUE_NAME: Partial<Record<Element, string>> = { fire: '불', ice: '얼음' };
-const EL_CODE: Element[] = ['none', 'fire', 'ice'];
+const IMBUE_COLOR = ELEMENT_COLOR;
+const IMBUE_NAME = ELEMENT_NAME;
+const EL_CODE: Element[] = ['none', 'fire', 'ice', 'lightning', 'earth'];
 
 interface Slash { mesh: THREE.Mesh; t: number; life: number }
 
@@ -162,11 +162,12 @@ export class Warrior extends Player {
   }
 
   /** 원소가 붙어 있으면 그 원소로 벤다 (화상·냉기도 같이) */
-  private imbueOpts(): { element: Element; burn?: number; chill?: number } {
+  private imbueOpts(): { element: Element; burn?: number; chill?: number; shock?: number; press?: number } {
     if (this.imbueT <= 0 || this.imbue === 'none') return { element: 'none' };
     if (this.imbue === 'fire') return { element: 'fire', burn: W.imbue.burn };
     if (this.imbue === 'ice') return { element: 'ice', chill: W.imbue.chill };
-    return { element: this.imbue };
+    if (this.imbue === 'lightning') return { element: 'lightning', shock: CONFIG.status.shockTime };
+    return { element: 'earth', press: CONFIG.status.pressTime };
   }
 
   /** 대검 칼날 빛 */

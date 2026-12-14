@@ -5,7 +5,8 @@ import type { Sfx } from '../core/Audio';
 import type { Element, Status } from '../status/Status';
 import type { Player } from '../players/Player';
 
-export type ReactionId = 'steam' | 'shatter' | 'vapor' | 'crush' | 'fusion';
+export type ReactionId = 'steam' | 'shatter' | 'vapor' | 'crush' | 'fusion'
+  | 'plasma' | 'lava' | 'conduct' | 'permafrost' | 'magnet' | 'overload' | 'rupture' | 'unison';
 
 export interface ReactionDef {
   id: ReactionId;
@@ -35,6 +36,22 @@ export const REACTION_DEFS: ReactionDef[] = [
     desc: '불길이 깔린 바닥에서 냉기가 터지면 수증기가 피어오른다. 안에 있는 적은 앞을 보지 못한다' },
   { id: 'crush', name: 'FLAME CRUSH!', kr: '화염 분쇄', combo: '🔥 화상 + 🛡️ 강타', kind: 'detonate', color: 0xffa040, cls: 'r-crush', sfx: [['explode', 0.8], ['ignite', 0.7]], shake: 0.55, hitstop: 0.07,
     desc: '동료가 건 화상을 브론이 강타로 터뜨린다. 폭발하며 주변 적에게 화상이 번진다' },
+  { id: 'plasma', name: 'PLASMA CHAIN!', kr: '플라스마 연쇄', combo: '🔥 + ⚡', kind: 'element', color: 0xff70c0, cls: 'r-plasma', sfx: [['thunder', 0.7], ['ignite', 0.6]], shake: 0.5, hitstop: 0.06,
+    desc: '화상 입은 적에게 번개, 또는 감전된 적에게 불. 불붙은 번개가 적 여러 마리를 줄줄이 타고 넘는다' },
+  { id: 'lava', name: 'MOLTEN GROUND!', kr: '용암화', combo: '🔥 + 🪨', kind: 'element', color: 0xff5020, cls: 'r-lava', sfx: [['explode', 0.6], ['rock', 0.8]], shake: 0.5, hitstop: 0.06,
+    desc: '화상 입은 적에게 바위, 또는 압박받는 적에게 불. 주변 바닥이 녹아 한동안 불타는 용암이 된다' },
+  { id: 'conduct', name: 'CONDUCTION!', kr: '전도', combo: '❄️ + ⚡', kind: 'element', color: 0x80e0ff, cls: 'r-conduct', sfx: [['thunder', 0.6], ['freeze', 0.5]], shake: 0.5, hitstop: 0.06,
+    desc: '냉기가 쌓이거나 얼어 있는 적에게 번개. 젖은 얼음을 타고 근처의 차가운 적 모두에게 전기가 흘러 기절시킨다' },
+  { id: 'permafrost', name: 'PERMAFROST!', kr: '영구 동토', combo: '❄️ + 🪨', kind: 'element', color: 0xa0c8e0, cls: 'r-permafrost', sfx: [['freeze', 0.8], ['rock', 0.7]], shake: 0.45, hitstop: 0.05,
+    desc: '냉기 걸린 적에게 바위, 또는 압박받는 적에게 얼음. 땅이 얼어붙어 주변 적이 한꺼번에 얼고 짓눌린다' },
+  { id: 'magnet', name: 'MAGNETIC STORM!', kr: '자기 폭풍', combo: '⚡ + 🪨', kind: 'element', color: 0xc080ff, cls: 'r-magnet', sfx: [['thunder', 0.5], ['quake', 0.4]], shake: 0.45, hitstop: 0.05,
+    desc: '압박받는 적에게 번개, 또는 감전된 적에게 바위. 자기장이 생겨 주변 적을 가운데로 끌어모은다' },
+  { id: 'overload', name: 'OVERLOAD!', kr: '과부하', combo: '⚡ 감전 + 🛡️ 강타', kind: 'detonate', color: 0xfff060, cls: 'r-overload', sfx: [['thunder', 1]], shake: 0.6, hitstop: 0.08,
+    desc: '동료가 건 감전을 브론이 강타로 터뜨린다. 쌓인 전기가 한꺼번에 터져 주변 적을 기절시킨다' },
+  { id: 'rupture', name: 'RUPTURE!', kr: '지각 파열', combo: '🪨 압박 + 🛡️ 강타', kind: 'detonate', color: 0xd09050, cls: 'r-rupture', sfx: [['quake', 0.9], ['bossSlam', 0.5]], shake: 0.7, hitstop: 0.08,
+    desc: '동료가 건 압박을 브론이 강타로 터뜨린다. 땅이 터지며 주변 적을 크게 밀쳐 낸다' },
+  { id: 'unison', name: 'UNISON BURST!', kr: '합체 궁극기', combo: '아무 두 동료 궁극기', kind: 'fusion', color: 0xffffff, cls: 'r-unison', sfx: [['explode', 1], ['charge', 0.6]], shake: 1, hitstop: 0.1,
+    desc: '협동 게이지가 가득 찼을 때 붙어서 둘이 동시에 궁극기. 두 사람의 원소가 섞인 큰 폭발이 세 번 터진다' },
   { id: 'fusion', name: 'ABSOLUTE VORTEX!', kr: '극한의 소용돌이', combo: '🔥 루카 + ❄️ 시엘 궁극기', kind: 'fusion', color: 0xff80ff, cls: 'r-fusion', sfx: [], shake: 1, hitstop: 0.12,
     desc: '협동 게이지가 가득 찼을 때 붙어서 둘이 동시에 궁극기. 불과 얼음의 소용돌이가 모든 것을 빨아들인다' },
 ];
@@ -58,6 +75,19 @@ export const RULES: { id: ReactionId; when(h: HitInfo): boolean }[] = [
   { id: 'shatter', when: (h) => (h.element === 'fire' || h.heavy) && h.s.frozen > 0 && h.other(h.s.frozenBy) },
   // 화상 + 강타 (얼음 입힌 강타는 증기 폭발 쪽)
   { id: 'crush', when: (h) => h.heavy && h.element !== 'ice' && h.s.burn > 0 && h.other(h.s.burnBy) },
+  // 감전 + 강타 / 압박 + 강타 (브론)
+  { id: 'overload', when: (h) => h.heavy && h.s.shock > 0 && h.other(h.s.shockBy) },
+  { id: 'rupture', when: (h) => h.heavy && h.s.press > 0 && h.other(h.s.pressBy) },
   // 화상 + 얼음 / 냉기 + 불
   { id: 'steam', when: (h) => (h.element === 'ice' && h.s.burn > 0 && h.other(h.s.burnBy)) || (h.element === 'fire' && h.s.chilled && h.other(h.s.chillBy)) },
+  // 화상 + 번개 / 감전 + 불
+  { id: 'plasma', when: (h) => (h.element === 'lightning' && h.s.burn > 0 && h.other(h.s.burnBy)) || (h.element === 'fire' && h.s.shock > 0 && h.other(h.s.shockBy)) },
+  // 화상 + 바위 / 압박 + 불
+  { id: 'lava', when: (h) => (h.element === 'earth' && h.s.burn > 0 && h.other(h.s.burnBy)) || (h.element === 'fire' && h.s.press > 0 && h.other(h.s.pressBy)) },
+  // 냉기·빙결 + 번개 / 감전 + 얼음
+  { id: 'conduct', when: (h) => (h.element === 'lightning' && (h.s.chilled || h.s.frozen > 0) && h.other(h.s.frozen > 0 ? h.s.frozenBy : h.s.chillBy)) || (h.element === 'ice' && h.s.shock > 0 && h.other(h.s.shockBy)) },
+  // 냉기·빙결 + 바위 / 압박 + 얼음
+  { id: 'permafrost', when: (h) => (h.element === 'earth' && (h.s.chilled || h.s.frozen > 0) && h.other(h.s.frozen > 0 ? h.s.frozenBy : h.s.chillBy)) || (h.element === 'ice' && h.s.press > 0 && h.other(h.s.pressBy)) },
+  // 압박 + 번개 / 감전 + 바위
+  { id: 'magnet', when: (h) => (h.element === 'lightning' && h.s.press > 0 && h.other(h.s.pressBy)) || (h.element === 'earth' && h.s.shock > 0 && h.other(h.s.shockBy)) },
 ];

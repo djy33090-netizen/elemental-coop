@@ -5,7 +5,8 @@ export type Sfx =
   | 'explode' | 'enemyDie' | 'hurt' | 'down' | 'revive' | 'combo' | 'door' | 'solve' | 'chest' | 'pick'
   | 'arrow' | 'roar' | 'bossSlam' | 'gem' | 'heal' | 'buy' | 'spike' | 'fuse' | 'magic' | 'fall' | 'ui' | 'portal' | 'dodge'
   | 'fireBolt' | 'iceShot' | 'fireball' | 'freeze' | 'shatter' | 'steam' | 'meteor' | 'blizzard' | 'fusion'
-  | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge';
+  | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
+  | 'spark' | 'thunder' | 'rock' | 'quake';
 
 export type Track = 'none' | 'explore' | 'battle' | 'boss';
 
@@ -216,6 +217,12 @@ export class AudioSys {
       case 'immune': this.tone(220, 0.1, { type: 'square', vol: 0.06 * v }); this.tone(200, 0.12, { type: 'square', vol: 0.05 * v, delay: 0.06 }); break;
       case 'iceWall': [330, 440, 554].forEach((f, i) => this.tone(f * 2, 0.15, { type: 'triangle', vol: 0.1 * v, delay: i * 0.05 })); this.hiss(0.25, { vol: 0.15 * v, freq: 5000, type: 'highpass' }); break;
       case 'charge': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.15, { type: 'sine', vol: 0.08 * v, delay: i * 0.05 })); break;
+      // ⚡ 번개: 짧고 날카로운 지직 / 천둥: 큰 노이즈 + 낮은 울림
+      case 'spark': this.tone(1800, 0.06, { type: 'square', vol: 0.06 * v, slide: 0.4 }); this.hiss(0.08, { vol: 0.12 * v, freq: 6000, type: 'highpass' }); break;
+      case 'thunder': this.hiss(0.5, { vol: 0.4 * v, freq: 1200, slide: 0.3 }); this.tone(60, 0.5, { type: 'sawtooth', vol: 0.15 * v, slide: 0.5 }); this.tone(2400, 0.05, { type: 'square', vol: 0.08 * v }); break;
+      // 🪨 돌: 둔탁한 쿵 / 지진: 길게 울리는 저음
+      case 'rock': this.tone(140, 0.12, { type: 'triangle', vol: 0.25 * v, slide: 0.5 }); this.hiss(0.1, { vol: 0.15 * v, freq: 600 }); break;
+      case 'quake': this.tone(45, 0.8, { type: 'sine', vol: 0.5 * v, slide: 0.6 }); this.hiss(0.7, { vol: 0.35 * v, freq: 400, slide: 0.5 }); break;
       case 'dodge': this.hiss(0.12, { vol: 0.12 * v, freq: 1500, type: 'bandpass', slide: 2 }); break;
     }
   }

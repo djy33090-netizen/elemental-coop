@@ -87,10 +87,40 @@ export const CONFIG = {
     iceDamage: 1.6, // 얼음 장벽에 주는 피해 배율
     ultPerDamage: 0.16,
   },
+  /** ⚡ 노바: 가장 빠르고 가장 약하다. 튕기는 번개 구슬로 감전 */
+  nova: {
+    hp: 60,
+    speed: 6.2,
+    color: 0xffd84a,
+    spark: { cooldown: 0.34, damage: 6, speed: 16, range: 10, bounces: 3, bounceRange: 4.5 },
+    blink: { cooldown: 5, distance: 5, radius: 1.8, damage: 12 },
+    cloud: { cooldown: 9, duration: 5, radius: 3.5, range: 8, every: 0.6, damage: 11 },
+    storm: { duration: 4, every: 0.35, damage: 14, jumps: 4, range: 9 },
+    ultPerDamage: 0.16,
+  },
+  /** 🪨 테라: 느리고 단단하다. 무거운 바위로 압박, 바위 기둥으로 길을 막는다 */
+  terra: {
+    hp: 140,
+    speed: 4.2,
+    color: 0xb08850,
+    armor: 0.9,
+    rock: { cooldown: 0.75, damage: 15, speed: 11, range: 9, knock: 4 },
+    pillar: { cooldown: 3, range: 7, max: 4, duration: 12, hp: 80, damage: 14, knock: 6 },
+    armor2: { cooldown: 10, duration: 4, shield: 45 },
+    collapse: { delay: 0.8, radius: 4, range: 8, damage: 60, stun: 1.5 },
+    ultPerDamage: 0.18,
+  },
   ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */ },
 
   // ── 상태이상 ──
   status: {
+    shockTime: 3, // ⚡ 감전 유지 시간
+    shockStagger: 0.3, // 감전될 때 경직
+    shockStaggerCd: 1.2,
+    shockChain: { range: 3.2, ratio: 0.5 }, // 감전된 적이 번개를 또 맞으면 옆 적 하나에게 튄다 (피해 비율)
+    pressTime: 4, // 🪨 압박 유지 시간
+    pressSlow: 0.7, // 압박 중 이동 속도 배율
+    pressDamage: 1.25, // 압박 중 받는 피해 배율
     burnTime: 3,
     burnDps: 6,
   },
@@ -116,6 +146,14 @@ export const CONFIG = {
     shatter: { eliteRatio: 0.4, bossMult: 3, shardDamage: 16, radius: 2, shardChill: 30, gauge: 18, chainWindow: 2.5 },
     vapor: { radius: 3, duration: 3, gauge: 15 },
     crush: { damage: 26, radius: 2.4, knock: 6, burn: 3, gauge: 14 }, // 화염 분쇄: 화상 적을 전사가 강타
+    plasma: { damage: 18, jumps: 4, range: 4, burn: 3, gauge: 14 }, // 🔥+⚡ 플라스마 연쇄
+    lava: { damage: 20, radius: 2, time: 4, gauge: 14 }, // 🔥+🪨 용암화: 주변 바닥이 용암(불길)
+    conduct: { damage: 16, range: 6, stun: 1, gauge: 14 }, // ❄️+⚡ 전도: 냉기 걸린 적 모두에게 전기
+    permafrost: { damage: 18, radius: 2.6, chill: 60, gauge: 14 }, // ❄️+🪨 영구 동토
+    magnet: { radius: 3.2, time: 3, pull: 3.5, every: 0.5, damage: 6, gauge: 14 }, // ⚡+🪨 자기 폭풍
+    overload: { damage: 30, radius: 2.6, stun: 1.2, gauge: 14 }, // ⚡ 감전 + 브론 강타
+    rupture: { damage: 34, radius: 3, stun: 1, knock: 7, gauge: 14 }, // 🪨 압박 + 브론 강타
+    unison: { damage: 40, radius: 5, pulses: 3, every: 0.5 }, // 루카+시엘 말고 다른 두 사람의 합체 궁극기
     lockout: 0.25, // 같은 적에게 반응이 연달아 터지지 않는 시간
   },
   fusion: {

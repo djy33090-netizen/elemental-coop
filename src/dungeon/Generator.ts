@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { characterById, type Ability } from '../content/characters';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { PROPS, PROP_SETS } from '../content/props';
 import type { ThemeId } from '../render/Themes';
@@ -127,10 +128,12 @@ export const genDebug = { forceTemplate: '' };
 
 /** team: 이번 판 캐릭터 종류. 팀이 풀 수 있는 퍼즐만 낸다 */
 export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']): DungeonData {
-  const hasFire = team.includes('fire'), hasIce = team.includes('ice');
-  // 얼음 장벽: 불 또는 전사 / 액체: 얼음 필요 / 횃불: 불 + 얼음 / 압력판: 누구나
+  // 캐릭터 데이터의 퍼즐 능력으로 판단
+  const can = (a: Ability) => team.some((id) => characterById(id)?.abilities.includes(a));
+  const hasFire = can('burn'), hasIce = can('freeze');
+  // 얼음 장벽: 불 또는 부수기 / 액체: 얼리기 필요 / 횃불: 불 + 얼음 / 압력판: 누구나
   const gates: GatePuzzle[] = ['plates'];
-  if (hasFire || team.includes('warrior')) gates.push('icewall');
+  if (hasFire || can('smash')) gates.push('icewall');
   if (hasIce) gates.push('liquid');
   if (hasFire && hasIce) gates.push('torches');
   const rnd = mulberry32(seed);

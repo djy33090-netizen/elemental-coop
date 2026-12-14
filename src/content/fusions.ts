@@ -1,0 +1,32 @@
+// 🤝 합체 궁극기: 협동 게이지가 가득 찼을 때 둘이 동시에 궁극기.
+// 공통 효과(두 사람의 원소가 번갈아 터지는 큰 폭발 3번)에 짝마다 이름만 덮어쓴다.
+// 고유 효과는 루카+시엘의 '극한의 소용돌이' 하나뿐.
+import type { CharacterId } from './characters/types';
+import type { ReactionId } from './reactions';
+
+export interface FusionDef {
+  pair: [CharacterId, CharacterId];
+  name: string;
+  /** 도감·통계에 기록되는 반응 */
+  reaction: ReactionId;
+  /** 고유 효과 (없으면 공통 폭발) */
+  unique?: 'vortex';
+}
+
+export const FUSIONS: FusionDef[] = [
+  { pair: ['fire', 'ice'], name: '극한의 소용돌이', reaction: 'fusion', unique: 'vortex' },
+  { pair: ['fire', 'warrior'], name: '불꽃 검무', reaction: 'unison' },
+  { pair: ['ice', 'warrior'], name: '빙하 분쇄', reaction: 'unison' },
+  { pair: ['fire', 'nova'], name: '태양 폭풍', reaction: 'unison' },
+  { pair: ['ice', 'nova'], name: '오로라 낙뢰', reaction: 'unison' },
+  { pair: ['nova', 'warrior'], name: '천둥 망치', reaction: 'unison' },
+  { pair: ['fire', 'terra'], name: '화산 분화', reaction: 'unison' },
+  { pair: ['ice', 'terra'], name: '빙하기', reaction: 'unison' },
+  { pair: ['terra', 'warrior'], name: '대지의 분노', reaction: 'unison' },
+  { pair: ['nova', 'terra'], name: '자기 붕괴', reaction: 'unison' },
+];
+
+export function fusionFor(a: CharacterId, b: CharacterId): FusionDef {
+  return FUSIONS.find((f) => (f.pair[0] === a && f.pair[1] === b) || (f.pair[0] === b && f.pair[1] === a))
+    ?? { pair: [a, b], name: '합체 궁극기', reaction: 'unison' };
+}

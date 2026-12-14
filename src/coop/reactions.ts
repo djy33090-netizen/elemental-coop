@@ -53,6 +53,99 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     steamBurst(e.x, e.z, w, by, e, scale);
     return { mult: 1, consumed: true };
   },
+  // 🔥+⚡ 플라스마 연쇄: 불붙은 번개가 여러 적을 타고 넘으며 피해 + 화상
+  plasma: (e, _el, w, by) => {
+    const C = CONFIG.reactions.plasma, s = e.status;
+    s.burn = 0; s.shock = 0;
+    const dmg = C.damage * (by?.mods.damage ?? 1);
+    w.damageEnemy(e, dmg, { by, element: 'none', kind: 'plasma', noReact: true, big: true });
+    const seen = new Set<number>([e.id]);
+    let cur: Enemy = e;
+    for (let i = 0; i < C.jumps; i++) {
+      let best: Enemy | null = null, bd = C.range;
+      for (const o of w.enemies) { if (o.dead || seen.has(o.id)) continue; const d = Math.hypot(o.x - cur.x, o.z - cur.z); if (d < bd) { bd = d; best = o; } }
+      if (!best) break;
+      w.bolt(cur.x, cur.y + 0.8, cur.z, best.x, best.y + 0.8, best.z, 0xff70c0);
+      w.damageEnemy(best, dmg, { by, element: 'none', kind: 'plasma', noReact: true, burn: C.burn });
+      seen.add(best.id);
+      cur = best;
+    }
+    trigger('plasma', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  // 🔥+🪨 용암화: 주변 바닥이 한동안 불길(용암)이 된다
+  lava: (e, _el, w, by) => {
+    const C = CONFIG.reactions.lava, s = e.status;
+    s.burn = 0; s.press = 0;
+    for (let dz = -Math.ceil(C.radius); dz <= Math.ceil(C.radius); dz++)
+      for (let dx = -Math.ceil(C.radius); dx <= Math.ceil(C.radius); dx++)
+        if (Math.hypot(dx, dz) <= C.radius) w.zones.addFlame(Math.round(e.x) + dx, Math.round(e.z) + dz, C.time, by ?? null, w);
+    w.particles.burst(e.x, 0.3, e.z, 0xff5020, 30, 4, 0.18, 0.7, 3);
+    w.damageEnemy(e, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'lava', noReact: true, big: true });
+    trigger('lava', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  // ❄️+⚡ 전도: 근처의 차가운(냉기·빙결) 적 모두에게 전기 + 기절
+  conduct: (e, _el, w, by) => {
+    const C = CONFIG.reactions.conduct;
+    const cold = w.enemies.filter((o) => !o.dead && (o === e || ((o.status.chill > 0 || o.status.frozen > 0) && Math.hypot(o.x - e.x, o.z - e.z) <= C.range)));
+    for (const o of cold) {
+      if (o !== e) w.bolt(e.x, e.y + 0.8, e.z, o.x, o.y + 0.8, o.z, 0x80e0ff);
+      o.status.shock = 0;
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'conduct', noReact: true, stun: C.stun });
+    }
+    trigger('conduct', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  // ❄️+🪨 영구 동토: 주변 땅이 얼고, 주변 적에게 큰 냉기 + 압박
+  permafrost: (e, _el, w, by) => {
+    const C = CONFIG.reactions.permafrost;
+    e.status.press = 0;
+    for (const o of [...w.enemies]) {
+      if (o.dead || Math.hypot(o.x - e.x, o.z - e.z) > C.radius + o.radius) continue;
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'permafrost', noReact: true, press: CONFIG.status.pressTime });
+      if (!o.dead) applyChill(o, w, null, C.chill);
+    }
+    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (Math.hypot(dx, dz) <= C.radius) w.grid.freeze(Math.round(e.x) + dx, Math.round(e.z) + dz);
+    w.particles.ring(e.x, 0.15, e.z, 0xc8e8ff, C.radius, 30);
+    w.particles.burst(e.x, 0.3, e.z, 0xa0c8e0, 26, 3, 0.16, 0.6, 2);
+    trigger('permafrost', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  // ⚡+🪨 자기 폭풍: 적을 끌어모으는 자기장
+  magnet: (e, _el, w, by) => {
+    const s = e.status;
+    s.shock = 0; s.press = 0;
+    w.zones.addMagnet(e.x, e.z, by ?? null, w);
+    trigger('magnet', e.x, e.y + e.height + 0.6, e.z, w, CONFIG.reactions.magnet.gauge);
+    return { mult: 1, consumed: true };
+  },
+  // ⚡ 감전 + 브론 강타 = 과부하: 주변 폭발 + 기절
+  overload: (e, _el, w, by) => {
+    const C = CONFIG.reactions.overload;
+    e.status.shock = 0;
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; w.bolt(e.x, e.y + 1, e.z, e.x + Math.cos(a) * C.radius, 0.2, e.z + Math.sin(a) * C.radius, 0xfff060); }
+    for (const o of [...w.enemies]) {
+      if (o === e || o.dead || Math.hypot(o.x - e.x, o.z - e.z) > C.radius + o.radius) continue;
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'overload', noReact: true, stun: C.stun });
+    }
+    e.stun = Math.max(e.stun, e.boss ? C.stun * 0.25 : C.stun);
+    trigger('overload', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1.5, consumed: true };
+  },
+  // 🪨 압박 + 브론 강타 = 지각 파열: 땅이 터지며 크게 밀쳐 낸다
+  rupture: (e, _el, w, by) => {
+    const C = CONFIG.reactions.rupture;
+    e.status.press = 0;
+    for (const o of [...w.enemies]) {
+      if (o === e || o.dead || Math.hypot(o.x - e.x, o.z - e.z) > C.radius + o.radius) continue;
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'rupture', noReact: true, stun: C.stun, knock: C.knock, fromX: e.x, fromZ: e.z, big: true });
+    }
+    w.particles.ring(e.x, 0.15, e.z, 0xd09050, C.radius, 30);
+    w.particles.burst(e.x, 0.2, e.z, 0x7a5a3a, 36, 5, 0.22, 0.8, 6);
+    trigger('rupture', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1.5, consumed: true };
+  },
 };
 
 /**

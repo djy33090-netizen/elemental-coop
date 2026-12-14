@@ -1,13 +1,15 @@
 import { luca } from './luca';
 import { ciel } from './ciel';
 import { warrior } from './warrior';
+import { nova } from './nova';
+import { terra } from './terra';
 import { Hero } from '../../players/Hero';
 import type { CharacterDef, CharacterId } from './types';
 
-export type { CharacterDef, CharacterId } from './types';
+export type { CharacterDef, CharacterId, Ability } from './types';
 
 /** 선택 화면에 나오는 순서 */
-export const CHARACTERS: CharacterDef[] = [luca, ciel, warrior];
+export const CHARACTERS: CharacterDef[] = [luca, ciel, warrior, nova, terra];
 
 export const characterById = (id: string) => CHARACTERS.find((c) => c.id === id);
 export const charDef = (id: CharacterId) => characterById(id)!;

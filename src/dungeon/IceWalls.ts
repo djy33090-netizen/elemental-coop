@@ -2,16 +2,44 @@ import * as THREE from 'three';
 import { sfx } from '../core/Audio';
 import { Obj } from './Grid';
 import type { World } from '../core/World';
+import type { Player } from '../players/Player';
+import { CONFIG } from '../config';
 
-interface Wall { x: number; z: number; hp: number; t: number; mesh: THREE.Mesh }
+interface Wall { x: number; z: number; hp: number; t: number; mesh: THREE.Mesh; rock?: Player }
 
 const geo = new THREE.BoxGeometry(0.96, 2.4, 0.96);
 geo.translate(0, 1.2, 0);
 
-/** 얼음 마법사의 얼음벽: 적과 적 투사체를 막고, 불에 닿으면 녹는다 */
+const rockGeo = new THREE.BoxGeometry(0.9, 2.2, 0.9);
+rockGeo.translate(0, 1.1, 0);
+
+/** 얼음 마법사의 얼음벽 + 테라의 바위 기둥: 적과 적 투사체를 막는다. 얼음벽만 불에 녹는다 */
 export class IceWalls {
   list: Wall[] = [];
   private mat = new THREE.MeshLambertMaterial({ color: 0xa8e8ff, emissive: 0x1a4a6a, transparent: true, opacity: 0.82 });
+  private rockMat = new THREE.MeshLambertMaterial({ color: 0x8a6a4a, emissive: 0x1a1008 });
+
+  /** 테라의 바위 기둥 하나 (한 사람당 최대 개수를 넘으면 가장 오래된 것이 무너진다). 적은 무시하고 세운다 */
+  placeRock(x: number, z: number, by: Player, w: World) {
+    const g = w.grid, C = CONFIG.terra.pillar;
+    if (!g.solid(x, z) || g.getObj(x, z) !== 0 || w.dungeon.isFeatureCell(x, z)) return false;
+    if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < 0.5 + p.radius)) return false;
+    const mine = this.list.filter((b) => b.rock === by);
+    if (mine.length >= C.max) this.remove(mine[0], w, false);
+    const mesh = new THREE.Mesh(rockGeo, this.rockMat);
+    mesh.position.set(x, g.baseHeight(x, z), z);
+    mesh.scale.y = 0.05;
+    mesh.castShadow = true;
+    this.scene.add(mesh);
+    g.setObj(x, z, Obj.ICEWALL);
+    this.list.push({ x, z, hp: C.hp, t: C.duration, mesh, rock: by });
+    return true;
+  }
+
+  /** (x,z) 근처에 다른 사람의 바위 기둥이 있나 (브론의 대지 원소 입히기) */
+  rockNear(x: number, z: number, self: Player, r: number) {
+    return this.list.some((b) => b.rock && b.rock !== self && Math.hypot(b.x - x, b.z - z) <= r);
+  }
 
   constructor(private scene: THREE.Scene) {}
 
@@ -38,16 +66,16 @@ export class IceWalls {
 
   remove(b: Wall, w: World, melted: boolean) {
     this.scene.remove(b.mesh);
-    (b.mesh.material as THREE.Material).dispose();
+    if (!b.rock) (b.mesh.material as THREE.Material).dispose();
     w.grid.setObj(b.x, b.z, Obj.NONE);
     this.list.splice(this.list.indexOf(b), 1);
-    w.particles.burst(b.x, 1, b.z, melted ? 0xe8f4ff : 0xbff0ff, melted ? 14 : 10, 2.5, 0.14, 0.6, 2);
+    w.particles.burst(b.x, 1, b.z, b.rock ? 0x8a6a4a : melted ? 0xe8f4ff : 0xbff0ff, melted ? 14 : 10, 2.5, 0.14, 0.6, 2);
     if (melted) sfx('melt', 0.6);
   }
 
   damageAt(x: number, z: number, dmg: number, w: World) {
     const b = this.at(x, z);
-    if (!b) return;
+    if (!b || b.rock) return; // 바위는 불에 녹지 않는다
     b.hp -= dmg;
     b.mesh.scale.x = b.mesh.scale.z = 0.9;
     w.particles.burst(x, 1.2, z, 0xe8f4ff, 3, 1.5, 0.1, 0.4, 2);
@@ -56,7 +84,7 @@ export class IceWalls {
 
   /** 불 폭발 범위 안의 얼음벽을 녹인다 */
   meltRadius(x: number, z: number, r: number, w: World) {
-    for (const b of [...this.list]) if (Math.hypot(b.x - x, b.z - z) <= r + 0.5) this.remove(b, w, true);
+    for (const b of [...this.list]) if (!b.rock && Math.hypot(b.x - x, b.z - z) <= r + 0.5) this.remove(b, w, true);
   }
 
   update(dt: number, w: World) {
@@ -65,13 +93,14 @@ export class IceWalls {
       b.mesh.scale.y = Math.min(1, b.mesh.scale.y + dt * 8);
       b.mesh.scale.x = b.mesh.scale.z = Math.min(1, b.mesh.scale.x + dt * 2);
       const m = b.mesh.material as THREE.MeshLambertMaterial;
+      if (b.rock) { if (b.t <= 0) this.remove(b, w, false); continue; }
       m.opacity = b.t < 1 && Math.floor(b.t * 10) % 2 === 0 ? 0.4 : 0.82;
       if (b.t <= 0) this.remove(b, w, false);
     }
   }
 
   clear() {
-    for (const b of this.list) { this.scene.remove(b.mesh); (b.mesh.material as THREE.Material).dispose(); }
+    for (const b of this.list) { this.scene.remove(b.mesh); if (!b.rock) (b.mesh.material as THREE.Material).dispose(); }
     this.list = [];
   }
 }

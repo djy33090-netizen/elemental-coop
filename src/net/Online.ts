@@ -62,11 +62,11 @@ export function makeSnapshot(w: World) {
     p: w.players.map((p) => [
       r2(p.x), r2(p.y), r2(p.z), r2(p.facing), Math.round(p.hp), p.maxHp, Math.round(p.ult), p.downed ? 1 : 0,
       p.moving ? 1 : 0, r2(p.swing), r2(p.dodgeT), r2(p.iframes), r2(p.aimAngle),
-      ...p.slots.map((s) => r2(s.cd)), p.netExtra().map(r2),
+      ...p.slots.map((s) => r2(s.cd)), p.netExtra().map(r2), r2(p.shield),
     ]),
     e: w.enemies.filter((e) => !e.dead).map((e) => [
       e.id, ENEMY_KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.z), r2(e.facing), Math.round(e.hp), e.maxHp, r2(e.spawnT), r2(e.flash),
-      r2(e.status.burn), Math.round(e.status.chill), r2(e.status.frozen), r2(e.stun), e.kind === 'guardian' ? ((e as Guardian).element === 'fire' ? 0 : 1) : 0, r2(e.status.weak), r2(e.status.freezeImmune + e.status.chillImmune),
+      r2(e.status.burn), Math.round(e.status.chill), r2(e.status.frozen), r2(e.stun), e.kind === 'guardian' ? ((e as Guardian).element === 'fire' ? 0 : 1) : 0, r2(e.status.weak), r2(e.status.freezeImmune + e.status.chillImmune), r2(e.status.shock), r2(e.status.press),
     ]),
     pr: w.projectiles.list.map((p) => [PROJ_TYPES.indexOf(p.type), r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz)]),
     g: Math.round(w.coopGauge),
@@ -111,6 +111,8 @@ export class SnapshotView {
         p.dodgeT = a[10] as number; p.iframes = a[11] as number; p.aimAngle = a[12] as number;
         for (let j = 0; j < n; j++) p.slots[j].cd = a[13 + j] as number;
         p.setNetExtra((a[13 + n] as number[]) ?? []);
+        p.shield = (a[14 + n] as number) ?? 0;
+        p.updateShield(0, w.scene);
       });
       const seen = new Set<number>();
       for (const a of s.e) {
@@ -134,6 +136,7 @@ export class SnapshotView {
         if (a[12] > e.status.frozen + 0.2 || e.status.frozenMax <= 0) e.status.frozenMax = a[12];
         e.status.frozen = a[12];
         e.status.weak = a[15] ?? 0; e.status.freezeImmune = a[16] ?? 0;
+        e.status.shock = a[17] ?? 0; e.status.press = a[18] ?? 0;
       }
       for (const [id, o] of this.byId) {
         if (seen.has(id)) continue;

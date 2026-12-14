@@ -29,6 +29,20 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'w_armor', name: '강철 갑옷', desc: '최대 HP +40, 받는 피해 -10%', for: 'warrior', apply: (p) => { p.maxHp += 40; p.hp += 40; p.armor *= 0.9; } },
   { id: 'w_split', name: '깊은 균열', desc: '대지 가르기 길이 +40%', for: 'warrior', apply: (p) => { p.mods.ultTime *= 1.4; } },
   { id: 'w_life', name: '전투의 함성', desc: '초당 HP 1 회복', for: 'warrior', once: true, apply: (p) => { p.mods.regen += 1; } },
+  // ⚡ 노바
+  { id: 'n_rate', name: '빠른 손끝', desc: '번개 구슬 속도 +20%', for: 'nova', apply: (p) => { p.mods.attackSpeed *= 1.2; } },
+  { id: 'n_multi', name: '쌍둥이 구슬', desc: '번개 구슬이 2개씩 나간다', for: 'nova', once: true, apply: (p) => { p.mods.multiShot += 1; } },
+  { id: 'n_blink', name: '번개 걸음', desc: '번개 점멸 쿨타임 -35%', for: 'nova', apply: (p) => mulCd(p, 'blink', 0.65) },
+  { id: 'n_cloud', name: '큰 먹구름', desc: '뇌운 범위 +30%', for: 'nova', apply: (p) => { p.mods.areaMul *= 1.3; } },
+  { id: 'n_storm', name: '끝없는 폭풍', desc: '연쇄 폭풍 지속 +40%', for: 'nova', apply: (p) => { p.mods.ultTime *= 1.4; } },
+  { id: 'n_hp', name: '절연 망토', desc: '최대 HP +20', for: 'nova', apply: (p) => { p.maxHp += 20; p.hp += 20; } },
+  // 🪨 테라
+  { id: 't_dmg', name: '무거운 바위', desc: '피해 +25%', for: 'terra', apply: (p) => { p.mods.damage *= 1.25; } },
+  { id: 't_multi', name: '돌 세례', desc: '바위가 2개씩 나간다', for: 'terra', once: true, apply: (p) => { p.mods.multiShot += 1; } },
+  { id: 't_pillar', name: '빠른 기둥', desc: '바위 기둥 쿨타임 -35%', for: 'terra', apply: (p) => mulCd(p, 'pillar', 0.65) },
+  { id: 't_armor', name: '두꺼운 껍질', desc: '대지 갑옷 쿨타임 -30%', for: 'terra', apply: (p) => mulCd(p, 'armor', 0.7) },
+  { id: 't_area', name: '넓은 붕괴', desc: '대지 붕괴 범위 +30%', for: 'terra', apply: (p) => { p.mods.areaMul *= 1.3; } },
+  { id: 't_hp', name: '바위 피부', desc: '최대 HP +35, 초당 HP 1 회복', for: 'terra', apply: (p) => { p.maxHp += 35; p.hp += 35; p.mods.regen += 1; } },
   // 공통
   { id: 'b_ult', name: '마나의 샘', desc: '궁극기 충전 +40%', for: 'both', apply: (p) => { p.mods.ultCharge *= 1.4; } },
   { id: 'b_speed', name: '바람의 장화', desc: '이동 속도 +12%', for: 'both', apply: (p) => { p.mods.speed *= 1.12; } },
@@ -38,7 +52,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'c_shatter', name: '[협동] 완전 분쇄', desc: '산산조각이 엘리트·보스에게 주는 피해 +50%', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.shatterMult *= 1.5; } },
   { id: 'c_gauge', name: '[협동] 공명', desc: '협동 게이지 충전 +50%', for: 'both', coop: true, apply: (_p, w) => { w.coop.gaugeMult *= 1.5; } },
   { id: 'c_fusion', name: '[협동] 원소 융합', desc: '합체 궁극기 피해 +50%', for: 'both', coop: true, apply: (_p, w) => { w.coop.fusionMult *= 1.5; } },
-  { id: 'c_status', name: '[협동] 오래 남는 원소', desc: '화상·빙결 지속 +30%', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.statusTime *= 1.3; } },
+  { id: 'c_status', name: '[협동] 오래 남는 원소', desc: '화상·빙결·감전·압박 지속 +30%', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.statusTime *= 1.3; } },
   { id: 'c_heal', name: '[협동] 원소 치유', desc: '원소 반응 때마다 둘 다 HP 3 회복', for: 'both', coop: true, apply: (_p, w) => { w.coop.reactionHeal += 3; } },
   { id: 'c_revive', name: '[협동] 응급 처치', desc: '부활 시간 50% 단축', for: 'both', coop: true, once: true, apply: (_p, w) => { w.coop.reviveSpeed *= 2; } },
 ];

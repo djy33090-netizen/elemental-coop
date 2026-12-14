@@ -291,6 +291,26 @@ export abstract class Player extends Actor {
   damageTakenMul() { return 1; }
   /** 도발 남은 시간: 0보다 크면 주변 적이 이 캐릭터만 노린다 */
   tauntT = 0;
+  /** 보호막 (테라의 대지 갑옷): 피해를 먼저 흡수한다 */
+  shield = 0;
+  shieldT = 0;
+  private shellFx: THREE.Mesh | null = null;
+
+  /** 보호막 시간 진행 + 바위 껍질 표시 (방장·친구 화면 공통) */
+  updateShield(dt: number, scene: THREE.Scene) {
+    if (this.shieldT > 0) { this.shieldT -= dt; if (this.shieldT <= 0) this.shield = 0; }
+    const on = this.shield > 0 && this.alive();
+    if (on && !this.shellFx) {
+      this.shellFx = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.7, 1.1), new THREE.MeshLambertMaterial({ color: 0xb08850, emissive: 0x302010, transparent: true, opacity: 0.38, depthWrite: false }));
+      this.shellFx.position.y = 0.85;
+      this.group.add(this.shellFx);
+    }
+    if (this.shellFx) {
+      this.shellFx.visible = on;
+      this.shellFx.rotation.y += dt * 0.6;
+    }
+    void scene;
+  }
   setNetExtra(_a: number[]) {}
 
   /** 발사 위치 (지팡이 끝 근처) */
