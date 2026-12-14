@@ -366,3 +366,13 @@ canvas { display: block; }
 @keyframes cg-blink { from { opacity: 1; box-shadow: 0 0 4px #fff; } to { opacity: 0.55; } }
 .panel .skill.over .cd { background: rgba(255,60,40,0.55) !important; }
 .touch .cgauge .cbar { width: 26px; height: 4px; }
+
+/* 전체 지도 (M) — 게임은 계속 진행 */
+.fullmap { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(6, 8, 14, 0.62); pointer-events: auto; }
+.fullmap canvas { border-radius: 12px; background: rgba(10, 12, 20, 0.75); box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
+.fullmap .fm-head { color: #fff; font-weight: 800; font-size: 20px; }
+.fullmap .fm-head small { font-weight: 400; font-size: 12px; opacity: 0.7; margin-left: 8px; }
+.fullmap .fm-legend { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; color: #dde; font-size: 13px; }
+.fullmap .fm-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -2px; }
+.fullmap .fm-legend b { color: #ffe27a; }
+.minimap { pointer-events: auto; cursor: pointer; }

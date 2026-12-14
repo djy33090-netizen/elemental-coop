@@ -20,13 +20,14 @@ export interface PlayerCommand {
   menuRight: boolean;
   confirm: boolean;
   swap: boolean; // 1인 모드: 조작 캐릭터 전환 / 개발 모드 전환
+  map: boolean; // 전체 지도 열기/닫기 (패드 Back)
   follow: boolean; // 1인 모드: 동료 따라오기/대기
 }
 
 export function emptyCommand(): PlayerCommand {
   return {
     moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false,
-    dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false,
+    dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false,
   };
 }
 
@@ -160,7 +161,8 @@ export class GamepadSource implements InputSource {
     cmd.menuLeft = sx === -1 && this.prevStickX !== -1;
     cmd.menuRight = sx === 1 && this.prevStickX !== 1;
     cmd.confirm = edge(0);
-    cmd.swap = edge(8);
+    cmd.map = edge(8);
+    cmd.swap = edge(11);
     cmd.follow = edge(10);
     this.prevStickX = sx;
     this.prev = pad.buttons.map((b) => b.pressed || b.value > 0.4);
@@ -181,7 +183,7 @@ export class MergedSource implements InputSource {
       out.fire ||= c.fire; out.skill1 ||= c.skill1; out.skill2 ||= c.skill2; out.ult ||= c.ult;
       out.dodge ||= c.dodge; out.interact ||= c.interact; out.menuLeft ||= c.menuLeft;
       out.menuRight ||= c.menuRight; out.confirm ||= c.confirm;
-      out.swap ||= c.swap; out.follow ||= c.follow;
+      out.swap ||= c.swap; out.follow ||= c.follow; out.map ||= c.map;
     }
     return out;
   }

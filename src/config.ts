@@ -179,6 +179,8 @@ export const CONFIG = {
     /** 배치 실패 시 다시 시도하는 횟수 */
     attempts: 120,
   },
+  /** 성능: 플레이어에게서 먼 적은 이 간격(초)으로만 업데이트 */
+  perf: { farEnemyDist: 26, farEnemyStep: 0.12 },
   /** 적 길찾기 */
   path: {
     /** 한 프레임에 모든 적이 합쳐 탐색할 수 있는 칸 수 */

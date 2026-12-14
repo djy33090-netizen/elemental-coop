@@ -8,6 +8,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { CONFIG } from '../config';
 import { worldFx, addSilhouette } from '../render/WorldFx';
+import { FullMap } from '../ui/FullMap';
 import { GradeShader } from '../render/Grade';
 import { THEMES, ThemeBlend } from '../render/Themes';
 import { LightPool } from '../render/LightPool';
@@ -81,6 +82,9 @@ export class Game {
   private muteLabel: () => void = () => {};
   private seed = Math.floor(Math.random() * 1e9);
   private debug: { refreshMap(): void } | null = null;
+  private fullMap: FullMap;
+  /** 이번 프레임에 지도 열기/닫기 요청 (M 키 · 패드 Back · 미니맵 터치) */
+  private mapReq = false;
   private ray = new THREE.Raycaster();
   private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
   private cursor: THREE.Mesh;
@@ -167,6 +171,9 @@ export class Game {
     if (this.grade) this.grade.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
     this.applyTheme(0, true);
     this.hud = new Hud(container);
+    this.fullMap = new FullMap(container);
+    // 미니맵을 누르면 전체 지도 (휴대폰)
+    this.hud.minimap.canvas.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.mapReq = true; });
     this.hud.touch = this.touch;
     this.hud.setCamera(this.rig.camera);
     this.world.ui = this.hud;
@@ -360,6 +367,7 @@ export class Game {
 
   private readCommands(): { cmds: PlayerCommand[]; raw: PlayerCommand[] } {
     const raw = this.sources.map((s) => s.read());
+    if (raw.some((c) => c.map)) this.mapReq = true;
     if (this.mode === 'solo') {
       const cmds: PlayerCommand[] = [];
       cmds[this.active] = raw[0];
@@ -422,6 +430,11 @@ export class Game {
       }
     }
     if (this.kb.wasPressed('KeyN')) { audio.toggleMute(); this.muteLabel(); }
+    // 전체 지도: 게임은 멈추지 않는다
+    if (this.kb.wasPressed('KeyM')) this.mapReq = true;
+    if (this.mapReq && this.state === 'play') this.fullMap.toggle();
+    else if (this.state !== 'play' && this.fullMap.open) this.fullMap.toggle(false);
+    this.mapReq = false;
     audio.music(this.musicFor());
     if (this.dev && this.role !== 'guest' && this.state !== 'title' && this.state !== 'lobby' && this.state !== 'select') this.devKeys();
     this.kb.endFrame();
@@ -489,7 +502,15 @@ export class Game {
     }
     if (this.revive.update(dt, w)) { this.gameOver(); return; }
     w.fusion.update(dt, w);
-    for (const e of w.enemies) if (!e.dead) e.update(dt, w);
+    // 먼 적은 덜 자주 생각한다 (성능)
+    const P = CONFIG.perf;
+    for (const e of w.enemies) {
+      if (e.dead) continue;
+      const near = w.players.some((p) => Math.abs(p.x - e.x) + Math.abs(p.z - e.z) < P.farEnemyDist);
+      if (near || e.boss) { e.update(dt + e.farAcc, w); e.farAcc = 0; continue; }
+      e.farAcc += dt;
+      if (e.farAcc >= P.farEnemyStep) { e.update(e.farAcc, w); e.farAcc = 0; }
+    }
     w.enemies = w.enemies.filter((e) => !e.dead);
     w.projectiles.update(dt, w);
     w.zones.update(dt, w);
@@ -575,6 +596,7 @@ export class Game {
       });
       this.updateAimHints();
       this.hud.update(dt, w);
+      this.fullMap.draw(w);
       if (this.role) this.touchPads[0]?.sync(w.players[this.me]);
       else if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow');
       else this.touchPads.forEach((t, i) => t.sync(w.players[i]));
@@ -798,6 +820,7 @@ export class Game {
   /** 온라인 한 프레임 */
   private onlineFrame(dt: number) {
     const c = this.sources[0].read();
+    if (c.map) this.mapReq = true;
     const w = this.world;
     if (this.state === 'select') {
       const cs = this.charSel;

@@ -124,6 +124,12 @@ export class Dungeon {
 
   themeAt(x: number, z: number): ThemeId { return this.mesh.themeAt(x, z); }
 
+  /** 지도에 보여도 되는 칸인가 (가장 가까운 방에 들어가 봤으면) */
+  revealed(x: number, z: number) {
+    const r = this.rooms[this.nearRoom[this.grid.idx(x, z)]];
+    return !!r?.explored;
+  }
+
   /** 칸마다 가장 가까운 방 번호 (여러 방에서 동시에 퍼지는 BFS) */
   private nearestRooms() {
     const g = this.grid, near = new Int16Array(g.w * g.h).fill(-1);

@@ -35,6 +35,8 @@ export abstract class Enemy extends Actor {
   color = 0xffffff; // 파티클 색
   speed = 2;
   room = -1;
+  /** 멀리 있어 업데이트를 건너뛴 시간 (모아서 한 번에) */
+  farAcc = 0;
   animT = Math.random() * 10;
   wanderA = Math.random() * 6.28;
   private immuneT = 0;

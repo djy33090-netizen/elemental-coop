@@ -33,6 +33,8 @@ export interface Room {
   exitDir?: [number, number];
   state: 'idle' | 'active' | 'cleared';
   explored: boolean;
+  /** 비밀방: 들어가기 전에는 지도에 '?'도 안 보인다 */
+  secret?: boolean;
   gate?: GatePuzzle;
   liquidKind?: Liquid;
   /** 적 소환 구역 (월드 타일 좌표, 양 끝 포함) */
