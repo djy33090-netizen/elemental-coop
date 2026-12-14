@@ -202,6 +202,26 @@ const PAINT: Record<TileName, (v: number) => Px> = {
   },
 };
 
+/** 모서리가 둥글어 보이게 하는 테두리 음영을 넣지 않을 타일 (이어져야 자연스러운 것) */
+const BEVEL: Partial<Record<TileName, boolean>> = { leaves: false, darkLeaves: false, grassSide: false, darkGrassSide: false, snowSide: false, sand: false };
+
+/**
+ * 블록 테두리 음영: 위·왼쪽 가장자리는 살짝 밝게, 아래·오른쪽은 어둡게 (안쪽으로 부드럽게 옅어짐).
+ * 픽셀은 그대로 두면서 블록 모서리가 둥글고 도톰해 보인다.
+ */
+function bevel(tile: RGB[]) {
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const d = Math.min(x, y, N - 1 - x, N - 1 - y);
+    if (d > 1) continue;
+    const k = d === 0 ? 1 : 0.45;
+    const light = (x <= 1 || y <= 1) && !(x >= N - 2 || y >= N - 2);
+    const dark = x >= N - 2 || y >= N - 2;
+    const m = light ? 1 + 0.12 * k : dark ? 1 - 0.2 * k : 1;
+    const c = tile[y * N + x];
+    tile[y * N + x] = [c[0] * m, c[1] * m, c[2] * m];
+  }
+}
+
 let atlas: THREE.CanvasTexture | null = null;
 const index = new Map<TileName, number>();
 
@@ -220,6 +240,7 @@ export function blockAtlas() {
       const r = rng(t * 977 + v * 131 + 7);
       const tile: RGB[] = [];
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) tile.push(px(x, y, r, v));
+      if (BEVEL[name] !== false) bevel(tile);
       for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
         const sx = (x - 8 + N * 2) % N, sy = (y - 8 + N * 2) % N;
         const col = tile[sy * N + sx];
@@ -234,9 +255,10 @@ export function blockAtlas() {
   ctx.putImageData(img, 0, 0);
   atlas = new THREE.CanvasTexture(c);
   atlas.magFilter = THREE.NearestFilter;
-  atlas.minFilter = THREE.NearestMipmapLinearFilter;
+  // 가까이는 또렷한 픽셀, 멀리는 부드럽게 (반짝이는 모아레 줄이기)
+  atlas.minFilter = THREE.LinearMipmapLinearFilter;
   atlas.colorSpace = THREE.SRGBColorSpace;
-  atlas.anisotropy = 4;
+  atlas.anisotropy = 8;
   return atlas;
 }
 

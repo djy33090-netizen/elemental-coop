@@ -19,6 +19,9 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { HorizontalTiltShiftShader } from 'three/examples/jsm/shaders/HorizontalTiltShiftShader.js';
+import { VerticalTiltShiftShader } from 'three/examples/jsm/shaders/VerticalTiltShiftShader.js';
 import { CONFIG } from '../config';
 import { worldFx, addSilhouette } from '../render/WorldFx';
 import { FullMap } from '../ui/FullMap';
@@ -107,6 +110,19 @@ export class Game {
   private emberT = 0;
   private muteBtn!: HTMLButtonElement;
   private ao: GTAOPass | null = null;
+  private tiltH: ShaderPass | null = null;
+  private tiltV: ShaderPass | null = null;
+  private fxaa: ShaderPass | null = null;
+
+  /** 화면 크기에 맞춘 후처리 값 */
+  private resizeFx() {
+    const pr = this.renderer.getPixelRatio();
+    const W = window.innerWidth, Hh = window.innerHeight;
+    if (this.fxaa) this.fxaa.uniforms.resolution.value.set(1 / (W * pr), 1 / (Hh * pr));
+    const T = CONFIG.view.tilt;
+    if (this.tiltH) { this.tiltH.uniforms.h.value = T.amount / (W * pr) * pr; this.tiltH.uniforms.r.value = T.focus; }
+    if (this.tiltV) { this.tiltV.uniforms.v.value = T.amount / (Hh * pr) * pr; this.tiltV.uniforms.r.value = T.focus; }
+  }
   /** 일시정지 메뉴 */
   private pauseMenu!: PauseMenu;
   private pauseBtn!: HTMLButtonElement;
@@ -148,7 +164,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(this.touch ? 1.5 : 2, window.devicePixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
     this.mouse = new Mouse(this.renderer.domElement);
     this.scene.background = new THREE.Color(0x0c161c);
@@ -170,7 +186,16 @@ export class Game {
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
+    // 미니어처 느낌: 화면 위·아래 가장자리를 살짝 흐리게 (높음 품질)
+    this.tiltH = new ShaderPass(HorizontalTiltShiftShader);
+    this.tiltV = new ShaderPass(VerticalTiltShiftShader);
+    this.composer.addPass(this.tiltH);
+    this.composer.addPass(this.tiltV);
     this.composer.addPass(new OutputPass());
+    // 계단 현상 줄이기 (후처리를 거치면 기본 안티에일리어싱이 빠지므로)
+    this.fxaa = new ShaderPass(FXAAShader);
+    this.composer.addPass(this.fxaa);
+    this.resizeFx();
     // 조명: 아주 어두운 환경광 + 그림자를 만드는 주 광원 하나 + 발광체(풀) + 캐릭터 빛
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
     this.scene.add(this.hemi);
@@ -282,6 +307,7 @@ export class Game {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.composer?.setSize(window.innerWidth, window.innerHeight);
       if (this.grade) this.grade.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
+      this.resizeFx();
       this.rig.resize();
       this.camp?.resize();
     };
@@ -353,6 +379,10 @@ export class Game {
     }
     if (this.ao) this.ao.enabled = q === 'high';
     if (this.bloom) this.bloom.enabled = q !== 'low';
+    if (this.tiltH) this.tiltH.enabled = q === 'high';
+    if (this.tiltV) this.tiltV.enabled = q === 'high';
+    if (this.fxaa) this.fxaa.enabled = q !== 'low';
+    this.resizeFx();
   }
 
   /** 패드 버튼이 이번 프레임에 눌렸나 (모든 패드) */
