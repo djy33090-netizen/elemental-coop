@@ -1,0 +1,49 @@
+import type { Liquid } from '../../dungeon/Grid';
+
+/** 방 크기 등급 (실제 타일 수는 config.dungeon.sizes) */
+export type SizeClass = 'small' | 'medium' | 'large' | 'boss';
+export type TemplateRoomType = 'start' | 'combat' | 'puzzle' | 'treasure' | 'boss';
+/** 방의 벽 방향: 동(+x) 서(-x) 남(+z) 북(-z) — 방 기준(변형 전) */
+export type Side = 'e' | 'w' | 's' | 'n';
+
+/** 방 중심 기준 비율 영역 (-1 ~ 1, 1 = 벽 바로 안쪽) */
+export interface Zone { u: [number, number]; v: [number, number] }
+
+/**
+ * 방 템플릿에서 지형을 그릴 때 쓰는 도구.
+ * (u, v)는 방 중심 기준 타일 좌표이고, 좌우 반전·회전 변형이 자동으로 적용된다.
+ */
+export interface RoomBuilder {
+  /** 방 안쪽 반폭 (u 방향 / v 방향, 변형 전 기준) */
+  hu: number; hv: number;
+  rnd: () => number;
+  ri: (a: number, b: number) => number;
+  pick: <T>(arr: T[]) => T;
+  wall: (u: number, v: number) => void;
+  pit: (u: number, v: number) => void;
+  /** 액체 (없으면 지역 테마에 맞는 액체: 용암 지역은 용암, 나머지는 물) */
+  liquid: (u: number, v: number, kind?: Liquid) => void;
+  chest: (u: number, v: number) => void;
+}
+
+export interface RoomTemplate {
+  id: string;
+  type: TemplateRoomType;
+  size: SizeClass;
+  /** 이 템플릿만의 고정 크기 [가로, 세로] (홀수). 없으면 등급 범위에서 고른다 */
+  fixed?: [number, number];
+  /** 같은 종류 안에서 뽑힐 비율 */
+  weight?: number;
+  /** 문을 둘 수 있는 벽 (없으면 네 벽 모두) */
+  entrances?: Side[];
+  /** 문을 벽 가운데에만 둔다 (퍼즐방: 출구 장치가 가운데 기준) */
+  centerDoors?: boolean;
+  /** 곁가지·순환 통로를 붙일 수 있는지 */
+  allowBranch?: boolean;
+  /** 적이 나오는 구역 (없으면 방 전체) */
+  spawnZones?: Zone[];
+  /** 변형: 좌우 반전 / 90° 회전 */
+  variants?: { mirror?: boolean; rotate?: boolean };
+  /** 지형 조각 */
+  build?: (b: RoomBuilder) => void;
+}

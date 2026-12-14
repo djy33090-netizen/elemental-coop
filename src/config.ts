@@ -132,9 +132,25 @@ export const CONFIG = {
   },
   drops: { heartChance: 0.1, heartHeal: 18, magnet: 2.5, despawn: 20 },
   dungeon: {
-    minRooms: 6,
-    maxRooms: 10,
-    cell: 22,
+    /** 메인 경로 방 수 (시작·보스 포함) */
+    mainRooms: [8, 12] as [number, number],
+    /** 곁가지 수 / 곁가지가 2칸(전투 → 보물)일 확률 */
+    branches: [2, 4] as [number, number],
+    deepBranch: 0.35,
+    /** 순환 통로(지름길) 수 */
+    loops: [1, 2] as [number, number],
+    /** 방 사이 빈 칸 (복도 길이) */
+    gap: [3, 9] as [number, number],
+    corridorWidth: 3,
+    /** 크기 등급별 한 변 길이 (홀수로 맞춘다) */
+    sizes: {
+      small: [11, 13] as [number, number],
+      medium: [19, 23] as [number, number],
+      large: [33, 39] as [number, number],
+      boss: [41, 43] as [number, number],
+    },
+    /** 배치 실패 시 다시 시도하는 횟수 */
+    attempts: 120,
   },
   liquid: { freezeTime: 5, warnTime: 1.5 },
   puzzle: { torchWindOut: 1.0, iceTileHp: 22 },

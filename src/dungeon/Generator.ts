@@ -1,25 +1,39 @@
 import { CONFIG } from '../config';
 import { Grid, Liquid, Tile } from './Grid';
 import type { ThemeId } from '../render/Themes';
+import { templatesFor, type RoomTemplate, type Side } from '../content/rooms';
 
 export type RoomType = 'start' | 'combat' | 'puzzle' | 'treasure' | 'boss';
 export type GatePuzzle = 'icewall' | 'liquid' | 'torches' | 'plates';
 
-export interface DoorDef { tiles: number[]; toRoom: number; dir: [number, number] }
+export interface DoorDef {
+  tiles: number[]; toRoom: number; dir: [number, number];
+  /** 순환 통로(지름길): 뒤쪽 방에 도착해야 열린다 */
+  shortcut?: boolean;
+  locked?: boolean;
+}
 
 export interface Room {
   id: number;
   type: RoomType;
-  order: number; // 메인 경로 순서 (보물방은 -1)
+  order: number; // 메인 경로 순서 (곁가지 방은 -1)
+  /** 난이도 기준 순서 (곁가지 방은 붙어 있는 메인 방의 순서) */
+  tier: number;
+  main: boolean;
+  /** 곁가지 방이 붙은 방 (메인 방은 -1) */
+  parent: number;
+  template: string;
+  size: string;
   x0: number; z0: number; x1: number; z1: number;
   cx: number; cz: number;
-  mx: number; mz: number;
   doors: DoorDef[];
   exitDir?: [number, number];
   state: 'idle' | 'active' | 'cleared';
   explored: boolean;
   gate?: GatePuzzle;
   liquidKind?: Liquid;
+  /** 적 소환 구역 (월드 타일 좌표, 양 끝 포함) */
+  spawn?: { x0: number; z0: number; x1: number; z1: number }[];
   /** 지역 테마: 층 안에서 숲 → 얼음 동굴 → 용암 던전 순으로 깊어진다 */
   theme: ThemeId;
 }
@@ -29,6 +43,7 @@ export interface Feature { x: number; z: number; room: number }
 export interface Wind { room: number; dir: [number, number] }
 
 export interface DungeonData {
+  seed: number;
   grid: Grid;
   rooms: Room[];
   plates: Feature[]; // 동시에 밟아야 하는 압력판 (방마다 2개)
@@ -38,6 +53,8 @@ export interface DungeonData {
   goals: { room: number; cells: Set<number> }[]; // 액체 건너편 (모두 도착하면 해결)
   chests: Feature[];
   corridors: { x: number; z: number }[]; // 미니맵용 복도 타일
+  /** 순환 통로 (a: 앞쪽 방, b: 뒤쪽 방 — b에 도착하면 열린다) */
+  shortcuts: { a: number; b: number }[];
 }
 
 export function mulberry32(seed: number) {
@@ -60,7 +77,35 @@ export function themeOf(order: number, mainLen: number): ThemeId {
 /** 테마에 맞는 액체: 용암 지역은 용암, 나머지는 물 */
 const liquidOf = (r: Room) => (r.theme === 'lava' ? Liquid.LAVA : Liquid.WATER);
 
-const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+type Dir = [number, number];
+const DIRS: Dir[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const SIDE_DIR: Record<Side, Dir> = { e: [1, 0], w: [-1, 0], s: [0, 1], n: [0, -1] };
+
+/** 템플릿 변형: 좌우 반전 후 90°×rot 회전 */
+interface Variant { mirror: boolean; rot: number }
+function xform(v: Variant, u: number, w: number): [number, number] {
+  if (v.mirror) u = -u;
+  switch (v.rot & 3) {
+    case 1: return [-w, u];
+    case 2: return [-u, -w];
+    case 3: return [w, -u];
+    default: return [u, w];
+  }
+}
+
+/** 그래프의 방 하나 (배치 전) */
+interface Node {
+  id: number; type: RoomType; tpl: RoomTemplate; variant: Variant;
+  w: number; h: number; // 월드 기준 안쪽 크기 (홀수)
+  main: boolean; order: number; tier: number; parent: number;
+  inDir?: Dir; // 부모에서 이 방으로 온 방향
+  x0: number; z0: number; x1: number; z1: number; cx: number; cz: number;
+}
+/** 방과 방을 잇는 복도: 가운데 선(path) + 양쪽 문 위치 */
+interface Link { a: number; b: number; dir: Dir; la: number; lb: number; path: [number, number][]; shortcut: boolean; cracked: boolean }
+
+/** 생성기 작업판 크기 (배치는 여기서 하고 마지막에 잘라 낸다) */
+const WORK = 1024, ORIGIN = 512;
 
 /** team: 이번 판 캐릭터 종류. 팀이 풀 수 있는 퍼즐만 낸다 */
 export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']): DungeonData {
@@ -73,67 +118,252 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
   const rnd = mulberry32(seed);
   const ri = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
   const pick = <T,>(arr: T[]) => arr[Math.floor(rnd() * arr.length)];
+  const shuffle = <T,>(arr: T[]) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
+  const odd = (a: number, b: number) => { const n = ri(a, b); return n % 2 ? n : n + (n + 1 <= b ? 1 : -1); };
   const C = CONFIG.dungeon;
+  const cw = (C.corridorWidth - 1) / 2; // 복도 반폭
 
-  // 1) 매크로 배치: 메인 경로 랜덤 워크 + 보물방 가지
-  const total = ri(C.minRooms, C.maxRooms);
-  const mainLen = total - 1;
-  let path: [number, number][] = [];
-  for (let tries = 0; tries < 200; tries++) {
-    path = [[0, 0]];
-    const used = new Set(['0,0']);
-    let ok = true;
-    while (path.length < mainLen) {
-      const [cx, cz] = path[path.length - 1];
-      const opts = DIRS.filter(([dx, dz]) => !used.has(`${cx + dx},${cz + dz}`));
-      if (!opts.length) { ok = false; break; }
-      const [dx, dz] = pick(opts);
-      path.push([cx + dx, cz + dz]);
-      used.add(`${cx + dx},${cz + dz}`);
+  const pickTemplate = (type: RoomType) => {
+    const list = templatesFor(type);
+    const total = list.reduce((a, t) => a + (t.weight ?? 1), 0);
+    let x = rnd() * total;
+    for (const t of list) { x -= t.weight ?? 1; if (x <= 0) return t; }
+    return list[0];
+  };
+
+  const occ = new Int16Array(WORK * WORK); // 0 빈칸 · 방 id+1 · -1 복도
+  const at = (x: number, z: number) => (x + ORIGIN) + (z + ORIGIN) * WORK;
+  const inWork = (x: number, z: number) => x + ORIGIN >= 2 && z + ORIGIN >= 2 && x + ORIGIN < WORK - 2 && z + ORIGIN < WORK - 2;
+
+  let nodes: Node[] = [], links: Link[] = [], mainLen = 0;
+
+  const makeNode = (type: RoomType, main: boolean, order: number, tier: number, parent: number): Node => {
+    const tpl = pickTemplate(type);
+    const variant: Variant = { mirror: !!tpl.variants?.mirror && rnd() < 0.5, rot: tpl.variants?.rotate ? ri(0, 3) : 0 };
+    let tw: number, th: number;
+    if (tpl.fixed) [tw, th] = tpl.fixed;
+    else { const [a, b] = C.sizes[tpl.size]; tw = odd(a, b); th = rnd() < 0.5 ? tw : odd(a, b); }
+    const [w, h] = variant.rot & 1 ? [th, tw] : [tw, th];
+    return { id: nodes.length, type, tpl, variant, w, h, main, order, tier, parent, x0: 0, z0: 0, x1: 0, z1: 0, cx: 0, cz: 0 };
+  };
+
+  /** 이 방의 이 벽(월드 방향)에 문을 낼 수 있나 */
+  const sideOk = (n: Node, d: Dir) => {
+    const sides = n.tpl.entrances;
+    if (!sides) return true;
+    return sides.some((s) => { const [x, z] = xform(n.variant, ...SIDE_DIR[s]); return x === d[0] && z === d[1]; });
+  };
+  /** 벽 위에서 문 가운데가 놓일 수 있는 범위 (모서리 피함) */
+  const doorRange = (n: Node, d: Dir): [number, number] => {
+    const [lo, hi, c] = d[0] !== 0 ? [n.z0, n.z1, n.cz] : [n.x0, n.x1, n.cx];
+    return n.tpl.centerDoors ? [c, c] : [lo + cw + 1, hi - cw - 1];
+  };
+
+  const roomFree = (n: Node) => {
+    const m = 3; // 벽 1칸 + 여유 2칸
+    for (let z = n.z0 - m; z <= n.z1 + m; z++) for (let x = n.x0 - m; x <= n.x1 + m; x++) {
+      if (!inWork(x, z) || occ[at(x, z)] !== 0) return false;
     }
-    if (ok) break;
+    return true;
+  };
+  const markRoom = (n: Node, v: number) => {
+    for (let z = n.z0 - 1; z <= n.z1 + 1; z++) for (let x = n.x0 - 1; x <= n.x1 + 1; x++) occ[at(x, z)] = v;
+  };
+
+  /** a의 d쪽 벽(문 la)에서 b의 반대쪽 벽(문 lb)까지 가운데 선을 만든다. 꺾이는 곳은 0~2번 */
+  const buildPath = (a: Node, b: Node, d: Dir, la: number, lb: number): [number, number][] | null => {
+    const horiz = d[0] !== 0;
+    const s = horiz ? d[0] : d[1];
+    const ringA = horiz ? (s > 0 ? a.x1 + 1 : a.x0 - 1) : (s > 0 ? a.z1 + 1 : a.z0 - 1);
+    const ringB = horiz ? (s > 0 ? b.x0 - 1 : b.x1 + 1) : (s > 0 ? b.z0 - 1 : b.z1 + 1);
+    const gap = (ringB - ringA) * s - 1;
+    if (gap < 1) return null;
+    const pts: [number, number][] = [];
+    const P = (al: number, lat: number): [number, number] => (horiz ? [al, lat] : [lat, al]);
+    if (la === lb) {
+      for (let t = ringA + s; t !== ringB; t += s) pts.push(P(t, la));
+      return pts;
+    }
+    if (gap < 3) return null;
+    // 가운데쯤에서 옆으로 비켜 간다 (꺾임 2번)
+    const lo = ringA + 2 * s, hi = ringB - 2 * s;
+    const n = (hi - lo) * s;
+    const m = lo + s * ri(0, Math.max(0, n));
+    for (let t = ringA + s; t !== m; t += s) pts.push(P(t, la));
+    const ls = Math.sign(lb - la);
+    for (let l = la; l !== lb; l += ls) pts.push(P(m, l));
+    for (let t = m; t !== ringB; t += s) pts.push(P(t, lb));
+    return pts;
+  };
+  const pathFree = (pts: [number, number][], a: number, b: number) => {
+    const r = cw + 1;
+    for (const [x, z] of pts) for (let oz = -r; oz <= r; oz++) for (let ox = -r; ox <= r; ox++) {
+      if (!inWork(x + ox, z + oz)) return false;
+      const v = occ[at(x + ox, z + oz)];
+      if (v !== 0 && v !== a + 1 && v !== b + 1) return false;
+    }
+    return true;
+  };
+  const markPath = (pts: [number, number][]) => {
+    const r = cw + 1;
+    for (const [x, z] of pts) for (let oz = -r; oz <= r; oz++) for (let ox = -r; ox <= r; ox++) {
+      const i = at(x + ox, z + oz);
+      if (occ[i] === 0) occ[i] = -1;
+    }
+  };
+
+  /** n을 부모 p 옆에 놓고 복도로 잇는다 */
+  const place = (n: Node, p: Node, forbid?: Dir): boolean => {
+    for (let tries = 0; tries < 24; tries++) {
+      const d = pick(DIRS);
+      if (forbid && d[0] === forbid[0] && d[1] === forbid[1]) continue;
+      if (!sideOk(p, d) || !sideOk(n, [-d[0], -d[1]])) continue;
+      const horiz = d[0] !== 0;
+      const gap = ri(C.gap[0], C.gap[1]);
+      const [a0, a1] = doorRange(p, d);
+      const la = ri(a0, a1);
+      // 반은 곧은 복도, 반은 옆으로 비켜 가는 복도
+      const lb = rnd() < 0.5 || gap < 3 ? la : la + ri(-6, 6);
+      const hw = (n.w - 1) / 2, hh = (n.h - 1) / 2;
+      const hl = horiz ? hh : hw; // 옆 방향 반폭
+      const k = n.tpl.centerDoors ? 0 : ri(-(hl - cw - 1), hl - cw - 1);
+      const c = lb - k; // 새 방의 옆 방향 중심
+      let cx: number, cz: number;
+      if (horiz) { cz = c; cx = d[0] > 0 ? p.x1 + 1 + gap + 1 + hw + 1 : p.x0 - 1 - gap - 1 - hw - 1; }
+      else { cx = c; cz = d[1] > 0 ? p.z1 + 1 + gap + 1 + hh + 1 : p.z0 - 1 - gap - 1 - hh - 1; }
+      Object.assign(n, { cx, cz, x0: cx - hw, x1: cx + hw, z0: cz - hh, z1: cz + hh });
+      if (!roomFree(n)) continue;
+      markRoom(n, n.id + 1);
+      const pts = buildPath(p, n, d, la, lb);
+      if (!pts || !pathFree(pts, p.id, n.id)) { markRoom(n, 0); continue; }
+      markPath(pts);
+      n.inDir = d;
+      links.push({ a: p.id, b: n.id, dir: d, la, lb, path: pts, shortcut: false, cracked: false });
+      return true;
+    }
+    return false;
+  };
+
+  /** 이미 놓인 두 메인 방 사이에 지름길을 낼 수 있으면 낸다 */
+  const tryLoop = (a: Node, b: Node): boolean => {
+    for (const d of DIRS) {
+      const horiz = d[0] !== 0, s = horiz ? d[0] : d[1];
+      // b가 a의 d쪽에 있어야 한다
+      const gap = horiz ? (s > 0 ? b.x0 - a.x1 - 3 : a.x0 - b.x1 - 3) : (s > 0 ? b.z0 - a.z1 - 3 : a.z0 - b.z1 - 3);
+      if (gap < 1 || gap > 14) continue;
+      if (!sideOk(a, d) || !sideOk(b, [-d[0], -d[1]])) continue;
+      const [a0, a1] = doorRange(a, d), [b0, b1] = doorRange(b, [-d[0], -d[1]]);
+      const lo = Math.max(a0, b0), hi = Math.min(a1, b1);
+      let la: number, lb: number;
+      if (lo <= hi) { la = lb = ri(lo, hi); }
+      else { la = ri(a0, a1); lb = ri(b0, b1); if (Math.abs(la - lb) > 16) continue; }
+      const pts = buildPath(a, b, d, la, lb);
+      if (!pts || !pathFree(pts, a.id, b.id)) continue;
+      markPath(pts);
+      links.push({ a: a.id, b: b.id, dir: d, la, lb, path: pts, shortcut: true, cracked: false });
+      return true;
+    }
+    return false;
+  };
+
+  // 1) 그래프 + 배치: 메인 경로 → 곁가지 → 순환. 실패하면 처음부터 다시 (같은 시드면 같은 결과)
+  let ok = false;
+  for (let attempt = 0; attempt < C.attempts && !ok; attempt++) {
+    occ.fill(0);
+    nodes = []; links = [];
+    mainLen = ri(C.mainRooms[0], C.mainRooms[1]);
+    // 방 종류: 시작 → (전투/퍼즐 섞기) → 보스. 첫 방 다음은 전투
+    const middle = mainLen - 2;
+    const types: RoomType[] = [];
+    const nPuzzle = Math.max(1, Math.round(middle * 0.4));
+    for (let i = 0; i < middle; i++) types.push(i < nPuzzle ? 'puzzle' : 'combat');
+    shuffle(types);
+    if (types[0] === 'puzzle' && types.includes('combat')) { const j = types.indexOf('combat'); [types[0], types[j]] = [types[j], types[0]]; }
+    // 퍼즐방 둘이 붙어 있지 않게
+    for (let i = 1; i < types.length; i++) if (types[i] === 'puzzle' && types[i - 1] === 'puzzle') {
+      const j = types.findIndex((t, q) => t === 'combat' && types[q - 1] !== 'puzzle' && types[q + 1] !== 'puzzle' && q !== i - 1);
+      if (j >= 0) [types[i], types[j]] = [types[j], types[i]];
+    }
+
+    const start = makeNode('start', true, 0, 0, -1);
+    nodes.push(start);
+    { const hw = (start.w - 1) / 2, hh = (start.h - 1) / 2; Object.assign(start, { x0: -hw, x1: hw, z0: -hh, z1: hh }); }
+    markRoom(start, start.id + 1);
+    let fail = false;
+    for (let i = 1; i < mainLen && !fail; i++) {
+      const type: RoomType = i === mainLen - 1 ? 'boss' : types[i - 1];
+      const n = makeNode(type, true, i, i, -1);
+      nodes.push(n);
+      const prev = nodes[i - 1];
+      // 퍼즐방은 들어온 벽과 나가는 벽이 달라야 한다
+      const forbid: Dir | undefined = prev.tpl.centerDoors && prev.inDir ? [-prev.inDir[0], -prev.inDir[1]] : undefined;
+      if (!place(n, prev, forbid)) fail = true;
+    }
+    if (fail) continue;
+
+    // 곁가지: 보물방 (가끔 전투방 하나를 거쳐서)
+    const nBranch = ri(C.branches[0], C.branches[1]);
+    const hosts = nodes.filter((n) => n.tpl.allowBranch && n.type !== 'boss');
+    let placed = 0;
+    for (let b = 0; b < nBranch; b++) {
+      const deep = rnd() < C.deepBranch;
+      for (const host of shuffle([...hosts])) {
+        const save = { nodes: nodes.length, links: links.length };
+        const chain: RoomType[] = deep ? ['combat', 'treasure'] : ['treasure'];
+        let parent = host, good = true;
+        for (const t of chain) {
+          const n = makeNode(t, false, -1, host.order, host.id);
+          nodes.push(n);
+          if (!place(n, parent)) { good = false; break; }
+          parent = n;
+        }
+        if (good) {
+          links[links.length - 1].cracked = true; // 보물방 앞 복도는 얼음으로 막혀 있다
+          placed++;
+          break;
+        }
+        // 실패한 곁가지는 되돌린다
+        for (const n of nodes.slice(save.nodes)) if (occ[at(n.cx, n.cz)] === n.id + 1) markRoom(n, 0);
+        for (const l of links.slice(save.links)) { /* 복도 표시는 남아도 무해하지만 지운다 */
+          const r = cw + 1;
+          for (const [x, z] of l.path) for (let oz = -r; oz <= r; oz++) for (let ox = -r; ox <= r; ox++) if (occ[at(x + ox, z + oz)] === -1) occ[at(x + ox, z + oz)] = 0;
+        }
+        nodes.length = save.nodes; links.length = save.links;
+      }
+    }
+    if (placed < C.branches[0]) continue;
+
+    // 순환 통로 (메인 방끼리, 두 칸 이상 떨어진 방)
+    const nLoop = ri(C.loops[0], C.loops[1]);
+    const pairs: [Node, Node][] = [];
+    for (let i = 0; i < mainLen; i++) for (let j = i + 2; j < mainLen - 1; j++) {
+      const a = nodes[i], b = nodes[j];
+      if (a.tpl.allowBranch && b.tpl.allowBranch) pairs.push([a, b]);
+    }
+    let loops = 0;
+    for (const [a, b] of shuffle(pairs)) { if (loops >= nLoop) break; if (tryLoop(a, b)) loops++; }
+    if (loops < C.loops[0]) continue;
+    ok = true;
   }
-  const usedSet = new Set(path.map(([x, z]) => `${x},${z}`));
-  let treasure: { at: [number, number]; from: number } | null = null;
-  for (let tries = 0; tries < 50 && !treasure; tries++) {
-    const from = ri(1, Math.max(1, mainLen - 2));
-    const [cx, cz] = path[from];
-    const opts = DIRS.filter(([dx, dz]) => !usedSet.has(`${cx + dx},${cz + dz}`));
-    if (opts.length) { const [dx, dz] = pick(opts); treasure = { at: [cx + dx, cz + dz], from }; }
-  }
+  if (!ok) throw new Error(`던전 배치 실패 (seed ${seed})`);
 
-  // 방 종류: 시작 → (전투/퍼즐 섞기) → 보스
-  const middle = mainLen - 2;
-  const types: RoomType[] = [];
-  const nPuzzle = Math.max(1, Math.round(middle * 0.4));
-  for (let i = 0; i < middle; i++) types.push(i < nPuzzle ? 'puzzle' : 'combat');
-  for (let i = types.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [types[i], types[j]] = [types[j], types[i]]; }
-  if (types[0] === 'puzzle' && types.includes('combat')) { const j = types.indexOf('combat'); [types[0], types[j]] = [types[j], types[0]]; }
-  const macro = [...path, ...(treasure ? [treasure.at] : [])];
-  const minX = Math.min(...macro.map((p) => p[0])), maxX = Math.max(...macro.map((p) => p[0]));
-  const minZ = Math.min(...macro.map((p) => p[1])), maxZ = Math.max(...macro.map((p) => p[1]));
-  const cell = C.cell, pad = 2;
-  const grid = new Grid((maxX - minX + 1) * cell + pad * 2, (maxZ - minZ + 1) * cell + pad * 2);
-  const centerOf = (mx: number, mz: number) => [(mx - minX) * cell + Math.floor(cell / 2) + pad, (mz - minZ) * cell + Math.floor(cell / 2) + pad];
+  // 2) 작업판에서 잘라 내 실제 격자를 만든다
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  const grow = (x0: number, z0: number, x1: number, z1: number) => { minX = Math.min(minX, x0); minZ = Math.min(minZ, z0); maxX = Math.max(maxX, x1); maxZ = Math.max(maxZ, z1); };
+  for (const n of nodes) grow(n.x0 - 1, n.z0 - 1, n.x1 + 1, n.z1 + 1);
+  for (const l of links) for (const [x, z] of l.path) grow(x - cw - 1, z - cw - 1, x + cw + 1, z + cw + 1);
+  const pad = 2;
+  const ox = pad - minX, oz = pad - minZ;
+  const grid = new Grid(maxX - minX + 1 + pad * 2, maxZ - minZ + 1 + pad * 2);
 
-  const rooms: Room[] = [];
-  macro.forEach(([mx, mz], i) => {
-    const isTreasure = treasure && i === macro.length - 1;
-    const type: RoomType = isTreasure ? 'treasure' : i === 0 ? 'start' : i === mainLen - 1 ? 'boss' : types[i - 1];
-    let w = pick([13, 15]), h = pick([11, 13]);
-    if (type === 'boss') { w = 21; h = 19; }
-    if (type === 'treasure' || type === 'start') { w = 11; h = 11; }
-    if (type === 'puzzle') { w = 15; h = 15; }
-    const [cx, cz] = centerOf(mx, mz);
-    const hw = (w - 1) / 2, hh = (h - 1) / 2;
-    rooms.push({
-      id: i, type, order: isTreasure ? -1 : i, cx, cz, mx, mz,
-      x0: cx - hw, x1: cx + hw, z0: cz - hh, z1: cz + hh, doors: [], state: 'idle', explored: false,
-      theme: themeOf(isTreasure ? treasure!.from : i, mainLen),
-    });
-  });
+  const rooms: Room[] = nodes.map((n) => ({
+    id: n.id, type: n.type, order: n.main ? n.order : -1, tier: n.tier, main: n.main, parent: n.parent,
+    template: n.tpl.id, size: n.tpl.size,
+    x0: n.x0 + ox, x1: n.x1 + ox, z0: n.z0 + oz, z1: n.z1 + oz, cx: n.cx + ox, cz: n.cz + oz,
+    doors: [], state: 'idle', explored: false, theme: themeOf(n.tier, mainLen),
+  }));
 
-  // 2) 방 깎기
+  // 3) 방 깎기
   for (const r of rooms) {
     for (let z = r.z0 - 1; z <= r.z1 + 1; z++) for (let x = r.x0 - 1; x <= r.x1 + 1; x++) {
       const inner = x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
@@ -142,128 +372,122 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     }
   }
 
-  const data: DungeonData = { grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], corridors: [] };
+  const data: DungeonData = { seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], corridors: [], shortcuts: [] };
   const iceTile = (x: number, z: number) => { grid.set(x, z, Tile.ICE); grid.iceHp[grid.idx(x, z)] = CONFIG.puzzle.iceTileHp; };
 
-  // 3) 복도 + 문
-  const connect = (a: Room, b: Room, crackedMiddle: boolean) => {
-    const dx = Math.sign(b.mx - a.mx), dz = Math.sign(b.mz - a.mz);
-    const doorA: DoorDef = { tiles: [], toRoom: b.id, dir: [dx, dz] };
-    const doorB: DoorDef = { tiles: [], toRoom: a.id, dir: [-dx, -dz] };
-    if (dx !== 0) {
-      const z = a.cz;
-      const xa = dx > 0 ? a.x1 + 1 : a.x0 - 1, xb = dx > 0 ? b.x0 - 1 : b.x1 + 1;
-      const from = Math.min(xa, xb), to = Math.max(xa, xb);
-      const mid = Math.round((from + to) / 2);
-      for (let x = from; x <= to; x++) for (let o = -2; o <= 2; o++) {
-        const zz = z + o;
-        if (Math.abs(o) === 2) { if (grid.get(x, zz) === Tile.VOID) grid.set(x, zz, Tile.WALL); continue; }
-        if (x === xa) { grid.set(x, zz, Tile.DOOR); doorA.tiles.push(grid.idx(x, zz)); }
-        else if (x === xb) { grid.set(x, zz, Tile.DOOR); doorB.tiles.push(grid.idx(x, zz)); }
-        else { if (crackedMiddle && x === mid) iceTile(x, zz); else grid.set(x, zz, Tile.FLOOR); data.corridors.push({ x, z: zz }); }
-      }
-    } else {
-      const x = a.cx;
-      const za = dz > 0 ? a.z1 + 1 : a.z0 - 1, zb = dz > 0 ? b.z0 - 1 : b.z1 + 1;
-      const from = Math.min(za, zb), to = Math.max(za, zb);
-      const mid = Math.round((from + to) / 2);
-      for (let z = from; z <= to; z++) for (let o = -2; o <= 2; o++) {
-        const xx = x + o;
-        if (Math.abs(o) === 2) { if (grid.get(xx, z) === Tile.VOID) grid.set(xx, z, Tile.WALL); continue; }
-        if (z === za) { grid.set(xx, z, Tile.DOOR); doorA.tiles.push(grid.idx(xx, z)); }
-        else if (z === zb) { grid.set(xx, z, Tile.DOOR); doorB.tiles.push(grid.idx(xx, z)); }
-        else { if (crackedMiddle && z === mid) iceTile(xx, z); else grid.set(xx, z, Tile.FLOOR); data.corridors.push({ x: xx, z }); }
-      }
+  // 4) 복도 + 문
+  const corridorSeen = new Set<number>();
+  for (const l of links) {
+    const a = rooms[l.a], b = rooms[l.b];
+    const pts = l.path.map(([x, z]) => [x + ox, z + oz] as [number, number]);
+    // 벽 먼저 (빈칸에만), 그다음 바닥
+    for (const [x, z] of pts) for (let dz = -cw - 1; dz <= cw + 1; dz++) for (let dx = -cw - 1; dx <= cw + 1; dx++) {
+      if (grid.get(x + dx, z + dz) === Tile.VOID) grid.set(x + dx, z + dz, Tile.WALL);
     }
-    for (const i of [...doorA.tiles, ...doorB.tiles]) grid.open[i] = 1;
+    for (const [x, z] of pts) for (let dz = -cw; dz <= cw; dz++) for (let dx = -cw; dx <= cw; dx++) {
+      const i = grid.idx(x + dx, z + dz);
+      if (grid.roomId[i] >= 0) continue;
+      grid.set(x + dx, z + dz, Tile.FLOOR);
+      if (!corridorSeen.has(i)) { corridorSeen.add(i); data.corridors.push({ x: x + dx, z: z + dz }); }
+    }
+    // 문: 두 방의 벽 위 (복도 바닥이 벽을 뚫은 자리)
+    const [dx, dz] = l.dir;
+    const horiz = dx !== 0;
+    const doorA: DoorDef = { tiles: [], toRoom: b.id, dir: [dx, dz], shortcut: l.shortcut, locked: l.shortcut };
+    const doorB: DoorDef = { tiles: [], toRoom: a.id, dir: [-dx, -dz], shortcut: l.shortcut, locked: l.shortcut };
+    const ringA = horiz ? (dx > 0 ? a.x1 + 1 : a.x0 - 1) : (dz > 0 ? a.z1 + 1 : a.z0 - 1);
+    const ringB = horiz ? (dx > 0 ? b.x0 - 1 : b.x1 + 1) : (dz > 0 ? b.z0 - 1 : b.z1 + 1);
+    const la = l.la + (horiz ? oz : ox), lb = l.lb + (horiz ? oz : ox);
+    for (let o = -cw; o <= cw; o++) {
+      const [xa, za] = horiz ? [ringA, la + o] : [la + o, ringA];
+      const [xb, zb] = horiz ? [ringB, lb + o] : [lb + o, ringB];
+      grid.set(xa, za, Tile.DOOR); doorA.tiles.push(grid.idx(xa, za));
+      grid.set(xb, zb, Tile.DOOR); doorB.tiles.push(grid.idx(xb, zb));
+    }
+    for (const i of [...doorA.tiles, ...doorB.tiles]) grid.open[i] = l.shortcut ? 0 : 1;
+    if (l.cracked) {
+      // 복도 가운데를 가로지르는 얼음 (불로 녹이거나 전사가 깬다)
+      // 곧은 구간(앞뒤 칸이 일직선)에서 가운데에 가장 가까운 칸
+      let m = Math.floor(pts.length / 2);
+      const straight = (q: number) => q > 0 && q < pts.length - 1 && pts[q + 1][0] - pts[q][0] === pts[q][0] - pts[q - 1][0] && pts[q + 1][1] - pts[q][1] === pts[q][1] - pts[q - 1][1];
+      for (let o = 0; o < pts.length; o++) { if (straight(m + o)) { m += o; break; } if (straight(m - o)) { m -= o; break; } }
+      const [x, z] = pts[m], [x2, z2] = pts[Math.min(pts.length - 1, m + 1)];
+      const px = -(z2 - z), pz = x2 - x;
+      for (let o = -cw; o <= cw; o++) iceTile(x + px * o, z + pz * o);
+    }
     a.doors.push(doorA);
     b.doors.push(doorB);
-    return { doorA, doorB };
-  };
-
-  for (let i = 0; i < mainLen - 1; i++) {
-    const a = rooms[i], b = rooms[i + 1];
-    a.exitDir = [Math.sign(b.mx - a.mx), Math.sign(b.mz - a.mz)];
-    connect(a, b, false);
+    if (l.shortcut) data.shortcuts.push({ a: a.id, b: b.id });
+    if (a.main && b.main && b.id === a.id + 1 && !l.shortcut) a.exitDir = [dx, dz];
   }
-  if (treasure) connect(rooms[treasure.from], rooms[rooms.length - 1], true);
 
-  // 4) 방 내용물
-  const pool = (r: Room, w0: number, h0: number) => {
-    // 작은 웅덩이 (밀쳐낸 적이 빠진다 · 얼려서 건널 수 있다)
-    rnd(); // 예전 배치와 같은 난수 순서를 유지
-    const kind = liquidOf(r);
-    const px = ri(r.x0 + 2, r.x1 - 2 - w0), pz = ri(r.z0 + 2, r.z1 - 2 - h0);
-    for (let z = pz; z < pz + h0; z++) for (let x = px; x < px + w0; x++) {
-      if (Math.abs(x - r.cx) <= 1 || Math.abs(z - r.cz) <= 1) continue;
-      if (grid.get(x, z) === Tile.FLOOR) grid.setLiquid(x, z, kind);
-    }
-  };
+  // 5) 방 내용물: 템플릿이 그린다 (반전·회전 적용)
   for (const r of rooms) {
-    if (r.type === 'combat') {
-      const kx = ri(2, 4), kz = ri(2, 3);
-      const big = rnd() < 0.4;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const px = r.cx + sx * kx, pz = r.cz + sz * kz;
-        grid.set(px, pz, Tile.WALL);
-        if (big) grid.set(px + sx, pz, Tile.WALL);
-      }
-      if (rnd() < 0.6) pool(r, ri(2, 3), ri(2, 3));
-      else if (rnd() < 0.5) {
-        const px = r.cx + pick([-1, 1]) * kx, pz = r.cz;
-        for (let o = -1; o <= 1; o++) grid.set(px, pz + o, Tile.PIT);
-      }
+    const n = nodes[r.id];
+    const v = n.variant;
+    const [tw, th] = v.rot & 1 ? [n.h, n.w] : [n.w, n.h];
+    const W = (u: number, q: number): [number, number] => { const [a, b] = xform(v, u, q); return [r.cx + a, r.cz + b]; };
+    const inside = (x: number, z: number) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
+    n.tpl.build?.({
+      hu: (tw - 1) / 2, hv: (th - 1) / 2, rnd, ri, pick,
+      wall: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) grid.set(x, z, Tile.WALL); },
+      pit: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) grid.set(x, z, Tile.PIT); },
+      liquid: (u, q, kind) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR) grid.setLiquid(x, z, kind ?? liquidOf(r)); },
+      chest: (u, q) => { const [x, z] = W(u, q); data.chests.push({ x, z, room: r.id }); },
+    });
+    if (n.tpl.spawnZones) {
+      const hu = (tw - 1) / 2, hv = (th - 1) / 2;
+      r.spawn = n.tpl.spawnZones.map((zn) => {
+        const [ax, az] = W(Math.round(zn.u[0] * hu), Math.round(zn.v[0] * hv));
+        const [bx, bz] = W(Math.round(zn.u[1] * hu), Math.round(zn.v[1] * hv));
+        return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) };
+      });
     }
-    if (r.type === 'boss') {
-      for (const [sx, sz] of [[-1, -1], [1, 1]]) {
-        const kind = sx < 0 ? Liquid.WATER : Liquid.LAVA;
-        for (let o = 0; o < 3; o++) for (let q = 0; q < 2; q++) grid.setLiquid(r.cx + sx * (6 + q), r.cz + sz * (4 + o), kind);
-      }
-    }
-    if (r.type === 'treasure') data.chests.push({ x: r.cx, z: r.cz, room: r.id });
-    if (r.type === 'puzzle' && r.exitDir) {
-      const [dx, dz] = r.exitDir;
-      const along = dx !== 0 ? r.x1 - r.x0 + 1 : r.z1 - r.z0 + 1;
-      const half = dx !== 0 ? (r.z1 - r.z0) / 2 : (r.x1 - r.x0) / 2;
-      // u: 출구 벽에서 안쪽으로의 거리(1=벽 바로 앞), v: 옆 방향 오프셋
-      const L = (u: number, v: number): [number, number] => {
-        if (dx > 0) return [r.x1 + 1 - u, r.cz + v];
-        if (dx < 0) return [r.x0 - 1 + u, r.cz + v];
-        if (dz > 0) return [r.cx + v, r.z1 + 1 - u];
-        return [r.cx + v, r.z0 - 1 + u];
-      };
-      // 옆 방향(v+)의 월드 벡터
-      const side: [number, number] = dx !== 0 ? [0, 1] : [1, 0];
-      r.gate = pick(gates);
-      const exitDoor = r.doors.find((d) => d.toRoom === r.id + 1)!;
-      for (const i of exitDoor.tiles) grid.open[i] = 0;
-      const river = (u0: number, u1: number) => {
-        rnd();
-        r.liquidKind = liquidOf(r);
-        for (let u = u0; u <= u1; u++) for (let v = -half; v <= half; v++) grid.setLiquid(...L(u, v), r.liquidKind);
-      };
-      if (r.gate === 'icewall') {
-        const cells: number[] = [];
-        for (let u = 1; u <= 2; u++) for (let v = -1; v <= 1; v++) { const [x, z] = L(u, v); iceTile(x, z); cells.push(grid.idx(x, z)); }
-        data.iceGates.push({ room: r.id, cells });
-        if (rnd() < 0.6 && hasIce) river(4, 5);
-      } else if (r.gate === 'liquid') {
-        river(4, 6);
-        const cells = new Set<number>();
-        for (let u = 1; u <= 3; u++) for (let v = -half; v <= half; v++) { const [x, z] = L(u, v); cells.add(grid.idx(x, z)); }
-        data.goals.push({ room: r.id, cells });
-      } else if (r.gate === 'torches') {
-        const s = pick([-1, 1]);
-        const vt = s * (half - 2);
-        for (const u of [6, 7]) { const [x, z] = L(u, vt); data.torches.push({ x, z, room: r.id }); }
-        // 바람은 반대편 벽에서 횃불 쪽으로 분다
-        data.winds.push({ room: r.id, dir: [side[0] * s, side[1] * s] });
-      } else {
-        const u = Math.min(along - 3, 9);
-        const [ax, az] = L(u, -(half - 1));
-        const [bx, bz] = L(u, half - 1);
-        data.plates.push({ x: ax, z: az, room: r.id }, { x: bx, z: bz, room: r.id });
-      }
+  }
+
+  // 6) 퍼즐방 출구 장치 (출구 방향 기준)
+  for (const r of rooms) {
+    if (r.type !== 'puzzle' || !r.exitDir) continue;
+    const [dx, dz] = r.exitDir;
+    const along = dx !== 0 ? r.x1 - r.x0 + 1 : r.z1 - r.z0 + 1;
+    const half = dx !== 0 ? (r.z1 - r.z0) / 2 : (r.x1 - r.x0) / 2;
+    // u: 출구 벽에서 안쪽으로의 거리(1=벽 바로 앞), v: 옆 방향 오프셋
+    const L = (u: number, v: number): [number, number] => {
+      if (dx > 0) return [r.x1 + 1 - u, r.cz + v];
+      if (dx < 0) return [r.x0 - 1 + u, r.cz + v];
+      if (dz > 0) return [r.cx + v, r.z1 + 1 - u];
+      return [r.cx + v, r.z0 - 1 + u];
+    };
+    // 옆 방향(v+)의 월드 벡터
+    const side: [number, number] = dx !== 0 ? [0, 1] : [1, 0];
+    r.gate = pick(gates);
+    const exitDoor = r.doors.find((d) => d.toRoom === r.id + 1)!;
+    for (const i of exitDoor.tiles) grid.open[i] = 0;
+    const river = (u0: number, u1: number) => {
+      r.liquidKind = liquidOf(r);
+      for (let u = u0; u <= u1; u++) for (let v = -half; v <= half; v++) grid.setLiquid(...L(u, v), r.liquidKind);
+    };
+    if (r.gate === 'icewall') {
+      const cells: number[] = [];
+      for (let u = 1; u <= 2; u++) for (let v = -1; v <= 1; v++) { const [x, z] = L(u, v); iceTile(x, z); cells.push(grid.idx(x, z)); }
+      data.iceGates.push({ room: r.id, cells });
+      if (rnd() < 0.6 && hasIce) river(4, 5);
+    } else if (r.gate === 'liquid') {
+      river(4, 6);
+      const cells = new Set<number>();
+      for (let u = 1; u <= 3; u++) for (let v = -half; v <= half; v++) { const [x, z] = L(u, v); cells.add(grid.idx(x, z)); }
+      data.goals.push({ room: r.id, cells });
+    } else if (r.gate === 'torches') {
+      const s = pick([-1, 1]);
+      const vt = s * (half - 2);
+      for (const u of [6, 7]) { const [x, z] = L(u, vt); data.torches.push({ x, z, room: r.id }); }
+      // 바람은 반대편 벽에서 횃불 쪽으로 분다
+      data.winds.push({ room: r.id, dir: [side[0] * s, side[1] * s] });
+    } else {
+      const u = Math.min(along - 3, 9);
+      const [ax, az] = L(u, -(half - 1));
+      const [bx, bz] = L(u, half - 1);
+      data.plates.push({ x: ax, z: az, room: r.id }, { x: bx, z: bz, room: r.id });
     }
   }
   return data;

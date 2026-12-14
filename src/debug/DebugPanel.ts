@@ -1,5 +1,13 @@
 import GUI from 'lil-gui';
 import { CONFIG } from '../config';
+import { drawMapPreview } from './MapPreview';
+import type { DungeonData } from '../dungeon/Generator';
+
+/** 패널이 게임에 바라는 것 (게임 쪽 코드를 직접 알지 않게) */
+export interface DebugHost {
+  dungeonData(): DungeonData | null;
+  rebuildFloor(seed: number): void;
+}
 
 /**
  * 개발 모드 전용 조절 패널 (` 키로 열고 닫기). config 수치를 바로 바꾼다.
@@ -7,7 +15,9 @@ import { CONFIG } from '../config';
  */
 export class DebugPanel {
   private gui: GUI;
-  constructor() {
+  private preview = document.createElement('canvas');
+  private map = { seed: 0 };
+  constructor(private host?: DebugHost) {
     this.gui = new GUI({ title: '개발 패널 ( ` )' });
     const chill = this.gui.addFolder('냉기 · 빙결');
     chill.add(CONFIG.ice.stream, 'chillPerSec', 10, 200, 5).name('냉기 줄기 초당 냉기');
@@ -20,11 +30,29 @@ export class DebugPanel {
     stream.add(CONFIG.ice.stream, 'drain', 5, 80, 1).name('초당 소모');
     stream.add(CONFIG.ice.stream, 'regen', 5, 120, 1).name('초당 회복');
     stream.add(CONFIG.ice.stream, 'overheat', 0, 5, 0.1).name('과열(초)');
+    if (host) {
+      const map = this.gui.addFolder('맵');
+      map.add(this.map, 'seed').name('시드').listen();
+      map.add({ go: () => host.rebuildFloor(Math.floor(this.map.seed) >>> 0) }, 'go').name('이 시드로 다시 생성');
+      map.add({ go: () => host.rebuildFloor((this.map.seed = Math.floor(Math.random() * 1e9))) }, 'go').name('새 시드');
+      this.preview.className = 'map-preview';
+      this.preview.style.cssText = 'display:block;margin:4px auto;image-rendering:pixelated;max-width:100%';
+      (map as unknown as { $children: HTMLElement }).$children.appendChild(this.preview);
+      this.refreshMap();
+    }
     this.gui.hide();
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Backquote') return;
       e.preventDefault();
-      if (this.gui._hidden) this.gui.show(); else this.gui.hide();
+      if (this.gui._hidden) { this.gui.show(); this.refreshMap(); } else this.gui.hide();
     });
+  }
+
+  /** 지금 층의 지도를 다시 그린다 */
+  refreshMap() {
+    const d = this.host?.dungeonData();
+    if (!d) return;
+    this.map.seed = d.seed;
+    drawMapPreview(this.preview, d);
   }
 }

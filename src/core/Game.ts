@@ -79,6 +79,7 @@ export class Game {
   private muteBtn!: HTMLButtonElement;
   private muteLabel: () => void = () => {};
   private seed = Math.floor(Math.random() * 1e9);
+  private debug: { refreshMap(): void } | null = null;
   private ray = new THREE.Raycaster();
   private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
   private cursor: THREE.Mesh;
@@ -218,7 +219,12 @@ export class Game {
     this.showTitle();
     this.hud.root.style.display = 'none';
     if (this.dev) (window as unknown as { game: Game }).game = this;
-    if (this.dev) import('../debug/DebugPanel').then((m) => new m.DebugPanel());
+    if (this.dev) import('../debug/DebugPanel').then((m) => {
+      this.debug = new m.DebugPanel({
+        dungeonData: () => this.world.dungeon?.data ?? null,
+        rebuildFloor: (seed) => { if (this.state === 'play') this.buildFloor(seed); },
+      });
+    });
     requestAnimationFrame(this.loop);
   }
 
@@ -301,12 +307,14 @@ export class Game {
       : `P1 ${w.players[0].displayName} · P2 ${w.players[1].displayName} — 함께 돌파하라!`, 4);
   }
 
-  buildFloor() {
+  /** seed를 주면 그 시드로 (개발 패널의 맵 다시 생성) */
+  buildFloor(seed?: number) {
     const w = this.world;
     this.clearFloor();
-    this.seed = (this.seed * 1103515245 + 12345) >>> 0;
+    this.seed = seed ?? (this.seed * 1103515245 + 12345) >>> 0;
     w.dungeon = new Dungeon(this.scene, this.seed, this.kinds);
     w.grid = w.dungeon.grid;
+    this.debug?.refreshMap();
     const starts = w.dungeon.startPositions();
     w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));
     this.rig.snap(w.players);

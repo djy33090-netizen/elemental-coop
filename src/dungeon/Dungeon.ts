@@ -159,6 +159,7 @@ export class Dungeon {
 
   private setRoomDoors(r: Room, open: boolean) {
     for (const d of r.doors) {
+      if (d.locked) continue; // 아직 열리지 않은 지름길
       if (open && r.type === 'puzzle' && d.toRoom === r.id + 1 && r.state !== 'cleared') continue;
       this.setDoorTiles(d, open);
       const other = this.rooms[d.toRoom];
@@ -183,7 +184,7 @@ export class Dungeon {
 
   private spawnCombat(r: Room, w: World) {
     const n = Math.min(11, 3 + w.floor + Math.floor(Math.random() * 3));
-    const lvl = r.order + (w.floor - 1) * 4; // 뒤쪽 방 / 높은 층일수록 다양한 적
+    const lvl = r.tier + (w.floor - 1) * 4; // 뒤쪽 방 / 높은 층일수록 다양한 적
     const table: [EnemySpawn, number][] = [
       ['slime', 4], ['archer', 3],
       ['spirit', lvl >= 1 ? 2.4 : 0],
@@ -200,8 +201,10 @@ export class Dungeon {
     if (lvl >= 2 && !kinds.includes('golem')) kinds[1] = 'golem';
     for (const k of kinds) {
       for (let tries = 0; tries < 40; tries++) {
-        const x = r.x0 + 1 + Math.floor(Math.random() * (r.x1 - r.x0 - 1));
-        const z = r.z0 + 1 + Math.floor(Math.random() * (r.z1 - r.z0 - 1));
+        // 템플릿의 소환 구역이 있으면 그 안에서, 없으면 방 전체에서
+        const a = r.spawn?.length ? r.spawn[Math.floor(Math.random() * r.spawn.length)] : { x0: r.x0 + 1, x1: r.x1 - 1, z0: r.z0 + 1, z1: r.z1 - 1 };
+        const x = a.x0 + Math.floor(Math.random() * (a.x1 - a.x0 + 1));
+        const z = a.z0 + Math.floor(Math.random() * (a.z1 - a.z0 + 1));
         if (this.grid.topHeight(x, z) !== 0 || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z)) continue;
         if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
         if (w.enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) continue;
@@ -269,6 +272,18 @@ export class Dungeon {
         w.onRoomCleared(r);
       }
       if (r.type === 'start' || r.type === 'treasure') r.state = r.state === 'idle' ? 'cleared' : r.state;
+    }
+
+    // 지름길: 뒤쪽 방에 도착하면 양쪽 문이 열린다
+    for (const sc of this.data.shortcuts) {
+      const b = this.rooms[sc.b], a = this.rooms[sc.a];
+      const db = b.doors.find((d) => d.shortcut && d.toRoom === a.id);
+      if (!db?.locked || !b.explored || b.state === 'active' || a.state === 'active') continue;
+      const da = a.doors.find((d) => d.shortcut && d.toRoom === b.id)!;
+      db.locked = da.locked = false;
+      this.setDoorTiles(db, true);
+      this.setDoorTiles(da, true);
+      w.ui.banner('지름길이 열렸다!', 2);
     }
 
     // 압력판
