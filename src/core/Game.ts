@@ -7,6 +7,11 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { CONFIG } from '../config';
+import { GradeShader } from '../render/Grade';
+import { THEMES, ThemeBlend } from '../render/Themes';
+import { LightPool } from '../render/LightPool';
+import { AmbientParticles, type AmbientKind } from '../render/Ambient';
+import { installHeightFog } from '../render/HeightFog';
 import { World, newStats, newCoop } from './World';
 import { CameraRig } from './CameraRig';
 import { Keyboard, Mouse, P1Source, P2KeySource, GamepadSource, MergedSource, type InputSource, type PlayerCommand } from './Input';
@@ -24,22 +29,8 @@ import { rollChoices, applyUpgrade, resetUpgrades } from '../progression/Upgrade
 
 type State = 'title' | 'select' | 'play' | 'upgrade' | 'result';
 
-/** 색 보정: 채도를 살리고 밝은 곳은 따뜻하게, 어두운 곳은 푸르게 */
-const GRADE = {
-  uniforms: { tDiffuse: { value: null } },
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `
-    uniform sampler2D tDiffuse; varying vec2 vUv;
-    void main() {
-      vec4 t = texture2D(tDiffuse, vUv);
-      vec3 c = t.rgb;
-      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, 1.08);
-      float hi = smoothstep(0.15, 0.9, l);
-      c *= mix(vec3(0.93, 0.98, 1.08), vec3(1.06, 1.0, 0.92), hi);
-      gl_FragColor = vec4(max(c, 0.0), t.a);
-    }`,
-};
+/** 캐릭터가 들고 다니는 빛 */
+const CHAR_LIGHT: Record<string, number> = { fire: 0xff7a30, ice: 0x6ad8ff, warrior: 0xffc890 };
 
 export class Game {
   renderer: THREE.WebGLRenderer;
@@ -69,8 +60,14 @@ export class Game {
   sun: THREE.DirectionalLight;
   readonly dev = import.meta.env.DEV;
   private last = performance.now();
-  private composer: EffectComposer | null = null;
-  private dust!: THREE.Points;
+  private composer: EffectComposer;
+  private hemi: THREE.HemisphereLight;
+  private blend = new ThemeBlend(THEMES.forest);
+  private bloom: UnrealBloomPass | null = null;
+  private grade: ShaderPass | null = null;
+  private lightPool: LightPool;
+  private charLights: THREE.PointLight[] = [];
+  private ambient: AmbientParticles[] = [];
   private emberT = 0;
   private muteBtn!: HTMLButtonElement;
   private muteLabel: () => void = () => {};
@@ -81,6 +78,7 @@ export class Game {
 
   constructor(private container: HTMLElement) {
     if (this.touch) document.body.classList.add('touch');
+    installHeightFog();
     this.renderer = new THREE.WebGLRenderer({ antialias: !this.touch, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(this.touch ? 1.5 : 2, window.devicePixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
@@ -92,25 +90,38 @@ export class Game {
     this.scene.fog = new THREE.Fog(0x0c161c, 25, 60);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
-    Dungeon.torchLights = this.touch ? 3 : 6;
     Dungeon.terrainReach = this.touch ? 10 : 13;
+    // 후처리: 블룸(발광) + 색 보정·비네트. AO는 PC에서만 (블록 모서리 음영은 이미 정점에 구워 둠)
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.rig.camera));
     if (!this.touch) {
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.addPass(new RenderPass(this.scene, this.rig.camera));
-      // 블록 사이 틈과 모서리를 어둡게 (앰비언트 오클루전)
       const ao = new GTAOPass(this.scene, this.rig.camera, window.innerWidth, window.innerHeight);
-      ao.updateGtaoMaterial({ radius: 0.7, thickness: 1.2, distanceFallOff: 1, scale: 1.1, samples: 12 });
-      ao.blendIntensity = 0.85;
+      ao.updateGtaoMaterial({ radius: 0.6, thickness: 1, distanceFallOff: 1, scale: 1, samples: 12 });
+      ao.blendIntensity = 0.6;
       this.composer.addPass(ao);
-      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.55, 0.5, 0.92));
-      this.composer.addPass(new ShaderPass(GRADE));
-      this.composer.addPass(new OutputPass());
     }
-    this.dust = this.makeDust();
-    this.scene.add(this.dust);
-    // 따뜻한 햇빛 + 푸른 그늘
-    this.scene.add(new THREE.HemisphereLight(0xb8d4ff, 0x5a4a34, this.touch ? 1.25 : 1.0));
-    this.sun = new THREE.DirectionalLight(0xffeccc, this.touch ? 2.6 : 2.8);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1, 0.55, 0.92);
+    this.composer.addPass(this.bloom);
+    this.grade = new ShaderPass(GradeShader);
+    this.composer.addPass(this.grade);
+    this.composer.addPass(new OutputPass());
+    // 조명: 아주 어두운 환경광 + 그림자를 만드는 주 광원 하나 + 발광체(풀) + 캐릭터 빛
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
+    this.scene.add(this.hemi);
+    this.lightPool = new LightPool(this.scene, this.touch ? 4 : 8, this.touch ? 3 : 6);
+    for (let i = 0; i < 2; i++) {
+      const l = new THREE.PointLight(0xffffff, 0, 7, 1.4);
+      this.charLights.push(l);
+      this.scene.add(l);
+    }
+    for (const k of ['embers', 'snow', 'fireflies'] as AmbientKind[]) {
+      const n = { embers: 140, snow: 220, fireflies: 45 }[k];
+      const a = new AmbientParticles(k, Math.round(n * (this.touch ? 0.5 : 1)), { x0: 0, x1: 1, z0: 0, z1: 1, y0: 0, y1: 1 });
+      a.points.visible = false;
+      this.ambient.push(a);
+      this.scene.add(a.points);
+    }
+    this.sun = new THREE.DirectionalLight(0xffffff, 1);
     this.sun.castShadow = true;
     const sm = this.touch ? 1024 : 2048;
     this.sun.shadow.mapSize.set(sm, sm);
@@ -129,6 +140,9 @@ export class Game {
     this.scene.add(this.cursor);
 
     this.world = new World(this.scene);
+    this.world.particles.onBurst = (x, y, z, color) => this.lightPool.flash(x, y + 0.6, z, color, 9, 0.28);
+    if (this.grade) this.grade.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
+    this.applyTheme(0, true);
     this.hud = new Hud(container);
     this.hud.touch = this.touch;
     this.hud.setCamera(this.rig.camera);
@@ -142,6 +156,7 @@ export class Game {
     const onResize = () => {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.composer?.setSize(window.innerWidth, window.innerHeight);
+      if (this.grade) this.grade.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
       this.rig.resize();
     };
     window.addEventListener('resize', onResize);
@@ -460,49 +475,59 @@ export class Game {
       const f = this.rig.focus;
       this.sun.position.set(f.x - 14, f.y + 30, f.z + 6);
       const fog = this.scene.fog as THREE.Fog;
-      fog.near = this.rig.distance + 8; fog.far = this.rig.distance + 40;
+      fog.near = this.rig.distance + 6; fog.far = this.rig.distance + 34;
       this.sun.target.position.copy(f);
+      this.applyTheme(dt);
+      if (w.dungeon) this.lightPool.update(dt, f, w.dungeon.lightSources());
+      w.players.forEach((p, i) => {
+        const l = this.charLights[i];
+        if (!l) return;
+        l.color.setHex(CHAR_LIGHT[p.kind] ?? 0xffffff);
+        l.position.set(p.x, p.y + 1.4, p.z);
+        l.intensity = p.dead ? 0 : p.kind === 'warrior' ? 4 : 7;
+      });
       this.hud.update(dt, w);
       if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow');
       else this.touchPads.forEach((t, i) => t.sync(w.players[i]));
       this.hud.setActive(this.mode === 'solo' ? this.active : -1);
       this.updateAmbience(dt);
     }
-    if (this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.rig.camera);
+    this.composer.render(dt);
   }
 
-  private makeDust() {
-    const n = this.touch ? 70 : 160;
-    const pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 30;
-      pos[i * 3 + 1] = Math.random() * 4;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 30;
+  /** 카메라 초점이 있는 곳의 테마로 조명·안개·색 보정·입자를 섞는다 */
+  private applyTheme(dt: number, snap = false) {
+    const d = this.world?.dungeon;
+    const f = this.rig.focus;
+    const id = d ? d.themeAt(f.x, f.z) : 'forest';
+    const t = THEMES[id];
+    const b = this.blend;
+    b.step(t, snap ? 1 : 1 - Math.exp(-dt * 1.6));
+    this.hemi.color.copy(b.sky); this.hemi.groundColor.copy(b.ground); this.hemi.intensity = b.hemi * (this.touch ? 1.15 : 1);
+    this.sun.color.copy(b.sun); this.sun.intensity = b.sunInt;
+    (this.scene.fog as THREE.Fog).color.copy(b.fog);
+    (this.scene.background as THREE.Color).copy(b.fog);
+    this.renderer.toneMappingExposure = b.exposure;
+    if (this.bloom) this.bloom.strength = b.bloom;
+    if (this.grade) {
+      const u = this.grade.uniforms;
+      u.uShadow.value.copy(b.shadow); u.uHigh.value.copy(b.high);
+      u.uSat.value = b.sat; u.uContrast.value = b.contrast; u.uVignette.value = b.vignette;
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const m = new THREE.PointsMaterial({ color: 0xffe0b0, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
-    const p = new THREE.Points(g, m);
-    p.frustumCulled = false;
-    return p;
+    for (const a of this.ambient) {
+      a.points.visible = !!d && a.kind === t.particles;
+      if (!a.points.visible) continue;
+      const span = a.kind === 'fireflies' ? 10 : 13;
+      a.area.x0 = f.x - span; a.area.x1 = f.x + span; a.area.z0 = f.z - span; a.area.z1 = f.z + span;
+      a.area.y0 = a.kind === 'snow' ? -1 : a.kind === 'embers' ? -0.5 : 0.3;
+      a.area.y1 = a.kind === 'snow' ? 8 : a.kind === 'embers' ? 4.5 : 3;
+      a.update(dt);
+    }
   }
 
   private updateAmbience(dt: number) {
     const w = this.world;
     const f = this.rig.focus;
-    const a = this.dust.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const arr = a.array as Float32Array;
-    const t = performance.now() / 1000;
-    for (let i = 0; i < arr.length; i += 3) {
-      arr[i] += Math.sin(t * 0.3 + i) * dt * 0.15 + dt * 0.08;
-      arr[i + 1] += dt * 0.12;
-      arr[i + 2] += Math.cos(t * 0.27 + i) * dt * 0.15;
-      if (arr[i + 1] > 4) arr[i + 1] = 0;
-      if (arr[i] - f.x > 15) arr[i] -= 30; else if (arr[i] - f.x < -15) arr[i] += 30;
-      if (arr[i + 2] - f.z > 15) arr[i + 2] -= 30; else if (arr[i + 2] - f.z < -15) arr[i + 2] += 30;
-    }
-    a.needsUpdate = true;
     const torches = w.dungeon ? w.dungeon.decor.update(dt, f) : [];
     this.emberT -= dt;
     if (this.emberT <= 0 && torches.length) {

@@ -1,11 +1,12 @@
-import { Terrain } from './Terrain';
 import * as THREE from 'three';
 import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
 import { generateDungeon, type DungeonData, type Room, type Feature } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
-import { TileRenderer } from './TileRenderer';
+import { WorldMesh } from './WorldMesh';
+import type { LightSource } from '../render/LightPool';
+import type { ThemeId } from '../render/Themes';
 import { LiquidRenderer } from './LiquidRenderer';
 import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
@@ -28,11 +29,13 @@ export class Dungeon {
   data: DungeonData;
   grid: Grid;
   rooms: Room[];
-  renderer: TileRenderer;
+  mesh: WorldMesh;
   liquids: LiquidRenderer;
   decor: Decor;
-  terrain: Terrain;
   static terrainReach = 13;
+  /** 조명 후보 (매 프레임 LightPool이 가까운 것을 고른다) */
+  private staticLights: LightSource[] = [];
+  private lightList: LightSource[] = [];
   private root = new THREE.Group();
   plates: PlateRt[] = [];
   torches: TorchRt[] = [];
@@ -41,16 +44,15 @@ export class Dungeon {
   bosses: Guardian[] = [];
   private time = 0;
   private hinted = new Set<number>();
-  static torchLights = 6;
 
   constructor(private scene: THREE.Scene, seed: number, team: string[] = ['fire', 'ice']) {
     this.data = generateDungeon(seed, team);
     this.grid = this.data.grid;
     this.rooms = this.data.rooms;
-    this.renderer = new TileRenderer(scene, this.grid, this.rooms);
-    this.terrain = new Terrain(scene, this.grid, Dungeon.terrainReach);
+    this.mesh = new WorldMesh(scene, this.grid, this.rooms, Dungeon.terrainReach);
     this.liquids = new LiquidRenderer(scene, this.grid);
-    this.decor = new Decor(scene, this.grid, this.rooms, Dungeon.torchLights, (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
+    this.decor = new Decor(scene, this.grid, this.rooms, (x, z) => this.mesh.themeAt(x, z), (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
+    this.staticLights = [...this.decor.lights, ...this.liquids.glows, ...this.mesh.glows];
     scene.add(this.root);
     this.buildFeatures();
   }
@@ -95,6 +97,16 @@ export class Dungeon {
       this.root.add(g);
       this.chests.push({ f, lid, opened: false });
     }
+  }
+
+  themeAt(x: number, z: number): ThemeId { return this.mesh.themeAt(x, z); }
+
+  /** 지금 빛나는 것들: 벽 횃불·용암·수정 + 불 붙은 퍼즐 횃불 */
+  lightSources(): LightSource[] {
+    this.lightList.length = 0;
+    for (const l of this.staticLights) this.lightList.push(l);
+    for (const t of this.torches) if (t.lit) this.lightList.push({ x: t.f.x, y: 1.6, z: t.f.z, color: 0xff8a3a, intensity: 14, distance: 9, mode: 'flicker' });
+    return this.lightList;
   }
 
   startPositions() {
@@ -224,7 +236,7 @@ export class Dungeon {
 
   update(dt: number, w: World) {
     this.time += dt;
-    this.renderer.update();
+    this.mesh.update();
     this.liquids.update(dt);
 
     // 방 진입
@@ -386,10 +398,9 @@ export class Dungeon {
   }
 
   dispose() {
-    this.renderer.dispose();
+    this.mesh.dispose();
     this.liquids.dispose();
     this.decor.dispose();
-    this.terrain.dispose();
     this.scene.remove(this.root);
   }
 }

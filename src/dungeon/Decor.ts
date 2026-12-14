@@ -2,21 +2,23 @@ import * as THREE from 'three';
 import { boxesGeometry, type Box } from '../core/Voxel';
 import { Grid, Tile } from './Grid';
 import type { Room } from './Generator';
-import { blobNoise } from './TileRenderer';
+import { blobNoise } from './WorldMesh';
+import type { ThemeId } from '../render/Themes';
+import type { LightSource } from '../render/LightPool';
 
 const BANNER_COLORS = [0x8a2a3a, 0x2a4a8a, 0x2a6a4a, 0x7a5a1a, 0x5a2a7a];
 
 /**
- * 벽 장식: 횃불(+ 깜빡이는 조명), 깃발.
- * 횃불은 많지만 실제 PointLight는 몇 개만 두고 카메라 근처 횃불에 옮겨 붙인다.
+ * 벽 장식: 횃불, 깃발, 테마별 자연물(숲: 풀·덩굴·버섯 / 얼음: 고드름 / 용암: 사슬).
+ * 조명은 직접 만들지 않고 광원 목록(lights)만 내놓는다 → LightPool이 가까운 것에 붙인다.
  */
 export class Decor {
   readonly group = new THREE.Group();
   torches: THREE.Vector3[] = [];
-  private lights: THREE.PointLight[] = [];
-  private time = 0;
+  /** 조명 후보: 벽 횃불 + 빛나는 수정 */
+  readonly lights: LightSource[] = [];
 
-  constructor(private scene: THREE.Scene, grid: Grid, rooms: Room[], lightCount: number, avoid: (x: number, z: number) => boolean = () => false) {
+  constructor(private scene: THREE.Scene, grid: Grid, rooms: Room[], private themeAt: (x: number, z: number) => ThemeId, avoid: (x: number, z: number) => boolean = () => false) {
     const solid: Box[] = [];
     const flames: Box[] = [];
     const plants: Box[] = [];
@@ -57,11 +59,7 @@ export class Decor {
       // 불꽃은 조명 영향을 받지 않는 밝은 재질 → 블룸으로 빛남
       this.group.add(new THREE.Mesh(boxesGeometry(flames), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 2.2, 2.2) })));
     }
-    for (let i = 0; i < lightCount; i++) {
-      const l = new THREE.PointLight(0xff9a48, 0, 7.5, 1.6);
-      this.lights.push(l);
-      this.group.add(l);
-    }
+    for (const t of this.torches) this.lights.push({ x: t.x, y: t.y, z: t.z, color: 0xff8a3a, intensity: 12, distance: 9, mode: 'flicker' });
     scene.add(this.group);
   }
 
@@ -87,7 +85,8 @@ export class Decor {
       const t = grid.get(x, z);
       const rid = grid.roomId[grid.idx(x, z)];
       const room = rid >= 0 ? rooms[rid] : null;
-      if (t === Tile.FLOOR && room && room.type !== 'boss' && !avoid(x, z)) {
+      const theme = this.themeAt(x, z);
+      if (t === Tile.FLOOR && room && room.type !== 'boss' && theme === 'forest' && !avoid(x, z)) {
         let ao = 0;
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (wallish(grid.get(x + dx, z + dz))) ao += 0.16;
         const grassy = blobNoise(x, z) + ao * 0.8 > 0.74;
@@ -112,11 +111,28 @@ export class Decor {
       // 높은 벽 윗면의 풀
       const facesRoom = (dx: number, dz: number) => grid.get(x + dx, z + dz) === Tile.FLOOR;
       const tall = facesRoom(0, 1) || facesRoom(1, 0);
-      if (tall && blobNoise(x, z, 4, 21) > 0.35 && H(x, z, 9) < 0.5) tuft(x, 3, z, 11, 1.2);
+      if (tall && theme === 'forest' && blobNoise(x, z, 4, 21) > 0.35 && H(x, z, 9) < 0.5) tuft(x, 3, z, 11, 1.2);
       // 덩굴: 방 쪽(카메라 쪽) 벽면에 늘어뜨림
       const key = x + ',' + z;
       if (used.has(key)) continue;
       const vine = (nx: number, nz: number) => {
+        if (theme === 'lava') {
+          // 사슬: 벽 위에서 늘어뜨림
+          const len = 6 + Math.floor(H(x, z, 12) * 8);
+          for (let i = 0; i < len; i++) {
+            const y = 2.9 - i * 0.16;
+            solid.push([x + nx * 0.56, y, z + nz * 0.56, i % 2 ? (nx ? 0.04 : 0.1) : (nx ? 0.1 : 0.04), 0.14, i % 2 ? (nz ? 0.04 : 0.1) : (nz ? 0.1 : 0.04), i % 2 ? 0x4a4a52 : 0x5a5a64]);
+          }
+          return;
+        }
+        if (theme === 'ice') {
+          // 고드름: 벽 윗단에서 짧게
+          for (let i = 0; i < 3; i++) {
+            const h = 0.25 + H(x, z, 40 + i) * 0.5, o = (i - 1) * 0.28;
+            solid.push([x + nx * 0.54 + (nz ? o : 0), 3 - h / 2, z + nz * 0.54 + (nx ? o : 0), 0.08, h, 0.08, 0xc8ecff]);
+          }
+          return;
+        }
         const len = 3 + Math.floor(H(x, z, 12) * 7);
         for (let i = 0; i < len; i++) {
           const y = 2.92 - i * 0.22;
@@ -129,7 +145,7 @@ export class Decor {
     }
     for (const r of rooms) {
       // 수정 무리 (퍼즐/보물/보스 방 구석) — 빛나서 블룸을 받는다
-      if (r.type === 'puzzle' || r.type === 'treasure' || r.type === 'boss') {
+      if (r.type === 'puzzle' || r.type === 'treasure' || r.type === 'boss' || r.theme === 'ice') {
         const col = r.type === 'boss' ? 0xff5aa0 : r.type === 'treasure' ? 0xffd060 : 0x60e0ff;
         for (const [cx, cz] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1]]) {
           if (avoid(cx, cz) || grid.get(cx, cz) !== Tile.FLOOR) continue;
@@ -137,6 +153,7 @@ export class Decor {
           glow.push([cx + ox, 0.3, cz + oz, 0.16, 0.6, 0.16, col]);
           glow.push([cx + ox + 0.15, 0.18, cz + oz - 0.05, 0.12, 0.36, 0.12, col]);
           glow.push([cx + ox - 0.08, 0.14, cz + oz + 0.14, 0.1, 0.28, 0.1, col]);
+          this.lights.push({ x: cx + ox, y: 1.1, z: cz + oz, color: col, intensity: 5, distance: 6, mode: 'pulse' });
         }
       }
       // 통·항아리 (시작/전투/상점 방 구석)
@@ -176,22 +193,9 @@ export class Decor {
     solid.push([x + nx * 0.06, 1.6, z + nz * 0.06, nx ? 0.02 : 0.16, 0.16, nz ? 0.02 : 0.16, 0xf2c14e]);
   }
 
-  /** 초점 근처 횃불에 조명을 붙이고 깜빡인다. 반환: 불티를 낼 횃불 위치들 */
-  update(dt: number, focus: THREE.Vector3): THREE.Vector3[] {
-    this.time += dt;
-    const near = this.torches
-      .map((t) => ({ t, d: (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 }))
-      .filter((o) => o.d < 400)
-      .sort((a, b) => a.d - b.d)
-      .slice(0, this.lights.length);
-    this.lights.forEach((l, i) => {
-      const o = near[i];
-      if (!o) { l.intensity = 0; return; }
-      l.position.copy(o.t);
-      const f = Math.sin(this.time * 13 + i * 2.1) * 0.5 + Math.sin(this.time * 7.3 + i) * 0.5;
-      l.intensity = 9 + f * 2.2;
-    });
-    return near.map((o) => o.t);
+  /** 초점 근처 횃불 위치들 (불티 입자용) */
+  update(_dt: number, focus: THREE.Vector3): THREE.Vector3[] {
+    return this.torches.filter((t) => (t.x - focus.x) ** 2 + (t.z - focus.z) ** 2 < 220).slice(0, 6);
   }
 
   dispose() {

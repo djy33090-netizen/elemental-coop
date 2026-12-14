@@ -19,10 +19,13 @@ export class Particles {
   private p = new THREE.Vector3();
   private c = new THREE.Color();
   private e = new THREE.Euler();
+  /** 큰 폭발(입자 10개 이상)이 날 때 알림 → 잠깐 번쩍이는 조명 */
+  onBurst: ((x: number, y: number, z: number, color: number) => void) | null = null;
 
   constructor(scene: THREE.Scene) {
     const geo = new THREE.BoxGeometry(1, 1, 1);
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    // 조명과 무관하게 제 색으로 보이게: 어두운 던전에서도 효과가 읽힌다
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.mesh = new THREE.InstancedMesh(geo, mat, this.cap);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.setColorAt(0, new THREE.Color());
@@ -33,6 +36,7 @@ export class Particles {
 
   burst(x: number, y: number, z: number, color: number, count = 12, speed = 4, size = 0.14, life = 0.6, up = 3) {
     this.c.setHex(color);
+    if (count >= 10) this.onBurst?.(x, y, z, color);
     for (let i = 0; i < count; i++) {
       if (this.list.length >= this.cap) this.list.shift();
       const a = Math.random() * Math.PI * 2;

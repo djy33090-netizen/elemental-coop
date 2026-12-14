@@ -1,3 +1,5 @@
+import { Color } from 'three';
+
 // 지역(테마)별 분위기: 조명, 안개, 색 보정, 떠다니는 입자, 블록 재질.
 // 방마다 테마가 있고, 카메라 초점이 있는 방의 테마로 천천히 바뀐다.
 
@@ -22,10 +24,10 @@ export const THEMES: Record<ThemeId, Theme> = {
   // 용암 던전: 검정과 주황의 강한 대비
   lava: {
     id: 'lava', name: '용암 던전',
-    sky: 0x46507a, ground: 0x1e1612, hemi: 1.1,
+    sky: 0x443c58, ground: 0x1e1410, hemi: 1.0,
     sun: 0x8090c0, sunInt: 0.7,
     fog: 0x07050a,
-    grade: { shadow: [0.92, 0.95, 1.08], high: [1.12, 0.98, 0.84], sat: 1.05, contrast: 1.12, vignette: 0.55 },
+    grade: { shadow: [0.96, 0.92, 0.98], high: [1.14, 0.97, 0.82], sat: 1.08, contrast: 1.12, vignette: 0.55 },
     bloom: 1.1, exposure: 1.15,
     particles: 'embers',
   },
@@ -52,3 +54,27 @@ export const THEMES: Record<ThemeId, Theme> = {
 };
 
 export const THEME_IDS: ThemeId[] = ['forest', 'ice', 'lava'];
+
+/** 현재 분위기 값. 카메라 초점의 테마 쪽으로 천천히 섞인다 (방을 넘어갈 때 부드럽게) */
+export class ThemeBlend {
+  sky = new Color(); ground = new Color(); hemi = 0;
+  sun = new Color(); sunInt = 0;
+  fog = new Color();
+  shadow = new Color(); high = new Color(); sat = 1; contrast = 1; vignette = 0;
+  bloom = 1; exposure = 1;
+  private tmp = new Color();
+  constructor(t: Theme) { this.step(t, 1); }
+
+  /** k=1이면 즉시, 0..1이면 그만큼 다가간다 */
+  step(t: Theme, k: number) {
+    const c = (dst: Color, hex: number) => dst.lerp(this.tmp.setHex(hex), k);
+    const v = (dst: Color, rgb: [number, number, number]) => dst.lerp(this.tmp.setRGB(rgb[0], rgb[1], rgb[2]), k);
+    const n = (a: number, b: number) => a + (b - a) * k;
+    c(this.sky, t.sky); c(this.ground, t.ground); this.hemi = n(this.hemi, t.hemi);
+    c(this.sun, t.sun); this.sunInt = n(this.sunInt, t.sunInt);
+    c(this.fog, t.fog);
+    v(this.shadow, t.grade.shadow); v(this.high, t.grade.high);
+    this.sat = n(this.sat, t.grade.sat); this.contrast = n(this.contrast, t.grade.contrast); this.vignette = n(this.vignette, t.grade.vignette);
+    this.bloom = n(this.bloom, t.bloom); this.exposure = n(this.exposure, t.exposure);
+  }
+}

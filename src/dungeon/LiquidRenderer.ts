@@ -1,48 +1,68 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { Liquid, Tile, type Grid } from './Grid';
+import { lavaMaterial, waterMaterial } from '../render/LavaMaterial';
+import type { LightSource } from '../render/LightPool';
 
 /**
  * 용암/물 웅덩이와 그 위의 얼음.
- * 얼고 녹는 일이 잦아서 타일 렌더러와 따로, 매 프레임 인스턴스만 갱신한다.
+ * 수면은 픽셀 노이즈 셰이더(용암은 HDR로 빛나 블룸을 받는다), 얼음은 매 프레임 인스턴스만 갱신한다.
  */
 export class LiquidRenderer {
   private cells: number[] = [];
-  private surf: THREE.InstancedMesh | null = null;
+  private lava: THREE.InstancedMesh | null = null;
+  private water: THREE.InstancedMesh | null = null;
+  private lavaMat = lavaMaterial();
+  private waterMat = waterMaterial();
   private ice: THREE.InstancedMesh | null = null;
   private m = new THREE.Matrix4();
   private c = new THREE.Color();
   private t = 0;
+  /** 용암 덩어리마다 하나씩 두는 조명 후보 */
+  readonly glows: LightSource[] = [];
 
   constructor(private scene: THREE.Scene, private grid: Grid) {
     for (let i = 0; i < grid.tiles.length; i++) if (grid.tiles[i] === Tile.LIQUID) this.cells.push(i);
     const n = this.cells.length;
     if (!n) return;
-    const geo = new THREE.BoxGeometry(1, 0.2, 1);
-    // 수면: 조명을 받지 않는 밝은 색 → 용암은 블룸으로 빛난다
-    this.surf = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+    const plane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const lavaCells = this.cells.filter((i) => grid.liquid[i] === Liquid.LAVA);
+    const waterCells = this.cells.filter((i) => grid.liquid[i] !== Liquid.LAVA);
+    const surface = (cells: number[], mat: THREE.ShaderMaterial) => {
+      if (!cells.length) return null;
+      const mesh = new THREE.InstancedMesh(plane, mat, cells.length);
+      cells.forEach((i, k) => mesh.setMatrixAt(k, this.m.makeTranslation(i % grid.w, -0.3, Math.floor(i / grid.w))));
+      mesh.computeBoundingSphere();
+      scene.add(mesh);
+      return mesh;
+    };
+    this.lava = surface(lavaCells, this.lavaMat);
+    this.water = surface(waterCells, this.waterMat);
+    // 용암 조명: 3x3 구역마다 하나
+    const seen = new Map<string, { x: number; z: number; n: number }>();
+    for (const i of lavaCells) {
+      const x = i % grid.w, z = Math.floor(i / grid.w), key = `${Math.floor(x / 3)},${Math.floor(z / 3)}`;
+      const o = seen.get(key) ?? { x: 0, z: 0, n: 0 };
+      o.x += x; o.z += z; o.n++;
+      seen.set(key, o);
+    }
+    for (const o of seen.values()) this.glows.push({ x: o.x / o.n, y: 0.7, z: o.z / o.n, color: 0xff5a14, intensity: 7 + o.n * 0.8, distance: 8, mode: 'slow' });
     this.ice = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.22, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x1a3a50, transparent: true, opacity: 0.9 }), n);
     this.ice.receiveShadow = true;
-    this.surf.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.ice.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.surf.setColorAt(0, this.c);
     this.ice.setColorAt(0, this.c);
-    scene.add(this.surf, this.ice);
+    scene.add(this.ice);
   }
 
   update(dt: number) {
-    if (!this.surf || !this.ice) return;
+    if (!this.ice) return;
     this.t += dt;
+    this.lavaMat.uniforms.uTime.value = this.t;
+    this.waterMat.uniforms.uTime.value = this.t;
     const g = this.grid, W = CONFIG.liquid.warnTime;
     this.cells.forEach((i, k) => {
       const x = i % g.w, z = Math.floor(i / g.w);
       const lava = g.liquid[i] === Liquid.LAVA;
-      const wave = Math.sin(this.t * 2 + x * 0.9 + z * 1.3) * 0.04;
-      this.m.makeTranslation(x, -0.32 + wave, z);
-      this.surf!.setMatrixAt(k, this.m);
-      const flick = 0.85 + Math.sin(this.t * 3 + x * 2.1 + z * 1.7) * 0.15;
-      if (lava) this.c.setRGB(1.6 * flick, 0.55 * flick, 0.12); else this.c.setRGB(0.16, 0.42 * flick, 0.75 * flick);
-      this.surf!.setColorAt(k, this.c);
       // 얼음: 녹기 직전에는 깜빡인다
       const f = g.frozen[i];
       const show = f > 0 && !(f < W && Math.floor(f * 8) % 2 === 0);
@@ -54,9 +74,7 @@ export class LiquidRenderer {
       this.ice!.setColorAt(k, this.c);
       if (f > 0) { g.frozen[i] = Math.max(0, f - dt); }
     });
-    this.surf.instanceMatrix.needsUpdate = true;
     this.ice.instanceMatrix.needsUpdate = true;
-    this.surf.instanceColor!.needsUpdate = true;
     this.ice.instanceColor!.needsUpdate = true;
   }
 
@@ -64,6 +82,8 @@ export class LiquidRenderer {
   lavaCells() { return this.cells.filter((i) => this.grid.liquid[i] === Liquid.LAVA && this.grid.frozen[i] <= 0); }
 
   dispose() {
-    for (const m of [this.surf, this.ice]) if (m) { this.scene.remove(m); m.dispose(); }
+    for (const m of [this.lava, this.water, this.ice]) if (m) { this.scene.remove(m); m.dispose(); }
+    this.lavaMat.dispose();
+    this.waterMat.dispose();
   }
 }

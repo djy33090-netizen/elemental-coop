@@ -10,7 +10,11 @@ export function lavaMaterial() {
     vertexShader: /* glsl */ `
       varying vec3 vW;
       void main() {
-        vec4 w = modelMatrix * vec4(position, 1.0);
+        vec4 p = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p;
+        #endif
+        vec4 w = modelMatrix * p;
         vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
@@ -47,7 +51,13 @@ export function waterMaterial(deep = new THREE.Color(0.05, 0.16, 0.22), shallow 
     uniforms: { uTime: { value: 0 }, uDeep: { value: deep }, uShallow: { value: shallow } },
     vertexShader: /* glsl */ `
       varying vec3 vW;
-      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      void main() {
+        vec4 p = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p;
+        #endif
+        vec4 w = modelMatrix * p; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow;
       varying vec3 vW;

@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import { Grid, Liquid, Tile } from './Grid';
+import type { ThemeId } from '../render/Themes';
 
 export type RoomType = 'start' | 'combat' | 'puzzle' | 'treasure' | 'boss';
 export type GatePuzzle = 'icewall' | 'liquid' | 'torches' | 'plates';
@@ -19,6 +20,8 @@ export interface Room {
   explored: boolean;
   gate?: GatePuzzle;
   liquidKind?: Liquid;
+  /** 지역 테마: 층 안에서 숲 → 얼음 동굴 → 용암 던전 순으로 깊어진다 */
+  theme: ThemeId;
 }
 
 export interface Feature { x: number; z: number; room: number }
@@ -47,6 +50,15 @@ export function mulberry32(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** 메인 경로 순서로 테마를 나눈다: 앞 1/3 숲, 가운데 얼음 동굴, 뒤(보스 포함) 용암 */
+export function themeOf(order: number, mainLen: number): ThemeId {
+  if (order >= mainLen - 1) return 'lava';
+  const t = order / Math.max(1, mainLen - 1);
+  return t < 0.34 ? 'forest' : t < 0.67 ? 'ice' : 'lava';
+}
+/** 테마에 맞는 액체: 용암 지역은 용암, 나머지는 물 */
+const liquidOf = (r: Room) => (r.theme === 'lava' ? Liquid.LAVA : Liquid.WATER);
 
 const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
@@ -117,6 +129,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     rooms.push({
       id: i, type, order: isTreasure ? -1 : i, cx, cz, mx, mz,
       x0: cx - hw, x1: cx + hw, z0: cz - hh, z1: cz + hh, doors: [], state: 'idle', explored: false,
+      theme: themeOf(isTreasure ? treasure!.from : i, mainLen),
     });
   });
 
@@ -178,7 +191,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
   // 4) 방 내용물
   const pool = (r: Room, w0: number, h0: number) => {
     // 작은 웅덩이 (밀쳐낸 적이 빠진다 · 얼려서 건널 수 있다)
-    const kind = rnd() < 0.5 ? Liquid.LAVA : Liquid.WATER;
+    rnd(); // 예전 배치와 같은 난수 순서를 유지
+    const kind = liquidOf(r);
     const px = ri(r.x0 + 2, r.x1 - 2 - w0), pz = ri(r.z0 + 2, r.z1 - 2 - h0);
     for (let z = pz; z < pz + h0; z++) for (let x = px; x < px + w0; x++) {
       if (Math.abs(x - r.cx) <= 1 || Math.abs(z - r.cz) <= 1) continue;
@@ -224,7 +238,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
       const exitDoor = r.doors.find((d) => d.toRoom === r.id + 1)!;
       for (const i of exitDoor.tiles) grid.open[i] = 0;
       const river = (u0: number, u1: number) => {
-        r.liquidKind = rnd() < 0.55 ? Liquid.LAVA : Liquid.WATER;
+        rnd();
+        r.liquidKind = liquidOf(r);
         for (let u = u0; u <= u1; u++) for (let v = -half; v <= half; v++) grid.setLiquid(...L(u, v), r.liquidKind);
       };
       if (r.gate === 'icewall') {

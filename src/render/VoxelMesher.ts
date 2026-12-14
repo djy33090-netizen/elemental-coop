@@ -9,7 +9,7 @@ export const block = (top: TileName, side: TileName = top, bottom: TileName = si
  * 정수 격자의 복셀 부피. 블록 (x,y,z)는 [x-0.5,x+0.5] × [y,y+1] × [z-0.5,z+0.5]를 차지한다.
  * (게임 격자와 같은 규약: 칸 중심이 정수, 바닥 윗면이 y=0이면 그 블록은 y=-1)
  */
-export class VoxelVolume {
+export class VoxelVolume implements VolumeLike {
   private map = new Map<string, BlockDef>();
   set(x: number, y: number, z: number, b: BlockDef | null) {
     const k = `${x},${y},${z}`;
@@ -24,6 +24,53 @@ export class VoxelVolume {
     for (const [k, b] of this.map) {
       const [x, y, z] = k.split(',').map(Number);
       yield [x, y, z, b];
+    }
+  }
+}
+
+/** 메셔가 읽는 부피 */
+export interface VolumeLike {
+  has(x: number, y: number, z: number): boolean;
+  entries(): Iterable<[number, number, number, BlockDef]>;
+}
+
+/**
+ * 큰 던전용 조밀 부피: 정해진 범위를 타입 배열로 담는다 (문자열 키보다 훨씬 빠르다).
+ * 블록 종류는 팔레트 번호로 저장한다.
+ */
+export class DenseVolume implements VolumeLike {
+  private data: Uint8Array;
+  private palette: BlockDef[] = [];
+  private ids = new Map<BlockDef, number>();
+  readonly sx: number; readonly sy: number; readonly sz: number;
+  constructor(readonly x0: number, readonly y0: number, readonly z0: number, x1: number, y1: number, z1: number) {
+    this.sx = x1 - x0 + 1; this.sy = y1 - y0 + 1; this.sz = z1 - z0 + 1;
+    this.data = new Uint8Array(this.sx * this.sy * this.sz);
+  }
+  private i(x: number, y: number, z: number) {
+    const a = x - this.x0, b = y - this.y0, c = z - this.z0;
+    if (a < 0 || b < 0 || c < 0 || a >= this.sx || b >= this.sy || c >= this.sz) return -1;
+    return (c * this.sy + b) * this.sx + a;
+  }
+  set(x: number, y: number, z: number, blk: BlockDef | null) {
+    const i = this.i(x, y, z);
+    if (i < 0) return;
+    if (!blk) { this.data[i] = 0; return; }
+    let id = this.ids.get(blk);
+    if (id === undefined) { this.palette.push(blk); id = this.palette.length; this.ids.set(blk, id); }
+    this.data[i] = id;
+  }
+  fill(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, b: BlockDef | null) {
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) this.set(x, y, z, b);
+  }
+  has(x: number, y: number, z: number) { const i = this.i(x, y, z); return i >= 0 && this.data[i] > 0; }
+  get(x: number, y: number, z: number) { const i = this.i(x, y, z); return i >= 0 && this.data[i] ? this.palette[this.data[i] - 1] : undefined; }
+  *entries(): Generator<[number, number, number, BlockDef]> {
+    const d = this.data;
+    for (let i = 0; i < d.length; i++) {
+      if (!d[i]) continue;
+      const a = i % this.sx, b = Math.floor(i / this.sx) % this.sy, c = Math.floor(i / (this.sx * this.sy));
+      yield [a + this.x0, b + this.y0, c + this.z0, this.palette[d[i] - 1]];
     }
   }
 }
@@ -52,13 +99,14 @@ function hash3(x: number, y: number, z: number) {
  * 정점 색에 앰비언트 오클루전(모서리·구석 어둡게)을 굽는다.
  * chunk 크기로 나눠 여러 지오메트리를 돌려준다 (프러스텀 컬링용).
  */
-export function meshVolume(vol: VoxelVolume, chunk = 16): THREE.BufferGeometry[] {
+export function meshVolume(vol: VolumeLike, chunk = 16, skipBottom = false): THREE.BufferGeometry[] {
   const buckets = new Map<string, { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[] }>();
   for (const [x, y, z, b] of vol.entries()) {
     const ck = `${Math.floor(x / chunk)},${Math.floor(z / chunk)}`;
     let o = buckets.get(ck);
     if (!o) buckets.set(ck, (o = { pos: [], nor: [], uv: [], col: [], idx: [] }));
     for (const f of FACES) {
+      if (skipBottom && f.kind === 'bottom') continue; // 위에서만 보는 카메라: 아랫면은 보이지 않는다
       const [nx, ny, nz] = f.n;
       if (vol.has(x + nx, y + ny, z + nz)) continue;
       const tile = f.kind === 'top' ? b.top : f.kind === 'bottom' ? b.bottom : b.side;
