@@ -21,6 +21,7 @@ export class Guardian extends Enemy {
   partner: Guardian | null = null;
   enraged = false;
   name: string;
+  get css() { return this.element; }
   private pattern: Pattern | null = null;
   private fistL: THREE.Object3D;
   private fistR: THREE.Object3D;
@@ -90,6 +91,9 @@ export class Guardian extends Enemy {
     w.ui.banner(`${this.name} 격노! — 바닥 예고와 탄막을 피하라`, 4);
     w.particles.burst(this.x, 1.5, this.z, this.color, 60, 6, 0.25, 1.2, 5);
   }
+
+  netFlag() { return (this.element === 'ice' ? 1 : 0) | (this.enraged ? 2 : 0); }
+  setNetFlag(n: number) { this.enraged = (n & 2) !== 0; }
 
   private heal(n: number) { this.hp = Math.min(this.maxHp, this.hp + n); }
 

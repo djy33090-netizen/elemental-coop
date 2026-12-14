@@ -194,7 +194,7 @@ export class World {
 
   /** 모든 피해는 여기를 지난다: 원소 반응 → 면역/저항 → 피해 → 상태이상 → 궁극기 충전 */
   damageEnemy(e: Enemy, amount: number, o: DamageOpts): number {
-    if (e.dead || e.spawnT > 0) return 0;
+    if (e.dead || e.spawnT > 0 || e.dmgTaken <= 0) return 0;
     const el = o.element;
     let mult = 1, consumed = false, flat: number | undefined;
     if (!o.noReact && (el !== 'none' || o.heavy)) {
@@ -212,7 +212,7 @@ export class World {
       this.particles.burst(e.x, e.y + e.height * 0.6, e.z, ELEMENT_COLOR[el], 2, 1.5, 0.08, 0.25, 1);
       return 0;
     }
-    const res = e.resist[el];
+    const res = e.resist[el] * e.dmgTaken;
     let dmg = flat ?? Math.max(1, Math.round(amount * mult * res));
     const fx = o.fromX ?? o.by?.x ?? e.x, fz = o.fromZ ?? o.by?.z ?? e.z;
     e.hp -= dmg;
@@ -241,7 +241,7 @@ export class World {
   chainLightning(from: Enemy, dmg: number, by?: Player, skip?: Set<number>) {
     let best: Enemy | null = null, bd = CONFIG.status.shockChain.range;
     for (const o of this.enemies) {
-      if (o === from || o.dead || o.spawnT > 0 || skip?.has(o.id)) continue;
+      if (o === from || o.dead || o.untargetable || skip?.has(o.id)) continue;
       const d = Math.hypot(o.x - from.x, o.z - from.z);
       if (d < bd) { bd = d; best = o; }
     }

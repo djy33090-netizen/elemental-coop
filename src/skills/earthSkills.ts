@@ -32,7 +32,7 @@ export const rockPillar: SkillDef = {
     if (!w.iceWalls.placeRock(cx, cz, p, w)) return false;
     // 그 자리의 적은 튕겨 낸다
     for (const e of [...w.enemies]) {
-      if (e.dead || e.spawnT > 0 || Math.hypot(e.x - cx, e.z - cz) > 1 + e.radius) continue;
+      if (e.dead || e.untargetable || Math.hypot(e.x - cx, e.z - cz) > 1 + e.radius) continue;
       w.damageEnemy(e, T.pillar.damage * p.mods.damage, { by: p, element: 'earth', kind: 'pillar', press: CONFIG.status.pressTime, knock: T.pillar.knock, fromX: cx, fromZ: cz, big: true });
     }
     w.particles.burst(cx, 0.2, cz, 0x9a7a5a, 18, 4, 0.16, 0.6, 5);

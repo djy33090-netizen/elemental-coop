@@ -130,7 +130,7 @@ export class Warrior extends Player {
   private strike(w: World, range: number, arc: number, dmg: number, knock: number, stun: number, big: boolean, quiet = false) {
     let hits = 0;
     for (const e of [...w.enemies]) {
-      if (e.dead || e.spawnT > 0) continue;
+      if (e.dead || e.untargetable) continue;
       const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz);
       if (d > range + e.radius) continue;
       if (d > 0.4 && arc < Math.PI * 2) {
@@ -232,7 +232,7 @@ export class Warrior extends Player {
     this.onDashStep = (ww) => {
       ww.particles.burst(this.x, 0.15, this.z, 0x9a8a7a, 2, 1.5, 0.12, 0.4, 1.5);
       for (const e of [...ww.enemies]) {
-        if (e.dead || e.spawnT > 0 || hit.has(e.id) || Math.hypot(e.x - this.x, e.z - this.z) > 1.1 + e.radius) continue;
+        if (e.dead || e.untargetable || hit.has(e.id) || Math.hypot(e.x - this.x, e.z - this.z) > 1.1 + e.radius) continue;
         hit.add(e.id);
         ww.damageEnemy(e, C.damage * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'charge', knock: C.knock, stun: C.stun, heavy: true, big: true, fromX: this.x - Math.sin(a), fromZ: this.z - Math.cos(a) });
         ww.shake(0.35);
@@ -284,7 +284,7 @@ export class Warrior extends Player {
         w.particles.burst(x, 0.1, z, 0xffd080, 4, 3, 0.1, 0.4, 5);
         if (i % 3 === 0) sfx('slam', 0.5);
         for (const e of [...w.enemies]) {
-          if (e.dead || e.spawnT > 0 || hit.has(e.id)) continue;
+          if (e.dead || e.untargetable || hit.has(e.id)) continue;
           const px = e.x - ox, pz = e.z - oz, along = px * sx + pz * sz;
           if (along < 0 || along > d + 0.5) continue;
           if (Math.abs(px * sz - pz * sx) > C.width + e.radius) continue;

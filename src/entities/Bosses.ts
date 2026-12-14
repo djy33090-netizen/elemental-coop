@@ -1,0 +1,646 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config';
+import { sfx } from '../core/Audio';
+import { part, pivotPart, type Box } from '../core/Voxel';
+import { Enemy } from './Enemy';
+import { canOccupy } from './Actor';
+import { HOLE_LIMIT } from '../dungeon/Grid';
+import type { World } from '../core/World';
+import type { Player } from '../players/Player';
+import type { Element } from '../status/Status';
+
+const BC = CONFIG.bosses;
+const glowMat = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
+
+/** 보스 체력바에 필요한 것 */
+export interface BossBar extends Enemy {
+  name: string;
+  css: string;
+  enraged: boolean;
+}
+
+/**
+ * 2~4층 보스의 공통 뼈대.
+ * - 패턴은 act(이름)·actT(남은 시간)로 돌린다
+ * - 체력이 enrageAt 아래로 내려가면 격노 (onEnrage)
+ */
+abstract class FloorBoss extends Enemy implements BossBar {
+  abstract name: string;
+  abstract css: string;
+  enraged = false;
+  protected act: string | null = null;
+  protected actT = 0;
+  protected hidden = false;
+
+  constructor(hp: number) {
+    super(hp);
+    this.boss = true;
+    this.heavy = true;
+    this.radius = 0.85;
+    this.height = 2.4;
+    this.stepUp = 0.6;
+    this.cd = 1.6;
+  }
+
+  update(dt: number, w: World) {
+    if (!this.dead && this.spawnT <= 0) {
+      if (!this.enraged && this.hp < this.maxHp * BC.enrageAt) this.enrage(w);
+      this.tick(dt, w);
+    }
+    super.update(dt, w);
+  }
+
+  /** 기절·빙결과 상관없이 흐르는 시간 */
+  protected tick(_dt: number, _w: World) {}
+
+  private enrage(w: World) {
+    this.enraged = true;
+    sfx('roar');
+    w.shake(0.8);
+    w.particles.burst(this.x, 1.5, this.z, this.color, 60, 6, 0.25, 1.2, 5);
+    this.onEnrage(w);
+  }
+  protected abstract onEnrage(w: World): void;
+
+  protected think(dt: number, w: World, t: Player) {
+    this.stateT -= dt;
+    if (this.act) {
+      this.actT -= dt;
+      this.runAct(dt, w, t);
+      return;
+    }
+    this.faceTo(t.x, t.z);
+    if (this.dist(t) > 2.6) this.moveToward(t.x, t.z, this.speed * (this.enraged ? 1.2 : 1), dt, w);
+    if (this.cd <= 0) this.choose(w, t);
+  }
+  protected abstract choose(w: World, t: Player): void;
+  protected abstract runAct(dt: number, w: World, t: Player): void;
+
+  protected start(act: string, t: number) { this.act = act; this.actT = t; this.setState('windup', t); }
+  protected finish(rest = 0) {
+    this.act = null;
+    this.setState('chase', 0);
+    this.cd = (this.enraged ? 1.2 : 1.9) + Math.random() * 0.7 + rest;
+  }
+
+  /** 바닥 공격 (예고가 끝난 자리에 떨어진다) */
+  protected groundHit(w: World, x: number, z: number, r: number, dmg: number, el: Element, color: number) {
+    w.particles.burst(x, 0.3, z, color, 18, 4, 0.18, 0.6, 4);
+    w.particles.ring(x, 0.1, z, color, r, 18);
+    sfx(el === 'fire' ? 'explode' : el === 'ice' ? 'freeze' : 'thunder', 0.4);
+    for (const p of w.players) if (p.alive() && Math.hypot(p.x - x, p.z - z) < r + p.radius) w.damagePlayer(p, dmg * this.dmgMul, x, z);
+    if (el === 'ice') for (let cz = Math.round(z - r); cz <= Math.round(z + r); cz++) for (let cx = Math.round(x - r); cx <= Math.round(x + r); cx++) w.grid.freeze(cx, cz);
+  }
+
+  /** 플레이어들 주변에 n개의 예고 원 */
+  protected rain(w: World, n: number, r: number, dmg: number, el: Element, color: number, spread = 7) {
+    const live = w.players.filter((p) => p.alive());
+    if (!live.length) return;
+    for (let i = 0; i < n; i++) {
+      const p = live[i % live.length];
+      const near = i < live.length; // 첫 줄은 발밑을 노린다
+      const x = p.x + (near ? 0 : (Math.random() - 0.5) * spread), z = p.z + (near ? 0 : (Math.random() - 0.5) * spread);
+      const tt = 1.0 + i * 0.1;
+      w.telegraphs.circle(x, 0, z, r, tt, color);
+      w.later(tt, () => this.groundHit(w, x, z, r, dmg, el, color));
+    }
+  }
+
+  /** 같은 방 안에서 설 수 있는 빈자리 */
+  protected spotInRoom(w: World, awayFromPlayers: number): { x: number; z: number } | null {
+    const r = w.dungeon?.rooms[this.room];
+    if (!r) return null;
+    for (let i = 0; i < 40; i++) {
+      const x = r.x0 + 2 + Math.random() * (r.x1 - r.x0 - 4), z = r.z0 + 2 + Math.random() * (r.z1 - r.z0 - 4);
+      const cx = Math.round(x), cz = Math.round(z);
+      if (w.grid.room(cx, cz) !== this.room || !w.grid.solid(cx, cz)) continue;
+      if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < awayFromPlayers)) continue;
+      if (!canOccupy(w.grid, x, z, this.radius, w.grid.topHeight(cx, cz), 0.6, this.floats)) continue;
+      return { x, z };
+    }
+    return null;
+  }
+
+  /** 옆으로 비켜 가지 않고 곧장 한 걸음 (막히면 false) */
+  protected straightStep(a: number, step: number, w: World) {
+    const dx = Math.sin(a) * step, dz = Math.cos(a) * step;
+    const top = this.groundTop(w.grid);
+    if (!canOccupy(w.grid, this.x + dx, this.z + dz, this.radius, top > HOLE_LIMIT && top < 50 ? top : this.y, this.stepUp, this.floats)) return false;
+    this.x += dx; this.z += dz;
+    return true;
+  }
+
+  netFlag() { return (this.enraged ? 2 : 0) | (this.hidden ? 4 : 0) | this.extraFlag(); }
+  protected extraFlag() { return 0; }
+  setNetFlag(n: number) {
+    this.enraged = (n & 2) !== 0;
+    this.hidden = (n & 4) !== 0;
+    this.group.visible = !this.hidden;
+  }
+}
+
+/* ───────────────────────── 얼음 동굴: 서리 거인 ───────────────────────── */
+
+/**
+ * 서리 거인 — 돌진을 피해서 벽에 부딪히게 만들면 한동안 기절하고 크게 다친다.
+ * 불에 약하고 얼음은 거의 안 통한다.
+ */
+export class FrostColossus extends FloorBoss {
+  readonly kind = 'colossus' as const;
+  name = '서리 거인';
+  css = 'ice';
+  private C = BC.colossus;
+  private armL: THREE.Object3D;
+  private armR: THREE.Object3D;
+  private chargeA = 0;
+  private hitSet = new Set<Player>();
+  private exposedT = 0;
+
+  constructor() {
+    super(BC.colossus.hp);
+    this.speed = this.C.speed;
+    this.color = 0x9ad8f0;
+    this.statusImmune = 'ice';
+    this.resist = { fire: this.C.weakFire, ice: this.C.resistIce, lightning: 1, earth: 1, none: 1 };
+    this.radius = 1.0;
+    this.height = 2.8;
+    const ice = 0xb8e4f8, dark = 0x5a98c0, rock = 0x58687a, glow = 0x7ae0ff;
+    const body: Box[] = [
+      [-0.38, 0.45, 0, 0.5, 0.9, 0.6, rock], [0.38, 0.45, 0, 0.5, 0.9, 0.6, rock],
+      [0, 1.45, 0, 1.6, 1.1, 1.0, ice],
+      [0, 1.45, 0.51, 0.8, 0.5, 0.04, dark],
+      [0, 2.2, 0.1, 0.7, 0.55, 0.7, ice],
+      [-0.16, 2.22, 0.46, 0.14, 0.1, 0.02, glow], [0.16, 2.22, 0.46, 0.14, 0.1, 0.02, glow],
+      // 등의 얼음 가시
+      [-0.5, 2.25, -0.3, 0.2, 0.7, 0.2, 0xe0f6ff], [0, 2.4, -0.4, 0.24, 0.9, 0.24, 0xe0f6ff], [0.5, 2.25, -0.3, 0.2, 0.7, 0.2, 0xe0f6ff],
+    ];
+    this.body.add(part(body, this.mat));
+    const arm: Box[] = [[0, -0.5, 0, 0.5, 1.0, 0.55, ice], [0, -1.15, 0.05, 0.66, 0.5, 0.66, dark]];
+    this.armL = pivotPart(-1.05, 1.9, 0, arm, this.mat);
+    this.armR = pivotPart(1.05, 1.9, 0, arm, this.mat);
+    this.body.add(this.armL, this.armR);
+  }
+
+  protected tick(dt: number) {
+    if (this.exposedT > 0) {
+      this.exposedT -= dt;
+      if (this.exposedT <= 0) this.dmgTaken = 1;
+    }
+  }
+
+  protected onEnrage(w: World) {
+    w.ui.banner('서리 거인 격노! — 얼음 골렘이 깨어난다', 4);
+    for (let i = 0; i < this.C.summon; i++) {
+      const s = this.spotInRoom(w, 3);
+      if (s) w.spawnEnemy('golem', s.x, s.z, this.room);
+    }
+  }
+
+  protected choose(w: World, t: Player) {
+    const d = this.dist(t);
+    const r = Math.random();
+    if (d < 3.4 && r < 0.45) {
+      this.start('slam', this.C.slamWind);
+      w.telegraphs.circle(this.x, 0, this.z, this.C.slamRadius, this.C.slamWind, 0x60c0ff, () => ({ x: this.x, z: this.z }));
+    } else if (r < 0.7) {
+      this.chargeA = Math.atan2(t.x - this.x, t.z - this.z);
+      this.facing = this.chargeA;
+      this.start('chargeWind', this.C.chargeWind);
+      w.telegraphs.sector(this.x, 0, this.z, this.C.chargeLine, this.chargeA, 0.22, this.C.chargeWind, 0x60c0ff);
+      sfx('roar', 0.5);
+    } else {
+      this.start('icicles', 0.5);
+      sfx('magic', 0.5);
+      this.rain(w, this.C.icicles + (this.enraged ? 3 : 0), this.C.icicleRadius, this.C.icicleDamage, 'ice', 0x80d0ff);
+    }
+  }
+
+  protected runAct(dt: number, w: World) {
+    if (this.act === 'chargeWind') {
+      this.facing = this.chargeA;
+      if (this.actT <= 0) { this.hitSet.clear(); this.act = 'charge'; this.actT = this.C.chargeTime; this.setState('attack', this.actT); }
+    } else if (this.act === 'charge') {
+      const step = this.C.chargeSpeed * dt;
+      let ok = true;
+      for (let k = 0; k < 3 && ok; k++) ok = this.straightStep(this.chargeA, step / 3, w);
+      if (Math.random() < dt * 30) w.particles.burst(this.x, 0.3, this.z, 0xd8f4ff, 2, 2, 0.12, 0.4, 2);
+      for (const p of w.players) {
+        if (!p.alive() || this.hitSet.has(p) || this.dist(p) > this.radius + p.radius + 0.3) continue;
+        this.hitSet.add(p);
+        w.damagePlayer(p, this.C.chargeDamage * this.dmgMul, this.x, this.z);
+      }
+      if (!ok) this.crash(w);
+      else if (this.actT <= 0) this.finish();
+    } else if (this.act === 'slam') {
+      if (this.actT <= 0) {
+        this.groundHit(w, this.x, this.z, this.C.slamRadius, this.C.slamDamage, 'ice', 0xbff0ff);
+        w.shake(0.5);
+        if (this.enraged) this.ring(w);
+        this.finish();
+      }
+    } else if (this.act === 'icicles') {
+      if (this.actT <= 0) this.finish();
+    } else if (this.act === 'stunned') {
+      if (this.actT <= 0) this.finish(-0.6);
+    }
+  }
+
+  /** 벽에 부딪힘: 기절 + 약점 노출 */
+  private crash(w: World) {
+    sfx('heavyHit');
+    sfx('shatter', 0.6);
+    w.shake(0.9);
+    w.hitstop(0.12);
+    w.particles.burst(this.x + Math.sin(this.chargeA), 1.4, this.z + Math.cos(this.chargeA), 0xe8f8ff, 40, 5, 0.2, 0.9, 6);
+    w.ui.floatText('쾅! 약점 노출', this.x, this.y + this.height + 0.6, this.z, 'weak');
+    this.exposedT = this.C.wallStun + 0.5;
+    this.dmgTaken = this.C.exposedMult;
+    this.act = 'stunned';
+    this.actT = this.C.wallStun;
+    this.setState('recover', this.actT);
+  }
+
+  private ring(w: World) {
+    const n = this.C.ringBullets;
+    for (let i = 0; i < n; i++) {
+      const a = this.animT + (i / n) * Math.PI * 2;
+      w.projectiles.spawn('frost', this.x + Math.sin(a), this.z + Math.cos(a), a, 6.5, 12, this.C.bulletDamage * this.dmgMul, 'enemy', { element: 'ice' });
+    }
+    sfx('iceShot', 0.8);
+  }
+
+  protected extraFlag() { return this.act === 'stunned' ? 8 : 0; }
+  setNetFlag(n: number) { super.setNetFlag(n); this.act = n & 8 ? 'stunned' : null; }
+
+  protected animate() {
+    const stunned = this.act === 'stunned';
+    const lift = this.act === 'slam' ? -2.6 : this.act === 'chargeWind' || this.act === 'charge' ? -1.2 : Math.sin(this.animT * 2) * 0.2;
+    this.armL.rotation.x = lift;
+    this.armR.rotation.x = this.act === 'slam' ? lift : -lift * 0.5;
+    this.body.rotation.z = stunned ? Math.sin(this.animT * 12) * 0.12 : 0;
+    this.body.rotation.x = this.act === 'charge' ? 0.3 : 0;
+    if (this.flash <= 0 && this.status.burn <= 0) {
+      if (stunned) { const k = 0.4 + Math.sin(this.animT * 14) * 0.25; this.mat.emissive.setRGB(k, k * 0.7, 0.1); }
+      else if (this.enraged) { const k = 0.2 + Math.sin(this.animT * 8) * 0.1; this.mat.emissive.setRGB(0, k * 0.5, k); }
+    }
+  }
+}
+
+/* ───────────────────────── 불타는 심층: 용암 군주 ───────────────────────── */
+
+/**
+ * 용암 군주 — 땅속으로 숨었다가 플레이어 발밑에서 솟아오른다. 숨어 있는 동안은 무적.
+ * 얼음에 약하고 불은 거의 안 통한다.
+ */
+export class MagmaLord extends FloorBoss {
+  readonly kind = 'magma' as const;
+  name = '용암 군주';
+  css = 'fire';
+  private C = BC.magma;
+  private sweepA = 0;
+  private shots = 0;
+  private sweepDir = 1;
+  private dive = { x: 0, z: 0 };
+  private horns: THREE.Mesh[] = [];
+
+  constructor() {
+    super(BC.magma.hp);
+    this.speed = this.C.speed;
+    this.color = 0xff6a20;
+    this.statusImmune = 'fire';
+    this.resist = { fire: this.C.resistFire, ice: this.C.weakIce, lightning: 1, earth: 1, none: 1 };
+    const rock = 0x2a1a16, dark = 0x1a100c, lava = 0xff6a20;
+    const body: Box[] = [
+      [0, 0.5, 0, 1.4, 1.0, 1.2, dark],
+      [0, 1.4, 0, 1.5, 1.0, 1.05, rock],
+      [0, 1.4, 0.54, 0.9, 0.3, 0.04, lava], [-0.5, 1.1, 0.54, 0.1, 0.5, 0.04, lava], [0.45, 1.7, 0.54, 0.1, 0.4, 0.04, lava],
+      [0, 2.15, 0.08, 0.8, 0.6, 0.75, rock],
+      [-0.18, 2.18, 0.46, 0.16, 0.12, 0.02, 0xfff0a0], [0.18, 2.18, 0.46, 0.16, 0.12, 0.02, 0xfff0a0],
+      [-0.9, 1.6, 0, 0.42, 0.9, 0.5, rock], [0.9, 1.6, 0, 0.42, 0.9, 0.5, rock],
+    ];
+    this.body.add(part(body, this.mat));
+    const hm = glowMat(0xff8a20, 2.2);
+    for (const sx of [-1, 1]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), hm);
+      m.position.set(sx * 0.36, 2.6, 0.05);
+      m.rotation.z = -sx * 0.35;
+      this.horns.push(m);
+      this.body.add(m);
+    }
+  }
+
+  protected onEnrage(w: World) {
+    w.ui.banner('용암 군주 격노! — 불꽃 정령이 몰려온다', 4);
+    for (let i = 0; i < this.C.summon; i++) {
+      const s = this.spotInRoom(w, 3);
+      if (s) w.spawnEnemy('spirit', s.x, s.z, this.room);
+    }
+  }
+
+  protected choose(w: World, t: Player) {
+    const r = Math.random();
+    if (r < 0.35) {
+      // 잠수: 표적 발밑으로
+      this.start('sink', 0.5);
+      w.particles.burst(this.x, 0.3, this.z, 0xff6a20, 30, 4, 0.2, 0.8, 3);
+      sfx('explode', 0.4);
+      this.dive = { x: t.x, z: t.z };
+    } else if (r < 0.7) {
+      this.sweepA = Math.atan2(t.x - this.x, t.z - this.z) - this.C.sweepArc / 2;
+      this.start('sweepWind', 0.6);
+      w.telegraphs.sector(this.x, 0, this.z, 9, Math.atan2(t.x - this.x, t.z - this.z), this.C.sweepArc, 0.6, 0xff5020);
+    } else {
+      this.start('meteors', 0.6);
+      sfx('magic', 0.6);
+      this.rain(w, this.enraged ? this.C.enrageMeteors : this.C.meteors, this.C.meteorRadius, this.C.meteorDamage, 'fire', 0xff6020, 8);
+    }
+  }
+
+  protected runAct(dt: number, w: World, t: Player) {
+    if (this.act === 'sink') {
+      if (this.actT <= 0) {
+        // 땅속: 보이지 않고 맞지도 않는다. 표적을 잠깐 따라가다 자리를 고정
+        this.hidden = true;
+        this.group.visible = false;
+        this.dmgTaken = 0;
+        this.act = 'under';
+        this.actT = this.C.diveTime;
+        const s = w.findSolidNear(t.x, t.z);
+        this.dive = { x: s.x, z: s.z };
+        w.telegraphs.circle(s.x, 0, s.z, this.C.diveRadius, this.C.diveTime, 0xff3010);
+      }
+    } else if (this.act === 'under') {
+      if (Math.random() < dt * 12) w.particles.burst(this.dive.x + (Math.random() - 0.5) * 2, 0.2, this.dive.z + (Math.random() - 0.5) * 2, 0xff8a20, 2, 2, 0.15, 0.5, 2);
+      if (this.actT <= 0) this.emerge(w);
+    } else if (this.act === 'sweepWind') {
+      this.facing = this.sweepA + this.C.sweepArc / 2;
+      if (this.actT <= 0) { this.act = 'sweep'; this.actT = this.C.sweepTime; this.shots = 0; this.sweepDir = 1; this.setState('attack', this.actT); }
+    } else if (this.act === 'sweep') {
+      // 부채꼴로 불꽃을 훑는다 (격노하면 되돌아오며 한 번 더)
+      const k = 1 - Math.max(0, this.actT) / this.C.sweepTime;
+      const want = Math.floor(k * this.C.sweepShots);
+      while (this.shots < want) {
+        const a = this.sweepA + this.sweepDir * (this.shots / this.C.sweepShots) * this.C.sweepArc;
+        this.facing = a;
+        w.projectiles.spawn('flame', this.x + Math.sin(a), this.z + Math.cos(a), a, 9, 12, this.C.sweepDamage * this.dmgMul, 'enemy', { element: 'fire' });
+        this.shots++;
+        if (this.shots % 4 === 0) sfx('fireball', 0.4);
+      }
+      if (this.actT <= 0) {
+        if (this.enraged && this.sweepDir > 0) {
+          this.sweepA += this.C.sweepArc;
+          this.sweepDir = -1;
+          this.shots = 0;
+          this.actT = this.C.sweepTime;
+        } else this.finish();
+      }
+    } else if (this.act === 'meteors') {
+      if (this.actT <= 0) this.finish();
+    } else if (this.act === 'rise') {
+      if (this.actT <= 0) this.finish();
+    }
+  }
+
+  private emerge(w: World) {
+    this.x = this.dive.x; this.z = this.dive.z;
+    this.y = w.grid.topHeight(Math.round(this.x), Math.round(this.z));
+    this.hidden = false;
+    this.group.visible = true;
+    this.dmgTaken = 1;
+    this.groundHit(w, this.x, this.z, this.C.diveRadius, this.C.diveDamage, 'fire', 0xff6a20);
+    // 밟고 있던 사람은 밀려난다
+    for (const p of w.players) if (p.alive() && this.dist(p) < this.C.diveRadius + p.radius) p.knock(p.x - this.x, p.z - this.z, 6);
+    w.shake(0.7);
+    sfx('roar', 0.6);
+    this.act = 'rise';
+    this.actT = 0.7;
+    this.setState('recover', 0.7);
+  }
+
+  protected animate() {
+    this.horns.forEach((m, i) => { m.scale.y = 1 + Math.sin(this.animT * 6 + i) * 0.15; });
+    this.body.position.y = this.act === 'sink' ? -Math.max(0, 0.5 - this.actT) * 4 : this.act === 'rise' ? -Math.max(0, this.actT - 0.4) * 6 : 0;
+    if (this.flash <= 0 && this.status.chill <= 0) {
+      const k = (this.enraged ? 0.35 : 0.18) + Math.sin(this.animT * (this.enraged ? 9 : 4)) * 0.1;
+      this.mat.emissive.setRGB(k, k * 0.3, 0);
+    }
+  }
+}
+
+/* ───────────────────────── 무너진 신전: 폭풍 감시자 ───────────────────────── */
+
+/**
+ * 폭풍 감시자 — 주위를 도는 구슬이 남아 있으면 보호막 때문에 거의 안 다친다.
+ * 구슬을 모두 부수면 잠깐 보호막이 꺼지고 크게 다친다. 그 뒤 구슬이 다시 생긴다.
+ */
+export class StormWarden extends FloorBoss {
+  readonly kind = 'warden' as const;
+  name = '폭풍 감시자';
+  css = 'storm';
+  private C = BC.warden;
+  orbs: WardOrb[] = [];
+  private exposedT = 0;
+  private respawnT = 0;
+  private blinkT = BC.warden.blinkEvery;
+  private shield: THREE.Mesh;
+  private rings: THREE.Mesh[] = [];
+
+  constructor() {
+    super(BC.warden.hp);
+    this.speed = this.C.speed;
+    this.color = 0xc8a0ff;
+    this.floats = true;
+    this.statusImmune = 'lightning';
+    const stone = 0x8a86a0, dark = 0x4a4660, glow = 0xd0b0ff;
+    const body: Box[] = [
+      [0, 1.1, 0, 0.9, 1.3, 0.8, stone],
+      [0, 0.35, 0, 0.6, 0.5, 0.55, dark],
+      [0, 1.2, 0.41, 0.5, 0.5, 0.04, glow],
+      [0, 2.05, 0, 0.66, 0.58, 0.62, stone],
+      [0, 2.08, 0.32, 0.42, 0.1, 0.02, glow],
+      [-0.7, 1.55, 0, 0.36, 0.3, 0.5, dark], [0.7, 1.55, 0, 0.36, 0.3, 0.5, dark],
+    ];
+    this.body.add(part(body, this.mat));
+    const gm = glowMat(0xb080ff, 2);
+    for (let i = 0; i < 2; i++) {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(0.8 + i * 0.25, 0.05, 6, 24), gm);
+      m.position.y = 1.3;
+      this.rings.push(m);
+      this.body.add(m);
+    }
+    this.shield = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), new THREE.MeshBasicMaterial({ color: 0xa080ff, transparent: true, opacity: 0.18, depthWrite: false }));
+    this.shield.position.y = 1.3;
+    this.body.add(this.shield);
+    this.dmgTaken = this.C.shieldedMult;
+  }
+
+  setup(x: number, z: number, w: World, room: number) {
+    super.setup(x, z, w, room);
+    this.spawnOrbs(w);
+  }
+
+  private spawnOrbs(w: World) {
+    const n = this.enraged ? this.C.enrageOrbs : this.C.orbs;
+    for (let i = 0; i < n; i++) {
+      const o = new WardOrb(this, (i / n) * Math.PI * 2);
+      const a = o.phase;
+      w.addEnemy(o, this.x + Math.sin(a) * this.C.orbRadius, this.z + Math.cos(a) * this.C.orbRadius, this.room);
+      this.orbs.push(o);
+    }
+    this.dmgTaken = this.C.shieldedMult;
+    this.shield.visible = true;
+  }
+
+  orbDied(w: World) {
+    this.orbs = this.orbs.filter((o) => !o.dead);
+    if (this.orbs.length || this.dead) return;
+    // 보호막 깨짐
+    this.exposedT = this.C.exposedTime;
+    this.dmgTaken = this.C.exposedMult;
+    this.shield.visible = false;
+    this.stun = 1.5;
+    sfx('shatter');
+    w.shake(0.6);
+    w.particles.burst(this.x, 1.4, this.z, 0xc0a0ff, 40, 5, 0.2, 0.8, 5);
+    w.ui.floatText('보호막 붕괴! 지금!', this.x, this.y + this.height + 0.8, this.z, 'weak');
+  }
+
+  protected tick(dt: number, w: World) {
+    if (this.exposedT > 0) {
+      this.exposedT -= dt;
+      if (this.exposedT <= 0) this.respawnT = this.C.respawnDelay;
+    } else if (this.respawnT > 0) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) { this.spawnOrbs(w); sfx('magic', 0.6); }
+    }
+    // 바닥에서 떠 있는 모습
+    this.body.position.y = 0.4 + Math.sin(this.animT * 2) * 0.15;
+  }
+
+  protected onEnrage(w: World) {
+    w.ui.banner('폭풍 감시자 격노! — 구슬이 번개를 쏜다', 4);
+    void w;
+  }
+
+  onDeath(w: World) {
+    for (const o of this.orbs) if (!o.dead) w.killEnemy(o);
+    this.orbs = [];
+  }
+
+  protected choose(w: World, t: Player) {
+    this.blinkT -= 1;
+    if (this.blinkT <= 0 || (this.dist(t) < 2.2 && Math.random() < 0.5)) {
+      this.blinkT = this.C.blinkEvery;
+      this.start('blink', 0.5);
+      w.particles.burst(this.x, 1.3, this.z, 0xc0a0ff, 24, 3, 0.15, 0.5, 2);
+      return;
+    }
+    if (Math.random() < 0.5) {
+      this.start('strike', this.C.strikeWind + 0.2);
+      sfx('magic', 0.5);
+      const live = w.players.filter((p) => p.alive());
+      const extra = this.enraged ? 3 : 1;
+      for (let i = 0; i < live.length + extra; i++) {
+        const p = live[i % live.length];
+        const x = p.x + (i < live.length ? 0 : (Math.random() - 0.5) * 6), z = p.z + (i < live.length ? 0 : (Math.random() - 0.5) * 6);
+        const tt = this.C.strikeWind + i * 0.15;
+        w.telegraphs.circle(x, 0, z, this.C.strikeRadius, tt, 0xc080ff);
+        w.later(tt, () => {
+          if (this.dead) return;
+          w.bolt(x, 9, z, x, 0.2, z, 0xe0c0ff);
+          this.groundHit(w, x, z, this.C.strikeRadius, this.C.strikeDamage, 'lightning', 0xd0a0ff);
+        });
+      }
+    } else {
+      this.start('volleyWind', 0.5);
+      this.faceTo(t.x, t.z);
+    }
+  }
+
+  protected runAct(_dt: number, w: World, t: Player) {
+    if (this.act === 'blink') {
+      if (this.actT <= 0) {
+        const s = this.spotInRoom(w, 4);
+        if (s) { this.x = s.x; this.z = s.z; }
+        w.particles.burst(this.x, 1.3, this.z, 0xc0a0ff, 24, 3, 0.15, 0.5, 2);
+        sfx('dash', 0.6);
+        this.finish(-0.8);
+      }
+    } else if (this.act === 'volleyWind') {
+      this.faceTo(t.x, t.z);
+      if (this.actT <= 0) {
+        const n = this.C.volley + (this.enraged ? 2 : 0);
+        for (let i = 0; i < n; i++) w.projectiles.spawn('spark', this.x, this.z, this.facing + (i - (n - 1) / 2) * 0.2, this.C.volleySpeed, 13, this.C.volleyDamage * this.dmgMul, 'enemy', { element: 'lightning' });
+        sfx('spark', 0.7);
+        this.act = 'after'; this.actT = 0.4;
+      }
+    } else if (this.actT <= 0) this.finish();
+  }
+
+  protected extraFlag() { return this.shield.visible ? 8 : 0; }
+  setNetFlag(n: number) { super.setNetFlag(n); this.shield.visible = (n & 8) !== 0; }
+
+  protected animate() {
+    this.rings.forEach((m, i) => { m.rotation.x = this.animT * (1.2 + i) ; m.rotation.y = this.animT * (0.8 - i * 1.6); });
+    (this.shield.material as THREE.MeshBasicMaterial).opacity = 0.14 + Math.sin(this.animT * 4) * 0.05;
+    if (this.flash <= 0) {
+      const k = (this.enraged ? 0.3 : 0.14) + Math.sin(this.animT * 5) * 0.08;
+      this.mat.emissive.setRGB(k * 0.7, k * 0.5, k);
+    }
+  }
+}
+
+/** 폭풍 감시자 주위를 도는 구슬 (부수면 보호막이 약해진다) */
+export class WardOrb extends Enemy {
+  readonly kind = 'orb' as const;
+  private shotT = 2 + Math.random() * 2;
+  constructor(readonly owner: StormWarden | null, readonly phase: number) {
+    super(BC.warden.orbHp);
+    this.floats = true;
+    this.radius = 0.4;
+    this.height = 1.6;
+    this.color = 0xc0a0ff;
+    this.speed = 0;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), this.mat);
+    m.position.y = 1.2;
+    m.rotation.set(0.6, 0.6, 0);
+    this.body.add(m);
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), glowMat(0xd0b0ff, 2.4));
+    core.position.y = 1.2;
+    this.body.add(core);
+  }
+
+  onDeath(w: World) { this.owner?.orbDied(w); }
+
+  protected think(dt: number, w: World, t: Player) {
+    const o = this.owner;
+    if (!o || o.dead) return;
+    const a = this.phase + this.animT * BC.warden.orbSpin;
+    const R = BC.warden.orbRadius;
+    this.x = o.x + Math.sin(a) * R; this.z = o.z + Math.cos(a) * R;
+    if (o.enraged) {
+      this.shotT -= dt;
+      if (this.shotT <= 0) {
+        this.shotT = 3 + Math.random() * 1.5;
+        w.projectiles.spawn('spark', this.x, this.z, Math.atan2(t.x - this.x, t.z - this.z), 7, 12, BC.warden.volleyDamage * 0.8 * this.dmgMul, 'enemy', { element: 'lightning' });
+      }
+    }
+  }
+
+  protected animate() {
+    this.body.rotation.y = this.animT * 3;
+    this.body.position.y = Math.sin(this.animT * 4 + this.phase) * 0.12;
+  }
+}
+
+export type FloorBossKind = 'colossus' | 'magma' | 'warden';
+export function makeFloorBoss(kind: FloorBossKind): FloorBoss {
+  return kind === 'colossus' ? new FrostColossus() : kind === 'magma' ? new MagmaLord() : new StormWarden();
+}
+
+/** 보스방 문구 */
+export const BOSS_TEXT: Record<FloorBossKind, { intro: string; clear: string }> = {
+  colossus: { intro: '서리 거인 — 돌진을 피해 벽에 부딪히게 하라! 불이 잘 통한다', clear: '서리 거인 격파!' },
+  magma: { intro: '용암 군주 — 땅속에서 솟아오른다! 붉은 원을 피하고 얼음으로 식혀라', clear: '용암 군주 격파!' },
+  warden: { intro: '폭풍 감시자 — 주위의 구슬을 모두 부숴야 보호막이 꺼진다', clear: '폭풍 감시자 격파!' },
+};

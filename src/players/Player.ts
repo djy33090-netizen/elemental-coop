@@ -162,7 +162,7 @@ export abstract class Player extends Actor {
   assist(w: World, angle: number, cone: number) {
     let best = null as null | { x: number; z: number; d: number };
     for (const e of w.enemies) {
-      if (e.dead || e.spawnT > 0) continue;
+      if (e.dead || e.untargetable) continue;
       const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz);
       if (d > 12) continue;
       let da = Math.atan2(dx, dz) - angle;

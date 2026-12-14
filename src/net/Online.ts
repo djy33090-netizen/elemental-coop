@@ -4,6 +4,7 @@ import type { World } from '../core/World';
 import type { Enemy, EnemyKind } from '../entities/Enemy';
 import { Slime, Archer, FlameSpirit, FrostGolem } from '../entities/enemies';
 import { Guardian } from '../entities/Guardians';
+import { makeFloorBoss, WardOrb, type BossBar } from '../entities/Bosses';
 import { PROJ_TYPES } from '../entities/Projectiles';
 
 /**
@@ -16,7 +17,7 @@ export const SNAP_HZ = 20;
 export const INPUT_HZ = 30;
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian'];
+const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow'] as const;
@@ -67,7 +68,7 @@ export function makeSnapshot(w: World) {
     ]),
     e: w.enemies.filter((e) => !e.dead).map((e) => [
       e.id, ENEMY_KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.z), r2(e.facing), Math.round(e.hp), e.maxHp, r2(e.spawnT), r2(e.flash),
-      r2(e.status.burn), Math.round(e.status.chill), r2(e.status.frozen), r2(e.stun), e.kind === 'guardian' ? ((e as Guardian).element === 'fire' ? 0 : 1) : 0, r2(e.status.weak), r2(e.status.freezeImmune + e.status.chillImmune), r2(e.status.shock), r2(e.status.press),
+      r2(e.status.burn), Math.round(e.status.chill), r2(e.status.frozen), r2(e.stun), e.netFlag(), r2(e.status.weak), r2(e.status.freezeImmune + e.status.chillImmune), r2(e.status.shock), r2(e.status.press),
       e.affix ? AFFIXES.indexOf(e.affix) : -1,
     ]),
     pr: w.projectiles.list.map((p) => [PROJ_TYPES.indexOf(p.type), r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz)]),
@@ -83,7 +84,9 @@ function makeEnemy(kind: EnemyKind, el: number): Enemy {
     case 'archer': return new Archer();
     case 'spirit': return new FlameSpirit();
     case 'golem': return new FrostGolem();
-    default: return new Guardian(el ? 'ice' : 'fire');
+    case 'colossus': case 'magma': case 'warden': return makeFloorBoss(kind);
+    case 'orb': return new WardOrb(null, 0);
+    default: return new Guardian(el & 1 ? 'ice' : 'fire');
   }
 }
 
@@ -95,6 +98,7 @@ export class SnapshotView {
   private target: Snapshot | null = null;
   private byId = new Map<number, { e: Enemy; tx: number; ty: number; tz: number }>();
   private pt: { x: number; y: number; z: number }[] = [];
+  private bossKey = '';
 
   receive(s: Snapshot) { this.target = s; }
 
@@ -132,6 +136,7 @@ export class SnapshotView {
         const e = o.e;
         o.tx = a[2]; o.ty = a[3]; o.tz = a[4];
         e.facing = a[5]; e.hp = a[6]; e.maxHp = a[7]; e.spawnT = a[8];
+        e.setNetFlag(a[14]);
         if (a[9] > 0) e.flash = a[9];
         e.status.burn = a[10]; e.status.chill = a[11]; e.stun = a[13];
         // 빙결: 금 단계를 그리려면 처음 얼었을 때 시간을 기억
@@ -149,6 +154,10 @@ export class SnapshotView {
         this.byId.delete(id);
       }
       w.enemies = w.enemies.filter((e) => !e.dead);
+      // 보스 체력바: 보스 구성이 바뀌면 다시 그린다
+      const bosses = w.enemies.filter((e) => e.boss) as BossBar[];
+      const key = bosses.map((b) => b.id).join(',');
+      if (key !== this.bossKey) { this.bossKey = key; w.ui.setBosses(bosses); }
       w.projectiles.mirror(s.pr);
       w.coopGauge = s.g;
       w.stats.kills = s.k;

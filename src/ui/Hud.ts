@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config';
 import type { Player } from '../players/Player';
 import type { Enemy } from '../entities/Enemy';
-import type { Guardian } from '../entities/Guardians';
+import type { BossBar } from '../entities/Bosses';
 import type { World } from '../core/World';
 import { Minimap } from './Minimap';
 import { statusIcons } from '../status/Status';
@@ -35,7 +35,7 @@ export class Hud {
   /** 큰 알림이 떠 있는 중인가 */
   get bannerOn() { return this.bannerT > 0; }
   private bossWrap = h('div', 'bosses');
-  private bosses: { e: Guardian; fill: HTMLElement; el: HTMLElement }[] = [];
+  private bosses: { e: BossBar; fill: HTMLElement; el: HTMLElement }[] = [];
   private arrows: HTMLElement[] = [];
   private revive: HTMLElement[] = [];
   private floorEl = h('div', 'floor');
@@ -126,10 +126,10 @@ export class Hud {
     this.bannerEl.insertAdjacentHTML('beforeend', `<br class="bnote-br"><small class="bnote">${text}</small>`);
   }
 
-  setBosses(list: Guardian[]) {
+  setBosses(list: BossBar[]) {
     this.bossWrap.innerHTML = '';
     this.bosses = list.map((e) => {
-      const el = h('div', `boss ${e.element}`, `<div class="boss-name">${e.name}</div><div class="boss-bar"><div class="boss-fill"></div></div>`);
+      const el = h('div', `boss ${e.css}`, `<div class="boss-name">${e.name}</div><div class="boss-bar"><div class="boss-fill"></div></div>`);
       this.bossWrap.append(el);
       return { e, el, fill: el.querySelector('.boss-fill') as HTMLElement };
     });

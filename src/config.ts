@@ -11,6 +11,8 @@ export interface FloorStyle {
   bend: number;
   puzzle: number;
   weights: Record<string, number>;
+  /** 이 층의 보스 */
+  boss: 'twins' | 'colossus' | 'magma' | 'warden';
 }
 
 // 모든 밸런스 수치는 이 파일 한 곳에서 조정한다.
@@ -211,6 +213,34 @@ export const CONFIG = {
     rainDamage: 18,
     enrageSpeed: 1.35,
   },
+  /** 층마다 다른 보스 (2~4층). hp는 1층 기준이고 층마다 scaling이 곱해진다 */
+  bosses: {
+    /** 체력이 이 비율 아래로 내려가면 격노 */
+    enrageAt: 0.5,
+    colossus: {
+      hp: 1500, speed: 1.7, resistIce: 0.25, weakFire: 1.4,
+      chargeWind: 0.9, chargeSpeed: 13, chargeTime: 2.6, chargeLine: 14, chargeDamage: 22, chargeWidth: 1.4,
+      wallStun: 2.6, exposedMult: 1.8,
+      slamWind: 0.8, slamRadius: 3.4, slamDamage: 18,
+      icicles: 6, icicleRadius: 1.3, icicleDamage: 16,
+      summon: 2, ringBullets: 16, bulletDamage: 10,
+    },
+    magma: {
+      hp: 1450, speed: 2.1, resistFire: 0.2, weakIce: 1.45,
+      diveTime: 1.4, diveRadius: 2.6, diveDamage: 22,
+      sweepTime: 1.4, sweepShots: 22, sweepArc: 2.4, sweepDamage: 10,
+      meteors: 7, meteorRadius: 1.5, meteorDamage: 17,
+      summon: 2, enrageMeteors: 11,
+    },
+    warden: {
+      hp: 1350, speed: 2.4,
+      orbs: 3, enrageOrbs: 4, orbHp: 70, orbRadius: 2.8, orbSpin: 1.3,
+      shieldedMult: 0.2, exposedTime: 6, exposedMult: 1.5, respawnDelay: 1.5,
+      strikeRadius: 1.5, strikeDamage: 18, strikeWind: 1.0,
+      volley: 5, volleyDamage: 11, volleySpeed: 9,
+      blinkEvery: 7,
+    },
+  },
   drops: { heartChance: 0.1, heartHeal: 18, magnet: 2.5, despawn: 20 },
   dungeon: {
     /** 곁가지 수 / 곁가지가 2칸(전투 → 보물)일 확률 */
@@ -242,13 +272,13 @@ export const CONFIG = {
      */
     floorStyles: [
       { name: '이끼 숲길', themes: ['forest', 'forest', 'ice'], mainRooms: [7, 9], gap: [3, 6], loops: [1, 1], bend: 0.3, puzzle: 0.35,
-        weights: { pillar_forest: 3, plaza_circle: 2, islands: 2, maze: 0.3, canyon: 0.3, hall_L: 0.5 } },
+        weights: { pillar_forest: 3, plaza_circle: 2, islands: 2, maze: 0.3, canyon: 0.3, hall_L: 0.5 }, boss: 'twins' },
       { name: '얼어붙은 동굴', themes: ['ice', 'ice', 'ice'], mainRooms: [9, 11], gap: [5, 10], loops: [1, 2], bend: 0.8, puzzle: 0.45,
-        weights: { canyon: 3, maze: 2.5, collapsed: 2, gallery: 1.5, plaza_circle: 0.4, pillar_forest: 0.6 } },
+        weights: { canyon: 3, maze: 2.5, collapsed: 2, gallery: 1.5, plaza_circle: 0.4, pillar_forest: 0.6 }, boss: 'colossus' },
       { name: '불타는 심층', themes: ['lava', 'lava', 'lava'], mainRooms: [9, 12], gap: [3, 7], loops: [2, 2], bend: 0.5, puzzle: 0.35,
-        weights: { pit_bridges: 3, terraced: 3, islands: 2, hall_U: 1.5, maze: 0.4, combat_pillars: 0.5 } },
+        weights: { pit_bridges: 3, terraced: 3, islands: 2, hall_U: 1.5, maze: 0.4, combat_pillars: 0.5 }, boss: 'magma' },
       { name: '무너진 신전', themes: ['ice', 'forest', 'lava'], mainRooms: [10, 12], gap: [4, 9], loops: [2, 3], bend: 0.6, puzzle: 0.4,
-        weights: { hall_L: 3, hall_U: 3, gallery: 3, plaza_circle: 2, collapsed: 1.5, pillar_forest: 0.5 } },
+        weights: { hall_L: 3, hall_U: 3, gallery: 3, plaza_circle: 2, collapsed: 1.5, pillar_forest: 0.5 }, boss: 'warden' },
     ] as FloorStyle[],
   },
   /** 성능: 플레이어에게서 먼 적은 이 간격(초)으로만 업데이트 */

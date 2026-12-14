@@ -31,7 +31,7 @@ function shockBurst(x: number, z: number, p: Player, w: World) {
   w.particles.ring(x, 0.3, z, 0xfff080, C.radius, 18);
   w.particles.burst(x, 0.8, z, 0xffe860, 14, 4, 0.1, 0.3, 2);
   for (const e of [...w.enemies]) {
-    if (e.dead || e.spawnT > 0 || Math.hypot(e.x - x, e.z - z) > C.radius + e.radius) continue;
+    if (e.dead || e.untargetable || Math.hypot(e.x - x, e.z - z) > C.radius + e.radius) continue;
     w.damageEnemy(e, C.damage * p.mods.damage, { by: p, element: 'lightning', kind: 'blink', shock: CONFIG.status.shockTime, knock: 2, fromX: x, fromZ: z });
   }
 }
@@ -93,7 +93,7 @@ function stormStrike(p: Player, w: World) {
   if (!p.alive()) return;
   let first: Enemy | null = null, bd = C.range;
   for (const e of w.enemies) {
-    if (e.dead || e.spawnT > 0) continue;
+    if (e.dead || e.untargetable) continue;
     const d = Math.hypot(e.x - p.x, e.z - p.z);
     if (d < bd && w.lineOfSight(p.x, p.z, e.x, e.z, 0.8)) { bd = d; first = e; }
   }

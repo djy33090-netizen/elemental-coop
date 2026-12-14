@@ -51,7 +51,7 @@ export class PartnerAI implements InputSource {
     let tgt: Enemy | null = null, td = 1e9;
     let near = 0;
     for (const e of w.enemies) {
-      if (e.dead || e.spawnT > 0) continue;
+      if (e.dead || e.untargetable) continue;
       const d = me.dist(e);
       if (d < 3) near++;
       if (e.immune === me.element) continue;

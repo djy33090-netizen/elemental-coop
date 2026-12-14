@@ -173,7 +173,7 @@ export class Projectiles {
         }
         if (p.owner === 'player') {
           for (const e of w.enemies) {
-            if (e.dead || e.spawnT > 0 || p.pierce?.has(e) || p.hit?.has(e)) continue; // 튕김: 이미 맞힌 적은 다시 안 맞는다
+            if (e.dead || e.untargetable || p.pierce?.has(e) || p.hit?.has(e)) continue; // 튕김: 이미 맞힌 적은 다시 안 맞는다
             const hr = e.radius + p.radius;
             if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 > hr * hr) continue;
             if (p.y < e.y - 0.2 || p.y > e.y + e.height + 0.6) continue;
@@ -235,7 +235,7 @@ export class Projectiles {
   private bounce(p: Proj, from: Enemy, w: World) {
     let best: Enemy | null = null, bd = p.bounceRange ?? STAFF_BOUNCE_RANGE;
     for (const e of w.enemies) {
-      if (e === from || e.dead || e.spawnT > 0 || p.hit?.has(e)) continue;
+      if (e === from || e.dead || e.untargetable || p.hit?.has(e)) continue;
       const d = Math.hypot(e.x - from.x, e.z - from.z);
       if (d < bd && w.lineOfSight(from.x, from.z, e.x, e.z, 0.8)) { bd = d; best = e; }
     }

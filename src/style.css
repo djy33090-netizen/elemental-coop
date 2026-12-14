@@ -557,3 +557,4 @@ canvas { display: block; }
 .touch .tutorial { bottom: auto; top: calc(120px + env(safe-area-inset-top)); padding: 7px 12px; }
 .touch .tutorial .tut-text { font-size: 14px; }
 @media (max-width: 600px) and (orientation: portrait) { .touch .tutorial { top: calc(156px + env(safe-area-inset-top)); } }
+.boss.storm .boss-name { color: #d8b8ff; } .boss.storm .boss-bar { border-color: #a070ff; } .boss.storm .boss-fill { background: linear-gradient(#e0c8ff, #7040d0); }

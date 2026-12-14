@@ -8,7 +8,7 @@ import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import { eliteTick, type Affix } from './Elite';
 
-export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'guardian';
+export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb';
 
 let NEXT_ID = 1;
 
@@ -32,6 +32,10 @@ export abstract class Enemy extends Actor {
   /** 원소별 받는 피해 배율 (보스) */
   resist: Record<Element, number> = { fire: 1, ice: 1, lightning: 1, earth: 1, none: 1 };
   status = new Status();
+  /** 받는 피해 배율 (0이면 무적: 보스가 땅속에 있거나 보호막) */
+  dmgTaken = 1;
+  /** 맞힐 수 없음 (등장 중이거나 땅속) */
+  get untargetable() { return this.spawnT > 0 || this.dmgTaken <= 0; }
   stun = 0;
   cd = 0;
   state: 'chase' | 'windup' | 'attack' | 'recover' = 'chase';
@@ -73,6 +77,10 @@ export abstract class Enemy extends Actor {
   }
 
   onDeath(_w: World) {}
+
+  /** 온라인: 친구 화면에 보낼 모양 정보 (보스 상태 등) */
+  netFlag(): number { return 0; }
+  setNetFlag(_n: number) {}
 
   pickTarget(w: World) {
     // 도발 중인 캐릭터가 가까이 있으면 그쪽만 노린다

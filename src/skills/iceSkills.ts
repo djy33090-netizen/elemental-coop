@@ -97,7 +97,7 @@ export const frostStream: SkillDef = {
     if (doDmg) f.tick = C.tick;
     const rate = C.chillPerSec * p.mods.attackSpeed;
     for (const e of [...w.enemies]) {
-      if (e.dead || e.spawnT > 0) continue;
+      if (e.dead || e.untargetable) continue;
       const dx = e.x - m.x, dz = e.z - m.z;
       const along = dx * sx + dz * sz;
       if (along < -e.radius || along > reach + e.radius) continue;

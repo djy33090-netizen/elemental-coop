@@ -12,6 +12,10 @@ interface T {
 /** 바닥 공격 예고 표시 (원/부채꼴). 안쪽 원이 차오르면 공격이 떨어진다. */
 export class Telegraphs {
   private list: T[] = [];
+  /** 온라인 방장: 예고를 친구 화면에도 보낸다 */
+  relay: ((a: number[]) => void) | null = null;
+  /** 친구 화면에서 받은 예고는 경고음을 다시 내지 않는다 (소리는 따로 옴) */
+  mute = false;
   constructor(private scene: THREE.Scene) {}
 
   private make(geoOuter: THREE.BufferGeometry, geoInner: THREE.BufferGeometry, color: number) {
@@ -29,7 +33,8 @@ export class Telegraphs {
     group.position.set(x, y + 0.03, z);
     inner.scale.setScalar(0.01);
     this.list.push({ group, inner, time: 0, dur, follow });
-    audio.warn(dur, radius);
+    if (!this.mute) audio.warn(dur, radius);
+    this.relay?.([0, x, y, z, radius, dur, color]);
   }
 
   /** angle: 정면 방향 (sin,cos 규약), arc: 전체 각도(rad) */
@@ -43,7 +48,16 @@ export class Telegraphs {
     group.rotation.y = angle - Math.PI;
     inner.scale.setScalar(0.01);
     this.list.push({ group, inner, time: 0, dur, follow });
-    audio.warn(dur, radius);
+    if (!this.mute) audio.warn(dur, radius);
+    this.relay?.([1, x, y, z, radius, dur, color, angle, arc]);
+  }
+
+  /** 친구 화면: 방장이 보낸 예고를 그대로 그린다 */
+  replay(a: number[]) {
+    this.mute = true;
+    if (a[0] === 0) this.circle(a[1], a[2], a[3], a[4], a[5], a[6]);
+    else this.sector(a[1], a[2], a[3], a[4], a[7], a[8], a[5], a[6]);
+    this.mute = false;
   }
 
   update(dt: number) {

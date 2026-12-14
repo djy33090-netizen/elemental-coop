@@ -3,7 +3,7 @@ import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
 import { makeElite } from '../entities/Elite';
-import { generateDungeon, type DungeonData, type Room, type Feature } from './Generator';
+import { generateDungeon, floorStyle, type DungeonData, type Room, type Feature } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { WorldMesh } from './WorldMesh';
 import type { LightSource } from '../render/LightPool';
@@ -14,6 +14,7 @@ import { Features } from './Features';
 import { worldFx } from '../render/WorldFx';
 import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
+import { makeFloorBoss, BOSS_TEXT, type BossBar } from '../entities/Bosses';
 import type { World, EnemySpawn } from '../core/World';
 import type { Enemy } from '../entities/Enemy';
 
@@ -49,7 +50,8 @@ export class Dungeon {
   torches: TorchRt[] = [];
   chests: ChestRt[] = [];
   portal: { x: number; z: number; mesh: THREE.Group } | null = null;
-  bosses: Guardian[] = [];
+  bosses: BossBar[] = [];
+  private clearText = '쌍둥이 수호자 격파!';
   private time = 0;
   /** 보스방에 처음 들어선 순간 (게임이 카메라로 방 전체를 보여 준다) */
   bossIntro: Room | null = null;
@@ -388,16 +390,29 @@ export class Dungeon {
   }
 
   private spawnBoss(r: Room, w: World) {
-    const fire = new Guardian('fire'), ice = new Guardian('ice');
-    w.addEnemy(fire, r.cx - 4, r.cz - 3, r.id);
-    w.addEnemy(ice, r.cx + 4, r.cz - 3, r.id);
-    fire.partner = ice; ice.partner = fire;
-    this.bosses = [fire, ice];
+    const kind = floorStyle(w.floor).boss;
+    let intro: string;
+    if (kind === 'twins') {
+      const fire = new Guardian('fire'), ice = new Guardian('ice');
+      w.addEnemy(fire, r.cx - 4, r.cz - 3, r.id);
+      w.addEnemy(ice, r.cx + 4, r.cz - 3, r.id);
+      fire.partner = ice; ice.partner = fire;
+      this.bosses = [fire, ice];
+      intro = '쌍둥이 원소 수호자 — 불 수호자는 얼음으로, 얼음 수호자는 불로! 둘을 떨어뜨려라';
+      this.clearText = '쌍둥이 수호자 격파!';
+    } else {
+      const b = makeFloorBoss(kind);
+      const s = w.findSolidNear(r.cx, r.cz - 3);
+      w.addEnemy(b, s.x, s.z, r.id);
+      this.bosses = [b];
+      intro = BOSS_TEXT[kind].intro;
+      this.clearText = BOSS_TEXT[kind].clear;
+    }
     w.ui.setBosses(this.bosses);
     w.onStory('bossIntro');
     w.onBark('bossAppear', undefined, true);
     sfx('roar');
-    w.ui.banner('쌍둥이 원소 수호자 — 불 수호자는 얼음으로, 얼음 수호자는 불로! 둘을 떨어뜨려라', 5);
+    w.ui.banner(intro, 5);
   }
 
   /** 바람을 거슬러 올라가며 얼음벽이 있는지 본다 */
@@ -626,7 +641,7 @@ export class Dungeon {
       r.state = 'cleared';
       this.setRoomDoors(r, true);
       w.ui.setBosses([]);
-      w.ui.banner('쌍둥이 수호자 격파! 가운데 포탈에 둘이 함께 서면 다음 층으로', 5);
+      w.ui.banner(`${this.clearText} 가운데 포탈에 둘이 함께 서면 다음 층으로`, 5);
       this.spawnPortal(r.cx, r.cz);
       sfx('portal');
       w.onRoomCleared(r);
