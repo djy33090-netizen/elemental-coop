@@ -32,8 +32,8 @@ export const THEMES: Record<ThemeId, Theme> = {
   // 얼음 동굴: 청색·청록
   ice: {
     id: 'ice', name: '얼음 동굴',
-    sky: 0x3a5a80, ground: 0x0a1020, hemi: 0.45,
-    sun: 0x9ab8ff, sunInt: 0.55,
+    sky: 0x3a5480, ground: 0x0c1220, hemi: 0.55,
+    sun: 0x9ab8ff, sunInt: 0.45,
     fog: 0x050a14,
     grade: { shadow: [0.8, 0.95, 1.2], high: [0.95, 1.05, 1.12], sat: 1.05, contrast: 1.08, vignette: 0.5 },
     bloom: 1.0, exposure: 1.2,
@@ -42,10 +42,10 @@ export const THEMES: Record<ThemeId, Theme> = {
   // 숲: 따뜻한 햇빛의 녹색 (가장 밝은 지역)
   forest: {
     id: 'forest', name: '숲',
-    sky: 0x9ab8e0, ground: 0x3a3020, hemi: 0.75,
-    sun: 0xffe2b0, sunInt: 1.9,
+    sky: 0x8aa8d0, ground: 0x2a2418, hemi: 0.5,
+    sun: 0xffd8a0, sunInt: 1.45,
     fog: 0x0a1410,
-    grade: { shadow: [0.9, 0.97, 1.08], high: [1.08, 1.02, 0.88], sat: 1.12, contrast: 1.06, vignette: 0.42 },
+    grade: { shadow: [0.9, 0.97, 1.08], high: [1.08, 1.0, 0.84], sat: 0.95, contrast: 1.06, vignette: 0.42 },
     bloom: 0.8, exposure: 1.1,
     particles: 'fireflies',
   },
