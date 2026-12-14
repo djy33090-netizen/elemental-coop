@@ -1,4 +1,4 @@
-import { audio, sfx, type Sfx } from './Audio';
+import { audio, sfx, type Sfx, type Track } from './Audio';
 import { createPlayer } from '../content/characters';
 import { codexScreen } from '../ui/CodexScreen';
 import { REACTIONS, type ReactionId } from '../content/reactions';
@@ -828,7 +828,7 @@ export class Game {
     if (this.mapReq && this.state === 'play') this.fullMap.toggle();
     else if (this.state !== 'play' && this.fullMap.open) this.fullMap.toggle(false);
     this.mapReq = false;
-    audio.music(this.musicFor());
+    audio.music(this.musicFor(), this.musicFlavor());
     this.updateTension();
     if (this.dev && this.role !== 'guest' && this.state !== 'title' && this.state !== 'lobby' && this.state !== 'select') this.devKeys();
     this.kb.endFrame();
@@ -854,11 +854,21 @@ export class Game {
     this.hud.danger(Math.min(1, lvl));
   }
 
-  private musicFor() {
+  /** 음악 색깔: 보스전이면 보스 종류(고대·왕), 아니면 지금 있는 방의 테마 */
+  private musicFlavor(): string {
+    const w = this.world;
+    if (!w.dungeon || this.state === 'title' || this.state === 'lobby' || this.state === 'select') return 'forest';
+    const boss = w.enemies.find((e) => e.boss && !e.dead) as { kind?: string } | undefined;
+    if (boss) return boss.kind === 'king' ? 'king' : w.floor >= CONFIG.dungeon.ancientFrom ? 'ancient' : (w.dungeon.rooms[this.darkRoom]?.theme ?? 'forest');
+    return w.dungeon.rooms[this.darkRoom]?.theme ?? w.dungeon.rooms[0]?.theme ?? 'forest';
+  }
+
+  private musicFor(): Track {
     const w = this.world;
     if (this.state === 'title' || this.state === 'lobby' || this.state === 'result' || !w.dungeon) return 'explore';
-    if (this.role === 'guest') return w.enemies.some((e) => e.boss) ? 'boss' : w.enemies.length ? 'battle' : 'explore';
-    if (w.dungeon.bosses.some((b) => !b.dead)) return 'boss';
+    const king = w.enemies.some((e) => e.boss && !e.dead && (e as { kind?: string }).kind === 'king');
+    if (this.role === 'guest') return king ? 'final' : w.enemies.some((e) => e.boss) ? 'boss' : w.enemies.length ? 'battle' : 'explore';
+    if (w.dungeon.bosses.some((b) => !b.dead)) return king ? 'final' : 'boss';
     if (w.dungeon.rooms.some((r) => r.state === 'active')) return 'battle';
     return 'explore';
   }

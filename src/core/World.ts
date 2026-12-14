@@ -1,7 +1,10 @@
 import type { Rarity } from '../content/types';
 import type { BarkEvent, StoryTrigger } from '../content/story/types';
 import * as THREE from 'three';
-import { audio, sfx } from './Audio';
+import { audio, sfx, type Sfx } from './Audio';
+
+/** 원소별로 기본 타격음 위에 겹치는 소리 */
+const HIT_LAYER: Partial<Record<string, Sfx>> = { fire: 'hitFire', ice: 'hitIce', lightning: 'hitBolt', earth: 'hitEarth' };
 import { eliteReward, eliteSplit } from '../entities/Elite';
 import { CONFIG } from '../config';
 import { Tile, type Grid } from '../dungeon/Grid';
@@ -253,7 +256,12 @@ export class World {
     e.hp -= dmg;
     e.flash = CONFIG.feel.flashTime;
     if (o.knock && !e.heavy) e.knock(e.x - fx, e.z - fz, o.knock);
-    if (this.hitSfxT <= 0) { sfx(o.big ? 'heavyHit' : 'hit', o.quiet ? 0.3 : 0.55); this.hitSfxT = 0.05; }
+    if (this.hitSfxT <= 0) {
+      sfx(o.big ? 'heavyHit' : 'hit', o.quiet ? 0.3 : 0.55);
+      const layer = HIT_LAYER[el];
+      if (layer) sfx(layer, o.quiet ? 0.5 : o.big ? 1 : 0.75);
+      this.hitSfxT = 0.05;
+    }
     if (!o.quiet) { this.hitstop(o.big ? CONFIG.feel.hitstop * 2 : CONFIG.feel.hitstop * 0.5); this.shake(o.big ? 0.3 : 0.05); }
     this.particles.burst(e.x, e.y + e.height * 0.5, e.z, el === 'none' ? e.color : ELEMENT_COLOR[el], o.quiet ? 2 : 5, 3, 0.1, 0.4, 2);
     const cls = (o.big ? 'big ' : '') + (res < 0.5 ? 'resist' : res > 1.2 ? 'weak' : el === 'none' ? 'dmg' : `dmg-${el}`);
@@ -304,6 +312,7 @@ export class World {
     const frozen = e.status.frozen > 0;
     e.status.clearVisual(e);
     sfx(big ? 'explode' : frozen ? 'shatter' : 'enemyDie', frozen ? 0.5 : 1);
+    if (!big) sfx('thump', e.heavy ? 1 : 0.6);
     // 빙결 상태에서 죽으면 얼음 조각으로 깨진다
     this.particles.burst(e.x, e.y + e.height * 0.5, e.z, frozen ? 0xd8f8ff : e.color, big ? 120 : 26, big ? 7 : 4, big ? 0.3 : 0.16, big ? 1.5 : 0.8, 4);
     if (frozen) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0x8ad8ff, 14, 5, 0.2, 0.7, 3);

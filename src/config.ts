@@ -364,6 +364,9 @@ export const CONFIG = {
     dangerHp: 0.3,
     heartbeatInterval: 0.75,
     muffleHz: 1100,
+    /** 울림(리버브) 길이(초)와 효과음에 섞는 비율 (음악 대비) */
+    reverbTime: 2.2,
+    sfxReverb: 0.45,
     /** 이 시간(초) 이상 걸리는 공격 예고에만 경고음 */
     warnMinTime: 0.45,
     warnVol: 0.05,

@@ -8,9 +8,41 @@ export type Sfx =
   | 'arrow' | 'roar' | 'bossSlam' | 'gem' | 'heal' | 'buy' | 'spike' | 'fuse' | 'magic' | 'fall' | 'ui' | 'portal' | 'dodge'
   | 'fireBolt' | 'iceShot' | 'fireball' | 'freeze' | 'shatter' | 'steam' | 'meteor' | 'blizzard' | 'fusion'
   | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
-  | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale';
+  | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale'
+  | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'thump';
 
-export type Track = 'none' | 'explore' | 'battle' | 'boss';
+export type Track = 'none' | 'explore' | 'battle' | 'boss' | 'final';
+
+/** 같은 곡을 테마마다 다르게 들리게 하는 색깔 (조옮김·음계·악기·울림) */
+interface Flavor {
+  /** 반음 단위 조옮김 */
+  tr: number;
+  /** 음계 바꾸기: 원래 음(12로 나눈 나머지) → 바뀔 음 */
+  alter?: Record<number, number>;
+  /** 주선율 악기 (없으면 곡 기본) */
+  lead?: OscillatorType;
+  /** 빠르기 배율 */
+  tempo?: number;
+  /** 울림(리버브) 양 0~1 */
+  wet: number;
+  /** 테마만의 덧소리 */
+  extra?: 'chime' | 'drum' | 'rumble' | 'tabla' | 'sparkle' | 'choir' | 'organ';
+}
+
+const FLAVORS: Record<string, Flavor> = {
+  forest: { tr: 0, wet: 0.18 },
+  ice: { tr: 3, lead: 'sine', wet: 0.4, extra: 'chime' },
+  lava: { tr: -2, lead: 'sawtooth', wet: 0.15, extra: 'drum' },
+  storm: { tr: 2, lead: 'square', wet: 0.25, extra: 'rumble', tempo: 1.04 },
+  // 모래: 프리지안 느낌 (시 → 시♭, 솔 → 솔♯)
+  desert: { tr: 0, alter: { 11: 10, 7: 8 }, lead: 'triangle', wet: 0.2, extra: 'tabla' },
+  crystal: { tr: 5, lead: 'triangle', wet: 0.5, extra: 'sparkle' },
+  dark: { tr: -3, lead: 'sine', wet: 0.45, tempo: 0.9, extra: 'choir' },
+  /** 5층부터 깨어난 고대 보스 */
+  ancient: { tr: -1, wet: 0.35, extra: 'choir' },
+  /** 마지막 왕 */
+  king: { tr: 0, wet: 0.4, extra: 'organ' },
+};
 
 const NOTE = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -63,6 +95,17 @@ const SONGS: Record<Exclude<Track, 'none'>, Song> = {
     kick: [0, 3, 6, 8, 11, 14, 16, 19, 22, 24, 27, 30], snare: [4, 12, 20, 28], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
     drone: [33, 34],
   },
+  // 마지막 왕: 무겁게 내려가는 베이스 + 행진하는 북 + 높은 선율
+  final: {
+    bpm: 138, steps: 64, wave: 'sawtooth', leadVol: 0.03, fillEvery: 2, layers: true,
+    bass: rep([33, 0, 33, 45, 33, 0, 33, 44, 31, 0, 31, 43, 31, 0, 31, 41, 29, 0, 29, 41, 29, 0, 29, 40, 28, 0, 28, 40, 32, 0, 32, 44], 2),
+    lead: [81, 0, 0, 0, 79, 0, 77, 0, 76, 0, 0, 0, 74, 0, 76, 0, 77, 0, 0, 0, 76, 0, 74, 0, 72, 0, 0, 0, 71, 0, 0, 0,
+      81, 0, 0, 0, 83, 0, 84, 0, 86, 0, 0, 0, 84, 0, 83, 0, 81, 0, 80, 0, 81, 0, 83, 0, 80, 0, 0, 0, 76, 0, 0, 0],
+    stab: { steps: [0, 8, 16, 24, 32, 40, 48, 56], chords: [[57, 60, 64], [55, 59, 62], [53, 57, 60], [52, 56, 59]] },
+    kick: [0, 2, 8, 10, 16, 18, 24, 26, 32, 34, 40, 42, 48, 50, 56, 58, 60, 62], snare: [4, 12, 20, 28, 36, 44, 52, 60],
+    hat: [2, 6, 10, 14, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62],
+    drone: [33, 31, 29, 28],
+  },
 };
 
 function rep<T>(a: T[], n: number): T[] { let o: T[] = []; for (let i = 0; i < n; i++) o = o.concat(a); return o; }
@@ -88,6 +131,13 @@ export class AudioSys {
   muted = false;
   private track: Track = 'none';
   private want: Track = 'none';
+  /** 지금 곡 색깔 / 원하는 색깔 (테마·보스 종류) */
+  flavor = 'forest';
+  private wantFlavor = 'forest';
+  private fl: Flavor = FLAVORS.forest;
+  private reverb!: ConvolverNode;
+  private wet!: GainNode;
+  private sfxWet!: GainNode;
   private step = 0;
   private nextTime = 0;
   private timer: number | null = null;
@@ -113,6 +163,16 @@ export class AudioSys {
       this.musicFilter.type = 'lowpass'; this.musicFilter.frequency.value = 18000; this.musicFilter.Q.value = 0.7;
       this.musicFilter.connect(this.master);
       this.musicBus = c.createGain(); this.musicBus.gain.value = this.musicLevel(); this.musicBus.connect(this.musicFilter);
+      // 울림: 만든 잔향(소음이 점점 줄어드는 2초)으로 동굴·얼음 테마를 넓게 들리게
+      this.reverb = c.createConvolver();
+      const len = Math.floor(c.sampleRate * CONFIG.audio.reverbTime), ir = c.createBuffer(2, len, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4); }
+      this.reverb.buffer = ir;
+      this.wet = c.createGain(); this.wet.gain.value = this.fl.wet;
+      this.sfxWet = c.createGain(); this.sfxWet.gain.value = this.fl.wet * CONFIG.audio.sfxReverb;
+      this.musicBus.connect(this.wet).connect(this.reverb);
+      this.sfxBus.connect(this.sfxWet).connect(this.reverb);
+      this.reverb.connect(this.musicFilter);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -157,7 +217,21 @@ export class AudioSys {
     return this.muted;
   }
 
-  music(t: Track) { this.want = t; }
+  /** 곡과 색깔(테마 또는 보스 종류)을 고른다. 색깔만 바뀌면 다음 마디에서 자연스럽게 바뀐다 */
+  music(t: Track, flavor = 'forest') { this.want = t; this.wantFlavor = FLAVORS[flavor] ? flavor : 'forest'; }
+
+  private applyFlavor(t: number) {
+    this.flavor = this.wantFlavor;
+    this.fl = FLAVORS[this.flavor];
+    this.wet.gain.setTargetAtTime(this.fl.wet, t, 0.5);
+    this.sfxWet.gain.setTargetAtTime(this.fl.wet * CONFIG.audio.sfxReverb, t, 0.5);
+  }
+  /** 색깔을 입힌 음 높이 */
+  private nn(n: number) {
+    const f = this.fl, pc = ((n % 12) + 12) % 12;
+    const a = f.alter?.[pc];
+    return NOTE((a === undefined ? n : n - pc + a) + f.tr);
+  }
 
   /** 방장: 친구 화면에도 들려줄 소리를 여기로 넘긴다 (온라인일 때만 설정) */
   relay: ((kind: 'p' | 'w' | 'k', a: string | number, b: number) => void) | null = null;
@@ -293,6 +367,13 @@ export class AudioSys {
         this.hiss(0.9, { vol: 0.35 * v, freq: 300, type: 'bandpass', slide: 8, q: 0.8 });
         [1047, 1568, 2093].forEach((f, i) => this.tone(f, 1.4, { type: 'sine', vol: 0.06 * v, delay: 0.08 + i * 0.03 }));
         break;
+      // 원소별 맞는 소리 (기본 타격음 위에 겹친다)
+      case 'hitFire': this.hiss(0.16, { vol: 0.16 * v, freq: 900 * r, type: 'bandpass', slide: 0.4, q: 0.9 }); this.tone(220 * r, 0.08, { type: 'sawtooth', vol: 0.05 * v, slide: 0.5 }); break;
+      case 'hitIce': this.tone(2600 * r, 0.07, { type: 'triangle', vol: 0.07 * v, slide: 0.8 }); this.tone(3900 * r, 0.05, { type: 'sine', vol: 0.05 * v, delay: 0.015 }); break;
+      case 'hitBolt': this.hiss(0.06, { vol: 0.14 * v, freq: 7000, type: 'highpass' }); this.tone(1100 * r, 0.05, { type: 'square', vol: 0.05 * v, slide: 1.8 }); break;
+      case 'hitEarth': this.tone(95 * r, 0.14, { type: 'triangle', vol: 0.28 * v, slide: 0.5 }); this.hiss(0.09, { vol: 0.14 * v, freq: 500 }); break;
+      // 처치: 몸이 꺼지는 낮은 쿵
+      case 'thump': this.tone(75, 0.22, { type: 'sine', vol: 0.4 * v, slide: 0.45 }); break;
       case 'dodge': this.hiss(0.12, { vol: 0.12 * v, freq: 1500, type: 'bandpass', slide: 2 }); break;
     }
   }
@@ -306,6 +387,7 @@ export class AudioSys {
       this.musicBus.gain.cancelScheduledValues(c.currentTime);
       this.musicBus.gain.setTargetAtTime(0.0001, c.currentTime, 0.08);
       this.track = this.want;
+      this.applyFlavor(c.currentTime);
       this.step = 0;
       this.loop = 0;
       this.nextTime = c.currentTime + 0.35;
@@ -327,10 +409,11 @@ export class AudioSys {
     if (this.track === 'none') return;
     const song = SONGS[this.track];
     const boost = song.layers ? 1 + A.tempoBoost * this.intensity : 1;
-    const stepDur = 60 / (song.bpm * boost) / 4;
+    const stepDur = 60 / (song.bpm * boost * (this.fl.tempo ?? 1)) / 4;
     if (this.nextTime < c.currentTime - 0.2) this.nextTime = c.currentTime + 0.05;
     while (this.nextTime < c.currentTime + 0.12) {
       const i = this.step % song.steps;
+      if (i % 16 === 0 && this.wantFlavor !== this.flavor) this.applyFlavor(this.nextTime);
       this.playStep(song, i, this.nextTime, stepDur);
       this.step++;
       if (this.step % song.steps === 0) this.loop++;
@@ -396,36 +479,88 @@ export class AudioSys {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
+  /** 테마만의 덧소리 */
+  private extra(s: Song, i: number, t: number, sd: number, lead: number) {
+    const c = this.ctx!, e = this.fl.extra;
+    if (!e) return;
+    const bar = Math.floor(i / 16);
+    switch (e) {
+      case 'chime': // 얼음: 선율 두 옥타브 위 맑은 종
+        if (lead) this.note(this.nn(lead + 24), t, sd * 6, 'sine', 0.014);
+        break;
+      case 'sparkle': // 수정: 반 박마다 반짝이는 높은 화음 조각
+        if (i % 4 === 2) { const ch = s.arp?.[bar % s.arp.length] ?? s.stab?.chords[bar % s.stab.chords.length] ?? [57, 60, 64]; this.note(this.nn(ch[(i >> 2) % ch.length] + 36), t, sd * 3, 'sine', 0.012); }
+        break;
+      case 'drum': // 용암: 낮은 북 두 번
+        if (i % 8 === 6 || i % 8 === 7) {
+          const o = c.createOscillator(), g = c.createGain();
+          o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.15);
+          g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+          o.connect(g).connect(this.musicBus); o.start(t); o.stop(t + 0.22);
+        }
+        break;
+      case 'rumble': // 폭풍: 마디마다 멀리서 우르르
+        if (i % 32 === 12) this.hiss(1.6, { vol: 0.05, freq: 300, slide: 0.5, bus: this.musicBus, at: t });
+        break;
+      case 'tabla': // 모래: 뒷박 손북 (높이가 툭 떨어지는 짧은 음)
+        if (i % 4 === 3 || i % 16 === 10) {
+          const o = c.createOscillator(), g = c.createGain();
+          o.frequency.setValueAtTime(i % 16 === 10 ? 330 : 520, t); o.frequency.exponentialRampToValueAtTime(i % 16 === 10 ? 160 : 380, t + 0.08);
+          g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+          o.connect(g).connect(this.musicBus); o.start(t); o.stop(t + 0.14);
+        }
+        break;
+      case 'choir': // 어둠·고대: 마디마다 흐릿한 합창 (살짝 어긋난 세 음)
+        if (i % 16 === 0) {
+          const ch = s.stab?.chords[bar % s.stab.chords.length] ?? s.arp?.[bar % s.arp.length] ?? [57, 60, 64];
+          for (const n of ch) for (const dt of [0.996, 1.004]) {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'triangle'; o.frequency.value = this.nn(n + 12) * dt;
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.012, t + sd * 4); g.gain.exponentialRampToValueAtTime(0.0001, t + sd * 16);
+            o.connect(g).connect(this.musicBus); o.start(t); o.stop(t + sd * 16 + 0.05);
+          }
+        }
+        break;
+      case 'organ': // 왕: 반 마디마다 파이프 오르간 화음 (배음 세 겹)
+        if (i % 8 === 0) {
+          const ch = s.stab?.chords[bar % s.stab.chords.length] ?? [57, 60, 64];
+          for (const n of ch) for (const [m, v] of [[1, 0.012], [2, 0.007], [4, 0.003]] as const) this.note(this.nn(n) * m, t, sd * 7.5, 'sine', v);
+        }
+        break;
+    }
+  }
+
   private playStep(s: Song, i: number, t: number, sd: number) {
     const A = CONFIG.audio;
     const I = s.layers ? this.intensity : 0;
     const b = s.bass[i % s.bass.length];
     if (b) {
-      this.note(NOTE(b), t, sd * (s.layers ? 0.9 : 1.8), 'triangle', 0.16);
+      this.note(this.nn(b), t, sd * (s.layers ? 0.9 : 1.8), 'triangle', 0.16);
       // 적이 많아지면 한 옥타브 위 베이스가 겹쳐 더 거칠게
-      if (I > A.layerAt[0]) this.note(NOTE(b + 12), t, sd * 0.7, 'square', 0.03);
+      if (I > A.layerAt[0]) this.note(this.nn(b + 12), t, sd * 0.7, 'square', 0.03);
     }
     // 낮게 깔리는 지속음 (마디 시작마다)
     if (s.drone && i % 16 === 0) {
       const d = s.drone[Math.floor(i / 16) % s.drone.length];
-      this.note(NOTE(d), t, sd * 16, 'sawtooth', 0.035);
-      this.note(NOTE(d) * 1.007, t, sd * 16, 'sawtooth', 0.03);
+      this.note(this.nn(d), t, sd * 16, 'sawtooth', 0.035);
+      this.note(this.nn(d) * 1.007, t, sd * 16, 'sawtooth', 0.03);
     }
     // 화음 찌르기
     if (s.stab?.steps.includes(i)) {
       const ch = s.stab.chords[Math.floor(i / 16) % s.stab.chords.length];
-      for (const n of ch) this.note(NOTE(n), t, sd * 0.9, 'sawtooth', 0.022);
+      for (const n of ch) this.note(this.nn(n), t, sd * 0.9, 'sawtooth', 0.022);
     }
     // 아주 긴박하면 높은 현악 트레몰로 (16분음표로 떨림)
     if (s.stab && I > A.layerAt[1]) {
       const ch = s.stab.chords[Math.floor(i / 16) % s.stab.chords.length];
-      this.note(NOTE(ch[0] + 24 + (i % 2 ? 7 : 0)), t, sd * 0.8, 'sawtooth', 0.018 * I);
+      this.note(this.nn(ch[0] + 24 + (i % 2 ? 7 : 0)), t, sd * 0.8, 'sawtooth', 0.018 * I);
     }
     const l = s.lead[i % s.lead.length];
-    if (l) this.note(NOTE(l), t, sd * 2.5, s.wave, s.leadVol);
+    if (l) this.note(this.nn(l), t, sd * 2.5, this.fl.lead ?? s.wave, s.leadVol);
+    this.extra(s, i, t, sd, l);
     if (s.arp && i % 2 === 0) {
       const chord = s.arp[Math.floor(i / 16) % s.arp.length];
-      this.note(NOTE(chord[(i / 2) % chord.length] + 12), t, sd * 1.5, 'sine', 0.035);
+      this.note(this.nn(chord[(i / 2) % chord.length] + 12), t, sd * 1.5, 'sine', 0.035);
     }
     if (s.kick.includes(i)) {
       const c = this.ctx!;
