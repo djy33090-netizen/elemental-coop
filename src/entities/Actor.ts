@@ -4,17 +4,23 @@ import { HOLE_LIMIT, type Grid } from '../dungeon/Grid';
 
 /** 원(반지름 r)이 (x,z)에 있을 수 있는가 */
 export function canOccupy(grid: Grid, x: number, z: number, r: number, curTop: number, stepUp: number, allowHole: boolean): boolean {
+  return penetration(grid, x, z, r, curTop, stepUp, allowHole) === 0;
+}
+
+/** 못 들어가는 칸(벽·높은 곳·구멍)에 몸이 얼마나 파고들었는지. 0이면 겹치지 않음 */
+export function penetration(grid: Grid, x: number, z: number, r: number, curTop: number, stepUp: number, allowHole: boolean): number {
   const x0 = Math.round(x - r), x1 = Math.round(x + r);
   const z0 = Math.round(z - r), z1 = Math.round(z + r);
+  let worst = 0;
   for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) {
     const nx = Math.max(cx - 0.5, Math.min(x, cx + 0.5));
     const nz = Math.max(cz - 0.5, Math.min(z, cz + 0.5));
-    if ((nx - x) ** 2 + (nz - z) ** 2 >= r * r - 1e-6) continue;
+    const d2 = (nx - x) ** 2 + (nz - z) ** 2;
+    if (d2 >= r * r - 1e-6) continue;
     const top = grid.topHeight(cx, cz);
-    if (top > curTop + stepUp + 1e-3) return false;
-    if (top < HOLE_LIMIT && !allowHole) return false;
+    if (top > curTop + stepUp + 1e-3 || (top < HOLE_LIMIT && !allowHole)) worst = Math.max(worst, r - Math.sqrt(d2));
   }
-  return true;
+  return worst;
 }
 
 export abstract class Actor {
@@ -48,8 +54,13 @@ export abstract class Actor {
     const g = this.groundTop(grid);
     const cur = g > HOLE_LIMIT ? g : this.y;
     let moved = false;
-    if (dx && canOccupy(grid, this.x + dx, this.z, this.radius, cur, this.stepUp, allowHole)) { this.x += dx; moved = true; }
-    if (dz && canOccupy(grid, this.x, this.z + dz, this.radius, cur, this.stepUp, allowHole)) { this.z += dz; moved = true; }
+    // 이미 벽에 조금 파고든 상태(문이 닫힘 등)라면, 덜 파고드는 쪽으로는 움직일 수 있게 → 빠져나올 수 있다
+    const ok = (x: number, z: number) => {
+      const p = penetration(grid, x, z, this.radius, cur, this.stepUp, allowHole);
+      return p === 0 || p < penetration(grid, this.x, this.z, this.radius, cur, this.stepUp, allowHole) - 1e-4;
+    };
+    if (dx && ok(this.x + dx, this.z)) { this.x += dx; moved = true; }
+    if (dz && ok(this.x, this.z + dz)) { this.z += dz; moved = true; }
     return moved;
   }
 

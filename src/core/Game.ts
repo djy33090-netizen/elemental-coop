@@ -675,6 +675,15 @@ export class Game {
     const prev = w.players.map((p) => ({ x: p.x, z: p.z }));
     w.players.forEach((p, i) => { p.update(dt, w, cmds[i]); p.updateShield(dt, w.scene); });
     applyLeash(w, prev);
+    // 안전장치: 몸 한가운데가 벽·높은 블록 안에 들어가 버렸으면 가장 가까운 바닥으로
+    for (const p of w.players) {
+      if (p.dead || p.falling > 0) continue;
+      const cx = Math.round(p.x), cz = Math.round(p.z);
+      if (w.grid.topHeight(cx, cz) > p.y + CONFIG.world.stepUp + 0.5) {
+        const s = w.findSolidNear(p.x, p.z);
+        p.setPosition(s.x, s.z, w);
+      }
+    }
     for (const p of w.players) for (const e of w.enemies) {
       if (e.dead || p.downed || e.floats) continue;
       const d = p.dist(e), min = p.radius + e.radius;

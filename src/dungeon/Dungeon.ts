@@ -235,6 +235,25 @@ export class Dungeon {
     this.grid.version++;
   }
 
+  /** 문이 닫히기 전에, 문간에 걸쳐 선 캐릭터를 방 안쪽으로 밀어 넣는다 (문에 끼지 않게) */
+  private clearDoorway(r: Room, w: World) {
+    for (const p of w.players) {
+      for (const d of r.doors) {
+        if (d.locked) continue;
+        for (const i of d.tiles) {
+          const tx = i % this.grid.w, tz = Math.floor(i / this.grid.w);
+          const nx = Math.max(tx - 0.5, Math.min(p.x, tx + 0.5)), nz = Math.max(tz - 0.5, Math.min(p.z, tz + 0.5));
+          const dist = Math.hypot(nx - p.x, nz - p.z);
+          if (dist >= p.radius) continue;
+          // 문 바깥 방향(dir)의 반대로, 겹친 만큼 + 여유
+          const push = p.radius - dist + 0.02;
+          p.x -= d.dir[0] * push; p.z -= d.dir[1] * push;
+          p.group.position.x = p.x; p.group.position.z = p.z;
+        }
+      }
+    }
+  }
+
   private setRoomDoors(r: Room, open: boolean) {
     for (const d of r.doors) {
       if (d.locked) continue; // 아직 열리지 않은 지름길
@@ -411,6 +430,7 @@ export class Dungeon {
       // 퍼즐방: 둘 다 들어오면 문이 닫히고 적이 몰려오기 시작한다
       if (r.state === 'idle' && all && r.type === 'puzzle') {
         r.state = 'active';
+        this.clearDoorway(r, w);
         this.setRoomDoors(r, false);
         const P = CONFIG.puzzle.enemies;
         this.spawnPuzzleWave(r, w, P.first + Math.floor((w.floor - 1) * P.perFloor));
@@ -428,6 +448,7 @@ export class Dungeon {
       }
       if (r.state === 'idle' && all && (r.type === 'combat' || r.type === 'boss')) {
         r.state = 'active';
+        this.clearDoorway(r, w);
         this.setRoomDoors(r, false);
         w.shake(0.3);
         if (r.type === 'combat') { this.spawnCombat(r, w); w.ui.banner('적을 모두 처치하라!', 2); }
