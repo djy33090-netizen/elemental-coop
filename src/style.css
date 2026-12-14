@@ -622,3 +622,5 @@ canvas { display: block; }
   .cs-skip { font-size: 11px; padding: 2px 8px; }
   .tpad.solo .tbtn.follow { --r: 98px; --b: 236px; }
 }
+/* 어둠의 숲 */
+.darkness { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; }

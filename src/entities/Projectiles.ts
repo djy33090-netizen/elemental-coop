@@ -167,6 +167,7 @@ export class Projectiles {
           continue;
         }
         if (!g.projectilePasses(cx, cz, p.y)) {
+          if (p.owner === 'player') w.dungeon.hazards.hitElement(cx, cz, 0.2, p.element, w, p.by);
           w.dungeon.features.hitCrate(cx, cz, p.type === 'fireball' ? 999 : p.dmg, w); // 상자면 부서진다
           alive = this.hitStop(p, w);
           continue;

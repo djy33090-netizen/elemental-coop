@@ -42,6 +42,9 @@ export class Hud {
   private floorEl = h('div', 'floor');
   /** 위험할 때 화면 가장자리가 붉게 맥박 친다 */
   private dangerEl = h('div', 'danger-vignette');
+  /** 어둠의 숲: 캐릭터 둘레만 보이는 어둠 */
+  private darkEl = h('div', 'darkness');
+  private darkKey = '';
   private streakEl = h('div', 'streak');
   private devEl = h('div', 'dev');
   private coopEl = h('div', 'coopbar', '<div class="coop-label">협동 게이지</div><div class="coop-bar"><div class="coop-fill"></div></div>');
@@ -55,7 +58,7 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     parent.appendChild(this.root);
-    this.root.append(this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas);
+    this.root.append(this.darkEl, this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas);
     for (let i = 0; i < 2; i++) {
       const a = h('div', `ally-arrow p${i}`, '▲');
       a.style.display = 'none';
@@ -125,6 +128,16 @@ export class Hud {
     if (!this.bannerEl.classList.contains('show')) { this.banner(text, 2); return; }
     this.bannerEl.querySelectorAll('.bnote, .bnote-br').forEach((e) => e.remove());
     this.bannerEl.insertAdjacentHTML('beforeend', `<br class="bnote-br"><small class="bnote">${text}</small>`);
+  }
+
+  /** 어둠: level 0~1, 보이는 곳 (화면 좌표 px)과 반지름 */
+  setDarkness(level: number, x: number, y: number, r: number) {
+    const key = level < 0.01 ? '0' : `${level.toFixed(2)}|${Math.round(x / 4)}|${Math.round(y / 4)}|${Math.round(r / 4)}`;
+    if (key === this.darkKey) return;
+    this.darkKey = key;
+    if (key === '0') { this.darkEl.style.opacity = '0'; return; }
+    this.darkEl.style.opacity = '1';
+    this.darkEl.style.background = `radial-gradient(circle at ${Math.round(x)}px ${Math.round(y)}px, transparent ${Math.round(r * 0.45)}px, rgba(2,3,6,${(level * 0.7).toFixed(2)}) ${Math.round(r * 0.8)}px, rgba(2,3,6,${level.toFixed(2)}) ${Math.round(r * 1.25)}px)`;
   }
 
   setBosses(list: BossBar[]) {

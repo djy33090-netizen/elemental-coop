@@ -219,7 +219,7 @@ export abstract class Player extends Actor {
       this.move(w.grid, this.dodgeX * sp * dt, this.dodgeZ * sp * dt);
     } else {
       if (mag > 0.1) {
-        const slow = this.lock > 0 ? 0.4 : cmd.fire ? 0.8 : 1;
+        const slow = (this.lock > 0 ? 0.4 : cmd.fire ? 0.8 : 1) * (w.dungeon?.hazards.slowAt(this.x, this.z) ?? 1);
         const sp = this.baseSpeed * this.mods.speed * slow * dt;
         this.move(w.grid, wx * sp, wz * sp);
         this.facing = Math.atan2(wx, wz);

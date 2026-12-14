@@ -177,7 +177,7 @@ export abstract class Enemy extends Actor {
   }
 
   moveAngle(a: number, speed: number, dt: number, w: World) {
-    const step = speed * this.status.speedMul * this.speedMul * dt;
+    const step = speed * this.status.speedMul * this.speedMul * (this.floats ? 1 : w.dungeon?.hazards.slowAt(this.x, this.z) ?? 1) * dt;
     if (step <= 0) return false;
     for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
       const dx = Math.sin(a + off) * step, dz = Math.cos(a + off) * step;

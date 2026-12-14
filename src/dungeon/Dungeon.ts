@@ -3,6 +3,7 @@ import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
 import { makeElite } from '../entities/Elite';
+import { Hazards } from './Hazards';
 import { generateDungeon, floorBoss, type DungeonData, type Room, type Feature, type Altar } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { WorldMesh } from './WorldMesh';
@@ -51,6 +52,8 @@ export class Dungeon {
   private root = new THREE.Group();
   plates: PlateRt[] = [];
   torches: TorchRt[] = [];
+  /** 지역 규칙: 번개·모래 늪·수정·화로 */
+  hazards!: Hazards;
   chests: ChestRt[] = [];
   altars: AltarRt[] = [];
   /** 진행 중인 도전 (방 번호 → 남은 시간) */
@@ -84,6 +87,7 @@ export class Dungeon {
     this.liquids = new LiquidRenderer(scene, this.grid);
     this.decor = new Decor(scene, this.grid, this.rooms, (x, z) => this.mesh.themeAt(x, z), (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
     this.features = new Features(scene, this.grid, this.data, this.rooms);
+    this.hazards = new Hazards(scene, this.grid, this.rooms, (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
     this.staticLights = [...this.decor.lights, ...this.liquids.glows, ...this.mesh.glows, ...this.features.lights];
     scene.add(this.root);
     this.buildFeatures();
@@ -203,6 +207,7 @@ export class Dungeon {
     this.lightList.length = 0;
     for (const l of this.staticLights) this.lightList.push(l);
     for (const t of this.torches) if (t.lit) this.lightList.push({ x: t.f.x, y: 1.6, z: t.f.z, color: 0xff8a3a, intensity: 14, distance: 9, mode: 'flicker' });
+    for (const l of this.hazards.lights()) this.lightList.push(l);
     return this.lightList;
   }
 
@@ -461,6 +466,7 @@ export class Dungeon {
     this.time += dt;
     this.paths.beginFrame();
     this.features.update(dt, w);
+    this.hazards.update(dt, w, true);
     this.mesh.update();
     this.liquids.update(dt);
 
@@ -829,6 +835,7 @@ export class Dungeon {
     this.liquids.dispose();
     this.decor.dispose();
     this.features.dispose();
+    this.hazards.dispose();
     this.scene.remove(this.root);
   }
 }

@@ -433,6 +433,17 @@ export const CONFIG = {
     hpPerFloor: 0.3,
     dmgPerFloor: 0.16,
   },
+  /** 지역 규칙 (src/dungeon/Hazards.ts) */
+  hazards: {
+    /** ⚡ 폭풍 탑: 전투 중 every초마다 count개의 번개 (warn초 예고). onPlayer: 플레이어 쪽을 노릴 확률 */
+    storm: { first: 2.5, every: 4.5, count: 2, warn: 1.2, radius: 1.5, playerDamage: 12, enemyDamage: 28, onPlayer: 0.6 },
+    /** 🏜️ 모래 유적: 모래 늪 (잡음이 threshold 이상인 칸), 그 위 이동 속도 배율 */
+    sand: { threshold: 0.7, slow: 0.55 },
+    /** 💎 수정 동굴: 방마다 수정 perRoom개. 원소로 맞히면 radius 안 적 모두에게 damage + 그 원소 상태 */
+    crystal: { perRoom: 2, radius: 4, damage: 14, cooldown: 1.5 },
+    /** 🌑 어둠의 숲: 방마다 화로 braziers개. base: 화로가 모두 꺼졌을 때 어둠 (0~1) */
+    dark: { braziers: 3, base: 0.82, sight: 150 },
+  },
   /** 모든 캐릭터를 처음부터 고를 수 있게 (보스 처치 해금 없이) */
   unlockAll: true,
 };

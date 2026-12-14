@@ -399,6 +399,7 @@ export class World {
         } else if (element === 'ice') g.freeze(cx, cz);
       }
     this.dungeon.features.hitCratesIn(x, z, r, dmg, this);
+    if (by) this.dungeon.hazards.hitElement(x, z, r, element, this, by);
     if (element === 'fire') {
       this.iceWalls.meltRadius(x, z, r, this);
       this.dungeon.tryIgnite(x, z, this, r);

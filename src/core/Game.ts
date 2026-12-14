@@ -1077,12 +1077,35 @@ export class Game {
     const w = this.world;
     const f = this.rig.focus;
     const torches = w.dungeon ? w.dungeon.decor.update(dt, f) : [];
+    this.updateDarkness(dt);
     this.emberT -= dt;
     if (this.emberT <= 0 && torches.length) {
       this.emberT = 0.12;
       const tp = torches[Math.floor(Math.random() * torches.length)];
       w.particles.burst(tp.x, tp.y + 0.1, tp.z, Math.random() < 0.5 ? 0xffa040 : 0xffd070, 1, 0.4, 0.06, 0.9, 1.5);
     }
+  }
+
+  /** 어둠의 숲: 방이 어두우면 캐릭터 둘레만 보인다 (화로를 켤수록 밝아진다) */
+  private darkLevel = 0;
+  private darkRoom = -1;
+  private updateDarkness(dt: number) {
+    const w = this.world;
+    const live = w.players.filter((p) => !p.dead);
+    if (!w.dungeon || !live.length || this.state === 'title' || this.state === 'result') { this.darkLevel = 0; this.hud.setDarkness(0, 0, 0, 0); return; }
+    const idx = this.mode === 'solo' ? this.active : this.role !== null ? this.me : -1;
+    const me = idx >= 0 ? (live.find((p) => p.index === idx) ?? live[0]) : null;
+    const cx = me ? me.x : live.reduce((a, p) => a + p.x, 0) / live.length, cz = me ? me.z : live.reduce((a, p) => a + p.z, 0) / live.length;
+    const rid = w.grid.room(Math.round(cx), Math.round(cz));
+    if (rid >= 0) this.darkRoom = rid;
+    const room = this.darkRoom >= 0 ? w.dungeon.rooms[this.darkRoom] : null;
+    const want = w.dungeon.hazards.darkness(room ?? null);
+    this.darkLevel += (want - this.darkLevel) * (1 - Math.exp(-2.5 * dt));
+    const v = new THREE.Vector3(cx, (me?.y ?? 0) + 0.8, cz).project(this.rig.camera);
+    const sx = (v.x * 0.5 + 0.5) * window.innerWidth, sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    const spread = me ? 0 : Math.max(...live.map((p) => Math.hypot(p.x - cx, p.z - cz)));
+    const base = CONFIG.hazards.dark.sight * Math.min(1.6, Math.max(0.7, Math.min(window.innerWidth, window.innerHeight) / 600));
+    this.hud.setDarkness(this.darkLevel, sx, sy, base + spread * 40);
   }
 
   /** 캐릭터 + 고른 지팡이 */
@@ -1260,6 +1283,7 @@ export class Game {
     if (w.dungeon && this.state !== 'result') {
       this.view.apply(w, dt);
       w.telegraphs.update(dt);
+      w.dungeon.hazards.update(dt, w, false);
       w.dungeon.mesh.update();
       w.dungeon.liquids.update(dt);
       w.dungeon.markExplored(w);
@@ -1271,6 +1295,8 @@ export class Game {
     const w = this.world;
     if (this.fxQueue.length) { this.net?.send({ t: 'fx', l: this.fxQueue }); this.fxQueue = []; }
     if (this.tgQueue.length) { this.net?.send({ t: 'tg', l: this.tgQueue }); this.tgQueue = []; }
+    const hz = this.world.dungeon?.hazards.events;
+    if (hz?.length) { this.net?.send({ t: 'hz', l: hz.splice(0) }); }
     this.snapT -= dt;
     if (this.snapT <= 0) {
       this.snapT += 1 / SNAP_HZ;
@@ -1327,6 +1353,7 @@ export class Game {
       }
       case 'alt': if (this.role === 'guest') w.dungeon?.markAltarUsed(m.i as number, w); break;
       case 'tg': if (this.role === 'guest') for (const a of m.l as number[][]) w.telegraphs.replay(a); break;
+      case 'hz': if (this.role === 'guest' && w.dungeon) for (const a of m.l as number[][]) w.dungeon.hazards.replay(a, w); break;
       case 'fin': if (this.role === 'guest') { this.rig.punch = m.big ? 1.5 : 1; w.shake(m.big ? 1.2 : 0.6); } break;
       case 'stk': if (this.role === 'guest') this.hud.streak(Math.max(0, (m.n as number) >= CONFIG.feel.streak.show ? m.n as number : 0)); break;
       case 'camp': if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
