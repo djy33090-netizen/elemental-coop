@@ -15,6 +15,7 @@ import { Particles } from './Particles';
 import { Telegraphs } from './Telegraphs';
 import { Fusion } from '../coop/Fusion';
 import { elementalHit, type ReactionId } from '../coop/reactions';
+import { REACTION_IDS } from '../content/reactions';
 import { applyBurn, applyChill, type Element } from '../status/Status';
 import type { Hud } from '../ui/Hud';
 
@@ -57,7 +58,7 @@ export interface DamageOpts {
   stun?: number; // 기절 시간
 }
 
-export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: { steam: 0, shatter: 0, vapor: 0, crush: 0, fusion: 0 }, maxChain: 0 });
+export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: Object.fromEntries(REACTION_IDS.map((id) => [id, 0])) as Record<ReactionId, number>, maxChain: 0 });
 export const newCoop = (): CoopMods => ({ reviveSpeed: 1, statusTime: 1, steamRadius: 1, shatterMult: 1, shardMult: 1, gaugeMult: 1, fusionMult: 1, reactionHeal: 0 });
 
 /** 게임 한 판의 모든 상태를 묶는 컨텍스트. 시스템들은 이것만 받아서 일한다. */
@@ -87,6 +88,8 @@ export class World {
   private timers: { t: number; fn: () => void }[] = [];
   private hitSfxT = 0;
   onRoomCleared: (r: Room) => void = () => {};
+  /** 원소 반응이 터질 때 (온라인: 친구 화면에도 보낸다) */
+  onReaction: (id: ReactionId, x: number, y: number, z: number) => void = () => {};
   nextFloor: () => void = () => {};
 
   constructor(readonly scene: THREE.Scene) {

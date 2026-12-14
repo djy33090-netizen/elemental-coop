@@ -1,5 +1,8 @@
 import { audio, sfx } from './Audio';
 import { createPlayer } from '../content/characters';
+import { codexScreen } from '../ui/CodexScreen';
+import { REACTIONS, type ReactionId } from '../content/reactions';
+import { codex } from '../progression/Codex';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -186,6 +189,8 @@ export class Game {
       banner(text, dur);
       if (this.role === 'host' && this.state !== 'select') this.net?.send({ t: 'ban', text, dur });
     };
+    // 원소 반응: 친구 화면에도 이름을 띄우고 도감에 기록
+    this.world.onReaction = (id, x, y, z) => { if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
     this.netInfo = document.createElement('div');
     this.netInfo.className = 'netinfo';
     this.netInfo.style.display = 'none';
@@ -233,7 +238,23 @@ export class Game {
   }
 
   private showTitle() {
-    this.overlay = titleScreen(this.container, this.dev, this.touch, (m) => (m === 'online' ? this.openLobby() : this.start(m, true)));
+    this.overlay = titleScreen(this.container, this.dev, this.touch, (m) => {
+      if (m === 'codex') this.openCodex();
+      else if (m === 'online') this.openLobby();
+      else this.start(m, true);
+    });
+  }
+
+  private codexUi: { el: HTMLElement; close: () => void } | null = null;
+
+  private openCodex() {
+    sfx('ui');
+    this.codexUi = codexScreen(this.container, () => {
+      this.codexUi = null;
+      // 제목 화면의 도감 숫자 갱신
+      this.overlay?.remove();
+      this.showTitle();
+    });
   }
 
   private start(mode: Mode, fromTap = false) {
@@ -396,7 +417,10 @@ export class Game {
     this.hud.keyModes = this.touch ? ['touch', 'touch'] : this.mode === 'solo' ? ['mouse', 'mouse'] : ['mouse', this.pad.connected() ? 'pad' : 'keys'];
     this.updateMouseWorld();
     this.updateNetInfo(dt);
-    if (this.state === 'title') {
+    if (this.state === 'title' && this.codexUi) {
+      // 도감이 열려 있으면 닫기만
+      if (this.kb.wasPressed('Escape', 'Enter', 'Space') || this.pad.read().confirm) this.codexUi.close();
+    } else if (this.state === 'title') {
       if (this.kb.wasPressed('KeyK')) this.start('solo');
       else if (this.kb.wasPressed('Enter', 'NumpadEnter') || this.pad.read().confirm) this.start('duo');
     } else if (this.state === 'lobby') {
@@ -905,6 +929,13 @@ export class Game {
         break;
       }
       case 'ban': this.hud.banner(m.text as string, m.dur as number); break;
+      case 'rx': {
+        const R = REACTIONS[m.id as ReactionId];
+        if (!R || this.role !== 'guest') break;
+        this.hud.reaction(R.name, R.kr, m.x as number, m.y as number, m.z as number, R.cls);
+        codex.see(R.id);
+        break;
+      }
       case 'up': {
         if (this.role !== 'guest') break;
         const ids = m.c as string[][];

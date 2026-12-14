@@ -1,7 +1,8 @@
 import { defaultStaff, staffById, staffsFor } from '../content/staffs';
 import { CHARACTERS, type CharacterId } from '../content/characters';
 import { sfx } from '../core/Audio';
-import { REACTIONS } from '../coop/reactions';
+import { REACTION_DEFS } from '../content/reactions';
+import { codex } from '../progression/Codex';
 import type { Upgrade } from '../progression/Upgrades';
 import type { Player } from '../players/Player';
 import type { Stats } from '../core/World';
@@ -262,7 +263,7 @@ export class Lobby {
   remove() { this.el.remove(); }
 }
 
-export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online') => void) {
+export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex') => void) {
   const el = h('div', 'overlay title');
   const ctl = touch ? `
     <div class="ctl">
@@ -289,6 +290,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
       <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>
       <button class="mode online">온라인 같이하기<small>각자 자기 폰으로</small></button>
     </div>
+    <div class="extras"><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button></div>
     ${ctl}
     <div class="tips">핵심 콤보: 얼음 마법사가 냉기 줄기로 <b>빙결</b>🧊 → 불 마법사가 쏘면 <b>산산조각</b> (일반 적 즉사, 파편이 옆 적을 얼려 연쇄) · 반쯤 언 적에게 불 = <b>증기 폭발</b> · 화상 적에게 얼음 = 증기 폭발 · 화상 적에게 전사 강타 = <b>화염 분쇄</b><br>
       반응으로 협동 게이지를 채우고, 붙어서 <b>둘이 동시에 궁극기</b> → 합체 궁극기 <b>극한의 소용돌이</b></div>
@@ -297,6 +299,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
   el.querySelector('.solo')!.addEventListener('click', () => onStart('solo'));
   el.querySelector('.duo')!.addEventListener('click', () => onStart('duo'));
   el.querySelector('.online')!.addEventListener('click', () => onStart('online'));
+  el.querySelector('.codexbtn')!.addEventListener('click', () => onStart('codex'));
   parent.appendChild(el);
   return el;
 }
@@ -304,7 +307,8 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
 export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], cleared: boolean, touch: boolean, onRestart: () => void) {
   const el = h('div', 'overlay result');
   const t = Math.floor(s.time);
-  const rows = (Object.keys(REACTIONS) as (keyof typeof REACTIONS)[]).map((k) => `<tr class="rr ${REACTIONS[k].cls}"><td>${REACTIONS[k].kr} <small>${REACTIONS[k].name}</small></td><td>${s.reactions[k]}회</td></tr>`).join('');
+  // 이번 판에 일어난 반응만 (반응 종류가 많아서)
+  const rows = REACTION_DEFS.filter((d) => s.reactions[d.id] > 0).map((d) => `<tr class="rr ${d.cls}"><td>${d.kr} <small>${d.name}</small></td><td>${s.reactions[d.id]}회</td></tr>`).join('') || '<tr><td>원소 반응</td><td>0회</td></tr>';
   el.innerHTML = `
     <h1>${cleared ? '승리!' : '게임 오버'}</h1>
     <table>
