@@ -1,0 +1,395 @@
+import { Terrain } from './Terrain';
+import * as THREE from 'three';
+import { sfx } from '../core/Audio';
+import { CONFIG } from '../config';
+import { part } from '../core/Voxel';
+import { generateDungeon, type DungeonData, type Room, type Feature } from './Generator';
+import { Grid, Liquid, Obj, Tile } from './Grid';
+import { TileRenderer } from './TileRenderer';
+import { LiquidRenderer } from './LiquidRenderer';
+import { Decor } from './Decor';
+import { Guardian } from '../entities/Guardians';
+import type { World, EnemySpawn } from '../core/World';
+import type { Enemy } from '../entities/Enemy';
+
+interface PlateRt { f: Feature; mesh: THREE.Mesh; pressed: boolean }
+interface TorchRt { f: Feature; lit: boolean; windT: number; flame: THREE.Group; glow: THREE.PointLight | null; shield: boolean }
+interface ChestRt { f: Feature; lid: THREE.Object3D; opened: boolean }
+
+const HINT: Record<string, string> = {
+  icewall: '두꺼운 얼음이 출구를 막았다 — 불로 녹이거나 전사가 깨부수자',
+  liquid: '건너편으로! 얼음 화살·서리 폭발로 얼린 길은 5초 뒤 녹는다 — 둘 다 건너가면 문이 열린다',
+  torches: '횃불 두 개에 불을 붙여라 — 찬 바람이 불을 끈다. 얼음벽으로 바람을 막아 주자',
+  plates: '두 압력판을 동시에 밟으면 문이 열린다',
+};
+
+/** 던전 1층 분량의 런타임 상태: 방 진행, 문, 퍼즐 장치, 보스 */
+export class Dungeon {
+  data: DungeonData;
+  grid: Grid;
+  rooms: Room[];
+  renderer: TileRenderer;
+  liquids: LiquidRenderer;
+  decor: Decor;
+  terrain: Terrain;
+  static terrainReach = 13;
+  private root = new THREE.Group();
+  plates: PlateRt[] = [];
+  torches: TorchRt[] = [];
+  chests: ChestRt[] = [];
+  portal: { x: number; z: number; mesh: THREE.Group } | null = null;
+  bosses: Guardian[] = [];
+  private time = 0;
+  private hinted = new Set<number>();
+  static torchLights = 6;
+
+  constructor(private scene: THREE.Scene, seed: number, team: string[] = ['fire', 'ice']) {
+    this.data = generateDungeon(seed, team);
+    this.grid = this.data.grid;
+    this.rooms = this.data.rooms;
+    this.renderer = new TileRenderer(scene, this.grid, this.rooms);
+    this.terrain = new Terrain(scene, this.grid, Dungeon.terrainReach);
+    this.liquids = new LiquidRenderer(scene, this.grid);
+    this.decor = new Decor(scene, this.grid, this.rooms, Dungeon.torchLights, (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
+    scene.add(this.root);
+    this.buildFeatures();
+  }
+
+  private buildFeatures() {
+    const plateGeo = new THREE.BoxGeometry(0.8, 0.12, 0.8);
+    for (const f of this.data.plates) {
+      const mesh = new THREE.Mesh(plateGeo, new THREE.MeshLambertMaterial({ color: 0xe0a030, emissive: 0x201000 }));
+      mesh.position.set(f.x, 0.06, f.z);
+      mesh.receiveShadow = true;
+      this.root.add(mesh);
+      this.plates.push({ f, mesh, pressed: false });
+    }
+    // 횃불: 돌 받침 + 그릇 + (켜지면) 불꽃
+    for (const f of this.data.torches) {
+      const base = part([
+        [0, 0.15, 0, 0.6, 0.3, 0.6, 0x6a6c78], [0, 0.55, 0, 0.3, 0.5, 0.3, 0x5a5c68],
+        [0, 0.85, 0, 0.62, 0.12, 0.62, 0x3a3a44], [0, 0.95, 0, 0.5, 0.1, 0.5, 0x2a2a30],
+      ], new THREE.MeshLambertMaterial({ vertexColors: true }));
+      base.position.set(f.x, 0, f.z);
+      const flame = new THREE.Group();
+      const gm = [0xff5a10, 0xffa030, 0xffe070].map((c) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.2) }));
+      for (let i = 0; i < 5; i++) {
+        const s = 0.14 + Math.random() * 0.12;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(s, s * 1.5, s), gm[i % 3]);
+        flame.add(m);
+      }
+      flame.position.set(f.x, 1.05, f.z);
+      flame.visible = false;
+      this.root.add(base, flame);
+      this.torches.push({ f, lit: false, windT: 0, flame, glow: null, shield: false });
+    }
+    for (const f of this.data.chests) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      g.add(part([[0, 0.25, 0, 0.9, 0.5, 0.6, 0x8a5a2a], [0, 0.25, 0.31, 0.92, 0.08, 0.02, 0xf2c14e], [0, 0.3, 0.31, 0.16, 0.16, 0.03, 0xf2c14e]], mat));
+      const lid = new THREE.Group();
+      lid.position.set(0, 0.5, -0.3);
+      lid.add(part([[0, 0.1, 0.3, 0.92, 0.2, 0.62, 0x9a6a3a], [0, 0.1, 0.6, 0.94, 0.06, 0.04, 0xf2c14e]], mat));
+      g.add(lid);
+      g.position.set(f.x, 0, f.z);
+      this.root.add(g);
+      this.chests.push({ f, lid, opened: false });
+    }
+  }
+
+  startPositions() {
+    const r = this.rooms[0];
+    return [{ x: r.cx - 1, z: r.cz }, { x: r.cx + 1, z: r.cz }];
+  }
+
+  isFeatureCell(x: number, z: number) {
+    const all = [...this.data.plates, ...this.data.torches, ...this.data.chests];
+    if (all.some((f) => f.x === x && f.z === z)) return true;
+    if (this.portal && Math.abs(this.portal.x - x) <= 1 && Math.abs(this.portal.z - z) <= 1) return true;
+    return false;
+  }
+
+  /** 불 공격이 닿은 곳 근처 횃불에 불을 붙인다. 반환: 횃불에 맞았는지 */
+  tryIgnite(x: number, z: number, w: World, r = 0.55) {
+    let hit = false;
+    for (const t of this.torches) {
+      if (Math.hypot(t.f.x - x, t.f.z - z) > r) continue;
+      hit = true;
+      if (t.lit) continue;
+      t.lit = true;
+      t.windT = 0;
+      t.flame.visible = true;
+      sfx('ignite');
+      w.particles.burst(t.f.x, 1.1, t.f.z, 0xffa030, 18, 2.5, 0.14, 0.6, 3);
+      w.ui.floatText('점화!', t.f.x, 2, t.f.z, 'fire');
+    }
+    return hit;
+  }
+
+  /** 두꺼운 얼음 타일에 불 피해 */
+  damageIce(x: number, z: number, dmg: number, w: World) {
+    if (this.grid.get(x, z) !== Tile.ICE) return;
+    const i = this.grid.idx(x, z);
+    this.grid.iceHp[i] -= dmg;
+    w.particles.burst(x, 0.9, z, 0xe8f8ff, 4, 2, 0.12, 0.4, 2);
+    if (this.grid.iceHp[i] <= 0) {
+      this.grid.set(x, z, Tile.FLOOR);
+      sfx('melt');
+      w.particles.burst(x, 0.8, z, 0xf0f8ff, 24, 3, 0.25, 0.9, 3);
+    }
+  }
+
+  private setDoorTiles(door: { tiles: number[] }, open: boolean) {
+    if (door.tiles.length && (this.grid.open[door.tiles[0]] === 1) !== open) sfx('door', 0.7);
+    for (const i of door.tiles) this.grid.open[i] = open ? 1 : 0;
+    this.grid.version++;
+  }
+
+  private setRoomDoors(r: Room, open: boolean) {
+    for (const d of r.doors) {
+      if (open && r.type === 'puzzle' && d.toRoom === r.id + 1 && r.state !== 'cleared') continue;
+      this.setDoorTiles(d, open);
+      const other = this.rooms[d.toRoom];
+      const back = other.doors.find((o) => o.toRoom === r.id);
+      if (back && !(other.type === 'puzzle' && other.state !== 'cleared' && back.toRoom === other.id + 1)) this.setDoorTiles(back, open);
+    }
+  }
+
+  private solve(r: Room, w: World) {
+    if (r.state === 'cleared') return;
+    r.state = 'cleared';
+    const exit = r.doors.find((d) => d.toRoom === r.id + 1);
+    if (exit) this.setDoorTiles(exit, true);
+    w.ui.banner('퍼즐 해결! 문이 열렸다', 2.5);
+    sfx('solve');
+    w.onRoomCleared(r);
+  }
+
+  private playersInRoom(w: World, r: Room) {
+    return w.players.filter((p) => this.grid.room(Math.round(p.x), Math.round(p.z)) === r.id);
+  }
+
+  private spawnCombat(r: Room, w: World) {
+    const n = Math.min(11, 3 + w.floor + Math.floor(Math.random() * 3));
+    const lvl = r.order + (w.floor - 1) * 4; // 뒤쪽 방 / 높은 층일수록 다양한 적
+    const table: [EnemySpawn, number][] = [
+      ['slime', 4], ['archer', 3],
+      ['spirit', lvl >= 1 ? 2.4 : 0],
+      ['golem', lvl >= 2 ? 1.8 : 0],
+    ];
+    const kinds: EnemySpawn[] = [];
+    const total = table.reduce((a, [, wt]) => a + wt, 0);
+    for (let i = 0; i < n; i++) {
+      let x = Math.random() * total;
+      for (const [k, wt] of table) { x -= wt; if (x <= 0) { kinds.push(k); break; } }
+    }
+    // 원소 면역 적은 일찍 보여 준다 (역할 분담을 배우게)
+    if (lvl >= 1 && !kinds.includes('spirit')) kinds[0] = 'spirit';
+    if (lvl >= 2 && !kinds.includes('golem')) kinds[1] = 'golem';
+    for (const k of kinds) {
+      for (let tries = 0; tries < 40; tries++) {
+        const x = r.x0 + 1 + Math.floor(Math.random() * (r.x1 - r.x0 - 1));
+        const z = r.z0 + 1 + Math.floor(Math.random() * (r.z1 - r.z0 - 1));
+        if (this.grid.topHeight(x, z) !== 0 || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z)) continue;
+        if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
+        if (w.enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) continue;
+        w.spawnEnemy(k, x, z, r.id);
+        break;
+      }
+    }
+  }
+
+  private spawnBoss(r: Room, w: World) {
+    const fire = new Guardian('fire'), ice = new Guardian('ice');
+    w.addEnemy(fire, r.cx - 4, r.cz - 3, r.id);
+    w.addEnemy(ice, r.cx + 4, r.cz - 3, r.id);
+    fire.partner = ice; ice.partner = fire;
+    this.bosses = [fire, ice];
+    w.ui.setBosses(this.bosses);
+    sfx('roar');
+    w.ui.banner('쌍둥이 원소 수호자 — 불 수호자는 얼음으로, 얼음 수호자는 불로! 둘을 떨어뜨려라', 5);
+  }
+
+  /** 바람을 거슬러 올라가며 얼음벽이 있는지 본다 */
+  private shielded(t: TorchRt, dir: [number, number]) {
+    let x = t.f.x, z = t.f.z;
+    for (let k = 0; k < 20; k++) {
+      x -= dir[0]; z -= dir[1];
+      if (this.grid.getObj(x, z) === Obj.ICEWALL) return true;
+      const tt = this.grid.get(x, z);
+      if (tt === Tile.WALL || tt === Tile.VOID || tt === Tile.DOOR) return false;
+    }
+    return false;
+  }
+
+  update(dt: number, w: World) {
+    this.time += dt;
+    this.renderer.update();
+    this.liquids.update(dt);
+
+    // 방 진입
+    for (const r of this.rooms) {
+      const inside = this.playersInRoom(w, r);
+      if (inside.length && !r.explored) r.explored = true;
+      if (inside.length && !this.hinted.has(r.id)) {
+        this.hinted.add(r.id);
+        if (r.type === 'puzzle') {
+          let t = `퍼즐방: ${HINT[r.gate!]}`;
+          if (r.gate === 'icewall' && r.liquidKind) t += `\n${r.liquidKind === Liquid.LAVA ? '용암' : '물'}은 얼음 마법사가 얼려야 건널 수 있다`;
+          w.ui.banner(t, 6);
+        }
+        if (r.type === 'treasure') w.ui.banner('보물방!', 2);
+        if (r.type === 'combat') w.ui.banner('전투방 — 둘 다 들어오면 문이 닫힌다', 2.5);
+        if (r.type === 'boss') w.ui.banner('보스방 — 둘 다 들어오면 전투 시작', 3);
+      }
+      const all = inside.length === w.players.length;
+      if (r.state === 'idle' && all && (r.type === 'combat' || r.type === 'boss')) {
+        r.state = 'active';
+        this.setRoomDoors(r, false);
+        w.shake(0.3);
+        if (r.type === 'combat') { this.spawnCombat(r, w); w.ui.banner('적을 모두 처치하라!', 2); }
+        else this.spawnBoss(r, w);
+      }
+      if (r.state === 'active' && r.type === 'combat' && !w.enemies.some((e) => !e.dead && e.room === r.id)) {
+        r.state = 'cleared';
+        this.setRoomDoors(r, true);
+        w.ui.banner('방 클리어!', 2);
+        w.onRoomCleared(r);
+      }
+      if (r.type === 'start' || r.type === 'treasure') r.state = r.state === 'idle' ? 'cleared' : r.state;
+    }
+
+    // 압력판
+    const onCell = (x: number, z: number) => w.players.some((p) => p.alive() && p.falling <= 0 && Math.round(p.x) === x && Math.round(p.z) === z);
+    for (const p of this.plates) {
+      p.pressed = onCell(p.f.x, p.f.z);
+      p.mesh.position.y = p.pressed ? 0.02 : 0.06;
+      (p.mesh.material as THREE.MeshLambertMaterial).emissive.setHex(p.pressed ? 0x606000 : 0x201000);
+    }
+    for (const r of this.rooms) {
+      if (r.state === 'cleared' || r.type !== 'puzzle') continue;
+      if (r.gate === 'plates') {
+        const ps = this.plates.filter((p) => p.f.room === r.id);
+        if (ps.length === 2 && ps.every((p) => p.pressed)) this.solve(r, w);
+      } else if (r.gate === 'icewall') {
+        const g = this.data.iceGates.find((q) => q.room === r.id);
+        if (g && g.cells.every((i) => this.grid.tiles[i] !== Tile.ICE)) this.solve(r, w);
+      } else if (r.gate === 'liquid') {
+        const g = this.data.goals.find((q) => q.room === r.id);
+        const alive = w.players.filter((p) => p.alive());
+        if (g && alive.length && alive.every((p) => p.falling <= 0 && g.cells.has(this.grid.idx(Math.round(p.x), Math.round(p.z))))) this.solve(r, w);
+      } else if (r.gate === 'torches') {
+        const ts = this.torches.filter((t) => t.f.room === r.id);
+        if (ts.length === 2 && ts.every((t) => t.lit)) this.solve(r, w);
+      }
+    }
+
+    // 횃불과 바람
+    for (const wind of this.data.winds) {
+      const r = this.rooms[wind.room];
+      if (r.state === 'cleared' || !r.explored) continue;
+      // 바람 줄기: 바람이 불어오는 쪽에서 반대쪽으로
+      for (let i = 0; i < 2; i++) if (Math.random() < dt * 25) {
+        const along = wind.dir[0] !== 0;
+        const x = along ? (wind.dir[0] > 0 ? r.x0 : r.x1) : r.x0 + Math.random() * (r.x1 - r.x0);
+        const z = along ? r.z0 + Math.random() * (r.z1 - r.z0) : (wind.dir[1] > 0 ? r.z0 : r.z1);
+        w.particles.stream(x, 0.4 + Math.random() * 1.4, z, wind.dir[0] * 9, 0, wind.dir[1] * 9, 0xe8f4ff, 1.4, 0.07);
+      }
+    }
+    for (const t of this.torches) {
+      const r = this.rooms[t.f.room];
+      const wind = this.data.winds.find((q) => q.room === t.f.room);
+      t.shield = !!wind && this.shielded(t, wind.dir);
+      if (t.lit) {
+        t.flame.children.forEach((m, i) => {
+          const a = this.time * 3 + i * 1.3;
+          m.position.set(Math.cos(a) * 0.12, ((this.time * 1.4 + i * 0.21) % 0.6), Math.sin(a) * 0.12);
+        });
+        if (Math.random() < dt * 8) w.particles.burst(t.f.x, 1.3, t.f.z, 0xffa030, 1, 0.4, 0.08, 0.6, 2);
+        if (r.state !== 'cleared' && wind && !t.shield) {
+          // 바람에 흔들리다 꺼진다
+          t.windT += dt;
+          t.flame.rotation.z = Math.sin(this.time * 20) * 0.3;
+          if (t.windT > CONFIG.puzzle.torchWindOut) {
+            t.lit = false;
+            t.flame.visible = false;
+            sfx('melt', 0.4);
+            w.particles.burst(t.f.x, 1.2, t.f.z, 0x8a8a90, 10, 1.5, 0.15, 0.8, 2);
+            w.ui.floatText('바람에 꺼졌다!', t.f.x, 2, t.f.z, 'fail');
+          }
+        } else { t.windT = 0; t.flame.rotation.z = 0; }
+      }
+    }
+
+    // 보물 상자
+    for (const c of this.chests) {
+      if (c.opened) { c.lid.rotation.x = Math.max(-1.9, c.lid.rotation.x - dt * 6); continue; }
+      if (w.players.some((p) => p.alive() && Math.hypot(p.x - c.f.x, p.z - c.f.z) < 1.1)) {
+        c.opened = true;
+        sfx('chest');
+        w.particles.burst(c.f.x, 0.8, c.f.z, 0xf2c14e, 40, 4, 0.14, 1, 5);
+        for (const p of w.players) { if (p.downed) p.revive(w, 0.5); else p.heal(p.maxHp * 0.4, w); }
+        w.addCoopGauge(30);
+        w.ui.banner('보물! 둘 다 회복 + 협동 게이지 + 강화 선택', 2.5);
+        w.onRoomCleared(this.rooms[c.f.room]);
+      }
+    }
+
+    // 용암 불티
+    if (Math.random() < dt * 6) {
+      const cells = this.liquids.lavaCells();
+      if (cells.length) {
+        const i = cells[Math.floor(Math.random() * cells.length)];
+        w.particles.burst(i % this.grid.w, -0.1, Math.floor(i / this.grid.w), 0xffa030, 1, 0.5, 0.08, 0.8, 2.5);
+      }
+    }
+
+    // 다음 층 포탈
+    if (this.portal) {
+      const pm = this.portal.mesh;
+      pm.rotation.y += dt * 2;
+      pm.children.forEach((ch, i) => (ch.position.y = 0.3 + ((this.time * 1.5 + i * 0.15) % 2.5)));
+      const ok = w.players.every((p) => p.alive() && Math.hypot(p.x - this.portal!.x, p.z - this.portal!.z) < 1.8);
+      if (ok) w.nextFloor();
+    }
+  }
+
+  onEnemyKilled(e: Enemy, w: World) {
+    if (!e.boss) return;
+    if (this.bosses.every((b) => b.dead)) {
+      const r = this.rooms[e.room];
+      r.state = 'cleared';
+      this.setRoomDoors(r, true);
+      w.ui.setBosses([]);
+      w.ui.banner('쌍둥이 수호자 격파! 가운데 포탈에 둘이 함께 서면 다음 층으로', 5);
+      this.spawnPortal(r.cx, r.cz);
+      sfx('portal');
+      w.onRoomCleared(r);
+    }
+  }
+
+  private spawnPortal(x: number, z: number) {
+    const g = new THREE.Group();
+    const mats = [new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff7a30).multiplyScalar(2) }), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6ad8ff).multiplyScalar(2) })];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), mats[i % 2]);
+      m.position.set(Math.cos(a) * 1.1, 0.3, Math.sin(a) * 1.1);
+      g.add(m);
+    }
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshBasicMaterial({ color: 0x8040c0, transparent: true, opacity: 0.6 }));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(x, 0.03, z);
+    g.position.set(x, 0, z);
+    this.root.add(g, disc);
+    this.portal = { x, z, mesh: g };
+  }
+
+  dispose() {
+    this.renderer.dispose();
+    this.liquids.dispose();
+    this.decor.dispose();
+    this.terrain.dispose();
+    this.scene.remove(this.root);
+  }
+}

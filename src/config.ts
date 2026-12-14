@@ -1,0 +1,131 @@
+// 모든 밸런스 수치는 이 파일 한 곳에서 조정한다.
+export const CONFIG = {
+  camera: {
+    yawDeg: 45,
+    pitchDeg: 55, // 위에서 내려다보는 각도
+    fovDeg: 30, // 원근 카메라 시야각 (작을수록 평평함)
+    baseViewHeight: 12, // 두 캐릭터가 붙어 있을 때 초점 높이에서 화면 세로에 보이는 월드 단위
+    maxViewHeight: 17.5,
+    zoomPerDistance: 0.6,
+    followLerp: 6,
+  },
+  coop: {
+    maxDistance: 12, // 두 캐릭터 최대 거리
+    reviveTime: 2.0,
+    reviveRange: 1.7,
+    reviveHpRatio: 0.4,
+  },
+  feel: {
+    hitstop: 0.04,
+    flashTime: 0.08,
+    shakeDecay: 6,
+  },
+  world: {
+    stepUp: 0.6,
+    fallDamage: 10,
+    lavaDamage: 18,
+  },
+  dodge: { cooldown: 0.9, distance: 3.2, duration: 0.18, iframes: 0.3 },
+
+  // ── 캐릭터 ──
+  fire: {
+    hp: 70,
+    speed: 5.6,
+    color: 0xff6a2a,
+    bolt: { cooldown: 0.15, damage: 5, speed: 19, range: 11, burn: 3 },
+    fireball: { cooldown: 4, damage: 30, radius: 2.3, speed: 10, range: 10 },
+    dash: { cooldown: 5, distance: 5.5, time: 0.24, trail: 3, trailDps: 16 },
+    meteor: { damage: 90, radius: 3.2, delay: 1.0, range: 10, flames: 3 },
+    ultPerDamage: 0.12, // 준 피해 1당 궁극기 게이지
+  },
+  ice: {
+    hp: 130,
+    speed: 4.7,
+    color: 0x4ab8ff,
+    arrow: { cooldown: 0.38, damage: 7, speed: 17, range: 12 },
+    nova: { cooldown: 6, damage: 10, radius: 2.9, push: 8 },
+    wall: { cooldown: 8, duration: 6, width: 3, hp: 45 },
+    blizzard: { duration: 5, radius: 4.5, range: 9, tick: 0.5, damage: 4, chillEvery: 2 },
+    ultPerDamage: 0.22,
+  },
+  /** ⚔️ 전사: 느리지만 한 방이 무겁다. 근접 연속 베기 + 기절 */
+  warrior: {
+    hp: 160,
+    speed: 4.4,
+    color: 0xe0a040,
+    armor: 0.8, // 받는 피해 배율
+    cleave: { cooldown: 0.38, finisherCooldown: 0.8, damage: [14, 16, 34], range: 2.0, arc: 2.0, knock: [3, 4, 9], stun: [0, 0, 0.8], windup: 0.09, comboWindow: 0.9 },
+    charge: { cooldown: 6, distance: 6, time: 0.34, damage: 20, stun: 1.0, knock: 9 },
+    slam: { cooldown: 7, windup: 0.45, damage: 42, radius: 2.9, stun: 1.4 },
+    whirl: { duration: 3.5, tick: 0.25, damage: 10, radius: 2.3, speedMul: 1.1 },
+    iceDamage: 1.6, // 얼음 장벽에 주는 피해 배율
+    ultPerDamage: 0.16,
+  },
+  ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */ },
+
+  // ── 상태이상 ──
+  status: {
+    burnTime: 3,
+    burnDps: 6,
+    chillTime: 3,
+    slowPerStack: 0.2,
+    freezeStacks: 3,
+    freezeTime: 2,
+    bossFreezeTime: 0.7,
+  },
+
+  // ── 원소 반응 (src/coop/reactions.ts) ──
+  reactions: {
+    steam: { damage: 30, radius: 2.3, knock: 5, gauge: 12 },
+    shatter: { mult: 3, shardDamage: 16, radius: 2.4, gauge: 18 },
+    vapor: { radius: 3, duration: 3, gauge: 15 },
+    crush: { damage: 26, radius: 2.4, knock: 6, burn: 3, gauge: 14 }, // 화염 분쇄: 화상 적을 전사가 강타
+    lockout: 0.25, // 같은 적에게 반응이 연달아 터지지 않는 시간
+  },
+  fusion: {
+    gaugeMax: 100,
+    window: 0.7, // 두 사람이 궁극기를 '동시에' 누른 것으로 보는 시간
+    range: 4, // 두 사람 사이 거리
+    radius: 6.5,
+    duration: 3,
+    tick: 0.25,
+    tickDamage: 14,
+    finalDamage: 140,
+    pull: 7,
+  },
+
+  // ── 적 ──
+  enemies: {
+    slime: { hp: 30, speed: 2.7, damage: 9, attackRange: 1.0, cooldown: 1.1 },
+    archer: { hp: 26, speed: 2.4, damage: 10, keepDistance: 6.5, cooldown: 2.0, arrowSpeed: 11 },
+    spirit: { hp: 38, speed: 3.0, damage: 11, keepDistance: 5, cooldown: 2.2, shotSpeed: 7.5 },
+    golem: { hp: 80, speed: 1.6, damage: 18, attackRange: 1.8, cooldown: 2.4, slamRadius: 2.0 },
+  },
+  boss: {
+    hp: 700,
+    speed: 2.0,
+    weakMult: 1.4, // 반대 원소에게 받는 피해
+    resistMult: 0.15, // 같은 원소에게 받는 피해
+    linkRange: 5, // 이 거리 안에 붙어 있으면 서로 회복
+    linkHeal: 0.03, // 초당 최대 체력 비율
+    volleyDamage: 12,
+    burstDamage: 16,
+    spikeDamage: 15,
+    novaDamage: 16,
+    bulletDamage: 10,
+    rainDamage: 18,
+    enrageSpeed: 1.35,
+  },
+  drops: { heartChance: 0.1, heartHeal: 18, magnet: 2.5, despawn: 20 },
+  dungeon: {
+    minRooms: 6,
+    maxRooms: 10,
+    cell: 22,
+  },
+  liquid: { freezeTime: 5, warnTime: 1.5 },
+  puzzle: { torchWindOut: 1.0, iceTileHp: 22 },
+  scaling: {
+    hpPerFloor: 0.35,
+    dmgPerFloor: 0.2,
+  },
+};

@@ -1,0 +1,254 @@
+import * as THREE from 'three';
+import { sfx } from './Audio';
+import { CONFIG } from '../config';
+import { Tile, type Grid } from '../dungeon/Grid';
+import type { Dungeon } from '../dungeon/Dungeon';
+import type { Room } from '../dungeon/Generator';
+import { IceWalls } from '../dungeon/IceWalls';
+import type { Player } from '../players/Player';
+import type { Enemy } from '../entities/Enemy';
+import { Slime, Archer, FlameSpirit, FrostGolem } from '../entities/enemies';
+import { Projectiles } from '../entities/Projectiles';
+import { Zones } from '../entities/Zones';
+import { Pickups } from '../entities/Pickups';
+import { Particles } from './Particles';
+import { Telegraphs } from './Telegraphs';
+import { Fusion } from '../coop/Fusion';
+import { elementalHit, type ReactionId } from '../coop/reactions';
+import { applyBurn, applyChill, type Element } from '../status/Status';
+import type { Hud } from '../ui/Hud';
+
+export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem';
+
+export interface Stats {
+  floor: number;
+  kills: number;
+  revives: [number, number]; // [P1이 부활시킨 횟수, P2가 부활시킨 횟수]
+  time: number;
+  reactions: Record<ReactionId, number>;
+}
+
+/** 협동 강화 (두 사람이 공유) */
+export interface CoopMods {
+  reviveSpeed: number;
+  statusTime: number;
+  steamRadius: number;
+  shatterMult: number;
+  shardMult: number;
+  gaugeMult: number;
+  fusionMult: number;
+  reactionHeal: number;
+}
+
+export interface DamageOpts {
+  by?: Player;
+  element: Element;
+  kind: string;
+  knock?: number;
+  fromX?: number;
+  fromZ?: number;
+  burn?: number; // 화상 시간
+  chill?: number; // 냉기 스택
+  noReact?: boolean; // 원소 반응 판정 안 함 (반응 자체의 피해 등)
+  quiet?: boolean; // 작은 소리/연출
+  big?: boolean; // 큰 숫자
+  heavy?: boolean; // 전사의 강타: 빙결 → 산산조각, 화상 → 화염 분쇄
+  stun?: number; // 기절 시간
+}
+
+export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: { steam: 0, shatter: 0, vapor: 0, crush: 0, fusion: 0 } });
+export const newCoop = (): CoopMods => ({ reviveSpeed: 1, statusTime: 1, steamRadius: 1, shatterMult: 1, shardMult: 1, gaugeMult: 1, fusionMult: 1, reactionHeal: 0 });
+
+/** 게임 한 판의 모든 상태를 묶는 컨텍스트. 시스템들은 이것만 받아서 일한다. */
+export class World {
+  grid!: Grid;
+  dungeon!: Dungeon;
+  players: Player[] = [];
+  enemies: Enemy[] = [];
+  projectiles: Projectiles;
+  particles: Particles;
+  telegraphs: Telegraphs;
+  zones: Zones;
+  iceWalls: IceWalls;
+  pickups: Pickups;
+  fusion = new Fusion();
+  ui!: Hud;
+  floor = 1;
+  stats = newStats();
+  coop = newCoop();
+  coopGauge = 0;
+  hitstopT = 0;
+  shakeT = 0;
+  private timers: { t: number; fn: () => void }[] = [];
+  private hitSfxT = 0;
+  onRoomCleared: (r: Room) => void = () => {};
+  nextFloor: () => void = () => {};
+
+  constructor(readonly scene: THREE.Scene) {
+    this.projectiles = new Projectiles(scene);
+    this.particles = new Particles(scene);
+    this.telegraphs = new Telegraphs(scene);
+    this.zones = new Zones(scene);
+    this.iceWalls = new IceWalls(scene);
+    this.pickups = new Pickups(scene);
+  }
+
+  hitstop(t: number) { this.hitstopT = Math.max(this.hitstopT, t); }
+  shake(a: number) { this.shakeT = Math.min(1, Math.max(this.shakeT, a)); }
+
+  /** t초 뒤에 fn 실행 (예고 공격 등) */
+  later(t: number, fn: () => void) { this.timers.push({ t, fn }); }
+  updateTimers(dt: number) {
+    const due = this.timers.filter((x) => (x.t -= dt) <= 0);
+    if (due.length) { this.timers = this.timers.filter((x) => x.t > 0); due.forEach((x) => x.fn()); }
+    this.hitSfxT -= dt;
+  }
+  clearTimers() { this.timers = []; }
+
+  addCoopGauge(n: number) {
+    const max = CONFIG.fusion.gaugeMax;
+    const was = this.coopGauge >= max;
+    this.coopGauge = Math.min(max, this.coopGauge + n * this.coop.gaugeMult);
+    if (!was && this.coopGauge >= max) {
+      sfx('charge');
+      this.ui.banner('협동 게이지 가득! 가까이 붙어서 둘이 동시에 궁극기 → 합체 궁극기', 3.5);
+    }
+  }
+
+  /** 투사체 높이 y로 두 점 사이가 막혀 있는지 */
+  lineOfSight(x0: number, z0: number, x1: number, z1: number, y: number) {
+    const d = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.ceil(d / 0.3);
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      if (!this.grid.projectilePasses(Math.round(x0 + (x1 - x0) * t), Math.round(z0 + (z1 - z0) * t), y)) return false;
+    }
+    return true;
+  }
+
+  actorOnCell(x: number, z: number) {
+    const hit = (a: { x: number; z: number; radius: number }) => {
+      const nx = Math.max(x - 0.5, Math.min(a.x, x + 0.5)), nz = Math.max(z - 0.5, Math.min(a.z, z + 0.5));
+      return Math.hypot(nx - a.x, nz - a.z) < a.radius - 0.02;
+    };
+    return this.players.some(hit) || this.enemies.some((e) => !e.dead && hit(e));
+  }
+
+  findSolidNear(x: number, z: number) {
+    const cx = Math.round(x), cz = Math.round(z);
+    for (let r = 0; r < 12; r++)
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        if (this.grid.get(cx + dx, cz + dz) === Tile.FLOOR && this.grid.topHeight(cx + dx, cz + dz) === 0) return { x: cx + dx, z: cz + dz };
+      }
+    return { x, z };
+  }
+
+  spawnEnemy(kind: EnemySpawn, x: number, z: number, room: number) {
+    const e = kind === 'slime' ? new Slime() : kind === 'archer' ? new Archer() : kind === 'spirit' ? new FlameSpirit() : new FrostGolem();
+    this.addEnemy(e, x, z, room);
+    this.particles.burst(x, 0.2, z, kind === 'spirit' ? 0xff7a20 : kind === 'golem' ? 0x8ae8ff : 0x9050ff, 14, 2, 0.12, 0.6, 3);
+    return e;
+  }
+
+  addEnemy(e: Enemy, x: number, z: number, room: number) {
+    e.setup(x, z, this, room);
+    this.enemies.push(e);
+    this.scene.add(e.group);
+  }
+
+  /** 모든 피해는 여기를 지난다: 원소 반응 → 면역/저항 → 피해 → 상태이상 → 궁극기 충전 */
+  damageEnemy(e: Enemy, amount: number, o: DamageOpts): number {
+    if (e.dead || e.spawnT > 0) return 0;
+    const el = o.element;
+    let mult = 1, consumed = false;
+    if (!o.noReact && (el !== 'none' || o.heavy)) {
+      const r = elementalHit(e, el, this, o.by, o.heavy);
+      mult = r.mult; consumed = r.consumed;
+      if (e.dead) return 0;
+    }
+    if (el !== 'none' && e.immune === el) {
+      if (e.showImmune(this)) sfx('immune', 0.5);
+      this.particles.burst(e.x, e.y + e.height * 0.6, e.z, el === 'fire' ? 0xffa040 : 0xbff0ff, 2, 1.5, 0.08, 0.25, 1);
+      return 0;
+    }
+    const res = e.resist[el];
+    let dmg = Math.max(1, Math.round(amount * mult * res));
+    const fx = o.fromX ?? o.by?.x ?? e.x, fz = o.fromZ ?? o.by?.z ?? e.z;
+    e.hp -= dmg;
+    e.flash = CONFIG.feel.flashTime;
+    if (o.knock && !e.heavy) e.knock(e.x - fx, e.z - fz, o.knock);
+    if (this.hitSfxT <= 0) { sfx(o.big ? 'heavyHit' : 'hit', o.quiet ? 0.3 : 0.55); this.hitSfxT = 0.05; }
+    if (!o.quiet) { this.hitstop(o.big ? CONFIG.feel.hitstop * 2 : CONFIG.feel.hitstop * 0.5); this.shake(o.big ? 0.3 : 0.05); }
+    this.particles.burst(e.x, e.y + e.height * 0.5, e.z, el === 'fire' ? 0xff8a30 : el === 'ice' ? 0xbff0ff : e.color, o.quiet ? 2 : 5, 3, 0.1, 0.4, 2);
+    const cls = (o.big ? 'big ' : '') + (res < 0.5 ? 'resist' : res > 1.2 ? 'weak' : el === 'fire' ? 'dmg-fire' : el === 'ice' ? 'dmg-ice' : 'dmg');
+    if (!o.quiet || dmg >= 5 || Math.random() < 0.35) this.ui.floatText(String(dmg), e.x + (Math.random() - 0.5) * 0.5, e.y + e.height + 0.3, e.z, cls);
+    if (o.by) o.by.addUlt(dmg * o.by.ultPerDamage, this);
+    if (e.hp <= 0) { this.killEnemy(e, o.by); return dmg; }
+    if (o.stun && !e.dead) e.stun = Math.max(e.stun, e.boss ? o.stun * 0.25 : o.stun);
+    if (!consumed) {
+      if (o.burn) applyBurn(e, this, o.by ?? null, o.burn);
+      if (o.chill) applyChill(e, this, o.by ?? null, o.chill);
+    }
+    return dmg;
+  }
+
+  killEnemy(e: Enemy, _by?: Player) {
+    if (e.dead) return;
+    e.dead = true;
+    this.stats.kills++;
+    this.scene.remove(e.group);
+    const big = e.boss;
+    const frozen = e.status.frozen > 0;
+    e.status.clearVisual(e);
+    sfx(big ? 'explode' : frozen ? 'shatter' : 'enemyDie', frozen ? 0.5 : 1);
+    // 빙결 상태에서 죽으면 얼음 조각으로 깨진다
+    this.particles.burst(e.x, e.y + e.height * 0.5, e.z, frozen ? 0xd8f8ff : e.color, big ? 120 : 26, big ? 7 : 4, big ? 0.3 : 0.16, big ? 1.5 : 0.8, 4);
+    if (frozen) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0x8ad8ff, 14, 5, 0.2, 0.7, 3);
+    if (big) this.shake(1);
+    e.onDeath(this);
+    if (!big && Math.random() < CONFIG.drops.heartChance) this.pickups.heart(e.x, e.y, e.z);
+    this.dungeon.onEnemyKilled(e, this);
+  }
+
+  damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
+    if (!p.alive() || (p.iframes > 0 && !ignoreIframes)) return;
+    amount *= p.armor;
+    p.hp -= Math.round(amount);
+    sfx('hurt');
+    p.flash = CONFIG.feel.flashTime * 1.5;
+    p.iframes = Math.max(p.iframes, 0.35);
+    if (fromX !== p.x || fromZ !== p.z) p.knock(p.x - fromX, p.z - fromZ, p.armor < 1 ? 2.5 : 5);
+    this.shake(0.3);
+    this.particles.burst(p.x, p.y + 0.6, p.z, 0xff4040, 8, 3, 0.1, 0.4, 2);
+    this.ui.floatText(`-${Math.round(amount)}`, p.x, p.y + 1.6, p.z, 'hurt');
+    if (p.hp <= 0) p.goDown(this);
+  }
+
+  /** 범위 공격: 적 피해 + 지형 반응 (불: 얼음 녹이기·횃불 점화 / 얼음: 액체 얼리기) */
+  explode(x: number, z: number, r: number, dmg: number, element: Element, by: Player | undefined, o: { burn?: number; chill?: number; knock?: number; kind: string; quiet?: boolean }) {
+    if (element === 'fire') {
+      this.particles.burst(x, 0.6, z, 0xff7a20, 30, r * 2, 0.2, 0.7, 4);
+      this.particles.burst(x, 0.6, z, 0xffd060, 12, r * 1.5, 0.14, 0.5, 3);
+      this.particles.ring(x, 0.15, z, 0xffa040, r, 30);
+      this.shake(0.35);
+    }
+    for (const e of [...this.enemies]) {
+      if (e.dead || Math.hypot(e.x - x, e.z - z) > r + e.radius) continue;
+      this.damageEnemy(e, dmg * (by?.mods.damage ?? 1), { by, element, kind: o.kind, burn: o.burn, chill: o.chill, knock: o.knock, fromX: x, fromZ: z, quiet: o.quiet, big: !o.quiet });
+    }
+    const g = this.grid;
+    for (let cz = Math.round(z - r); cz <= Math.round(z + r); cz++)
+      for (let cx = Math.round(x - r); cx <= Math.round(x + r); cx++) {
+        if (Math.hypot(cx - x, cz - z) > r + 0.3) continue;
+        if (element === 'fire') {
+          if (g.melt(cx, cz)) this.particles.burst(cx, 0.2, cz, 0xf0f8ff, 5, 2, 0.15, 0.5, 2);
+          if (g.get(cx, cz) === Tile.ICE) this.dungeon.damageIce(cx, cz, dmg, this);
+        } else if (element === 'ice') g.freeze(cx, cz);
+      }
+    if (element === 'fire') {
+      this.iceWalls.meltRadius(x, z, r, this);
+      this.dungeon.tryIgnite(x, z, this, r);
+    }
+  }
+}

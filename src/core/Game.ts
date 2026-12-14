@@ -1,0 +1,514 @@
+import { audio, sfx } from './Audio';
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { CONFIG } from '../config';
+import { World, newStats, newCoop } from './World';
+import { CameraRig } from './CameraRig';
+import { Keyboard, Mouse, P1Source, P2KeySource, GamepadSource, MergedSource, type InputSource, type PlayerCommand } from './Input';
+import { Dungeon } from '../dungeon/Dungeon';
+import { FireMage } from '../players/FireMage';
+import { Warrior } from '../players/Warrior';
+import { IceMage } from '../players/IceMage';
+import { Hud } from '../ui/Hud';
+import { UpgradeMenu, CharSelect, titleScreen, resultScreen, type Mode, type Kind } from '../ui/Menus';
+import { TouchPad, isTouchDevice } from '../ui/TouchControls';
+import { Revive } from '../coop/Revive';
+import { PartnerAI } from '../coop/Partner';
+import { applyLeash } from '../coop/Leash';
+import { rollChoices, applyUpgrade, resetUpgrades } from '../progression/Upgrades';
+
+type State = 'title' | 'select' | 'play' | 'upgrade' | 'result';
+
+/** 색 보정: 채도를 살리고 밝은 곳은 따뜻하게, 어두운 곳은 푸르게 */
+const GRADE = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() {
+      vec4 t = texture2D(tDiffuse, vUv);
+      vec3 c = t.rgb;
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.08);
+      float hi = smoothstep(0.15, 0.9, l);
+      c *= mix(vec3(0.93, 0.98, 1.08), vec3(1.06, 1.0, 0.92), hi);
+      gl_FragColor = vec4(max(c, 0.0), t.a);
+    }`,
+};
+
+export class Game {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  rig = new CameraRig();
+  world: World;
+  hud: Hud;
+  menu: UpgradeMenu;
+  kb = new Keyboard();
+  mouse: Mouse;
+  pad = new GamepadSource(0);
+  readonly touch = isTouchDevice();
+  mode: Mode = 'duo';
+  sources: InputSource[] = [];
+  /** 2인 개발 모드: players[i]는 sources[map[i]] */
+  map = [0, 1];
+  touchPads: TouchPad[] = [];
+  active = 0;
+  partner: PartnerAI;
+  state: State = 'title';
+  kinds: Kind[] = ['fire', 'ice'];
+  private charSel: CharSelect | null = null;
+  revive = new Revive();
+  pendingUpgrades = 0;
+  upgradeDelay = 0;
+  overlay: HTMLElement | null = null;
+  sun: THREE.DirectionalLight;
+  readonly dev = import.meta.env.DEV;
+  private last = performance.now();
+  private composer: EffectComposer | null = null;
+  private dust!: THREE.Points;
+  private emberT = 0;
+  private muteBtn!: HTMLButtonElement;
+  private muteLabel: () => void = () => {};
+  private seed = Math.floor(Math.random() * 1e9);
+  private ray = new THREE.Raycaster();
+  private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
+  private cursor: THREE.Mesh;
+
+  constructor(private container: HTMLElement) {
+    if (this.touch) document.body.classList.add('touch');
+    this.renderer = new THREE.WebGLRenderer({ antialias: !this.touch, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(this.touch ? 1.5 : 2, window.devicePixelRatio));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    container.appendChild(this.renderer.domElement);
+    this.mouse = new Mouse(this.renderer.domElement);
+    this.scene.background = new THREE.Color(0x0c161c);
+    this.scene.fog = new THREE.Fog(0x0c161c, 25, 60);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    Dungeon.torchLights = this.touch ? 3 : 6;
+    Dungeon.terrainReach = this.touch ? 10 : 13;
+    if (!this.touch) {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.rig.camera));
+      // 블록 사이 틈과 모서리를 어둡게 (앰비언트 오클루전)
+      const ao = new GTAOPass(this.scene, this.rig.camera, window.innerWidth, window.innerHeight);
+      ao.updateGtaoMaterial({ radius: 0.7, thickness: 1.2, distanceFallOff: 1, scale: 1.1, samples: 12 });
+      ao.blendIntensity = 0.85;
+      this.composer.addPass(ao);
+      this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.55, 0.5, 0.92));
+      this.composer.addPass(new ShaderPass(GRADE));
+      this.composer.addPass(new OutputPass());
+    }
+    this.dust = this.makeDust();
+    this.scene.add(this.dust);
+    // 따뜻한 햇빛 + 푸른 그늘
+    this.scene.add(new THREE.HemisphereLight(0xb8d4ff, 0x5a4a34, this.touch ? 1.25 : 1.0));
+    this.sun = new THREE.DirectionalLight(0xffeccc, this.touch ? 2.6 : 2.8);
+    this.sun.castShadow = true;
+    const sm = this.touch ? 1024 : 2048;
+    this.sun.shadow.mapSize.set(sm, sm);
+    const sc = this.sun.shadow.camera;
+    sc.left = -26; sc.right = 26; sc.top = 26; sc.bottom = -26; sc.near = 1; sc.far = 90;
+    this.sun.shadow.radius = 3;
+    this.sun.shadow.normalBias = 0.02;
+    this.sun.shadow.bias = -0.0008;
+    this.scene.add(this.sun, this.sun.target);
+
+    // 마우스 조준 커서 (바닥 위 링)
+    this.cursor = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.4, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa050).multiplyScalar(1.6), transparent: true, opacity: 0.85, depthTest: false }));
+    this.cursor.rotation.x = -Math.PI / 2;
+    this.cursor.renderOrder = 10;
+    this.cursor.visible = false;
+    this.scene.add(this.cursor);
+
+    this.world = new World(this.scene);
+    this.hud = new Hud(container);
+    this.hud.touch = this.touch;
+    this.hud.setCamera(this.rig.camera);
+    this.world.ui = this.hud;
+    this.menu = new UpgradeMenu(container);
+    this.menu.onConfirm = (i, u) => applyUpgrade(u, this.world.players[i], this.world);
+    this.partner = new PartnerAI(this.world, () => 1 - this.active);
+    this.world.onRoomCleared = () => { this.pendingUpgrades++; this.upgradeDelay = 1.2; };
+    this.world.nextFloor = () => this.nextFloor();
+
+    const onResize = () => {
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.composer?.setSize(window.innerWidth, window.innerHeight);
+      this.rig.resize();
+    };
+    window.addEventListener('resize', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+
+    const unlock = () => { audio.unlock(); if (this.state === 'title') audio.music('explore'); };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    this.muteBtn = document.createElement('button');
+    this.muteBtn.className = 'mute';
+    this.muteBtn.setAttribute('aria-label', '소리 켜기/끄기');
+    const label = () => { this.muteBtn.textContent = audio.muted ? '♪ 꺼짐' : '♪ 켜짐'; this.muteBtn.classList.toggle('off', audio.muted); };
+    label();
+    this.muteBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.unlock(); audio.toggleMute(); label(); });
+    this.muteLabel = label;
+    container.appendChild(this.muteBtn);
+    this.showTitle();
+    this.hud.root.style.display = 'none';
+    if (this.dev) (window as unknown as { game: Game }).game = this;
+    requestAnimationFrame(this.loop);
+  }
+
+  private showTitle() {
+    this.overlay = titleScreen(this.container, this.dev, this.touch, (m) => this.start(m, true));
+  }
+
+  private start(mode: Mode, fromTap = false) {
+    if (fromTap && this.touch) {
+      const de = document.documentElement;
+      try {
+        const p = de.requestFullscreen?.({ navigationUI: 'hide' });
+        p?.then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => {});
+      } catch { /* 전체화면이 막혀 있어도 진행 */ }
+    }
+    audio.unlock();
+    sfx('ui');
+    this.overlay?.remove();
+    this.overlay = null;
+    this.mode = mode;
+    this.setupInputs();
+    this.touchPads.forEach((t) => t.show(false));
+    const hint = (m: string) => m === 'touch' ? '카드를 눌러 선택' : m === 'pad' ? '스틱 ◀▶ · A 선택' : m === 'keys' ? '◀▶ · 넘패드1 선택' : 'A/D · Space 선택 (클릭도 가능)';
+    const modes = this.touch ? ['touch', 'touch'] : mode === 'solo' ? ['mouse', 'mouse'] : ['mouse', this.pad.connected() ? 'pad' : 'keys'];
+    this.charSel = new CharSelect(this.container, mode === 'solo', modes.map(hint), this.kinds);
+    this.charSel.onDone = (k) => { this.charSel = null; this.kinds = k; this.touchPads.forEach((t) => t.show(true)); this.newRun(mode, false); };
+    this.state = 'select';
+  }
+
+  private setupInputs() {
+    this.touchPads.forEach((t) => t.destroy());
+    this.touchPads = [];
+    const p1 = new P1Source(this.kb, this.mouse), p2k = new P2KeySource(this.kb);
+    if (this.mode === 'solo') {
+      const parts: InputSource[] = [p1, p2k, this.pad];
+      if (this.touch) { const t = new TouchPad(this.container, 'solo'); this.touchPads.push(t); parts.push(t); }
+      this.sources = [new MergedSource(parts, 'Solo'), this.partner];
+    } else {
+      const s1: InputSource[] = [p1], s2: InputSource[] = [this.pad, p2k];
+      if (this.touch) {
+        const a = new TouchPad(this.container, 'p1'), b = new TouchPad(this.container, 'p2');
+        this.touchPads.push(a, b);
+        s1.push(a); s2.push(b);
+      }
+      this.sources = [new MergedSource(s1, 'P1'), new MergedSource(s2, 'P2')];
+    }
+    this.map = [0, 1];
+    this.active = 0;
+    this.partner.mode = 'follow';
+  }
+
+  newRun(mode: Mode = this.mode, resetInputs = true) {
+    this.overlay?.remove();
+    this.overlay = null;
+    this.mode = mode;
+    if (resetInputs) this.setupInputs();
+    resetUpgrades();
+    const w = this.world;
+    w.floor = 1;
+    w.stats = newStats();
+    w.coop = newCoop();
+    w.coopGauge = 0;
+    w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); });
+    w.players = this.kinds.map((k, i) => k === 'fire' ? new FireMage(i) : k === 'ice' ? new IceMage(i) : new Warrior(i));
+    w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
+    this.hud.buildPanels(w.players);
+    this.hud.root.style.display = '';
+    this.pendingUpgrades = 0;
+    this.buildFloor();
+    this.state = 'play';
+    this.hud.banner(mode === 'solo'
+      ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
+      : `P1 ${w.players[0].displayName} · P2 ${w.players[1].displayName} — 함께 돌파하라!`, 4);
+  }
+
+  buildFloor() {
+    const w = this.world;
+    w.dungeon?.dispose();
+    w.projectiles.clear();
+    w.zones.clear();
+    w.iceWalls.clear();
+    w.telegraphs.clear();
+    w.particles.clear();
+    w.pickups.clear();
+    w.clearTimers();
+    w.fusion.pending = null;
+    w.enemies.forEach((e) => { e.status.clearVisual(e); this.scene.remove(e.group); });
+    w.enemies = [];
+    this.hud.setBosses([]);
+    this.hud.clearFloats();
+    this.hud.clearLabels();
+    this.seed = (this.seed * 1103515245 + 12345) >>> 0;
+    w.dungeon = new Dungeon(this.scene, this.seed, this.kinds);
+    w.grid = w.dungeon.grid;
+    const starts = w.dungeon.startPositions();
+    w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));
+    this.rig.snap(w.players);
+  }
+
+  nextFloor() {
+    const w = this.world;
+    w.floor++;
+    w.stats.floor = w.floor;
+    for (const p of w.players) { if (p.downed) p.revive(w, 0.5); else p.heal(p.maxHp * 0.5, w); }
+    this.buildFloor();
+    sfx('portal');
+    this.hud.banner(`${w.floor}층 — 적이 더 강해졌다!`, 3);
+  }
+
+  private readCommands(): { cmds: PlayerCommand[]; raw: PlayerCommand[] } {
+    const raw = this.sources.map((s) => s.read());
+    if (this.mode === 'solo') {
+      const cmds: PlayerCommand[] = [];
+      cmds[this.active] = raw[0];
+      cmds[1 - this.active] = raw[1];
+      return { cmds, raw };
+    }
+    return { cmds: this.map.map((m) => raw[m]), raw };
+  }
+
+  /** 마우스 화면 좌표 → 바닥 월드 좌표 */
+  private updateMouseWorld() {
+    const m = this.mouse;
+    if (!m.active || this.touch) { m.world = null; this.cursor.visible = false; return; }
+    const ndc = new THREE.Vector2((m.x / window.innerWidth) * 2 - 1, -(m.y / window.innerHeight) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.rig.camera);
+    const hit = new THREE.Vector3();
+    if (this.ray.ray.intersectPlane(this.ground, hit)) {
+      m.world = { x: hit.x, z: hit.z };
+      const ctl = this.world.players[this.mode === 'solo' ? this.active : this.map.indexOf(0)];
+      this.cursor.visible = this.state === 'play' && !!ctl?.alive();
+      this.cursor.position.set(hit.x, 0.06, hit.z);
+      (this.cursor.material as THREE.MeshBasicMaterial).color.setHex(ctl?.kind === 'ice' ? 0x8ae8ff : ctl?.kind === 'warrior' ? 0xffd070 : 0xffa050).multiplyScalar(1.6);
+    }
+  }
+
+  private loop = (now: number) => {
+    requestAnimationFrame(this.loop);
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    this.hud.keyModes = this.touch ? ['touch', 'touch'] : this.mode === 'solo' ? ['mouse', 'mouse'] : ['mouse', this.pad.connected() ? 'pad' : 'keys'];
+    this.updateMouseWorld();
+    if (this.state === 'title') {
+      if (this.kb.wasPressed('KeyK')) this.start('solo');
+      else if (this.kb.wasPressed('Enter', 'NumpadEnter') || this.pad.read().confirm) this.start('duo');
+    } else {
+      const { cmds, raw } = this.readCommands();
+      if (this.state === 'select') {
+        const cs = this.charSel;
+        if (cs) {
+          const list = this.mode === 'solo' ? [raw[0]] : raw;
+          list.forEach((c, k) => {
+            const i = this.mode === 'solo' ? (cs.done[0] ? 1 : 0) : k;
+            if (c.menuLeft) cs.move(i, -1);
+            if (c.menuRight) cs.move(i, 1);
+            if (c.confirm) cs.confirm(i);
+          });
+        }
+      } else if (this.state === 'result') {
+        if (raw.some((c) => c.confirm)) this.newRun();
+      } else if (this.state === 'upgrade') {
+        this.updateUpgrade(this.mode === 'solo' ? [raw[0]] : cmds);
+      } else {
+        this.handleSwap(raw);
+        this.update(dt, cmds);
+      }
+    }
+    if (this.kb.wasPressed('KeyM')) { audio.toggleMute(); this.muteLabel(); }
+    audio.music(this.musicFor());
+    if (this.dev && this.state !== 'title' && this.state !== 'select') this.devKeys();
+    this.kb.endFrame();
+    this.mouse.endFrame();
+    this.render(dt);
+  };
+
+  private musicFor() {
+    const w = this.world;
+    if (this.state === 'title' || this.state === 'result' || !w.dungeon) return 'explore';
+    if (w.dungeon.bosses.some((b) => !b.dead)) return 'boss';
+    if (w.dungeon.rooms.some((r) => r.state === 'active')) return 'battle';
+    return 'explore';
+  }
+
+  private handleSwap(raw: PlayerCommand[]) {
+    const w = this.world;
+    if (this.mode === 'duo') {
+      if (this.dev && this.kb.wasPressed('Tab')) {
+        this.map.reverse();
+        this.hud.banner(`[DEV] 키보드+마우스 → ${w.players[this.map.indexOf(0)]?.displayName ?? ''} 조작`, 1.5);
+      }
+      return;
+    }
+    const me = w.players[this.active], other = w.players[1 - this.active];
+    if (!me || !other) return;
+    const swapTo = () => {
+      this.active = 1 - this.active;
+      this.hud.banner(`${w.players[this.active].displayName} 조작`, 1.2);
+    };
+    if (raw[0].swap && other.alive()) swapTo();
+    else if (me.downed && other.alive()) { swapTo(); this.hud.banner(`${me.displayName}가 쓰러졌다! 옆에서 ${this.touch ? '조준 스틱' : 'F'}를 꾹 눌러 부활`, 3); }
+    if (raw[0].follow) {
+      this.partner.mode = this.partner.mode === 'follow' ? 'wait' : 'follow';
+      this.hud.banner(this.partner.mode === 'follow' ? '동료: 따라오기' : '동료: 대기', 1.2);
+    }
+  }
+
+  private devKeys() {
+    const w = this.world;
+    const ctl = this.mode === 'solo' ? w.players[this.active] : w.players[this.map.indexOf(0)];
+    this.hud.setDev(`DEV · ${this.mode === 'solo' ? '1인' : '2인'} · 키보드 = ${ctl?.displayName} · Tab 전환 · F2 적 제거 · F3 다음 방 · F4 게이지`);
+    if (this.kb.wasPressed('F2')) w.enemies.forEach((e) => { if (!e.dead && !e.boss) w.killEnemy(e); else if (!e.dead) e.hp = Math.min(e.hp, 40); });
+    if (this.kb.wasPressed('F3')) {
+      const cur = w.grid.room(Math.round(w.players[0].x), Math.round(w.players[0].z));
+      const r = w.dungeon.rooms.find((r) => r.order === (cur >= 0 ? w.dungeon.rooms[cur].order + 1 : 1));
+      if (r) w.players.forEach((p, i) => p.setPosition(r.cx + (i ? 1 : -1), r.cz + 2, w));
+    }
+    if (this.kb.wasPressed('F4')) { w.addCoopGauge(999); w.players.forEach((p) => (p.ult = CONFIG.ult.max)); }
+  }
+
+  private update(dt: number, cmds: PlayerCommand[]) {
+    const w = this.world;
+    w.stats.time += dt;
+    if (w.hitstopT > 0) { w.hitstopT -= dt; return; }
+
+    const prev = w.players.map((p) => ({ x: p.x, z: p.z }));
+    w.players.forEach((p, i) => p.update(dt, w, cmds[i]));
+    applyLeash(w, prev);
+    for (const p of w.players) for (const e of w.enemies) {
+      if (e.dead || p.downed || e.floats) continue;
+      const d = p.dist(e), min = p.radius + e.radius;
+      if (d < min && d > 1e-4) p.move(w.grid, ((p.x - e.x) / d) * (min - d), ((p.z - e.z) / d) * (min - d));
+    }
+    if (this.revive.update(dt, w)) { this.gameOver(); return; }
+    w.fusion.update(dt, w);
+    for (const e of w.enemies) if (!e.dead) e.update(dt, w);
+    w.enemies = w.enemies.filter((e) => !e.dead);
+    w.projectiles.update(dt, w);
+    w.zones.update(dt, w);
+    w.iceWalls.update(dt, w);
+    w.pickups.update(dt, w);
+    w.telegraphs.update(dt);
+    w.dungeon.update(dt, w);
+    w.updateTimers(dt);
+
+    if (this.pendingUpgrades > 0 && !w.enemies.some((e) => !e.dead && e.boss)) {
+      this.upgradeDelay -= dt;
+      if (this.upgradeDelay <= 0) this.openUpgrade();
+    }
+  }
+
+  private openUpgrade() {
+    this.pendingUpgrades--;
+    const ps = this.world.players;
+    const first = rollChoices(ps[0]);
+    const second = rollChoices(ps[1], first.filter((u) => u.coop));
+    const hint = (m: string) => m === 'touch' ? '카드를 눌러 선택' : m === 'pad' ? '스틱 ◀▶ · A 선택' : m === 'keys' ? '◀▶ · 넘패드1 선택' : 'A/D · Space 선택 (클릭도 가능)';
+    this.menu.open(ps, [first, second], this.mode === 'solo' ? [hint(this.hud.keyModes[0]), hint(this.hud.keyModes[0])] : this.hud.keyModes.map(hint), this.mode === 'solo');
+    this.state = 'upgrade';
+    this.cursor.visible = false;
+    this.touchPads.forEach((t) => t.show(false));
+  }
+
+  private updateUpgrade(cmds: PlayerCommand[]) {
+    const w = this.world;
+    cmds.forEach((c, k) => {
+      const i = this.mode === 'solo' ? (this.menu.done[0] ? 1 : 0) : k;
+      if (c.menuLeft) this.menu.move(i, -1);
+      if (c.menuRight) this.menu.move(i, 1);
+      if (c.confirm) this.menu.confirm(i);
+    });
+    if (this.menu.allDone()) {
+      this.menu.close();
+      this.state = 'play';
+      this.upgradeDelay = 0.5;
+      this.touchPads.forEach((t) => t.show(true));
+      w.players.forEach((p) => (p.slots[0].cd = 0.3));
+    }
+  }
+
+  private gameOver() {
+    this.state = 'result';
+    this.cursor.visible = false;
+    this.touchPads.forEach((t) => t.show(false));
+    this.overlay = resultScreen(this.container, this.world.stats, this.world.players, false, this.touch, () => {
+      if (this.state === 'result') this.newRun();
+    });
+  }
+
+  private render(dt: number) {
+    const w = this.world;
+    if (this.state !== 'title' && w.players.length) {
+      w.particles.update(w.hitstopT > 0 ? 0 : dt);
+      w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
+      this.rig.follow(w.players, dt, w.shakeT);
+      const f = this.rig.focus;
+      this.sun.position.set(f.x - 14, f.y + 30, f.z + 6);
+      const fog = this.scene.fog as THREE.Fog;
+      fog.near = this.rig.distance + 8; fog.far = this.rig.distance + 40;
+      this.sun.target.position.copy(f);
+      this.hud.update(dt, w);
+      if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow');
+      else this.touchPads.forEach((t, i) => t.sync(w.players[i]));
+      this.hud.setActive(this.mode === 'solo' ? this.active : -1);
+      this.updateAmbience(dt);
+    }
+    if (this.composer) this.composer.render(dt);
+    else this.renderer.render(this.scene, this.rig.camera);
+  }
+
+  private makeDust() {
+    const n = this.touch ? 70 : 160;
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 30;
+      pos[i * 3 + 1] = Math.random() * 4;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 30;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = new THREE.PointsMaterial({ color: 0xffe0b0, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
+    const p = new THREE.Points(g, m);
+    p.frustumCulled = false;
+    return p;
+  }
+
+  private updateAmbience(dt: number) {
+    const w = this.world;
+    const f = this.rig.focus;
+    const a = this.dust.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const arr = a.array as Float32Array;
+    const t = performance.now() / 1000;
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i] += Math.sin(t * 0.3 + i) * dt * 0.15 + dt * 0.08;
+      arr[i + 1] += dt * 0.12;
+      arr[i + 2] += Math.cos(t * 0.27 + i) * dt * 0.15;
+      if (arr[i + 1] > 4) arr[i + 1] = 0;
+      if (arr[i] - f.x > 15) arr[i] -= 30; else if (arr[i] - f.x < -15) arr[i] += 30;
+      if (arr[i + 2] - f.z > 15) arr[i + 2] -= 30; else if (arr[i + 2] - f.z < -15) arr[i + 2] += 30;
+    }
+    a.needsUpdate = true;
+    const torches = w.dungeon ? w.dungeon.decor.update(dt, f) : [];
+    this.emberT -= dt;
+    if (this.emberT <= 0 && torches.length) {
+      this.emberT = 0.12;
+      const tp = torches[Math.floor(Math.random() * torches.length)];
+      w.particles.burst(tp.x, tp.y + 0.1, tp.z, Math.random() < 0.5 ? 0xffa040 : 0xffd070, 1, 0.4, 0.06, 0.9, 1.5);
+    }
+  }
+}

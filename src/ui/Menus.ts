@@ -1,0 +1,221 @@
+import { sfx } from '../core/Audio';
+import { REACTIONS } from '../coop/reactions';
+import type { Upgrade } from '../progression/Upgrades';
+import type { Player } from '../players/Player';
+import type { Stats } from '../core/World';
+
+const h = (tag: string, cls = '', html = '') => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html) e.innerHTML = html;
+  return e;
+};
+
+/** 방 클리어 후 강화 선택: 두 사람이 각자 고른다 */
+export class UpgradeMenu {
+  el = h('div', 'overlay upgrade hidden');
+  private cols: { el: HTMLElement; cards: HTMLElement[]; status: HTMLElement }[] = [];
+  choices: Upgrade[][] = [];
+  sel = [1, 1];
+  done = [false, false];
+  onConfirm: (i: number, u: Upgrade) => void = () => {};
+
+  constructor(parent: HTMLElement) { parent.appendChild(this.el); }
+
+  open(players: Player[], choices: Upgrade[][], keyHint: string[], solo = false) {
+    this.choices = choices;
+    this.sel = [1, 1];
+    this.done = [false, false];
+    this.el.innerHTML = '<h2>강화 선택</h2>';
+    const row = h('div', 'up-row');
+    this.cols = players.map((p, i) => {
+      const col = h('div', `up-col ${p.kind}`);
+      col.append(h('div', 'up-title', `${solo ? '' : `P${i + 1} `}${p.displayName}`), h('div', 'up-keys', keyHint[i]));
+      const cards = choices[i].map((u) => {
+        const c = h('div', `card${u.coop ? ' coop' : ''}`, `<div class="cname">${u.name}</div><div class="cdesc">${u.desc}</div>`);
+        c.addEventListener('click', () => {
+          if (this.done[i]) return;
+          this.sel[i] = choices[i].indexOf(u);
+          this.confirm(i);
+        });
+        col.append(c);
+        return c;
+      });
+      const status = h('div', 'up-status');
+      col.append(status);
+      row.append(col);
+      return { el: col, cards, status };
+    });
+    this.el.append(row);
+    this.el.classList.remove('hidden');
+    this.render();
+  }
+
+  move(i: number, d: number) {
+    if (this.done[i]) return;
+    const n = this.choices[i].length;
+    this.sel[i] = (this.sel[i] + d + n) % n;
+    sfx('ui');
+    this.render();
+  }
+
+  confirm(i: number): Upgrade | null {
+    if (this.done[i]) return null;
+    this.done[i] = true;
+    this.render();
+    const u = this.choices[i][this.sel[i]];
+    sfx('pick');
+    this.onConfirm(i, u);
+    return u;
+  }
+
+  allDone() { return this.done.every(Boolean); }
+  close() { this.el.classList.add('hidden'); }
+
+  private render() {
+    this.cols.forEach((c, i) => {
+      c.cards.forEach((card, k) => card.classList.toggle('sel', k === this.sel[i]));
+      c.status.textContent = this.done[i] ? '✔ 선택 완료 — 동료를 기다리는 중' : '';
+      c.el.classList.toggle('done', this.done[i]);
+    });
+  }
+}
+
+export type Mode = 'duo' | 'solo';
+export type Kind = 'fire' | 'ice' | 'warrior';
+
+export const CHARACTERS: { kind: Kind; name: string; icon: string; role: string; desc: string }[] = [
+  { kind: 'fire', name: '불 마법사', icon: '🔥', role: '원거리 · 높은 피해', desc: '불꽃탄 연사 · 화염구 · 불길 대시 · 메테오<br>화상을 건다. 체력이 낮다' },
+  { kind: 'ice', name: '얼음 마법사', icon: '❄️', role: '원거리 · 제어', desc: '관통 얼음 화살 · 서리 폭발 · 얼음벽 · 블리자드<br>냉기 3스택 = 빙결. 체력이 높다' },
+  { kind: 'warrior', name: '전사', icon: '⚔️', role: '근접 · 묵직한 한 방', desc: '3연속 대검 베기 · 돌진 · 대지 강타 · 회전 베기<br>빙결 적을 치면 산산조각, 화상 적을 치면 화염 분쇄' },
+];
+
+/** 캐릭터 선택: 두 사람이 서로 다른 캐릭터를 고른다 (1인: 나 + AI 동료) */
+export class CharSelect {
+  el = h('div', 'overlay charsel');
+  sel = [0, 1];
+  done = [false, false];
+  private cols: { el: HTMLElement; cards: HTMLElement[]; status: HTMLElement }[] = [];
+  onDone: (kinds: Kind[]) => void = () => {};
+
+  constructor(parent: HTMLElement, solo: boolean, keyHint: string[], prev?: Kind[]) {
+    if (prev) this.sel = prev.map((k) => CHARACTERS.findIndex((c) => c.kind === k));
+    this.el.innerHTML = `<h2>캐릭터 선택</h2><div class="sub">${solo ? '내 캐릭터를 고르고, 함께할 AI 동료를 고른다' : '서로 다른 캐릭터를 고른다'}</div>`;
+    const row = h('div', 'up-row');
+    this.cols = [0, 1].map((i) => {
+      const col = h('div', `up-col sel-col p${i}`);
+      col.append(h('div', 'up-title', solo ? (i ? 'AI 동료' : '나') : `P${i + 1}`), h('div', 'up-keys', keyHint[i]));
+      const cards = CHARACTERS.map((c, k) => {
+        const card = h('div', `card char ${c.kind}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.role}</small></div><div class="cdesc">${c.desc}</div></div>`);
+        card.addEventListener('click', () => {
+          if (this.done[i] || this.taken(i, k)) return;
+          if (solo && i === 1 && !this.done[0]) return;
+          this.sel[i] = k;
+          this.confirm(i);
+        });
+        col.append(card);
+        return card;
+      });
+      const status = h('div', 'up-status');
+      col.append(status);
+      row.append(col);
+      return { el: col, cards, status };
+    });
+    this.el.append(row);
+    parent.appendChild(this.el);
+    this.render();
+  }
+
+  private taken(i: number, k: number) { return this.done[1 - i] && this.sel[1 - i] === k; }
+
+  move(i: number, d: number) {
+    if (this.done[i]) return;
+    let k = this.sel[i];
+    for (let n = 0; n < 3; n++) { k = (k + d + 3) % 3; if (!this.taken(i, k)) break; }
+    this.sel[i] = k;
+    sfx('ui');
+    this.render();
+  }
+
+  confirm(i: number) {
+    if (this.done[i]) return;
+    if (this.taken(i, this.sel[i])) return;
+    this.done[i] = true;
+    sfx('pick');
+    // 상대가 같은 캐릭터를 가리키고 있으면 옆으로 옮긴다
+    const o = 1 - i;
+    if (!this.done[o] && this.sel[o] === this.sel[i]) this.sel[o] = (this.sel[i] + 1) % 3;
+    this.render();
+    if (this.done.every(Boolean)) {
+      setTimeout(() => { this.el.remove(); this.onDone(this.sel.map((k) => CHARACTERS[k].kind)); }, 350);
+    }
+  }
+
+  private render() {
+    this.cols.forEach((c, i) => {
+      c.cards.forEach((card, k) => {
+        card.classList.toggle('sel', k === this.sel[i]);
+        card.classList.toggle('taken', this.taken(i, k));
+      });
+      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].name}` : '';
+      c.el.classList.toggle('done', this.done[i]);
+    });
+  }
+}
+
+export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode) => void) {
+  const el = h('div', 'overlay title');
+  const ctl = touch ? `
+    <div class="ctl">
+      <div class="c"><b>터치 조작</b><br>
+        왼쪽 아래 끌기 = 이동 · 오른쪽 아래 조준 스틱을 끌면 그 방향으로 계속 공격 (살짝 누르기만 하면 자동 조준)<br>
+        스킬 버튼 · 궁극기는 게이지가 차면 · 쓰러진 동료 옆에서 <b>조준 스틱을 꾹</b> = 부활</div>
+      <div class="c"><b>1인 플레이</b>: ⇄ 버튼으로 내 캐릭터 ↔ 동료 전환. 나머지는 AI 동료가 따라오며 싸운다.<br>
+        <b>2인 플레이</b>: 한 기기를 가로로 놓고 왼쪽 절반 = P1, 오른쪽 절반 = P2 (자동 조준).</div>
+    </div>` : `
+    <div class="ctl">
+      <div class="c fire"><b>P1 (키보드 + 마우스)</b><br>
+        이동 WASD · 마우스 조준 · 좌클릭 기본 공격 · Q / E 스킬 · R 궁극기 · Space 회피 · F 부활(누르기)<br>
+        <small>1인 플레이: Tab 캐릭터 전환 · G 동료 따라오기/대기</small></div>
+      <div class="c ice"><b>P2 (게임패드 / 키보드 오른쪽)</b><br>
+        패드: 왼스틱 이동 · 오른스틱 조준 · RT 기본 공격 · LB/RB 스킬 · Y 궁극기 · A 회피 · X 부활<br>
+        키보드: 방향키 이동(조준 자동) · 넘패드 1 공격 · 2 / 3 스킬 · 5 궁극기 · 0 회피 · Enter 부활<br>
+        <small>(넘패드가 없으면 , . / ; 와 오른쪽 Shift)</small></div>
+    </div>`;
+  el.innerHTML = `
+    <h1><span class="tf">불</span>과 <span class="ti">얼음</span></h1>
+    <div class="sub">2인 협동 쿼터뷰 복셀 던전 액션 — 불 마법사 · 얼음 마법사 · 전사 중 둘을 골라 함께</div>
+    <div class="modes">
+      <button class="mode solo">1인 플레이<small>${touch ? 'AI 동료와 함께' : 'K 키'}</small></button>
+      <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>
+    </div>
+    ${ctl}
+    <div class="tips">원소 반응: 화상🔥 적에게 얼음 / 냉기❄ 적에게 불 = <b>증기 폭발</b> · 빙결🧊 적에게 불·전사 강타 = <b>산산조각</b> (3배) · 화상 적에게 전사 강타 = <b>화염 분쇄</b> · 불길 위 서리 폭발 = <b>수증기 장막</b><br>
+      반응으로 협동 게이지를 채우고, 붙어서 <b>둘이 동시에 궁극기</b> → 합체 궁극기 <b>극한의 소용돌이</b></div>
+    ${dev && !touch ? '<div class="tips dev">[개발 모드] Tab: 키보드+마우스가 조작할 캐릭터 전환 · F2: 방의 적 제거 · F3: 다음 방 · F4: 게이지 가득</div>' : ''}
+`;
+  el.querySelector('.solo')!.addEventListener('click', () => onStart('solo'));
+  el.querySelector('.duo')!.addEventListener('click', () => onStart('duo'));
+  parent.appendChild(el);
+  return el;
+}
+
+export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], cleared: boolean, touch: boolean, onRestart: () => void) {
+  const el = h('div', 'overlay result');
+  const t = Math.floor(s.time);
+  const rows = (Object.keys(REACTIONS) as (keyof typeof REACTIONS)[]).map((k) => `<tr class="rr ${REACTIONS[k].cls}"><td>${REACTIONS[k].kr} <small>${REACTIONS[k].name}</small></td><td>${s.reactions[k]}회</td></tr>`).join('');
+  el.innerHTML = `
+    <h1>${cleared ? '승리!' : '게임 오버'}</h1>
+    <table>
+      <tr><td>도달 층</td><td>${s.floor}층</td></tr>
+      <tr><td>처치 수</td><td>${s.kills}</td></tr>
+      ${rows}
+      <tr><td>${players[0]?.displayName ?? 'P1'}가 부활시킨 횟수</td><td>${s.revives[0]}</td></tr>
+      <tr><td>${players[1]?.displayName ?? 'P2'}가 부활시킨 횟수</td><td>${s.revives[1]}</td></tr>
+      <tr><td>플레이 시간</td><td>${Math.floor(t / 60)}분 ${t % 60}초</td></tr>
+    </table>
+    <div class="start">${touch ? '화면을 눌러 다시 시작' : 'Space / 패드 A 를 눌러 다시 시작'}</div>`;
+  setTimeout(() => el.addEventListener('click', onRestart), 600);
+  parent.appendChild(el);
+  return el;
+}

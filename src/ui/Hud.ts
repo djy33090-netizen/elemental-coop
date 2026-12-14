@@ -1,0 +1,231 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config';
+import type { Player } from '../players/Player';
+import type { Enemy } from '../entities/Enemy';
+import type { Guardian } from '../entities/Guardians';
+import type { World } from '../core/World';
+import { Minimap } from './Minimap';
+import { statusIcons } from '../status/Status';
+
+interface Floating { el: HTMLElement; x: number; y: number; z: number; t: number; life: number; rise: number }
+
+export type KeyMode = 'mouse' | 'pad' | 'keys' | 'touch';
+const KEYS: Record<KeyMode, string[]> = {
+  mouse: ['클릭', 'Q', 'E', 'R', 'Space'],
+  keys: ['1', '2', '3', '5', '0'],
+  pad: ['RT', 'LB', 'RB', 'Y', 'A'],
+  touch: ['', '', '', '', ''],
+};
+
+const h = (tag: string, cls = '', html = '') => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html) e.innerHTML = html;
+  return e;
+};
+
+/** HTML 오버레이 HUD */
+export class Hud {
+  root = h('div', 'hud');
+  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement }[] = [];
+  private floats: Floating[] = [];
+  private bannerEl = h('div', 'banner');
+  private bannerT = 0;
+  private bossWrap = h('div', 'bosses');
+  private bosses: { e: Guardian; fill: HTMLElement; el: HTMLElement }[] = [];
+  private arrows: HTMLElement[] = [];
+  private revive: HTMLElement[] = [];
+  private floorEl = h('div', 'floor');
+  private devEl = h('div', 'dev');
+  private coopEl = h('div', 'coopbar', '<div class="coop-label">협동 게이지</div><div class="coop-bar"><div class="coop-fill"></div></div>');
+  minimap = new Minimap();
+  private camera: THREE.Camera | null = null;
+  private v = new THREE.Vector3();
+  keyModes: KeyMode[] = ['mouse', 'keys'];
+  touch = false;
+  private activeIdx = -1;
+  setActive(i: number) { this.activeIdx = i; }
+
+  constructor(parent: HTMLElement) {
+    parent.appendChild(this.root);
+    this.root.append(this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas);
+    for (let i = 0; i < 2; i++) {
+      const a = h('div', `ally-arrow p${i}`, '▲');
+      a.style.display = 'none';
+      this.arrows.push(a);
+      const r = h('div', 'revive', '<div class="ring"></div><div class="txt"></div>');
+      r.style.display = 'none';
+      this.revive.push(r);
+      this.root.append(a, r);
+    }
+  }
+
+  setCamera(c: THREE.Camera) { this.camera = c; }
+
+  buildPanels(players: Player[]) {
+    this.panels.forEach((p) => p.el.remove());
+    this.panels = [];
+    for (const p of players) {
+      const el = h('div', `panel ${p.kind} p${p.index}`);
+      const name = h('div', 'pname');
+      const bar = h('div', 'hpbar');
+      const hp = h('div', 'hpfill');
+      const hpText = h('div', 'hptext');
+      bar.append(hp, hpText);
+      const row = h('div', 'skills');
+      let ultFill = h('div');
+      const defs = [...p.slots.map((s) => s.def), p.ultDef, { name: '회피', icon: '↯' }];
+      const skills = defs.map((d, k) => {
+        const s = h('div', `skill${k === 3 ? ' ult' : ''}`);
+        const icon = h('div', 'icon', d.icon);
+        const cd = h('div', 'cd');
+        const key = h('div', 'key');
+        const label = h('div', 'label', d.name);
+        if (k === 3) { ultFill = h('div', 'ultfill'); s.append(ultFill); }
+        s.append(icon, cd, key, label);
+        row.append(s);
+        return { el: s, cd, key };
+      });
+      el.append(name, bar, row);
+      this.root.append(el);
+      this.panels.push({ el, hp, hpText, skills, name, ultFill });
+    }
+  }
+
+  banner(text: string, dur = 3) {
+    this.bannerEl.innerHTML = text.replace(/\n/g, '<br>');
+    this.bannerEl.classList.add('show');
+    this.bannerT = dur;
+  }
+
+  setBosses(list: Guardian[]) {
+    this.bossWrap.innerHTML = '';
+    this.bosses = list.map((e) => {
+      const el = h('div', `boss ${e.element}`, `<div class="boss-name">${e.name}</div><div class="boss-bar"><div class="boss-fill"></div></div>`);
+      this.bossWrap.append(el);
+      return { e, el, fill: el.querySelector('.boss-fill') as HTMLElement };
+    });
+  }
+
+  floatText(text: string, x: number, y: number, z: number, cls: string) {
+    const el = h('div', `float ${cls}`, text);
+    this.root.append(el);
+    const long = cls.startsWith('r-') || cls === 'hint' || cls === 'fusion-call';
+    this.floats.push({ el, x, y, z, t: 0, life: long ? 1.6 : 0.9, rise: long ? 0.6 : 1.2 });
+    if (this.floats.length > 90) { const f = this.floats.shift()!; f.el.remove(); }
+  }
+
+  /** 원소 반응 이름 (큰 글씨) */
+  reaction(name: string, kr: string, x: number, y: number, z: number, cls: string) {
+    this.floatText(`<b>${name}</b><span>${kr}</span>`, x, y, z, `reaction ${cls}`);
+  }
+
+  reviveMarker(i: number, p: Player | null, progress: number, near: boolean) {
+    const el = this.revive[i];
+    if (!p) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    const s = this.project(p.x, p.y + 1.2, p.z);
+    el.style.left = `${s.x}px`; el.style.top = `${s.y}px`;
+    (el.firstChild as HTMLElement).style.background = `conic-gradient(#7dff9a ${progress * 360}deg, rgba(255,255,255,0.15) 0)`;
+    const helperMode = this.keyModes[1 - i];
+    const btn = this.touch ? '발사(조준) 꾹' : helperMode === 'mouse' ? 'F' : helperMode === 'pad' ? 'X' : 'Enter';
+    (el.lastChild as HTMLElement).textContent = near ? `${btn} 누르고 있기` : '부활 필요!';
+  }
+
+  private project(x: number, y: number, z: number) {
+    this.v.set(x, y, z).project(this.camera!);
+    return { x: (this.v.x * 0.5 + 0.5) * window.innerWidth, y: (-this.v.y * 0.5 + 0.5) * window.innerHeight, nx: this.v.x, ny: this.v.y };
+  }
+
+  setDev(text: string) { this.devEl.textContent = text; }
+
+  // 월드에 고정된 이름표 (상태이상 아이콘 등)
+  private labels = new Map<string, { el: HTMLElement; x: number; y: number; z: number; seen: boolean }>();
+  label(id: string, text: string, x: number, y: number, z: number, cls = '') {
+    let l = this.labels.get(id);
+    if (!l) { l = { el: h('div', 'wlabel'), x, y, z, seen: true }; this.root.append(l.el); this.labels.set(id, l); }
+    if (l.el.textContent !== text) l.el.textContent = text;
+    if (l.el.className !== `wlabel ${cls}`) l.el.className = `wlabel ${cls}`;
+    l.x = x; l.y = y; l.z = z; l.seen = true;
+  }
+  clearLabels() { this.labels.forEach((l) => l.el.remove()); this.labels.clear(); }
+
+  update(dt: number, w: World) {
+    if (!this.camera) return;
+    w.players.forEach((p, i) => {
+      const P = this.panels[i];
+      if (!P) return;
+      const keys = KEYS[this.touch ? 'touch' : this.keyModes[i] ?? 'keys'];
+      const solo = this.activeIdx >= 0;
+      P.name.textContent = `${solo ? '' : `P${p.index + 1} `}${p.displayName}${solo ? (i === this.activeIdx ? ' ◀ 조작 중' : ' · 동료') : ''}${p.downed ? ' — 쓰러짐' : ''}`;
+      P.el.classList.toggle('active', solo && i === this.activeIdx);
+      P.hp.style.width = `${Math.max(0, p.hp / p.maxHp) * 100}%`;
+      P.hpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+      P.el.classList.toggle('downed', p.downed);
+      p.slots.forEach((s, k) => {
+        const tot = p.cooldownOf(k);
+        P.skills[k].cd.style.height = `${tot > 0 && k > 0 ? (s.cd / tot) * 100 : 0}%`;
+        P.skills[k].key.textContent = keys[k];
+      });
+      const ult = P.skills[3];
+      P.ultFill.style.height = `${(p.ult / CONFIG.ult.max) * 100}%`;
+      ult.el.classList.toggle('ready', p.ultReady());
+      ult.key.textContent = keys[3];
+      const dk = P.skills[4];
+      dk.cd.style.height = `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`;
+      dk.key.textContent = keys[4];
+    });
+    // 협동 게이지
+    const full = w.coopGauge >= CONFIG.fusion.gaugeMax;
+    (this.coopEl.querySelector('.coop-fill') as HTMLElement).style.width = `${(w.coopGauge / CONFIG.fusion.gaugeMax) * 100}%`;
+    this.coopEl.classList.toggle('full', full);
+    const lab = this.coopEl.querySelector('.coop-label') as HTMLElement;
+    const t = full ? (this.touch ? '합체 궁극기 가능! 붙어서 둘 다 궁극기' : '합체 궁극기 가능! 붙어서 동시에 궁극기') : '협동 게이지 — 원소 반응으로 충전';
+    if (lab.textContent !== t) lab.textContent = t;
+    // 보스 바
+    for (const b of this.bosses) {
+      b.fill.style.width = `${Math.max(0, b.e.hp / b.e.maxHp) * 100}%`;
+      b.el.classList.toggle('dead', b.e.dead);
+      b.el.classList.toggle('enraged', b.e.enraged);
+    }
+    if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.bannerEl.classList.remove('show'); }
+    this.floats = this.floats.filter((f) => {
+      f.t += dt;
+      if (f.t > f.life) { f.el.remove(); return false; }
+      const s = this.project(f.x, f.y + f.t * f.rise, f.z);
+      f.el.style.transform = `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)`;
+      f.el.style.opacity = String(Math.min(1, (f.life - f.t) * 4));
+      return true;
+    });
+    // 화면 밖 동료 화살표
+    w.players.forEach((p, i) => {
+      const s = this.project(p.x, p.y + 0.6, p.z);
+      const a = this.arrows[i];
+      const off = Math.abs(s.nx) > 0.96 || Math.abs(s.ny) > 0.92;
+      a.style.display = off ? 'block' : 'none';
+      if (off) {
+        const cx = Math.max(-0.92, Math.min(0.92, s.nx)), cy = Math.max(-0.86, Math.min(0.86, s.ny));
+        a.style.left = `${(cx * 0.5 + 0.5) * window.innerWidth}px`;
+        a.style.top = `${(-cy * 0.5 + 0.5) * window.innerHeight}px`;
+        a.style.transform = `translate(-50%,-50%) rotate(${Math.atan2(s.nx, s.ny)}rad)`;
+      }
+    });
+    const R = w.stats.reactions;
+    this.floorEl.innerHTML = `${w.floor}층 · 처치 ${w.stats.kills} · <span class="rs">증기 ${R.steam}</span> · <span class="rc">산산조각 ${R.shatter}</span>`;
+    // 적 머리 위 상태 아이콘
+    this.labels.forEach((l) => (l.seen = false));
+    for (const e of w.enemies) {
+      if (e.dead) continue;
+      const icons = statusIcons(e as Enemy);
+      if (icons) this.label(`st${e.id}`, icons, e.x, e.y + e.height + 0.45, e.z, 'status');
+    }
+    this.labels.forEach((l, id) => {
+      if (!l.seen) { l.el.remove(); this.labels.delete(id); return; }
+      const s = this.project(l.x, l.y, l.z);
+      l.el.style.transform = `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)`;
+    });
+    this.minimap.draw(w);
+  }
+
+  clearFloats() { this.floats.forEach((f) => f.el.remove()); this.floats = []; }
+}

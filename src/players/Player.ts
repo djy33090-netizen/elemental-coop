@@ -1,0 +1,315 @@
+import * as THREE from 'three';
+import { sfx } from '../core/Audio';
+import { CONFIG } from '../config';
+import { Actor, canOccupy } from '../entities/Actor';
+import { voxelMaterial } from '../core/Voxel';
+import type { PlayerCommand } from '../core/Input';
+import type { World } from '../core/World';
+import type { SkillDef, SkillSlot } from '../skills/Skill';
+import type { Element } from '../status/Status';
+
+export interface PlayerMods {
+  damage: number;
+  speed: number;
+  attackSpeed: number;
+  cd: Record<string, number>;
+  burnDmg: number;
+  freezeTime: number;
+  areaMul: number;
+  ultTime: number;
+  ultCharge: number;
+  multiShot: number; // 기본 발사 추가 갈래
+  regen: number; // 초당 회복
+}
+
+export function defaultMods(): PlayerMods {
+  return { damage: 1, speed: 1, attackSpeed: 1, cd: {}, burnDmg: 1, freezeTime: 1, areaMul: 1, ultTime: 1, ultCharge: 1, multiShot: 0, regen: 0 };
+}
+
+const S2 = Math.SQRT1_2;
+
+export type PlayerKind = 'fire' | 'ice' | 'warrior';
+
+export abstract class Player extends Actor {
+  abstract readonly kind: PlayerKind;
+  abstract readonly displayName: string;
+  abstract readonly element: Element;
+  abstract readonly ultDef: SkillDef;
+  abstract readonly ultPerDamage: number;
+  readonly color: number;
+  slots: SkillSlot[] = []; // [기본 발사, 스킬1, 스킬2]
+  mods = defaultMods();
+  /** 받는 피해 배율 (전사 갑옷) */
+  armor = 1;
+  ult = 0;
+  downed = false;
+  lastSafe = { x: 0, z: 0 };
+  dodgeCd = 0;
+  dodgeT = 0;
+  dodgeX = 0; dodgeZ = 0;
+  iframes = 0;
+  lock = 0;
+  animT = 0;
+  swing = 0;
+  moving = false;
+  cmd: PlayerCommand | null = null;
+  baseSpeed: number;
+  /** 조준 방향 (sin,cos 규약)과 조준점 */
+  aimAngle = 0;
+  aimPoint = { x: 0, z: 0 };
+  aimed = false; // 이번 프레임에 명시적으로 조준했는가
+  /** 다른 스킬이 덮어쓰는 특수 이동 (불길 대시 등) */
+  dashT = 0; dashVX = 0; dashVZ = 0;
+  onDashStep: ((w: World) => void) | null = null;
+  // 모델 파츠
+  legL!: THREE.Object3D; legR!: THREE.Object3D; armL!: THREE.Object3D; armR!: THREE.Object3D;
+  orb!: THREE.Object3D;
+  aimMarker: THREE.Mesh;
+
+  constructor(readonly index: number, hp: number, speed: number, color: number) {
+    super(voxelMaterial());
+    this.hp = this.maxHp = hp;
+    this.baseSpeed = speed;
+    this.color = color;
+    this.radius = 0.3;
+    // 발밑 조준 표시 (화살표)
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 1.3, -0.22, 0, 0.9, 0.22, 0, 0.9], 3));
+    this.aimMarker = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    this.aimMarker.position.y = 0.05;
+  }
+
+  cooldownOf(i: number) {
+    const s = this.slots[i];
+    let c = s.def.cooldown * (this.mods.cd[s.def.id] ?? 1);
+    if (i === 0) c /= this.mods.attackSpeed;
+    return c;
+  }
+
+  alive() { return !this.downed && !this.dead; }
+  ultReady() { return this.ult >= CONFIG.ult.max; }
+
+  addUlt(n: number, w: World) {
+    if (!this.alive()) return;
+    const was = this.ultReady();
+    this.ult = Math.min(CONFIG.ult.max, this.ult + n * this.mods.ultCharge);
+    if (!was && this.ultReady()) { sfx('charge', 0.6); w.ui.floatText('궁극기 준비!', this.x, this.y + 2, this.z, this.kind); }
+  }
+
+  setPosition(x: number, z: number, w: World) {
+    this.x = x; this.z = z;
+    this.y = Math.max(0, w.grid.topHeight(Math.round(x), Math.round(z)));
+    this.lastSafe = { x, z };
+    this.falling = 0;
+    this.kbx = this.kbz = 0;
+    this.group.position.set(x, this.y, z);
+  }
+
+  /** 입력 → 조준 방향. 마우스 > 오른스틱 > 자동 조준(가까운 적) > 바라보는 방향 */
+  private resolveAim(cmd: PlayerCommand, w: World) {
+    this.aimed = false;
+    if (cmd.aimWorld) {
+      const dx = cmd.aimWorld.x - this.x, dz = cmd.aimWorld.z - this.z;
+      if (Math.hypot(dx, dz) > 0.2) this.aimAngle = Math.atan2(dx, dz);
+      this.aimPoint = { x: cmd.aimWorld.x, z: cmd.aimWorld.z };
+      this.aimed = true;
+      return;
+    }
+    if (Math.hypot(cmd.aimX, cmd.aimY) > 0.3) {
+      const wx = (cmd.aimX - cmd.aimY) * S2, wz = (-cmd.aimX - cmd.aimY) * S2;
+      this.aimAngle = Math.atan2(wx, wz);
+      const t = this.assist(w, this.aimAngle, 0.35);
+      const reach = 3 + Math.min(1, Math.hypot(cmd.aimX, cmd.aimY)) * 5;
+      this.aimPoint = t ? { x: t.x, z: t.z } : { x: this.x + Math.sin(this.aimAngle) * reach, z: this.z + Math.cos(this.aimAngle) * reach };
+      this.aimed = true;
+      return;
+    }
+    // 조준 입력이 없으면: 앞쪽의 가까운 적을 자동 조준
+    const t = this.assist(w, this.facing, 0.8);
+    if (t) {
+      this.aimAngle = Math.atan2(t.x - this.x, t.z - this.z);
+      this.aimPoint = { x: t.x, z: t.z };
+    } else {
+      this.aimAngle = this.facing;
+      this.aimPoint = { x: this.x + Math.sin(this.facing) * 5, z: this.z + Math.cos(this.facing) * 5 };
+    }
+  }
+
+  /** 방향 cone 안의 가장 가까운 적 (보이는 적만) */
+  assist(w: World, angle: number, cone: number) {
+    let best = null as null | { x: number; z: number; d: number };
+    for (const e of w.enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz);
+      if (d > 12) continue;
+      let da = Math.atan2(dx, dz) - angle;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.abs(da) > cone) continue;
+      if (!w.lineOfSight(this.x, this.z, e.x, e.z, 0.8)) continue;
+      if (!best || d < best.d) best = { x: e.x, z: e.z, d };
+    }
+    return best;
+  }
+
+  update(dt: number, w: World, cmd: PlayerCommand) {
+    this.cmd = cmd;
+    this.animT += dt;
+    for (const s of this.slots) s.cd = Math.max(0, s.cd - dt);
+    this.dodgeCd = Math.max(0, this.dodgeCd - dt);
+    this.iframes = Math.max(0, this.iframes - dt);
+    this.lock = Math.max(0, this.lock - dt);
+    this.swing = Math.max(0, this.swing - dt * 5);
+
+    if (this.downed) {
+      this.physics(dt, w.grid, false);
+      this.aimMarker.visible = false;
+      this.pose(dt);
+      return;
+    }
+    this.addUlt(CONFIG.ult.passive * dt, w);
+    if (this.mods.regen) this.hp = Math.min(this.maxHp, this.hp + this.mods.regen * dt);
+    if (this.falling > 0) {
+      this.falling -= dt;
+      this.y -= dt * 9;
+      this.group.position.y = this.y;
+      if (this.falling <= 0) this.respawnFromFall(w);
+      return;
+    }
+
+    // 화면 기준 입력 → 월드 방향 (카메라 yaw 45°)
+    const wx = (cmd.moveX - cmd.moveY) * S2;
+    const wz = (-cmd.moveX - cmd.moveY) * S2;
+    const mag = Math.hypot(wx, wz);
+    this.moving = false;
+
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      this.move(w.grid, this.dashVX * dt, this.dashVZ * dt);
+      this.onDashStep?.(w);
+      if (this.dashT <= 0) this.onDashStep = null;
+      this.moving = true;
+    } else if (this.dodgeT > 0) {
+      this.dodgeT -= dt;
+      const sp = CONFIG.dodge.distance / CONFIG.dodge.duration;
+      this.move(w.grid, this.dodgeX * sp * dt, this.dodgeZ * sp * dt);
+    } else {
+      if (mag > 0.1) {
+        const slow = this.lock > 0 ? 0.4 : cmd.fire ? 0.8 : 1;
+        const sp = this.baseSpeed * this.mods.speed * slow * dt;
+        this.move(w.grid, wx * sp, wz * sp);
+        this.facing = Math.atan2(wx, wz);
+        this.moving = true;
+      }
+      if (cmd.dodge && this.dodgeCd <= 0) {
+        const dx = mag > 0.1 ? wx / mag : this.dirX();
+        const dz = mag > 0.1 ? wz / mag : this.dirZ();
+        this.dodgeX = dx; this.dodgeZ = dz;
+        this.facing = Math.atan2(dx, dz);
+        this.dodgeT = CONFIG.dodge.duration;
+        this.dodgeCd = CONFIG.dodge.cooldown;
+        this.iframes = CONFIG.dodge.iframes;
+        sfx('dodge');
+        w.particles.burst(this.x, this.y + 0.1, this.z, 0xcccccc, 6, 2, 0.1, 0.3, 1);
+      }
+    }
+    this.resolveAim(cmd, w);
+    if (this.dashT <= 0 && this.dodgeT <= 0) {
+      // 조준 중이거나 쏘는 중이면 조준 방향을 본다
+      if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;
+      if (this.lock <= 0) {
+        const want = [cmd.fire, cmd.skill1, cmd.skill2];
+        for (let i = 0; i < this.slots.length; i++) {
+          const s = this.slots[i];
+          if (!want[i] || s.cd > 0) continue;
+          if (s.def.execute(this, w)) {
+            s.cd = this.cooldownOf(i);
+            this.lock = s.def.lock ?? 0;
+            this.swing = 1;
+            break;
+          } else if (i > 0) w.ui.floatText('X', this.x, this.y + 1.8, this.z, 'fail');
+        }
+      }
+      if (cmd.ult) w.fusion.request(this, w);
+    }
+
+    this.physics(dt, w.grid, false);
+    const cx = Math.round(this.x), cz = Math.round(this.z);
+    if (this.overHole(w.grid) && this.dodgeT <= 0 && this.dashT <= 0) {
+      this.falling = 0.45;
+      sfx('fall');
+      if (w.grid.isLiquid(cx, cz)) w.particles.burst(this.x, 0, this.z, w.grid.liquid[w.grid.idx(cx, cz)] === 1 ? 0xff7a20 : 0x4ab0ff, 18, 3, 0.14, 0.6, 4);
+    } else if (!w.grid.isLiquid(cx, cz) && canOccupy(w.grid, this.x, this.z, this.radius + 0.15, 0, 1000, false) && this.groundTop(w.grid) > -0.5) {
+      this.lastSafe = { x: this.x, z: this.z };
+    }
+    this.aimMarker.visible = true;
+    this.aimMarker.position.set(this.x, this.y + 0.05, this.z);
+    this.aimMarker.rotation.y = this.aimAngle;
+    this.pose(dt);
+  }
+
+  /** 발사 위치 (지팡이 끝 근처) */
+  muzzle() { return { x: this.x + Math.sin(this.aimAngle) * 0.45, z: this.z + Math.cos(this.aimAngle) * 0.45 }; }
+
+  respawnFromFall(w: World) {
+    let { x, z } = this.lastSafe;
+    if (w.grid.isHole(Math.round(x), Math.round(z))) {
+      const p = w.findSolidNear(x, z);
+      x = p.x; z = p.z;
+    }
+    const lava = w.grid.isLiquid(Math.round(this.lastFallX), Math.round(this.lastFallZ)) && w.grid.liquid[w.grid.idx(Math.round(this.lastFallX), Math.round(this.lastFallZ))] === 1;
+    this.setPosition(x, z, w);
+    this.iframes = 1;
+    w.damagePlayer(this, lava ? CONFIG.world.lavaDamage : CONFIG.world.fallDamage, x, z, true);
+    w.particles.burst(x, this.y + 0.5, z, 0xffffff, 10, 2);
+  }
+  get lastFallX() { return this.x; }
+  get lastFallZ() { return this.z; }
+
+  goDown(w: World) {
+    this.downed = true;
+    this.hp = 0;
+    this.lock = 0;
+    this.dodgeT = 0;
+    this.dashT = 0;
+    w.ui.floatText('쓰러짐!', this.x, this.y + 1.8, this.z, 'down');
+    w.shake(0.4);
+    sfx('down');
+  }
+
+  revive(w: World, ratio: number) {
+    this.downed = false;
+    this.hp = Math.ceil(this.maxHp * ratio);
+    this.iframes = 1.5;
+    this.body.rotation.set(0, 0, 0);
+    w.particles.burst(this.x, this.y + 0.6, this.z, 0x7dff9a, 24, 3, 0.15, 0.8, 4);
+    sfx('revive');
+    w.ui.floatText('부활!', this.x, this.y + 1.8, this.z, 'heal');
+  }
+
+  heal(n: number, w: World) {
+    if (!this.alive()) return;
+    const before = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + n);
+    if (this.hp - before >= 1) w.ui.floatText(`+${Math.round(this.hp - before)}`, this.x, this.y + 1.6, this.z, 'heal');
+  }
+
+  protected pose(_dt: number) {
+    if (this.downed) {
+      this.body.rotation.x = -Math.PI / 2 * 0.95;
+      this.body.position.y = 0.2;
+      return;
+    }
+    this.body.rotation.x = 0;
+    const t = this.animT * 11;
+    const k = this.moving ? 0.7 : 0;
+    this.legL.rotation.x = Math.sin(t) * k;
+    this.legR.rotation.x = -Math.sin(t) * k;
+    this.armL.rotation.x = -Math.sin(t) * k * 0.5;
+    this.body.position.y = this.moving ? Math.abs(Math.sin(t)) * 0.05 : Math.sin(this.animT * 3) * 0.02;
+    // 쏠 때 지팡이를 앞으로 내민다
+    const firing = this.cmd?.fire || this.swing > 0;
+    this.armR.rotation.x = firing ? -1.35 - this.swing * 0.3 : -0.25 + Math.sin(t) * k * 0.3;
+    this.orb.scale.setScalar(1 + Math.sin(this.animT * 8) * 0.12 + this.swing * 0.4);
+    this.group.visible = this.iframes <= 0 || this.dodgeT > 0 || Math.floor(this.animT * 20) % 2 === 0;
+  }
+}
