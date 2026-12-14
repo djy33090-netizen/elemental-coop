@@ -444,6 +444,19 @@ export const CONFIG = {
     /** 🌑 어둠의 숲: 방마다 화로 braziers개. base: 화로가 모두 꺼졌을 때 어둠 (0~1) */
     dark: { braziers: 3, base: 0.82, sight: 150 },
   },
+  /** 영구 강화: 판이 끝나면 별조각을 받는다 (src/progression/Meta.ts) */
+  meta: {
+    earn: { perFloor: 4, killsPer: 5, coinsPer: 4, clear: 30 },
+    items: {
+      hp: { icon: '❤️', name: '튼튼한 몸', desc: '최대 체력', per: 0.08, unit: '%', costs: [30, 60, 100] },
+      damage: { icon: '⚔️', name: '단련', desc: '주는 피해', per: 0.06, unit: '%', costs: [30, 60, 100] },
+      coins: { icon: '🪙', name: '두둑한 주머니', desc: '시작 동전', per: 15, unit: '개', costs: [20, 40, 70] },
+      heart: { icon: '💗', name: '행운의 하트', desc: '회복 하트가 떨어질 확률', per: 0.25, unit: '%', costs: [25, 50] },
+      card: { icon: '🎁', name: '출발 선물', desc: '1층 시작할 때 강화 카드 1장', per: 1, unit: '', costs: [80] },
+    },
+  },
+  /** 어려움 모드 (8층을 한 번 깨면 열린다): 적 체력·피해 배율, 정예 확률 추가, 별조각 배율 */
+  hard: { hp: 1.4, damage: 1.35, eliteBonus: 0.15, starMul: 1.5 },
   /** 모든 캐릭터를 처음부터 고를 수 있게 (보스 처치 해금 없이) */
   unlockAll: true,
 };

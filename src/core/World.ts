@@ -122,6 +122,9 @@ export class World {
   onAltar: (i: number) => void = () => {};
   /** 저주: 이 층에서 받는 피해 배율 (다음 층에서 풀린다) */
   curse = 1;
+  /** 어려움 모드 · 영구 강화 하트 배율 (방장 기준) */
+  hard = false;
+  heartMul = 1;
   /** 원소 반응이 터질 때 (온라인: 친구 화면에도 보낸다) */
   onReaction: (id: ReactionId, x: number, y: number, z: number) => void = () => {};
   /** 층 보스를 쓰러뜨렸을 때 (캐릭터 해금) */
@@ -311,7 +314,7 @@ export class World {
     const C = CONFIG.coins;
     const coins = big ? C.boss : e.elite ? C.elite : Math.random() < C.chance ? 1 : 0;
     if (coins) this.addCoins(coins, e.x, e.y + e.height, e.z);
-    else if (!big && Math.random() < CONFIG.drops.heartChance) this.pickups.heart(e.x, e.y, e.z);
+    else if (!big && Math.random() < CONFIG.drops.heartChance * this.heartMul) this.pickups.heart(e.x, e.y, e.z);
     this.dungeon.onEnemyKilled(e, this);
     this.countStreak(e);
     // 방의 마지막 적: 느린 화면 + 화면 당김 + 큰 소리

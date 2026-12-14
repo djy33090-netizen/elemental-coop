@@ -624,3 +624,20 @@ canvas { display: block; }
 }
 /* 어둠의 숲 */
 .darkness { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
+/* 영구 강화 */
+.mlist { display: flex; flex-direction: column; gap: 8px; width: min(560px, 94vw); margin: 6px 0 14px; }
+.mcard { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #1a1e30; border: 1px solid #3a4060; text-align: left; }
+.mcard.max { border-color: #7dff9a55; }
+.micon { font-size: 26px; width: 34px; text-align: center; }
+.mbody { flex: 1; }
+.pips { margin-left: 6px; }
+.pips i { display: inline-block; width: 9px; height: 9px; margin-right: 3px; border-radius: 50%; background: #3a4060; vertical-align: middle; }
+.pips i.on { background: #ffd84a; }
+.mbuy { font: inherit; font-size: 14px; font-weight: 800; color: #2a1e00; background: #ffd84a; border: none; border-radius: 8px; padding: 8px 12px; min-width: 70px; cursor: pointer; }
+.mbuy:disabled { background: #3a3e50; color: #889; cursor: default; }
+.stars { margin-top: 10px; font-size: 16px; font-weight: 800; color: #ffd84a; text-align: center; }
+.stars small { font-weight: 600; color: #aab; font-size: 12px; }
+.xbtn.hardbtn { border-color: #ff6a6a; background: rgba(200,60,60,0.15); color: #ffc8c8; }
+.xbtn.hardbtn.on { background: rgba(220,50,50,0.45); color: #fff; }
+.extras { flex-wrap: wrap; }
+.touch .mcard { padding: 6px 10px; } .touch .micon { font-size: 22px; }

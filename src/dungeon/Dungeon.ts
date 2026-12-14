@@ -383,7 +383,7 @@ export class Dungeon {
     for (let k = 0; k < waves; k++) groups.push({ kinds: kinds.slice(k * per, (k + 1) * per), zone: waves > 1 ? zones[k % zones.length] : null });
     // 정예: 층이 깊을수록 자주. 마지막 무리에 섞어 긴장이 끝까지 이어지게
     const E = CONFIG.elite;
-    const chance = Math.min(E.max, E.chance + (w.floor - 1) * E.perFloor);
+    const chance = Math.min(E.max + (w.hard ? CONFIG.hard.eliteBonus : 0), E.chance + (w.floor - 1) * E.perFloor + (w.hard ? CONFIG.hard.eliteBonus : 0));
     let elites = Math.random() < chance ? 1 : 0;
     if (elites && w.floor >= E.twoFrom && Math.random() < chance * 0.5) elites++;
     if (forceElites >= 0) elites = forceElites;

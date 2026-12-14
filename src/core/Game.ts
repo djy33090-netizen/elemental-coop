@@ -33,7 +33,7 @@ import { Keyboard, Mouse, P1Source, P2KeySource, GamepadSource, MergedSource, ty
 import { Dungeon } from '../dungeon/Dungeon';
 import { setRunSeed, getRunSeed } from '../dungeon/Generator';
 import { Hud } from '../ui/Hud';
-import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, type Mode, type Kind } from '../ui/Menus';
+import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, metaScreen, type Mode, type Kind } from '../ui/Menus';
 import { Net, type NetMsg } from '../net/Net';
 import { InputPacker, RemoteSource, SnapshotView, makeSnapshot, SNAP_HZ, INPUT_HZ, type Snapshot } from '../net/Online';
 import { TouchPad, isTouchDevice } from '../ui/TouchControls';
@@ -44,6 +44,7 @@ import { staffById, defaultStaff } from '../content/staffs';
 import { slot } from '../skills/Skill';
 import type { Rarity } from '../content/types';
 import { records } from '../progression/Records';
+import { meta } from '../progression/Meta';
 import { rollChoices, applyUpgrade, resetUpgrades, packChoice, unpackChoice, type RolledUpgrade } from '../progression/Upgrades';
 import type { Stats } from './World';
 import { PauseMenu } from '../ui/PauseMenu';
@@ -413,12 +414,24 @@ export class Game {
   private showTitle() {
     this.overlay = titleScreen(this.container, this.dev, this.touch, (m) => {
       if (m === 'codex') this.openCodex();
+      else if (m === 'meta') this.openMeta();
+      else if (m === 'hard') { meta.setHard(!meta.hard); sfx('ui'); this.overlay?.remove(); this.showTitle(); }
       else if (m === 'online') this.openLobby();
       else this.start(m, true);
     });
   }
 
   private codexUi: { el: HTMLElement; close: () => void } | null = null;
+
+  /** 영구 강화 상점 */
+  private openMeta() {
+    sfx('ui');
+    this.codexUi = metaScreen(this.container, () => {
+      this.codexUi = null;
+      this.overlay?.remove();
+      this.showTitle();
+    });
+  }
 
   private openCodex() {
     sfx('ui');
@@ -499,6 +512,12 @@ export class Game {
     w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
     w.players = this.kinds.map((k, i) => this.makePlayer(k, i, this.staffs[i]));
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
+    // 영구 강화 · 어려움 모드
+    const B = meta.bonus();
+    w.hard = meta.hard && records.get().clears > 0;
+    w.heartMul = B.heart;
+    w.stats.coins += B.coins;
+    for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
     this.pendingUpgrades = 0;
@@ -509,11 +528,13 @@ export class Game {
     this.closeCamp();
     this.buildFloor();
     this.state = 'play';
+    if (B.card) { this.pendingUpgrades = 1; this.upgradeDelay = 2.5; }
     this.startTutorial();
     this.playStory('floorStart');
     this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
       : `P1 ${w.players[0].displayName} · P2 ${w.players[1].displayName} — 함께 돌파하라!`, 4);
+    if (w.hard) setTimeout(() => { if (this.state === 'play') this.hud.banner('😈 어려움 모드 — 적이 더 단단하고 아프다 · 별조각 ×' + CONFIG.hard.starMul, 4); }, 4200);
   }
 
   /** seed를 주면 그 시드로 (개발 패널의 맵 다시 생성) */
@@ -954,13 +975,14 @@ export class Game {
   private gameOver(cleared = false) {
     this.victoryT = 0;
     if (cleared) this.world.stats.cleared = true;
-    if (this.role === 'host') this.net?.send({ t: 'over', stats: this.world.stats });
+    if (this.role === 'host') this.net?.send({ t: 'over', stats: this.world.stats, hard: this.world.hard });
     this.state = 'result';
     this.cursor.visible = false;
     this.touchPads.forEach((t) => t.show(false));
+    const stars = meta.earn(this.world.stats, this.world.hard);
     this.overlay = resultScreen(this.container, this.world.stats, this.world.players, cleared, this.touch, records.submit(this.world.stats), () => {
       if (this.state === 'result') this.newRun();
-    });
+    }, stars);
   }
 
   private render(dt: number) {
@@ -1397,7 +1419,7 @@ export class Game {
         this.cursor.visible = false;
         this.touchPads.forEach((t) => t.show(false));
         this.overlay?.remove();
-        this.overlay = resultScreen(this.container, w.stats, w.players, !!w.stats.cleared, this.touch, records.submit(w.stats), () => {});
+        this.overlay = resultScreen(this.container, w.stats, w.players, !!w.stats.cleared, this.touch, records.submit(w.stats), () => {}, meta.earn(w.stats, !!m.hard));
         { const st = this.overlay.querySelector('.start'); if (st) st.textContent = '방장이 다시 시작하면 함께 시작해요'; }
         break;
     }

@@ -7,6 +7,7 @@ import { josa } from './josa';
 import { unlocks } from '../progression/Unlocks';
 import { RARITY_INFO, SET_INFO, type RolledUpgrade } from '../progression/Upgrades';
 import { CONFIG } from '../config';
+import { meta, type MetaId } from '../progression/Meta';
 import { records, fmtTime, type RecordKey } from '../progression/Records';
 import type { Player } from '../players/Player';
 import type { Stats } from '../core/World';
@@ -292,7 +293,7 @@ function recordLine() {
   return `<div class="records">🏆 최고 기록${R.clears ? ` · 클리어 ${R.clears}회 (최단 ${fmtTime(R.fastestClear)})` : ''} · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 처치 ${R.maxStreak} · 산산조각 ${R.maxChain}연쇄${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''} <small>(${R.runs}판)</small></div>`;
 }
 
-export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex') => void) {
+export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex' | 'meta' | 'hard') => void) {
   const el = h('div', 'overlay title');
   const ctl = touch ? `
     <div class="ctl">
@@ -319,7 +320,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
       <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>
       <button class="mode online">온라인 같이하기<small>각자 자기 폰으로</small></button>
     </div>
-    <div class="extras"><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button></div>
+    <div class="extras"><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button><button class="xbtn metabtn">⭐ 영구 강화 <small>별조각 ${meta.stars}</small></button>${records.get().clears > 0 ? `<button class="xbtn hardbtn${meta.hard ? ' on' : ''}">😈 어려움 <small>${meta.hard ? '켜짐' : '꺼짐'}</small></button>` : ''}</div>
     ${recordLine()}
     ${ctl}
     <div class="tips">핵심 콤보: 얼음 마법사가 냉기 줄기로 <b>빙결</b>🧊 → 불 마법사가 쏘면 <b>산산조각</b> (일반 적 즉사, 파편이 옆 적을 얼려 연쇄) · 반쯤 언 적에게 불 = <b>증기 폭발</b> · 화상 적에게 얼음 = 증기 폭발 · 화상 적에게 전사 강타 = <b>화염 분쇄</b><br>
@@ -330,11 +331,13 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
   el.querySelector('.duo')!.addEventListener('click', () => onStart('duo'));
   el.querySelector('.online')!.addEventListener('click', () => onStart('online'));
   el.querySelector('.codexbtn')!.addEventListener('click', () => onStart('codex'));
+  el.querySelector('.metabtn')!.addEventListener('click', () => onStart('meta'));
+  el.querySelector('.hardbtn')?.addEventListener('click', () => onStart('hard'));
   parent.appendChild(el);
   return el;
 }
 
-export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], cleared: boolean, touch: boolean, best: Set<RecordKey>, onRestart: () => void) {
+export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], cleared: boolean, touch: boolean, best: Set<RecordKey>, onRestart: () => void, stars = 0) {
   const nb = (k: RecordKey) => (best.has(k) ? ' <span class="newrec">신기록!</span>' : '');
   const R = records.get();
   const el = h('div', 'overlay result');
@@ -356,9 +359,39 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
       <tr><td>최대 산산조각 연쇄</td><td>${s.maxChain ?? 0}연쇄${nb('maxChain')}</td></tr>
       <tr><td>플레이 시간</td><td>${Math.floor(t / 60)}분 ${t % 60}초</td></tr>
     </table>
+    <div class="stars">⭐ 별조각 +${stars} <small>(보유 ${meta.stars} · 제목 화면의 '영구 강화'에서 쓸 수 있다)</small></div>
     <div class="records">이 기기 최고 기록 · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 ${R.maxStreak} · 동전 ${R.mostCoins}${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''}</div>
     <div class="start">${touch ? '화면을 눌러 다시 시작' : 'Space / 패드 A 를 눌러 다시 시작'}</div>`;
   setTimeout(() => el.addEventListener('click', onRestart), 600);
   parent.appendChild(el);
   return el;
+}
+
+/** ⭐ 영구 강화: 별조각으로 다음 판부터 계속 남는 능력을 산다 */
+export function metaScreen(parent: HTMLElement, onClose: () => void) {
+  const el = h('div', 'overlay codex meta');
+  const draw = () => {
+    const items = (Object.keys(CONFIG.meta.items) as MetaId[]).map((id) => {
+      const it = CONFIG.meta.items[id];
+      const lv = meta.level(id), max = it.costs.length, cost = meta.nextCost(id);
+      const val = it.unit === '%' ? `+${Math.round(it.per * lv * 100)}%` : it.unit ? `+${it.per * lv}${it.unit}` : lv ? '있음' : '없음';
+      const pips = Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
+      return `<div class="mcard${cost === null ? ' max' : ''}" data-id="${id}">
+        <div class="micon">${it.icon}</div>
+        <div class="mbody"><div class="cname">${it.name} <span class="pips">${pips}</span></div><div class="cdesc">${it.desc} · 지금 ${val}</div></div>
+        <button class="mbuy"${cost === null || cost > meta.stars ? ' disabled' : ''}>${cost === null ? '최대' : `⭐ ${cost}`}</button></div>`;
+    }).join('');
+    el.innerHTML = `<h2>⭐ 영구 강화 <small>별조각 ${meta.stars}</small></h2>
+      <div class="sub">판이 끝날 때마다 별조각을 받는다 (도달 층 · 처치 · 동전 · 클리어). 산 능력은 다음 판부터 계속 남는다</div>
+      <div class="mlist">${items}</div>
+      <button class="mode cclose">닫기</button>`;
+    el.querySelectorAll<HTMLElement>('.mcard').forEach((c) => c.querySelector('.mbuy')!.addEventListener('click', () => {
+      if (meta.buy(c.dataset.id as MetaId)) { sfx('pick'); draw(); } else sfx('blocked', 0.5);
+    }));
+    el.querySelector('.cclose')!.addEventListener('click', close);
+  };
+  const close = () => { el.remove(); onClose(); };
+  draw();
+  parent.appendChild(el);
+  return { el, close };
 }
