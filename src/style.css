@@ -587,3 +587,37 @@ canvas { display: block; }
 .boss.king .boss-name { color: #ffe08a; } .boss.king .boss-bar { border-color: #e8c050; } .boss.king .boss-fill { background: linear-gradient(90deg, #ff6a20, #7ad8ff, #c8a0ff, #c8a060); }
 .ending { margin: -6px 0 12px; font-size: 16px; color: #ffe8b0; text-align: center; line-height: 1.6; }
 .ending small { color: #cbd; }
+/* 아주 낮은 가로 화면(폰 가로·앱 안 보기): HUD와 대화창을 작게 */
+@media (max-height: 430px) {
+  .touch .panel { top: calc(4px + env(safe-area-inset-top)); width: 132px; padding: 3px 6px; border-radius: 6px; border-width: 1.5px; }
+  .touch .panel.p1 { left: calc(142px + env(safe-area-inset-left)); }
+  .touch .panel.active { box-shadow: 0 0 0 2px rgba(255, 226, 122, 0.8); }
+  .touch .pname { font-size: 10px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .touch .hpbar { height: 9px; }
+  .touch .hptext { font-size: 8px; line-height: 9px; }
+  .touch .coopbar { top: calc(4px + env(safe-area-inset-top)); left: calc(282px + env(safe-area-inset-left)); transform: none; width: max(90px, calc(100vw - 540px)); }
+  .touch .coop-label, .touch .coopbar.full .coop-label { font-size: 9px; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; }
+  .touch .coop-bar { height: 7px; border-width: 1.5px; }
+  .touch .floor { top: calc(36px + env(safe-area-inset-top)); font-size: 10px; }
+  .touch .banner { top: calc(52px + env(safe-area-inset-top)); font-size: 12px; padding: 4px 10px; max-width: 56vw; line-height: 1.35; }
+  .touch .minimap { width: 72px; height: 72px; top: calc(4px + env(safe-area-inset-top)); right: calc(4px + env(safe-area-inset-right)); }
+  .touch .mute { right: calc(82px + env(safe-area-inset-right)); top: calc(4px + env(safe-area-inset-top)); font-size: 11px; padding: 3px 7px; min-height: 24px; }
+  .touch .pausebtn { right: calc(146px + env(safe-area-inset-right)); top: calc(4px + env(safe-area-inset-top)); font-size: 11px; padding: 3px 7px; min-height: 24px; }
+  .touch .tutorial { top: calc(52px + env(safe-area-inset-top)); padding: 4px 10px; }
+  .touch .tutorial .tut-text { font-size: 12px; margin: 0 0 2px; }
+  .touch .streak { font-size: 11px; } .touch .streak b { font-size: 22px; }
+  .touch .bosses { width: 30vw; }
+  .touch .boss-name { font-size: 11px; margin-bottom: 2px; }
+  .touch .boss-bar { height: 9px; }
+  /* 대화창 */
+  .cutscene { padding-bottom: max(6px, env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(4,6,12,0.6), transparent 45%); }
+  .cs-box { width: min(620px, 100%); padding: 6px 10px; gap: 10px; border-radius: 10px; }
+  .cs-por { width: 48px; height: 48px; margin-top: -14px; border-radius: 8px; }
+  .cs-icon { font-size: 28px; line-height: 44px; }
+  .cs-body { min-height: 0; }
+  .cs-name { font-size: 12px; margin-bottom: 1px; }
+  .cs-text { font-size: 13px; line-height: 1.4; }
+  .cs-hint { margin-top: 3px; font-size: 10px; gap: 8px; }
+  .cs-skip { font-size: 11px; padding: 2px 8px; }
+  .tpad.solo .tbtn.follow { --r: 98px; --b: 236px; }
+}
