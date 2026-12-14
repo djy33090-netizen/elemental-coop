@@ -44,6 +44,7 @@ import { slot } from '../skills/Skill';
 import { rollChoices, applyUpgrade, resetUpgrades, UPGRADES } from '../progression/Upgrades';
 import type { Stats } from './World';
 import { PauseMenu } from '../ui/PauseMenu';
+import { Tutorial } from '../ui/Tutorial';
 import { settings } from '../ui/Settings';
 
 type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result' | 'story' | 'camp';
@@ -103,6 +104,8 @@ export class Game {
   private pauseBtn!: HTMLButtonElement;
   private pauseReq = false;
   private padPrev: boolean[][] = [];
+  private tutorial!: Tutorial;
+  private tut = { moved: 0, last: null as { x: number; z: number } | null, react0: 0 };
   private muteLabel: () => void = () => {};
   private seed = Math.floor(Math.random() * 1e9);
   private debug: { refreshMap(): void } | null = null;
@@ -196,6 +199,7 @@ export class Game {
     if (this.grade) this.grade.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
     this.applyTheme(0, true);
     this.hud = new Hud(container);
+    this.tutorial = new Tutorial(container);
     this.fullMap = new FullMap(container);
     // 미니맵을 누르면 전체 지도 (휴대폰)
     this.hud.minimap.canvas.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.mapReq = true; });
@@ -278,6 +282,7 @@ export class Game {
       resume: () => this.closePause(),
       quit: () => { this.closePause(); this.quitToTitle(); },
       apply: () => this.applySettings(),
+      tutorial: () => { Tutorial.reset(); this.startTutorial(); this.closePause(); },
     }, () => !!this.role);
     this.pauseBtn = document.createElement('button');
     this.pauseBtn.className = 'pausebtn';
@@ -337,6 +342,28 @@ export class Game {
       this.padPrev[i] = now;
     }
     return out;
+  }
+
+  private reactionTotal() { return Object.values(this.world.stats.reactions).reduce((a, b) => a + b, 0); }
+
+  /** 처음 안내를 (아직 안 끝냈으면) 처음부터 */
+  private startTutorial() {
+    this.tutorial.restart();
+    this.tut = { moved: 0, last: null, react0: this.reactionTotal() };
+  }
+
+  private updateTutorial(dt: number) {
+    const w = this.world;
+    const idx = this.role ? this.me : this.mode === 'solo' ? this.active : 0;
+    const p = w.players[idx];
+    // 큰 알림이 떠 있는 동안은 기다린다 (겹치지 않게)
+    const visible = this.state === 'play' && !this.pauseMenu.open && !this.fullMap.open && !this.hud.bannerOn && !!p;
+    if (!p || !this.tutorial.active) { this.tutorial.update(dt, null, 'mouse', false); return; }
+    if (this.tut.last) this.tut.moved += Math.hypot(p.x - this.tut.last.x, p.z - this.tut.last.z);
+    this.tut.last = { x: p.x, z: p.z };
+    const km = this.touch ? 'touch' : this.hud.keyModes[idx] ?? 'mouse';
+    const inCombat = w.enemies.some((e) => !e.dead);
+    this.tutorial.update(dt, { p, moved: this.tut.moved, reactions: this.reactionTotal() - this.tut.react0, inCombat }, km, visible);
   }
 
   private openPause() {
@@ -452,6 +479,7 @@ export class Game {
     this.closeCamp();
     this.buildFloor();
     this.state = 'play';
+    this.startTutorial();
     this.playStory('floorStart');
     this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
@@ -722,6 +750,8 @@ export class Game {
     if (this.dev && this.role !== 'guest' && this.state !== 'title' && this.state !== 'lobby' && this.state !== 'select') this.devKeys();
     this.kb.endFrame();
     this.mouse.endFrame();
+    if (!frozen) this.updateTutorial(dt);
+    else this.tutorial.update(0, null, 'mouse', false);
     this.render(dt);
   };
 
@@ -1302,6 +1332,7 @@ export class Game {
     const staffs = (m.staffs as string[]) ?? ['', ''];
     this.kinds = kinds;
     this.staffs = staffs;
+    if (m.fresh) this.startTutorial();
     if (m.fresh || w.players.length !== kinds.length || kinds.some((k, i) => w.players[i].kind !== k || w.players[i].staffId !== (staffById(staffs[i])?.id ?? ''))) {
       w.stats = newStats();
       w.coop = newCoop();

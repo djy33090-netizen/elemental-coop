@@ -32,6 +32,8 @@ export class Hud {
   private floats: Floating[] = [];
   private bannerEl = h('div', 'banner');
   private bannerT = 0;
+  /** 큰 알림이 떠 있는 중인가 */
+  get bannerOn() { return this.bannerT > 0; }
   private bossWrap = h('div', 'bosses');
   private bosses: { e: Guardian; fill: HTMLElement; el: HTMLElement }[] = [];
   private arrows: HTMLElement[] = [];

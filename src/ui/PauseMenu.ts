@@ -25,7 +25,7 @@ export class PauseMenu {
 
   constructor(
     parent: HTMLElement,
-    private cb: { resume: () => void; quit: () => void; apply: () => void },
+    private cb: { resume: () => void; quit: () => void; apply: () => void; tutorial: () => void },
     private online: () => boolean,
   ) {
     parent.appendChild(this.el);
@@ -95,6 +95,7 @@ export class PauseMenu {
       s.innerHTML = `<span>화면 흔들림</span><b>${settings.shake ? '켜짐' : '꺼짐'}</b>`;
       (s as HTMLElement & { nudge?: (d: number) => void }).nudge = () => setS();
       btn('키 설정 보기', () => this.render('keys'));
+      btn('처음 안내 다시 보기', () => this.cb.tutorial());
       btn('뒤로', () => this.render('main'));
     } else {
       box.appendChild(h('div', 'pause-title', '키 설정'));
