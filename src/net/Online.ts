@@ -4,6 +4,7 @@ import type { World } from '../core/World';
 import type { Enemy, EnemyKind } from '../entities/Enemy';
 import { Slime, Archer, FlameSpirit, FrostGolem } from '../entities/enemies';
 import { Guardian } from '../entities/Guardians';
+import { Bomber, Shaman } from '../entities/enemies2';
 import { makeFloorBoss, WardOrb, type BossBar } from '../entities/Bosses';
 import { PROJ_TYPES } from '../entities/Projectiles';
 
@@ -17,7 +18,7 @@ export const SNAP_HZ = 20;
 export const INPUT_HZ = 30;
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb'];
+const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow'] as const;
@@ -86,6 +87,8 @@ function makeEnemy(kind: EnemyKind, el: number): Enemy {
     case 'golem': return new FrostGolem();
     case 'colossus': case 'magma': case 'warden': return makeFloorBoss(kind);
     case 'orb': return new WardOrb(null, 0);
+    case 'bomber': return new Bomber();
+    case 'shaman': return new Shaman();
     default: return new Guardian(el & 1 ? 'ice' : 'fire');
   }
 }

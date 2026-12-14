@@ -8,7 +8,7 @@ import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import { eliteTick, type Affix } from './Elite';
 
-export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb';
+export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb';
 
 let NEXT_ID = 1;
 
@@ -34,6 +34,9 @@ export abstract class Enemy extends Actor {
   status = new Status();
   /** 받는 피해 배율 (0이면 무적: 보스가 땅속에 있거나 보호막) */
   dmgTaken = 1;
+  /** 보호막 (주술사가 씌움): 피해를 먼저 받아 낸다 */
+  barrier = 0;
+  private barrierMesh: THREE.Mesh | null = null;
   /** 맞힐 수 없음 (등장 중이거나 땅속) */
   get untargetable() { return this.spawnT > 0 || this.dmgTaken <= 0; }
   stun = 0;
@@ -79,8 +82,22 @@ export abstract class Enemy extends Actor {
   onDeath(_w: World) {}
 
   /** 온라인: 친구 화면에 보낼 모양 정보 (보스 상태 등) */
-  netFlag(): number { return 0; }
-  setNetFlag(_n: number) {}
+  netFlag(): number { return this.barrier > 0 ? 16 : 0; }
+  setNetFlag(n: number) { this.barrier = n & 16 ? 1 : 0; }
+
+  /** 보호막 거품 (있을 때만 만든다) */
+  showBarrier() {
+    if (this.barrier <= 0) { if (this.barrierMesh) this.barrierMesh.visible = false; return; }
+    if (!this.barrierMesh) {
+      this.barrierMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0x60f0c0, transparent: true, opacity: 0.22, depthWrite: false }));
+      this.group.add(this.barrierMesh);
+    }
+    const m = this.barrierMesh;
+    m.visible = true;
+    m.scale.setScalar(Math.max(this.radius * 1.6, this.height * 0.7));
+    m.position.y = this.height * 0.5;
+    (m.material as THREE.MeshBasicMaterial).opacity = 0.18 + Math.sin(this.animT * 5) * 0.06;
+  }
 
   pickTarget(w: World) {
     // 도발 중인 캐릭터가 가까이 있으면 그쪽만 노린다
@@ -183,7 +200,8 @@ export abstract class Enemy extends Actor {
       return;
     }
     this.group.scale.setScalar(this.sizeMul);
-    if (this.elite) eliteTick(this, w);
+    if (this.elite) eliteTick(this, w, dt);
+    this.showBarrier();
     updateStatus(this, dt, w);
     if (this.dead) return;
     const s = this.status;
@@ -255,6 +273,7 @@ export abstract class Enemy extends Actor {
     else if (s.burn > 0) this.mat.emissive.setRGB(0.45, 0.15, 0).multiplyScalar(0.6 + Math.sin(this.animT * 18) * 0.25);
     else this.frostTint();
     s.updateFrozenVisual(this);
+    this.showBarrier();
     this.body.rotation.z = this.stun > 0 && s.frozen <= 0 ? Math.sin(this.animT * 30) * 0.08 : 0;
     if (s.frozen <= 0 && this.spawnT <= 0) this.animate(dt);
   }

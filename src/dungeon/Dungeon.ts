@@ -338,6 +338,8 @@ export class Dungeon {
       ['slime', 4], ['archer', 3],
       ['spirit', lvl >= 1 ? 2.4 : 0],
       ['golem', lvl >= 2 ? 1.8 : 0],
+      ['bomber', lvl >= 1 ? D.newEnemyWeight.bomber : 0],
+      ['shaman', lvl >= 3 ? D.newEnemyWeight.shaman : 0],
     ];
     const kinds: EnemySpawn[] = [];
     const total = table.reduce((a, [, wt]) => a + wt, 0);

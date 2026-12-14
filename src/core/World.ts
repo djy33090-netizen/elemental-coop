@@ -1,7 +1,7 @@
 import type { BarkEvent, StoryTrigger } from '../content/story/types';
 import * as THREE from 'three';
 import { audio, sfx } from './Audio';
-import { eliteReward } from '../entities/Elite';
+import { eliteReward, eliteSplit } from '../entities/Elite';
 import { CONFIG } from '../config';
 import { Tile, type Grid } from '../dungeon/Grid';
 import type { Dungeon } from '../dungeon/Dungeon';
@@ -10,6 +10,7 @@ import { IceWalls } from '../dungeon/IceWalls';
 import type { Player } from '../players/Player';
 import type { Enemy } from '../entities/Enemy';
 import { Slime, Archer, FlameSpirit, FrostGolem } from '../entities/enemies';
+import { Bomber, Shaman } from '../entities/enemies2';
 import { Projectiles } from '../entities/Projectiles';
 import { Zones } from '../entities/Zones';
 import { Pickups } from '../entities/Pickups';
@@ -21,7 +22,7 @@ import { REACTION_IDS } from '../content/reactions';
 import { applyBurn, applyChill, applyShock, applyPress, ELEMENT_COLOR, type Element } from '../status/Status';
 import type { Hud } from '../ui/Hud';
 
-export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem';
+export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman';
 
 export interface Stats {
   floor: number;
@@ -180,7 +181,7 @@ export class World {
   }
 
   spawnEnemy(kind: EnemySpawn, x: number, z: number, room: number) {
-    const e = kind === 'slime' ? new Slime() : kind === 'archer' ? new Archer() : kind === 'spirit' ? new FlameSpirit() : new FrostGolem();
+    const e = kind === 'slime' ? new Slime() : kind === 'archer' ? new Archer() : kind === 'spirit' ? new FlameSpirit() : kind === 'bomber' ? new Bomber() : kind === 'shaman' ? new Shaman() : new FrostGolem();
     this.addEnemy(e, x, z, room);
     this.particles.burst(x, 0.2, z, kind === 'spirit' ? 0xff7a20 : kind === 'golem' ? 0x8ae8ff : 0x9050ff, 14, 2, 0.12, 0.6, 3);
     return e;
@@ -215,6 +216,17 @@ export class World {
     const res = e.resist[el] * e.dmgTaken;
     let dmg = flat ?? Math.max(1, Math.round(amount * mult * res));
     const fx = o.fromX ?? o.by?.x ?? e.x, fz = o.fromZ ?? o.by?.z ?? e.z;
+    if (e.barrier > 0) {
+      // 보호막이 먼저 받아 낸다
+      const a = Math.min(e.barrier, dmg);
+      e.barrier -= a; dmg -= a;
+      if (e.barrier <= 0) { this.ui.floatText('보호막 파괴!', e.x, e.y + e.height + 0.5, e.z, 'hint'); sfx('shatter', 0.4); }
+      if (dmg <= 0) {
+        e.flash = CONFIG.feel.flashTime * 0.5;
+        this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0x60f0c0, 3, 2, 0.08, 0.3, 1);
+        return 0;
+      }
+    }
     e.hp -= dmg;
     e.flash = CONFIG.feel.flashTime;
     if (o.knock && !e.heavy) e.knock(e.x - fx, e.z - fz, o.knock);
@@ -274,7 +286,7 @@ export class World {
     if (frozen) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0x8ad8ff, 14, 5, 0.2, 0.7, 3);
     if (big) this.shake(1);
     e.onDeath(this);
-    if (e.elite) eliteReward(e, this);
+    if (e.elite) { eliteReward(e, this); if (e.affix === 'split') eliteSplit(e, this); }
     else if (!big && Math.random() < CONFIG.drops.heartChance) this.pickups.heart(e.x, e.y, e.z);
     this.dungeon.onEnemyKilled(e, this);
     this.countStreak(e);

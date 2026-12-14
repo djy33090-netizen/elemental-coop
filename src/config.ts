@@ -197,6 +197,10 @@ export const CONFIG = {
     archer: { hp: 26, speed: 2.4, damage: 10, keepDistance: 6.5, cooldown: 2.0, arrowSpeed: 11 },
     spirit: { hp: 38, speed: 3.0, damage: 11, keepDistance: 5, cooldown: 2.2, shotSpeed: 7.5 },
     golem: { hp: 80, speed: 1.6, damage: 18, attackRange: 1.8, cooldown: 2.4, slamRadius: 2.0 },
+    /** 폭탄 딱정벌레: 가까이 오면 심지(fuse초) 뒤 폭발. 먼저 잡으면 주변 적이 chainDamage를 받는다 */
+    bomber: { hp: 22, speed: 3.6, damage: 20, triggerRange: 1.8, fuse: 0.9, fuseSlow: 0.35, radius: 2.2, chainDamage: 30 },
+    /** 고블린 주술사: castEvery초마다 가까운 동료 castTargets명에게 barrier만큼 보호막 */
+    shaman: { hp: 34, speed: 2.2, damage: 9, keepDistance: 7, cooldown: 2.6, shotSpeed: 6, castEvery: 6, castTime: 0.8, castRange: 7, castTargets: 3, barrier: 30 },
   },
   boss: {
     hp: 700,
@@ -249,6 +253,8 @@ export const CONFIG = {
     corridorWidth: 3,
     /** 전투방 적 수: 넓이가 기준(21×21)보다 크면 늘린다 */
     enemyAreaRef: 441,
+    /** 새 적 등장 가중치 (슬라임 4, 궁수 3 기준) */
+    newEnemyWeight: { bomber: 1.6, shaman: 1.1 },
     enemyAreaMaxMul: 1.8,
     enemyMax: 16,
     /** 넓은 방 채우기: 지형·장치·소품·부서지는 것 중 최소 몇 가지 */
@@ -357,6 +363,10 @@ export const CONFIG = {
     chance: 0.3, perFloor: 0.12, max: 0.75, twoFrom: 3,
     hp: 2.6, damage: 1.35, size: 1.3, gauge: 12,
     swiftSpeed: 1.55, armorResist: 0.55, frenzyAt: 0.5, frenzySpeed: 1.4, frenzyDamage: 1.3,
+    /** 분열: 쓰러지면 splitCount마리로 나뉜다 (원래 최대 체력의 splitHp 비율) */
+    splitCount: 2, splitHp: 0.3, splitSize: 0.8,
+    /** 치유사: healRange 안 동료를 초당 최대 체력 healRate 비율만큼 회복 */
+    healRange: 5.5, healRate: 0.05,
   },
   scaling: {
     hpPerFloor: 0.35,
