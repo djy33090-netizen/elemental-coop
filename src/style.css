@@ -523,3 +523,21 @@ canvas { display: block; }
 .wlabel.elite.armored { border-color: #c8d0e0; color: #eef2fa; }
 .wlabel.elite.frenzy { border-color: #ff5a3a; color: #ffb09a; }
 .touch .wlabel.elite { font-size: 10px; }
+/* 일시정지·설정 */
+.pause { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 12, 0.72); backdrop-filter: blur(3px); }
+.pause-box { min-width: 300px; max-width: min(560px, 92vw); max-height: 92vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 22px 24px; background: rgba(16, 18, 30, 0.95); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 14px; }
+.pause-title { font-size: 24px; font-weight: 800; text-align: center; margin-bottom: 6px; }
+.pause-note { font-size: 13px; color: #ffd98a; text-align: center; }
+.pbtn { font: inherit; font-size: 16px; font-weight: 700; color: #fff; background: rgba(255, 255, 255, 0.06); border: 2px solid transparent; border-radius: 10px; padding: 10px 14px; cursor: pointer; text-align: center; }
+.pbtn.sel, .pbtn:hover { border-color: #ffcf6a; background: rgba(255, 207, 106, 0.12); }
+.pbtn.danger { color: #ff9a8a; }
+.prow { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+.prow input { flex: 1; accent-color: #ffcf6a; }
+.prow em { font-style: normal; width: 34px; text-align: right; color: #ffcf6a; }
+.prow b { color: #ffcf6a; }
+.keyhelp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; font-size: 13px; line-height: 1.6; color: #cfd6e6; }
+.keyhelp b { display: block; color: #fff; font-size: 14px; margin-bottom: 2px; }
+@media (max-width: 560px) { .keyhelp { grid-template-columns: 1fr; } }
+.pausebtn { position: absolute; z-index: 20; top: calc(10px + env(safe-area-inset-top)); right: calc(292px + env(safe-area-inset-right)); font: inherit; font-size: 13px; font-weight: 800; color: #fff; background: rgba(10,12,22,0.7); border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; padding: 6px 10px; min-height: 32px; cursor: pointer; display: none; }
+.touch .pausebtn { right: calc(196px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); }
+.ingame .pausebtn { display: block; }

@@ -43,6 +43,8 @@ import { staffById, defaultStaff } from '../content/staffs';
 import { slot } from '../skills/Skill';
 import { rollChoices, applyUpgrade, resetUpgrades, UPGRADES } from '../progression/Upgrades';
 import type { Stats } from './World';
+import { PauseMenu } from '../ui/PauseMenu';
+import { settings } from '../ui/Settings';
 
 type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result' | 'story' | 'camp';
 
@@ -95,6 +97,12 @@ export class Game {
   private ambient: AmbientParticles[] = [];
   private emberT = 0;
   private muteBtn!: HTMLButtonElement;
+  private ao: GTAOPass | null = null;
+  /** 일시정지 메뉴 */
+  private pauseMenu!: PauseMenu;
+  private pauseBtn!: HTMLButtonElement;
+  private pauseReq = false;
+  private padPrev: boolean[][] = [];
   private muteLabel: () => void = () => {};
   private seed = Math.floor(Math.random() * 1e9);
   private debug: { refreshMap(): void } | null = null;
@@ -139,6 +147,7 @@ export class Game {
     this.composer.addPass(new RenderPass(this.scene, this.rig.camera));
     if (!this.touch) {
       const ao = new GTAOPass(this.scene, this.rig.camera, window.innerWidth, window.innerHeight);
+      this.ao = ao;
       ao.updateGtaoMaterial({ radius: 0.6, thickness: 1, distanceFallOff: 1, scale: 1, samples: 12 });
       ao.blendIntensity = 0.6;
       this.composer.addPass(ao);
@@ -265,6 +274,18 @@ export class Game {
     this.muteBtn.addEventListener('click', (e) => { e.stopPropagation(); audio.unlock(); audio.toggleMute(); label(); });
     this.muteLabel = label;
     container.appendChild(this.muteBtn);
+    this.pauseMenu = new PauseMenu(container, {
+      resume: () => this.closePause(),
+      quit: () => { this.closePause(); this.quitToTitle(); },
+      apply: () => this.applySettings(),
+    }, () => !!this.role);
+    this.pauseBtn = document.createElement('button');
+    this.pauseBtn.className = 'pausebtn';
+    this.pauseBtn.textContent = '⏸ 메뉴';
+    this.pauseBtn.setAttribute('aria-label', '일시정지');
+    this.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); this.pauseReq = true; });
+    container.appendChild(this.pauseBtn);
+    this.applySettings();
     this.showTitle();
     this.hud.root.style.display = 'none';
     if (this.dev) (window as unknown as { game: Game }).game = this;
@@ -275,6 +296,65 @@ export class Game {
       });
     });
     requestAnimationFrame(this.loop);
+  }
+
+  /** 설정 반영: 볼륨 · 그래픽 품질 (흔들림은 그릴 때 읽는다) */
+  private applySettings() {
+    audio.applyVolumes();
+    const q = settings.quality;
+    const dpr = window.devicePixelRatio || 1;
+    const pr = q === 'low' ? 1 : q === 'mid' ? Math.min(1.5, dpr) : Math.min(this.touch ? 1.5 : 2, dpr);
+    if (this.renderer.getPixelRatio() !== pr) {
+      this.renderer.setPixelRatio(pr);
+      this.composer.setPixelRatio(pr);
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
+    }
+    const shadows = q !== 'low';
+    if (this.renderer.shadowMap.enabled !== shadows) {
+      this.renderer.shadowMap.enabled = shadows;
+      // 그림자 켜고 끄기는 재질을 다시 만들어야 반영된다
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true));
+      });
+    }
+    if (this.ao) this.ao.enabled = q === 'high';
+    if (this.bloom) this.bloom.enabled = q !== 'low';
+  }
+
+  /** 패드 버튼이 이번 프레임에 눌렸나 (모든 패드) */
+  private padEdges(): { start: boolean; up: boolean; down: boolean; left: boolean; right: boolean; ok: boolean; back: boolean } {
+    const out = { start: false, up: false, down: false, left: false, right: false, ok: false, back: false };
+    const pads = navigator.getGamepads?.() ?? [];
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i];
+      if (!p) continue;
+      const now = p.buttons.map((b) => b.pressed);
+      const prev = this.padPrev[i] ?? [];
+      const e = (k: number) => !!now[k] && !prev[k];
+      out.start ||= e(9); out.up ||= e(12); out.down ||= e(13); out.left ||= e(14); out.right ||= e(15); out.ok ||= e(0); out.back ||= e(1);
+      this.padPrev[i] = now;
+    }
+    return out;
+  }
+
+  private openPause() {
+    sfx('ui');
+    this.pauseMenu.show();
+    this.touchPads.forEach((t) => t.show(false));
+    this.cursor.visible = false;
+  }
+
+  private closePause() {
+    this.pauseMenu.hide();
+    if (this.state === 'play') this.touchPads.forEach((t) => t.show(true));
+  }
+
+  /** 일시정지 메뉴의 '처음으로': 온라인이면 방을 나가고 제목 화면으로 */
+  private quitToTitle() {
+    if (this.role) this.leaveOnline();
+    this.backToTitle();
   }
 
   private showTitle() {
@@ -575,7 +655,27 @@ export class Game {
     this.hud.keyModes = this.touch ? ['touch', 'touch'] : this.mode === 'solo' ? ['mouse', 'mouse'] : ['mouse', this.pad.connected() ? 'pad' : 'keys'];
     this.updateMouseWorld();
     this.updateNetInfo(dt);
-    if (this.state === 'title' && this.codexUi) {
+    // 일시정지: ESC · 패드 Start · ⏸ 버튼. 혼자/같은 화면에서는 게임이 멈춘다
+    const pe = this.padEdges();
+    const inGame = this.state === 'play' || this.state === 'upgrade';
+    this.container.classList.toggle('ingame', inGame && !this.pauseMenu.open);
+    if (this.pauseMenu.open) {
+      if (!inGame) this.closePause();
+      else this.pauseMenu.input({
+        up: this.kb.wasPressed('ArrowUp', 'KeyW') || pe.up, down: this.kb.wasPressed('ArrowDown', 'KeyS') || pe.down,
+        left: this.kb.wasPressed('ArrowLeft', 'KeyA') || pe.left, right: this.kb.wasPressed('ArrowRight', 'KeyD') || pe.right,
+        ok: this.kb.wasPressed('Enter', 'Space', 'NumpadEnter') || pe.ok, back: this.kb.wasPressed('Escape') || pe.back || pe.start || this.pauseReq,
+      });
+      this.pauseReq = false;
+    } else if (this.state === 'play' && (this.kb.wasPressed('Escape') || pe.start || this.pauseReq)) {
+      this.pauseReq = false;
+      this.openPause();
+    }
+    this.pauseReq = false;
+    const frozen = this.pauseMenu.open && !this.role;
+    if (frozen) {
+      // 멈춤: 로직은 멈추고 화면은 계속 그린다
+    } else if (this.state === 'title' && this.codexUi) {
       // 도감이 열려 있으면 닫기만
       if (this.kb.wasPressed('Escape', 'Enter', 'Space') || this.pad.read().confirm) this.codexUi.close();
     } else if (this.state === 'title') {
@@ -804,11 +904,12 @@ export class Game {
       return;
     }
     if (this.state !== 'title' && this.state !== 'lobby' && w.players.length) {
-      w.particles.update(w.hitstopT > 0 ? 0 : w.slowT > 0 ? dt * CONFIG.feel.finisher.scale : dt);
+      const halted = w.hitstopT > 0 || (this.pauseMenu.open && !this.role);
+      w.particles.update(halted ? 0 : w.slowT > 0 ? dt * CONFIG.feel.finisher.scale : dt);
       if (w.punch > 0) { this.rig.punch = Math.max(this.rig.punch, w.punch); w.punch = 0; }
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
       this.updateView(dt);
-      this.rig.follow(w.players, dt, w.shakeT);
+      this.rig.follow(w.players, dt, settings.shake ? w.shakeT : 0);
       const f = this.rig.focus;
       this.sun.position.set(f.x - 14, f.y + 30, f.z + 6);
       const fog = this.scene.fog as THREE.Fog;
@@ -1231,6 +1332,23 @@ export class Game {
     this.netInfo.textContent = `온라인 ${this.role === 'host' ? '방장' : '참가'} · 방 ${this.net.code} · 지연 ${Math.round(this.net.ping)}ms`;
   }
 
+  /** 게임 화면을 정리하고 제목 화면으로 */
+  private backToTitle() {
+    this.charSel?.el.remove();
+    this.charSel = null;
+    this.overlay?.remove();
+    this.overlay = null;
+    this.menu.close();
+    this.fullMap.toggle(false);
+    this.touchPads.forEach((t) => t.show(false));
+    this.cursor.visible = false;
+    this.hud.root.style.display = 'none';
+    this.closeCutscene();
+    this.closeCamp();
+    this.state = 'title';
+    this.showTitle();
+  }
+
   /** 연결 끊김: 처음 화면으로 */
   private netLost(why: string) {
     if (this.dev) console.info('[net] 끊김:', why);
@@ -1241,18 +1359,7 @@ export class Game {
       return;
     }
     this.leaveOnline();
-    this.charSel?.el.remove();
-    this.charSel = null;
-    this.overlay?.remove();
-    this.overlay = null;
-    this.menu.close();
-    this.touchPads.forEach((t) => t.show(false));
-    this.cursor.visible = false;
-    this.hud.root.style.display = 'none';
-    this.closeCutscene();
-    this.closeCamp();
-    this.state = 'title';
-    this.showTitle();
+    this.backToTitle();
     (this.overlay as HTMLElement | null)?.querySelector(".modes")?.insertAdjacentHTML('beforebegin', `<div class="lobby-status err">${why}</div>`);
   }
 

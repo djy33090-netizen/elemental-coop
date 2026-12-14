@@ -1,0 +1,26 @@
+/** 설정: 브라우저에 저장 (저장이 안 되는 환경이어도 게임은 동작) */
+export type Quality = 'low' | 'mid' | 'high';
+export interface SettingsData {
+  sfx: number; // 0~1
+  music: number; // 0~1
+  quality: Quality;
+  shake: boolean;
+}
+
+const KEY = 'ef-settings';
+const touch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, quality: touch ? 'mid' : 'high', shake: true };
+
+function load(): SettingsData {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+  } catch { /* 저장소 없음 */ }
+  return { ...DEFAULTS };
+}
+
+export const settings: SettingsData = load();
+
+export function saveSettings() {
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* 저장 실패해도 이번 판은 그대로 */ }
+}

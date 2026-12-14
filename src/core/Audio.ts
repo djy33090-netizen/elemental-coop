@@ -1,5 +1,6 @@
 // 외부 음원 없이 WebAudio로 효과음과 배경음악을 직접 합성한다.
 import { CONFIG } from '../config';
+import { settings } from '../ui/Settings';
 
 export type Sfx =
   | 'shard' | 'swing' | 'hit' | 'heavyHit' | 'blocked' | 'place' | 'wall' | 'pull' | 'slam' | 'dash' | 'launch'
@@ -107,11 +108,11 @@ export class AudioSys {
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -14; comp.ratio.value = 4;
       this.master.connect(comp).connect(c.destination);
-      this.sfxBus = c.createGain(); this.sfxBus.gain.value = 0.9; this.sfxBus.connect(this.master);
+      this.sfxBus = c.createGain(); this.sfxBus.gain.value = settings.sfx; this.sfxBus.connect(this.master);
       this.musicFilter = c.createBiquadFilter();
       this.musicFilter.type = 'lowpass'; this.musicFilter.frequency.value = 18000; this.musicFilter.Q.value = 0.7;
       this.musicFilter.connect(this.master);
-      this.musicBus = c.createGain(); this.musicBus.gain.value = 0.55; this.musicBus.connect(this.musicFilter);
+      this.musicBus = c.createGain(); this.musicBus.gain.value = this.musicLevel(); this.musicBus.connect(this.musicFilter);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -157,6 +158,16 @@ export class AudioSys {
   }
 
   music(t: Track) { this.want = t; }
+
+  private musicLevel() { return Math.max(0.0001, settings.music * 0.92); }
+  /** 설정의 효과음·배경음 볼륨을 바로 반영 */
+  applyVolumes() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.sfxBus.gain.setTargetAtTime(Math.max(0.0001, settings.sfx), t, 0.05);
+    this.musicBus.gain.cancelScheduledValues(t);
+    this.musicBus.gain.setTargetAtTime(this.musicLevel(), t, 0.05);
+  }
 
   /** 매 프레임: 지금 얼마나 긴박한지 알려 준다 (intensity 0~1, danger: 누군가 위험) */
   tension(intensity: number, danger: boolean) {
@@ -294,7 +305,7 @@ export class AudioSys {
       this.step = 0;
       this.loop = 0;
       this.nextTime = c.currentTime + 0.35;
-      this.musicBus.gain.setTargetAtTime(0.55, c.currentTime + 0.35, 0.2);
+      this.musicBus.gain.setTargetAtTime(this.musicLevel(), c.currentTime + 0.35, 0.2);
     }
     const A = CONFIG.audio;
     // 긴박감은 천천히 따라간다 (갑자기 박자가 튀지 않게)
