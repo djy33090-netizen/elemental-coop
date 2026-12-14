@@ -19,8 +19,18 @@ export class UpgradeMenu {
   sel = [1, 1];
   done = [false, false];
   onConfirm: (i: number, u: Upgrade) => void = () => {};
+  /** 온라인: 이 기기가 고르는 칸 (null이면 둘 다 이 기기) */
+  localCol: number | null = null;
 
   constructor(parent: HTMLElement) { parent.appendChild(this.el); }
+
+  /** 온라인: 상대가 고른 것을 반영 (강화 적용은 방장이 한다) */
+  setRemote(i: number, sel: number, done: boolean) {
+    if (this.done[i]) return;
+    this.sel[i] = sel;
+    this.done[i] = done;
+    this.render();
+  }
 
   open(players: Player[], choices: Upgrade[][], keyHint: string[], solo = false) {
     this.choices = choices;
@@ -34,6 +44,7 @@ export class UpgradeMenu {
       const cards = choices[i].map((u) => {
         const c = h('div', `card${u.coop ? ' coop' : ''}`, `<div class="cname">${u.name}</div><div class="cdesc">${u.desc}</div>`);
         c.addEventListener('click', () => {
+          if (this.localCol !== null && i !== this.localCol) return;
           if (this.done[i]) return;
           this.sel[i] = choices[i].indexOf(u);
           this.confirm(i);
@@ -97,17 +108,22 @@ export class CharSelect {
   done = [false, false];
   private cols: { el: HTMLElement; cards: HTMLElement[]; status: HTMLElement }[] = [];
   onDone: (kinds: Kind[]) => void = () => {};
+  /** 온라인: 이 기기가 고르는 칸 (null이면 둘 다 이 기기) */
+  localCol: number | null = null;
+  /** 온라인: 내 칸이 바뀌면 상대에게 알린다 */
+  onLocalChange: (i: number, sel: number, done: boolean) => void = () => {};
 
-  constructor(parent: HTMLElement, solo: boolean, keyHint: string[], prev?: Kind[]) {
+  constructor(parent: HTMLElement, solo: boolean, keyHint: string[], prev?: Kind[], titles?: string[]) {
     if (prev) this.sel = prev.map((k) => CHARACTERS.findIndex((c) => c.kind === k));
     this.el.innerHTML = `<h2>캐릭터 선택</h2><div class="sub">${solo ? '내 캐릭터를 고르고, 함께할 AI 동료를 고른다' : '서로 다른 캐릭터를 고른다'}</div>`;
     const row = h('div', 'up-row');
     this.cols = [0, 1].map((i) => {
       const col = h('div', `up-col sel-col p${i}`);
-      col.append(h('div', 'up-title', solo ? (i ? 'AI 동료' : '나') : `P${i + 1}`), h('div', 'up-keys', keyHint[i]));
+      col.append(h('div', 'up-title', titles ? titles[i] : solo ? (i ? 'AI 동료' : '나') : `P${i + 1}`), h('div', 'up-keys', keyHint[i]));
       const cards = CHARACTERS.map((c, k) => {
         const card = h('div', `card char ${c.kind}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.role}</small></div><div class="cdesc">${c.desc}</div></div>`);
         card.addEventListener('click', () => {
+          if (this.localCol !== null && i !== this.localCol) return;
           if (this.done[i] || this.taken(i, k)) return;
           if (solo && i === 1 && !this.done[0]) return;
           this.sel[i] = k;
@@ -135,6 +151,17 @@ export class CharSelect {
     this.sel[i] = k;
     sfx('ui');
     this.render();
+    this.notify(i);
+  }
+
+  private notify(i: number) { if (this.localCol === i) this.onLocalChange(i, this.sel[i], this.done[i]); }
+
+  /** 온라인: 상대가 고른 것을 반영 */
+  setRemote(i: number, sel: number, done: boolean) {
+    if (this.done[i]) return;
+    this.sel[i] = sel;
+    if (done) this.confirm(i);
+    else this.render();
   }
 
   confirm(i: number) {
@@ -146,6 +173,8 @@ export class CharSelect {
     const o = 1 - i;
     if (!this.done[o] && this.sel[o] === this.sel[i]) this.sel[o] = (this.sel[i] + 1) % 3;
     this.render();
+    this.notify(i);
+    if (this.localCol === o && !this.done[o]) this.notify(o);
     if (this.done.every(Boolean)) {
       setTimeout(() => { this.el.remove(); this.onDone(this.sel.map((k) => CHARACTERS[k].kind)); }, 350);
     }
@@ -163,7 +192,37 @@ export class CharSelect {
   }
 }
 
-export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode) => void) {
+/** 온라인 대기실: 방 만들기 / 코드로 참가 */
+export class Lobby {
+  el = h('div', 'overlay lobby');
+  private status: HTMLElement;
+  constructor(parent: HTMLElement, onHost: () => void, onJoin: (code: string) => void, onBack: () => void) {
+    this.el.innerHTML = `
+      <h2>온라인 같이하기</h2>
+      <div class="sub">각자 자기 폰으로 함께 플레이 — 같은 와이파이에서 가장 잘 된다</div>
+      <div class="lobby-row">
+        <div class="lobby-box"><b>방 만들기</b><small>내가 방장. 코드를 친구에게 알려 준다</small><button class="mode lhost">방 만들기</button></div>
+        <div class="lobby-box"><b>참가하기</b><small>친구가 알려 준 4자리 코드</small>
+          <input class="lcode" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off">
+          <button class="mode ljoin">참가</button></div>
+      </div>
+      <div class="lobby-status"></div>
+      <button class="lback">← 처음으로</button>`;
+    this.status = this.el.querySelector('.lobby-status')!;
+    const code = this.el.querySelector<HTMLInputElement>('.lcode')!;
+    this.el.querySelector('.lhost')!.addEventListener('click', () => onHost());
+    const join = () => { const c = code.value.replace(/\D/g, ''); if (c.length === 4) onJoin(c); else this.say('코드 4자리를 넣어 주세요', true); };
+    this.el.querySelector('.ljoin')!.addEventListener('click', join);
+    code.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') join(); });
+    this.el.querySelector('.lback')!.addEventListener('click', () => onBack());
+    parent.appendChild(this.el);
+  }
+  say(html: string, err = false) { this.status.innerHTML = html; this.status.classList.toggle('err', err); }
+  busy(on: boolean) { this.el.querySelectorAll('button.mode').forEach((b) => ((b as HTMLButtonElement).disabled = on)); }
+  remove() { this.el.remove(); }
+}
+
+export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online') => void) {
   const el = h('div', 'overlay title');
   const ctl = touch ? `
     <div class="ctl">
@@ -188,6 +247,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
     <div class="modes">
       <button class="mode solo">1인 플레이<small>${touch ? 'AI 동료와 함께' : 'K 키'}</small></button>
       <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>
+      <button class="mode online">온라인 같이하기<small>각자 자기 폰으로</small></button>
     </div>
     ${ctl}
     <div class="tips">원소 반응: 화상🔥 적에게 얼음 / 냉기❄ 적에게 불 = <b>증기 폭발</b> · 빙결🧊 적에게 불·전사 강타 = <b>산산조각</b> (3배) · 화상 적에게 전사 강타 = <b>화염 분쇄</b> · 불길 위 서리 폭발 = <b>수증기 장막</b><br>
@@ -196,6 +256,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
 `;
   el.querySelector('.solo')!.addEventListener('click', () => onStart('solo'));
   el.querySelector('.duo')!.addEventListener('click', () => onStart('duo'));
+  el.querySelector('.online')!.addEventListener('click', () => onStart('online'));
   parent.appendChild(el);
   return el;
 }

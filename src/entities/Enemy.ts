@@ -152,6 +152,22 @@ export abstract class Enemy extends Actor {
 
   setState(s: Enemy['state'], t: number) { this.state = s; this.stateT = t; }
 
+  /** 온라인 친구 화면: 방장이 보낸 위치·상태로 모습만 움직인다 */
+  puppet(dt: number) {
+    this.animT += dt;
+    this.group.position.set(this.x, this.y, this.z);
+    this.group.rotation.y = this.facing;
+    this.group.scale.setScalar(this.spawnT > 0 ? Math.max(0.01, 1 - this.spawnT / 0.6) : 1);
+    const s = this.status;
+    if (this.flash > 0) { this.flash -= dt; this.mat.emissive.setRGB(1, 1, 1); }
+    else if (s.frozen > 0) this.mat.emissive.setRGB(0.2, 0.45, 0.6);
+    else if (s.burn > 0) this.mat.emissive.setRGB(0.45, 0.15, 0).multiplyScalar(0.6 + Math.sin(this.animT * 18) * 0.25);
+    else if (s.chill > 0) this.mat.emissive.setRGB(0.05, 0.15, 0.3).multiplyScalar(s.chill);
+    else this.mat.emissive.setRGB(0, 0, 0);
+    this.body.rotation.z = this.stun > 0 && s.frozen <= 0 ? Math.sin(this.animT * 30) * 0.08 : 0;
+    if (s.frozen <= 0 && this.spawnT <= 0) this.animate(dt);
+  }
+
   protected abstract think(dt: number, w: World, t: Player): void;
   protected animate(_dt: number) {}
 }

@@ -65,6 +65,9 @@ export class Warrior extends Player {
     this.slashMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe2b0).multiplyScalar(0.8), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
   }
 
+  netExtra() { return [this.whirlT, this.slamT, this.combo]; }
+  setNetExtra(a: number[]) { this.whirlT = a[0] ?? 0; this.slamT = a[1] ?? 0; this.combo = a[2] ?? 0; }
+
   cooldownOf(i: number) {
     if (i === 0) return (this.combo === 0 ? W.cleave.finisherCooldown : W.cleave.cooldown) / this.mods.attackSpeed;
     return super.cooldownOf(i);

@@ -25,6 +25,8 @@ export interface Proj {
   extra?: number; // 화염구 폭발 반지름 등
 }
 
+export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb'];
+
 const glow = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 
 /** 투사체 (메시 풀링). 플레이어 탄은 적을, 적 탄은 플레이어를 맞힌다 */
@@ -59,6 +61,27 @@ export class Projectiles {
     p.mesh.visible = false;
     this.scene.remove(p.mesh);
     this.pools.get(p.type)!.push(p.mesh);
+  }
+
+  /** 온라인 친구 화면: 방장이 보낸 투사체 목록으로 바꾼다 [종류, x, y, z, vx, vz] */
+  mirror(arr: number[][]) {
+    while (this.list.length > arr.length) this.release(this.list.pop()!);
+    arr.forEach((a, i) => {
+      const type = PROJ_TYPES[a[0]];
+      let p = this.list[i];
+      if (p && p.type !== type) { this.release(p); p = undefined as unknown as Proj; }
+      if (!p) {
+        p = { type, mesh: this.take(type), x: 0, y: 0, z: 0, vx: 0, vz: 0, life: 1, dmg: 0, owner: 'player', element: 'none', radius: 0.2, lastCell: -1 };
+        this.list[i] = p;
+      }
+      p.x = a[1]; p.y = a[2]; p.z = a[3]; p.vx = a[4]; p.vz = a[5];
+      p.mesh.position.set(p.x, p.y, p.z);
+      p.mesh.rotation.y = Math.atan2(p.vx, p.vz);
+    });
+  }
+  /** 친구 화면: 다음 상태가 올 때까지 속도대로 미끄러지게 */
+  coast(dt: number) {
+    for (const p of this.list) { p.x += p.vx * dt; p.z += p.vz * dt; p.mesh.position.set(p.x, p.y, p.z); }
   }
 
   spawn(type: ProjType, x: number, z: number, angle: number, speed: number, range: number, dmg: number, owner: Proj['owner'], opts: Partial<Proj> = {}) {

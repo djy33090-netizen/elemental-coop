@@ -333,3 +333,18 @@ canvas { display: block; }
 .card.char.warrior.sel { border-color: #ffd070; }
 .card.char.taken { opacity: 0.25; pointer-events: none; }
 @media (max-height: 500px) { .card.char .cicon { font-size: 24px; width: 32px; } .card.char .cdesc { font-size: 11px; } }
+
+/* 온라인 대기실 */
+.lobby-row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin: 14px 0; }
+.lobby-box { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 14px 16px; width: 250px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.lobby-box b { font-size: 17px; }
+.lobby-box small { opacity: 0.7; font-size: 13px; }
+.lobby-box .mode { margin: 0; }
+.lcode { font-size: 28px; letter-spacing: 10px; text-align: center; padding: 8px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.35); color: #fff; width: 100%; box-sizing: border-box; }
+.lobby-status { min-height: 48px; font-size: 16px; }
+.lobby-status .code { font-size: 44px; font-weight: 800; letter-spacing: 12px; color: #ffd070; display: block; margin: 4px 0; }
+.lobby-status.err { color: #ff8a80; }
+.lback { background: none; border: none; color: rgba(255,255,255,0.7); font-size: 15px; padding: 10px; cursor: pointer; }
+.netinfo { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 11px; color: rgba(255,255,255,0.55); pointer-events: none; z-index: 5; }
+.tpad.online .tbtn.swap, .tpad.online .tbtn.follow { display: none; }
+.title .lobby-status.err { margin: 6px 0; }

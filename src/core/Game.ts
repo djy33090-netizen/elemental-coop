@@ -20,14 +20,17 @@ import { FireMage } from '../players/FireMage';
 import { Warrior } from '../players/Warrior';
 import { IceMage } from '../players/IceMage';
 import { Hud } from '../ui/Hud';
-import { UpgradeMenu, CharSelect, titleScreen, resultScreen, type Mode, type Kind } from '../ui/Menus';
+import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, type Mode, type Kind } from '../ui/Menus';
+import { Net, type NetMsg } from '../net/Net';
+import { InputPacker, RemoteSource, SnapshotView, makeSnapshot, SNAP_HZ, INPUT_HZ, type Snapshot } from '../net/Online';
 import { TouchPad, isTouchDevice } from '../ui/TouchControls';
 import { Revive } from '../coop/Revive';
 import { PartnerAI } from '../coop/Partner';
 import { applyLeash } from '../coop/Leash';
-import { rollChoices, applyUpgrade, resetUpgrades } from '../progression/Upgrades';
+import { rollChoices, applyUpgrade, resetUpgrades, UPGRADES } from '../progression/Upgrades';
+import type { Stats } from './World';
 
-type State = 'title' | 'select' | 'play' | 'upgrade' | 'result';
+type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result';
 
 /** 캐릭터가 들고 다니는 빛 */
 const CHAR_LIGHT: Record<string, number> = { fire: 0xff7a30, ice: 0x6ad8ff, warrior: 0xffc890 };
@@ -75,6 +78,20 @@ export class Game {
   private ray = new THREE.Raycaster();
   private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5);
   private cursor: THREE.Mesh;
+  // ── 온라인 협동 ──
+  net: Net | null = null;
+  /** host = 게임을 실제로 돌리는 폰, guest = 받은 상태를 그리는 폰 */
+  role: 'host' | 'guest' | null = null;
+  private remote = new RemoteSource();
+  private packer = new InputPacker();
+  private view = new SnapshotView();
+  private lobby: Lobby | null = null;
+  private snapT = 0;
+  private inT = 0;
+  private gridT = 0;
+  private gridSent: { tiles: Uint8Array; open: Uint8Array; fr: Float32Array } | null = null;
+  private netInfo: HTMLElement;
+  private netInfoT = 0;
 
   constructor(private container: HTMLElement) {
     if (this.touch) document.body.classList.add('touch');
@@ -148,7 +165,22 @@ export class Game {
     this.hud.setCamera(this.rig.camera);
     this.world.ui = this.hud;
     this.menu = new UpgradeMenu(container);
-    this.menu.onConfirm = (i, u) => applyUpgrade(u, this.world.players[i], this.world);
+    this.menu.onConfirm = (i, u) => {
+      // 온라인 친구 폰: 고른 것만 방장에게 알리고, 적용은 방장이 한다
+      if (this.role === 'guest') { this.net?.send({ t: 'upc', sel: this.menu.choices[i].indexOf(u) }); return; }
+      applyUpgrade(u, this.world.players[i], this.world);
+      if (this.role === 'host' && i === 0) this.net?.send({ t: 'upd', i, sel: this.menu.sel[i] });
+    };
+    // 방장 화면의 안내 문구는 친구 화면에도 띄운다
+    const banner = this.hud.banner.bind(this.hud);
+    this.hud.banner = (text: string, dur = 3) => {
+      banner(text, dur);
+      if (this.role === 'host' && this.state !== 'select') this.net?.send({ t: 'ban', text, dur });
+    };
+    this.netInfo = document.createElement('div');
+    this.netInfo.className = 'netinfo';
+    this.netInfo.style.display = 'none';
+    container.appendChild(this.netInfo);
     this.partner = new PartnerAI(this.world, () => 1 - this.active);
     this.world.onRoomCleared = () => { this.pendingUpgrades++; this.upgradeDelay = 1.2; };
     this.world.nextFloor = () => this.nextFloor();
@@ -169,6 +201,8 @@ export class Game {
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock);
     // 다른 앱에 다녀오면 다시 켠다
     document.addEventListener('visibilitychange', () => { if (!document.hidden) audio.unlock(); });
+    // 창을 닫으면 친구에게 바로 끊김을 알린다
+    window.addEventListener('pagehide', () => this.net?.close());
     this.muteBtn = document.createElement('button');
     this.muteBtn.className = 'mute';
     this.muteBtn.setAttribute('aria-label', '소리 켜기/끄기');
@@ -184,7 +218,7 @@ export class Game {
   }
 
   private showTitle() {
-    this.overlay = titleScreen(this.container, this.dev, this.touch, (m) => this.start(m, true));
+    this.overlay = titleScreen(this.container, this.dev, this.touch, (m) => (m === 'online' ? this.openLobby() : this.start(m, true)));
   }
 
   private start(mode: Mode, fromTap = false) {
@@ -213,7 +247,13 @@ export class Game {
     this.touchPads.forEach((t) => t.destroy());
     this.touchPads = [];
     const p1 = new P1Source(this.kb, this.mouse), p2k = new P2KeySource(this.kb);
-    if (this.mode === 'solo') {
+    if (this.role) {
+      // 온라인: 이 기기의 모든 입력이 내 캐릭터 하나를 조작. 두 번째 입력은 친구 폰에서 온다
+      const parts: InputSource[] = [p1, p2k, this.pad];
+      if (this.touch) { const t = new TouchPad(this.container, 'solo'); t.el.classList.add('online'); this.touchPads.push(t); parts.push(t); }
+      this.remote.reset();
+      this.sources = [new MergedSource(parts, 'Me'), this.remote];
+    } else if (this.mode === 'solo') {
       const parts: InputSource[] = [p1, p2k, this.pad];
       if (this.touch) { const t = new TouchPad(this.container, 'solo'); this.touchPads.push(t); parts.push(t); }
       this.sources = [new MergedSource(parts, 'Solo'), this.partner];
@@ -257,6 +297,25 @@ export class Game {
 
   buildFloor() {
     const w = this.world;
+    this.clearFloor();
+    this.seed = (this.seed * 1103515245 + 12345) >>> 0;
+    w.dungeon = new Dungeon(this.scene, this.seed, this.kinds);
+    w.grid = w.dungeon.grid;
+    const starts = w.dungeon.startPositions();
+    w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));
+    this.rig.snap(w.players);
+    if (this.role === 'host') {
+      // 친구 폰은 같은 시드로 같은 던전을 만든다
+      const g = w.grid;
+      this.gridSent = { tiles: g.tiles.slice(), open: g.open.slice(), fr: g.frozen.slice() };
+      this.snapT = 0;
+      this.net?.send({ t: 'floor', seed: this.seed, floor: w.floor, kinds: this.kinds, fresh: w.floor === 1 });
+    }
+  }
+
+  /** 층의 모든 것을 치운다 */
+  private clearFloor() {
+    const w = this.world;
     w.dungeon?.dispose();
     w.projectiles.clear();
     w.zones.clear();
@@ -271,12 +330,7 @@ export class Game {
     this.hud.setBosses([]);
     this.hud.clearFloats();
     this.hud.clearLabels();
-    this.seed = (this.seed * 1103515245 + 12345) >>> 0;
-    w.dungeon = new Dungeon(this.scene, this.seed, this.kinds);
-    w.grid = w.dungeon.grid;
-    const starts = w.dungeon.startPositions();
-    w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));
-    this.rig.snap(w.players);
+    this.view.reset(w);
   }
 
   nextFloor() {
@@ -309,7 +363,7 @@ export class Game {
     const hit = new THREE.Vector3();
     if (this.ray.ray.intersectPlane(this.ground, hit)) {
       m.world = { x: hit.x, z: hit.z };
-      const ctl = this.world.players[this.mode === 'solo' ? this.active : this.map.indexOf(0)];
+      const ctl = this.world.players[this.role ? this.me : this.mode === 'solo' ? this.active : this.map.indexOf(0)];
       this.cursor.visible = this.state === 'play' && !!ctl?.alive();
       this.cursor.position.set(hit.x, 0.06, hit.z);
       (this.cursor.material as THREE.MeshBasicMaterial).color.setHex(ctl?.kind === 'ice' ? 0x8ae8ff : ctl?.kind === 'warrior' ? 0xffd070 : 0xffa050).multiplyScalar(1.6);
@@ -322,9 +376,14 @@ export class Game {
     this.last = now;
     this.hud.keyModes = this.touch ? ['touch', 'touch'] : this.mode === 'solo' ? ['mouse', 'mouse'] : ['mouse', this.pad.connected() ? 'pad' : 'keys'];
     this.updateMouseWorld();
+    this.updateNetInfo(dt);
     if (this.state === 'title') {
       if (this.kb.wasPressed('KeyK')) this.start('solo');
       else if (this.kb.wasPressed('Enter', 'NumpadEnter') || this.pad.read().confirm) this.start('duo');
+    } else if (this.state === 'lobby') {
+      // 대기실: 버튼으로만 조작
+    } else if (this.role) {
+      this.onlineFrame(dt);
     } else {
       const { cmds, raw } = this.readCommands();
       if (this.state === 'select') {
@@ -349,7 +408,7 @@ export class Game {
     }
     if (this.kb.wasPressed('KeyM')) { audio.toggleMute(); this.muteLabel(); }
     audio.music(this.musicFor());
-    if (this.dev && this.state !== 'title' && this.state !== 'select') this.devKeys();
+    if (this.dev && this.role !== 'guest' && this.state !== 'title' && this.state !== 'lobby' && this.state !== 'select') this.devKeys();
     this.kb.endFrame();
     this.mouse.endFrame();
     this.render(dt);
@@ -357,7 +416,8 @@ export class Game {
 
   private musicFor() {
     const w = this.world;
-    if (this.state === 'title' || this.state === 'result' || !w.dungeon) return 'explore';
+    if (this.state === 'title' || this.state === 'lobby' || this.state === 'result' || !w.dungeon) return 'explore';
+    if (this.role === 'guest') return w.enemies.some((e) => e.boss) ? 'boss' : w.enemies.length ? 'battle' : 'explore';
     if (w.dungeon.bosses.some((b) => !b.dead)) return 'boss';
     if (w.dungeon.rooms.some((r) => r.state === 'active')) return 'battle';
     return 'explore';
@@ -436,7 +496,14 @@ export class Game {
     const first = rollChoices(ps[0]);
     const second = rollChoices(ps[1], first.filter((u) => u.coop));
     const hint = (m: string) => m === 'touch' ? '카드를 눌러 선택' : m === 'pad' ? '스틱 ◀▶ · A 선택' : m === 'keys' ? '◀▶ · 넘패드1 선택' : 'A/D · Space 선택 (클릭도 가능)';
-    this.menu.open(ps, [first, second], this.mode === 'solo' ? [hint(this.hud.keyModes[0]), hint(this.hud.keyModes[0])] : this.hud.keyModes.map(hint), this.mode === 'solo');
+    if (this.role === 'host') {
+      this.menu.open(ps, [first, second], [hint(this.hud.keyModes[0]), '친구가 고르는 중'], false);
+      this.menu.localCol = 0;
+      this.net?.send({ t: 'up', c: [first.map((u) => u.id), second.map((u) => u.id)] });
+    } else {
+      this.menu.open(ps, [first, second], this.mode === 'solo' ? [hint(this.hud.keyModes[0]), hint(this.hud.keyModes[0])] : this.hud.keyModes.map(hint), this.mode === 'solo');
+      this.menu.localCol = null;
+    }
     this.state = 'upgrade';
     this.cursor.visible = false;
     this.touchPads.forEach((t) => t.show(false));
@@ -452,6 +519,7 @@ export class Game {
     });
     if (this.menu.allDone()) {
       this.menu.close();
+      if (this.role === 'host') this.net?.send({ t: 'upx' });
       this.state = 'play';
       this.upgradeDelay = 0.5;
       this.touchPads.forEach((t) => t.show(true));
@@ -460,6 +528,7 @@ export class Game {
   }
 
   private gameOver() {
+    if (this.role === 'host') this.net?.send({ t: 'over', stats: this.world.stats });
     this.state = 'result';
     this.cursor.visible = false;
     this.touchPads.forEach((t) => t.show(false));
@@ -470,7 +539,7 @@ export class Game {
 
   private render(dt: number) {
     const w = this.world;
-    if (this.state !== 'title' && w.players.length) {
+    if (this.state !== 'title' && this.state !== 'lobby' && w.players.length) {
       w.particles.update(w.hitstopT > 0 ? 0 : dt);
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
       this.rig.follow(w.players, dt, w.shakeT);
@@ -489,7 +558,8 @@ export class Game {
         l.intensity = p.dead ? 0 : p.kind === 'warrior' ? 4 : 7;
       });
       this.hud.update(dt, w);
-      if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow');
+      if (this.role) this.touchPads[0]?.sync(w.players[this.me]);
+      else if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow');
       else this.touchPads.forEach((t, i) => t.sync(w.players[i]));
       this.hud.setActive(this.mode === 'solo' ? this.active : -1);
       this.updateAmbience(dt);
@@ -537,5 +607,297 @@ export class Game {
       const tp = torches[Math.floor(Math.random() * torches.length)];
       w.particles.burst(tp.x, tp.y + 0.1, tp.z, Math.random() < 0.5 ? 0xffa040 : 0xffd070, 1, 0.4, 0.06, 0.9, 1.5);
     }
+  }
+
+  // ───────────────────────── 온라인 협동 ─────────────────────────
+
+  /** 내 캐릭터 번호 (방장 0, 친구 1) */
+  private get me() { return this.role === 'guest' ? 1 : 0; }
+
+  private openLobby() {
+    audio.unlock();
+    sfx('ui');
+    this.overlay?.remove();
+    this.overlay = null;
+    this.state = 'lobby';
+    const lobby = new Lobby(this.container, () => this.hostRoom(lobby), (code) => this.joinRoom(lobby, code), () => {
+      this.leaveOnline();
+      lobby.remove();
+      this.lobby = null;
+      this.state = 'title';
+      this.showTitle();
+    });
+    this.lobby = lobby;
+  }
+
+  private newNet() {
+    this.net?.close();
+    const net = new Net();
+    net.onMessage = (m) => { if (this.net === net) this.onNet(m); };
+    net.onClose = (why) => { if (this.net === net) this.netLost(why); };
+    this.net = net;
+    return net;
+  }
+
+  private static netError(e: unknown) {
+    const m = e instanceof Error ? e.message : '';
+    return /[가-힣]/.test(m) ? m : '연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요';
+  }
+
+  private async hostRoom(lobby: Lobby) {
+    lobby.busy(true);
+    lobby.say('방 만드는 중…');
+    const net = this.newNet();
+    net.onOpen = () => { if (this.net === net && this.state === 'lobby') this.onlineSelect(); };
+    try {
+      const code = await net.host();
+      if (this.net !== net) return;
+      this.role = 'host';
+      lobby.say(`방 코드 <span class="code">${code}</span>친구가 이 코드로 참가하면 바로 시작해요`);
+    } catch (e) {
+      if (this.net !== net) return;
+      this.leaveOnline();
+      lobby.busy(false);
+      lobby.say(Game.netError(e), true);
+    }
+  }
+
+  private async joinRoom(lobby: Lobby, code: string) {
+    lobby.busy(true);
+    lobby.say('방 찾는 중…');
+    const net = this.newNet();
+    try {
+      await net.join(code);
+      if (this.net !== net) return;
+      this.role = 'guest';
+      this.onlineSelect();
+    } catch (e) {
+      if (this.net !== net) return;
+      this.leaveOnline();
+      lobby.busy(false);
+      lobby.say(Game.netError(e), true);
+    }
+  }
+
+  /** 연결됨 → 각자 자기 칸에서 캐릭터 선택 */
+  private onlineSelect() {
+    this.lobby?.remove();
+    this.lobby = null;
+    this.mode = 'duo';
+    this.setupInputs();
+    this.touchPads.forEach((t) => t.show(false));
+    const me = this.me;
+    const hint = this.touch ? '카드를 눌러 선택' : 'A/D · Space 선택 (클릭도 가능)';
+    const hints = me === 0 ? [hint, '친구가 고르는 중'] : ['친구가 고르는 중', hint];
+    const titles = me === 0 ? ['나 (방장)', '친구'] : ['친구 (방장)', '나'];
+    const cs = new CharSelect(this.container, false, hints, this.kinds, titles);
+    cs.localCol = me;
+    cs.onLocalChange = (i, sel, done) => this.net?.send({ t: 'sel', i, sel, done });
+    cs.onDone = (k) => {
+      if (this.charSel !== cs) return;
+      this.charSel = null;
+      this.kinds = k;
+      if (this.role === 'host') { this.touchPads.forEach((t) => t.show(true)); this.newRun('duo', false); }
+    };
+    this.charSel = cs;
+    this.state = 'select';
+    this.netInfo.style.display = '';
+  }
+
+  /** 온라인 한 프레임 */
+  private onlineFrame(dt: number) {
+    const c = this.sources[0].read();
+    const w = this.world;
+    if (this.state === 'select') {
+      const cs = this.charSel;
+      if (cs) {
+        if (c.menuLeft) cs.move(this.me, -1);
+        if (c.menuRight) cs.move(this.me, 1);
+        if (c.confirm) cs.confirm(this.me);
+      }
+      return;
+    }
+    if (this.role === 'host') {
+      const cmds = [c, this.remote.read()];
+      if (this.state === 'play') this.update(dt, cmds);
+      else if (this.state === 'upgrade') this.updateUpgrade([c]);
+      else if (this.state === 'result' && c.confirm) this.newRun('duo', false);
+      if (this.state === 'play' || this.state === 'upgrade') this.sendState(dt);
+      return;
+    }
+    // 친구 폰: 조작은 보내고, 화면은 받은 상태로 그린다
+    if (this.state === 'upgrade') {
+      if (c.menuLeft) this.menu.move(1, -1);
+      if (c.menuRight) this.menu.move(1, 1);
+      if (c.confirm) this.menu.confirm(1);
+    }
+    if (this.state === 'play') {
+      this.packer.add(c);
+      this.inT -= dt;
+      if (this.inT <= 0) {
+        this.inT = 1 / INPUT_HZ;
+        this.net?.send({ t: 'in', c: this.packer.take(c) });
+      }
+      w.stats.time += dt;
+    }
+    if (w.dungeon && this.state !== 'result') {
+      this.view.apply(w, dt);
+      w.dungeon.mesh.update();
+      w.dungeon.liquids.update(dt);
+    }
+  }
+
+  /** 방장: 상태와 바뀐 바닥 칸을 보낸다 */
+  private sendState(dt: number) {
+    const w = this.world;
+    this.snapT -= dt;
+    if (this.snapT <= 0) {
+      this.snapT += 1 / SNAP_HZ;
+      if (this.snapT < 0) this.snapT = 0;
+      this.net?.send(makeSnapshot(w));
+    }
+    this.gridT -= dt;
+    const last = this.gridSent;
+    if (this.gridT > 0 || !last || !w.grid) return;
+    const step = 0.25 - this.gridT;
+    this.gridT = 0.25;
+    const g = w.grid;
+    const ch: number[] = [];
+    for (let i = 0; i < g.tiles.length; i++) {
+      last.fr[i] = Math.max(0, last.fr[i] - step);
+      const fr = g.frozen[i];
+      // 새로 얼었거나 다시 얼려 시간이 늘었거나 녹았을 때만
+      const frChanged = (fr > 0) !== (last.fr[i] > 0) || fr > last.fr[i] + 0.5;
+      if (g.tiles[i] !== last.tiles[i] || g.open[i] !== last.open[i] || frChanged) {
+        last.tiles[i] = g.tiles[i]; last.open[i] = g.open[i]; last.fr[i] = fr;
+        ch.push(i, g.tiles[i], g.open[i], Math.round(fr * 10) / 10);
+      }
+    }
+    if (ch.length) this.net?.send({ t: 'grid', c: ch });
+  }
+
+  private onNet(m: NetMsg) {
+    const w = this.world;
+    switch (m.t) {
+      case 'sel': this.charSel?.setRemote(m.i as number, m.sel as number, m.done as boolean); break;
+      case 'in': if (this.role === 'host') this.remote.set(m.c as PlayerCommand); break;
+      case 'upc':
+        if (this.role === 'host' && this.state === 'upgrade') { this.menu.sel[1] = m.sel as number; this.menu.confirm(1); }
+        break;
+      case 'floor': if (this.role === 'guest') this.guestFloor(m); break;
+      case 's': if (this.role === 'guest') this.view.receive(m as unknown as Snapshot); break;
+      case 'grid': {
+        if (this.role !== 'guest' || !w.grid) break;
+        const c = m.c as number[], g = w.grid;
+        for (let k = 0; k < c.length; k += 4) { const i = c[k]; g.tiles[i] = c[k + 1]; g.open[i] = c[k + 2]; g.frozen[i] = c[k + 3]; }
+        g.version++;
+        break;
+      }
+      case 'ban': this.hud.banner(m.text as string, m.dur as number); break;
+      case 'up': {
+        if (this.role !== 'guest') break;
+        const ids = m.c as string[][];
+        const choices = ids.map((a) => a.map((id) => UPGRADES.find((u) => u.id === id)!).filter(Boolean));
+        const hint = this.touch ? '카드를 눌러 선택' : 'A/D · Space 선택 (클릭도 가능)';
+        this.menu.open(w.players, choices, ['친구가 고르는 중', hint], false);
+        this.menu.localCol = 1;
+        this.state = 'upgrade';
+        this.cursor.visible = false;
+        this.touchPads.forEach((t) => t.show(false));
+        break;
+      }
+      case 'upd': if (this.role === 'guest') this.menu.setRemote(m.i as number, m.sel as number, true); break;
+      case 'upx':
+        if (this.role === 'guest' && this.state === 'upgrade') {
+          this.menu.close();
+          this.state = 'play';
+          this.touchPads.forEach((t) => t.show(true));
+        }
+        break;
+      case 'over':
+        if (this.role !== 'guest') break;
+        w.stats = m.stats as Stats;
+        this.state = 'result';
+        this.cursor.visible = false;
+        this.touchPads.forEach((t) => t.show(false));
+        this.overlay?.remove();
+        this.overlay = resultScreen(this.container, w.stats, w.players, false, this.touch, () => {});
+        { const st = this.overlay.querySelector('.start'); if (st) st.textContent = '방장이 다시 시작하면 함께 시작해요'; }
+        break;
+    }
+  }
+
+  /** 친구 폰: 방장이 알려 준 시드로 같은 층을 만든다 */
+  private guestFloor(m: NetMsg) {
+    const w = this.world;
+    this.charSel?.el.remove();
+    this.charSel = null;
+    this.overlay?.remove();
+    this.overlay = null;
+    this.menu.close();
+    const kinds = m.kinds as Kind[];
+    this.kinds = kinds;
+    if (m.fresh || w.players.length !== kinds.length || kinds.some((k, i) => w.players[i].kind !== k)) {
+      w.stats = newStats();
+      w.coop = newCoop();
+      w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); });
+      w.players = kinds.map((k, i) => k === 'fire' ? new FireMage(i) : k === 'ice' ? new IceMage(i) : new Warrior(i));
+      w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
+      this.hud.buildPanels(w.players);
+    }
+    w.floor = m.floor as number;
+    w.stats.floor = w.floor;
+    this.clearFloor();
+    w.dungeon = new Dungeon(this.scene, m.seed as number, kinds);
+    w.grid = w.dungeon.grid;
+    const starts = w.dungeon.startPositions();
+    w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));
+    this.rig.snap(w.players);
+    this.hud.root.style.display = '';
+    this.packer.take(this.sources[0].read());
+    this.state = 'play';
+    this.touchPads.forEach((t) => t.show(true));
+  }
+
+  private updateNetInfo(dt: number) {
+    if (!this.net) return;
+    this.netInfoT -= dt;
+    if (this.netInfoT > 0) return;
+    this.netInfoT = 0.5;
+    this.netInfo.textContent = `온라인 ${this.role === 'host' ? '방장' : '참가'} · 방 ${this.net.code} · 지연 ${Math.round(this.net.ping)}ms`;
+  }
+
+  /** 연결 끊김: 처음 화면으로 */
+  private netLost(why: string) {
+    if (this.dev) console.info('[net] 끊김:', why);
+    if (this.state === 'lobby' && this.lobby) {
+      this.leaveOnline();
+      this.lobby.busy(false);
+      this.lobby.say(why, true);
+      return;
+    }
+    this.leaveOnline();
+    this.charSel?.el.remove();
+    this.charSel = null;
+    this.overlay?.remove();
+    this.overlay = null;
+    this.menu.close();
+    this.touchPads.forEach((t) => t.show(false));
+    this.cursor.visible = false;
+    this.hud.root.style.display = 'none';
+    this.state = 'title';
+    this.showTitle();
+    (this.overlay as HTMLElement | null)?.querySelector(".modes")?.insertAdjacentHTML('beforebegin', `<div class="lobby-status err">${why}</div>`);
+  }
+
+  private leaveOnline() {
+    const net = this.net;
+    this.net = null;
+    net?.close();
+    this.role = null;
+    this.remote.reset();
+    this.view.reset(this.world);
+    this.gridSent = null;
+    this.netInfo.style.display = 'none';
   }
 }

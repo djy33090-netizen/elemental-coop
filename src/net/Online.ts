@@ -1,0 +1,173 @@
+import type { PlayerCommand, InputSource } from '../core/Input';
+import type { World } from '../core/World';
+import type { Enemy, EnemyKind } from '../entities/Enemy';
+import { Slime, Archer, FlameSpirit, FrostGolem } from '../entities/enemies';
+import { Guardian } from '../entities/Guardians';
+import { PROJ_TYPES } from '../entities/Projectiles';
+
+/**
+ * 온라인 협동 = 방장 권한 방식.
+ * - 방장 폰이 실제 게임을 돌리고, 초당 SNAP_HZ번 상태(스냅샷)를 보낸다.
+ * - 친구 폰은 자기 조작만 방장에게 보내고, 받은 상태로 화면을 그린다.
+ * 던전 모양은 같은 시드로 양쪽이 똑같이 만들므로 보내지 않는다.
+ */
+export const SNAP_HZ = 20;
+export const INPUT_HZ = 30;
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian'];
+
+/** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
+const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow'] as const;
+
+export class InputPacker {
+  private acc: Partial<PlayerCommand> = {};
+  add(c: PlayerCommand) { for (const k of ONE_SHOT) if (c[k]) this.acc[k] = true; }
+  take(c: PlayerCommand): PlayerCommand {
+    const out = { ...c };
+    for (const k of ONE_SHOT) out[k] = !!(c[k] || this.acc[k]);
+    this.acc = {};
+    if (out.aimWorld) out.aimWorld = { x: r2(out.aimWorld.x), z: r2(out.aimWorld.z) };
+    return out;
+  }
+}
+
+const EMPTY: PlayerCommand = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false, dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false };
+
+/** 방장 쪽: 친구 폰에서 온 조작을 P2 입력으로 쓴다 */
+export class RemoteSource implements InputSource {
+  readonly label = 'Online';
+  private cmd: PlayerCommand = { ...EMPTY };
+  private fresh = false;
+  set(c: PlayerCommand) {
+    // 아직 읽지 않은 눌림은 유지 (메시지 두 개가 한 프레임에 오는 경우)
+    if (this.fresh) for (const k of ONE_SHOT) c[k] = c[k] || this.cmd[k];
+    this.cmd = c;
+    this.fresh = true;
+  }
+  read(): PlayerCommand {
+    const c = this.cmd;
+    if (this.fresh) { this.fresh = false; return c; }
+    const held = { ...c };
+    for (const k of ONE_SHOT) held[k] = false;
+    return held;
+  }
+  reset() { this.cmd = { ...EMPTY }; this.fresh = false; }
+}
+
+/** 방장: 지금 상태를 작게 묶는다 */
+export function makeSnapshot(w: World) {
+  return {
+    t: 's',
+    p: w.players.map((p) => [
+      r2(p.x), r2(p.y), r2(p.z), r2(p.facing), Math.round(p.hp), p.maxHp, Math.round(p.ult), p.downed ? 1 : 0,
+      p.moving ? 1 : 0, r2(p.swing), r2(p.dodgeT), r2(p.iframes), r2(p.aimAngle),
+      ...p.slots.map((s) => r2(s.cd)), p.netExtra().map(r2),
+    ]),
+    e: w.enemies.filter((e) => !e.dead).map((e) => [
+      e.id, ENEMY_KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.z), r2(e.facing), Math.round(e.hp), e.maxHp, r2(e.spawnT), r2(e.flash),
+      r2(e.status.burn), e.status.chill, r2(e.status.frozen), r2(e.stun), e.kind === 'guardian' ? ((e as Guardian).element === 'fire' ? 0 : 1) : 0,
+    ]),
+    pr: w.projectiles.list.map((p) => [PROJ_TYPES.indexOf(p.type), r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz)]),
+    g: Math.round(w.coopGauge),
+    k: w.stats.kills,
+  };
+}
+export type Snapshot = ReturnType<typeof makeSnapshot>;
+
+function makeEnemy(kind: EnemyKind, el: number): Enemy {
+  switch (kind) {
+    case 'slime': return new Slime();
+    case 'archer': return new Archer();
+    case 'spirit': return new FlameSpirit();
+    case 'golem': return new FrostGolem();
+    default: return new Guardian(el ? 'ice' : 'fire');
+  }
+}
+
+/**
+ * 친구 화면: 받은 상태를 목표로 두고, 매 프레임 부드럽게 따라간다.
+ * (네트워크가 초당 20번이라 바로 옮기면 뚝뚝 끊겨 보인다)
+ */
+export class SnapshotView {
+  private target: Snapshot | null = null;
+  private byId = new Map<number, { e: Enemy; tx: number; ty: number; tz: number }>();
+  private pt: { x: number; y: number; z: number }[] = [];
+
+  receive(s: Snapshot) { this.target = s; }
+
+  apply(w: World, dt: number) {
+    const s = this.target;
+    const k = Math.min(1, dt * 14);
+    if (s) {
+      this.target = null;
+      s.p.forEach((a, i) => {
+        const p = w.players[i];
+        if (!p) return;
+        const n = p.slots.length;
+        this.pt[i] = { x: a[0] as number, y: a[1] as number, z: a[2] as number };
+        p.facing = a[3] as number; p.hp = a[4] as number; p.maxHp = a[5] as number; p.ult = a[6] as number;
+        p.downed = a[7] === 1; p.moving = a[8] === 1; p.swing = Math.max(p.swing, a[9] as number);
+        p.dodgeT = a[10] as number; p.iframes = a[11] as number; p.aimAngle = a[12] as number;
+        for (let j = 0; j < n; j++) p.slots[j].cd = a[13 + j] as number;
+        p.setNetExtra((a[13 + n] as number[]) ?? []);
+      });
+      const seen = new Set<number>();
+      for (const a of s.e) {
+        const id = a[0];
+        seen.add(id);
+        let o = this.byId.get(id);
+        if (!o) {
+          const e = makeEnemy(ENEMY_KINDS[a[1]], a[14]);
+          e.x = a[2]; e.y = a[3]; e.z = a[4];
+          w.scene.add(e.group);
+          w.enemies.push(e);
+          o = { e, tx: a[2], ty: a[3], tz: a[4] };
+          this.byId.set(id, o);
+        }
+        const e = o.e;
+        o.tx = a[2]; o.ty = a[3]; o.tz = a[4];
+        e.facing = a[5]; e.hp = a[6]; e.maxHp = a[7]; e.spawnT = a[8];
+        if (a[9] > 0) e.flash = a[9];
+        e.status.burn = a[10]; e.status.chill = a[11]; e.status.frozen = a[12]; e.stun = a[13];
+      }
+      for (const [id, o] of this.byId) {
+        if (seen.has(id)) continue;
+        o.e.dead = true;
+        o.e.status.clearVisual(o.e);
+        w.scene.remove(o.e.group);
+        this.byId.delete(id);
+      }
+      w.enemies = w.enemies.filter((e) => !e.dead);
+      w.projectiles.mirror(s.pr);
+      w.coopGauge = s.g;
+      w.stats.kills = s.k;
+    } else {
+      w.projectiles.coast(dt);
+    }
+    w.players.forEach((p, i) => {
+      const t = this.pt[i];
+      if (t) {
+        // 너무 멀면(순간이동·층 이동) 바로 옮긴다
+        if (Math.hypot(t.x - p.x, t.z - p.z) > 4) { p.x = t.x; p.z = t.z; }
+        p.x += (t.x - p.x) * k; p.y += (t.y - p.y) * k; p.z += (t.z - p.z) * k;
+      }
+      p.puppet(dt);
+    });
+    for (const o of this.byId.values()) {
+      const e = o.e;
+      if (Math.hypot(o.tx - e.x, o.tz - e.z) > 4) { e.x = o.tx; e.z = o.tz; }
+      e.x += (o.tx - e.x) * k; e.y += (o.ty - e.y) * k; e.z += (o.tz - e.z) * k;
+      e.puppet(dt);
+    }
+  }
+
+  /** 층이 바뀌면 적 목록을 비운다 */
+  reset(w: World) {
+    for (const o of this.byId.values()) { o.e.status.clearVisual(o.e); w.scene.remove(o.e.group); }
+    this.byId.clear();
+    w.enemies = [];
+    this.pt = [];
+    this.target = null;
+  }
+}

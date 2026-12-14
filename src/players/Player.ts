@@ -247,6 +247,21 @@ export abstract class Player extends Actor {
     this.pose(dt);
   }
 
+  /** 온라인 친구 화면: 방장이 보낸 상태로 모습만 움직인다 (게임 로직은 돌리지 않음) */
+  puppet(dt: number) {
+    this.animT += dt;
+    this.swing = Math.max(0, this.swing - dt * 5);
+    this.group.position.set(this.x, this.y, this.z);
+    this.group.rotation.y = this.facing;
+    this.aimMarker.visible = !this.downed;
+    this.aimMarker.position.set(this.x, this.y + 0.05, this.z);
+    this.aimMarker.rotation.y = this.aimAngle;
+    this.pose(dt);
+  }
+  /** 캐릭터별 추가 동작 상태 (전사 회전 베기 등) — 온라인 동기화용 */
+  netExtra(): number[] { return []; }
+  setNetExtra(_a: number[]) {}
+
   /** 발사 위치 (지팡이 끝 근처) */
   muzzle() { return { x: this.x + Math.sin(this.aimAngle) * 0.45, z: this.z + Math.cos(this.aimAngle) * 0.45 }; }
 
