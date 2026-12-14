@@ -98,6 +98,13 @@ export class Hud {
     this.bannerT = dur;
   }
 
+  /** 지금 떠 있는 알림 아래에 작은 줄을 덧붙인다 */
+  bannerNote(text: string) {
+    if (!this.bannerEl.classList.contains('show')) { this.banner(text, 2); return; }
+    this.bannerEl.querySelectorAll('.bnote, .bnote-br').forEach((e) => e.remove());
+    this.bannerEl.insertAdjacentHTML('beforeend', `<br class="bnote-br"><small class="bnote">${text}</small>`);
+  }
+
   setBosses(list: Guardian[]) {
     this.bossWrap.innerHTML = '';
     this.bosses = list.map((e) => {

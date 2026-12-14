@@ -260,6 +260,7 @@ export abstract class Player extends Actor {
     }
 
     this.physics(dt, w.grid, false);
+    this.unstick(w.grid, dt);
     const cx = Math.round(this.x), cz = Math.round(this.z);
     if (this.overHole(w.grid) && this.dodgeT <= 0 && this.dashT <= 0) {
       this.falling = 0.45;

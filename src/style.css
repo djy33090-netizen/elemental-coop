@@ -49,6 +49,7 @@ canvas { display: block; }
 
 .banner { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); padding: 10px 22px; background: rgba(8, 10, 20, 0.8); border-radius: 8px; font-size: 18px; font-weight: 700; text-align: center; opacity: 0; transition: opacity 0.3s; max-width: 70vw; line-height: 1.5; }
 .banner.show { opacity: 1; }
+.banner .bnote { font-size: 0.75em; font-weight: 600; color: #ffd98a; }
 .floor { position: absolute; top: 14px; left: 18px; font-weight: 700; font-size: 15px; text-shadow: 0 1px 3px #000; }
 .dev { position: absolute; top: 38px; left: 18px; font-size: 11px; color: #9f9; text-shadow: 0 1px 2px #000; }
 .minimap { position: absolute; top: 12px; right: 12px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2); }

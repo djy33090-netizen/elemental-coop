@@ -60,8 +60,8 @@ export class Dungeon {
   private exploredKey = '';
   private hinted = new Set<number>();
 
-  constructor(private scene: THREE.Scene, seed: number, team: string[] = ['fire', 'ice']) {
-    this.data = generateDungeon(seed, team);
+  constructor(private scene: THREE.Scene, seed: number, team: string[] = ['fire', 'ice'], floor = 1) {
+    this.data = generateDungeon(seed, team, floor);
     this.grid = this.data.grid;
     this.rooms = this.data.rooms;
     this.paths = new Pathfinder(this.grid);

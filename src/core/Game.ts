@@ -79,6 +79,8 @@ export class Game {
   revive = new Revive();
   pendingUpgrades = 0;
   upgradeDelay = 0;
+  /** 다음 강화까지 깬 일반 방 수 */
+  upgradeProgress = 0;
   overlay: HTMLElement | null = null;
   sun: THREE.DirectionalLight;
   readonly dev = import.meta.env.DEV;
@@ -218,7 +220,7 @@ export class Game {
     this.netInfo.style.display = 'none';
     container.appendChild(this.netInfo);
     this.partner = new PartnerAI(this.world, () => 1 - this.active);
-    this.world.onRoomCleared = (r) => { this.pendingUpgrades++; this.upgradeDelay = 1.2; if (r.type === 'combat') this.world.onBark('roomClear'); };
+    this.world.onRoomCleared = (r) => { this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
     this.world.onStory = (t) => this.playStory(t);
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
     // 전투 말풍선: 방장(또는 혼자)이 정해서 친구 화면에도 띄운다
@@ -365,6 +367,7 @@ export class Game {
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
     this.pendingUpgrades = 0;
+    this.upgradeProgress = 0;
     this.closeCutscene();
     this.closeCamp();
     this.buildFloor();
@@ -380,7 +383,7 @@ export class Game {
     const w = this.world;
     this.clearFloor();
     this.seed = seed ?? (this.seed * 1103515245 + 12345) >>> 0;
-    w.dungeon = new Dungeon(this.scene, this.seed, this.kinds);
+    w.dungeon = new Dungeon(this.scene, this.seed, this.kinds, w.floor);
     w.grid = w.dungeon.grid;
     this.debug?.refreshMap();
     const starts = w.dungeon.startPositions();
@@ -532,7 +535,7 @@ export class Game {
     for (const p of w.players) { if (p.downed) p.revive(w, 0.5); else p.heal(p.maxHp * 0.5, w); }
     this.buildFloor();
     sfx('portal');
-    this.hud.banner(`${w.floor}층 — 적이 더 강해졌다!`, 3);
+    this.hud.banner(`${w.floor}층 「${w.dungeon.data.styleName}」 — 적이 더 강해졌다!`, 3);
     this.bond(CONFIG.story.relPoints.floor);
     this.playStory('floorStart');
   }
@@ -713,6 +716,18 @@ export class Game {
       this.upgradeDelay -= dt;
       if (this.upgradeDelay <= 0) this.openUpgrade();
     }
+  }
+
+  /** 방을 깼을 때: 보물·보스는 바로, 일반 방은 몇 개 모아야 강화 선택 */
+  private grantUpgrade(type: string) {
+    const U = CONFIG.upgrade;
+    if (U.instant.includes(type)) { this.pendingUpgrades++; this.upgradeDelay = 1.2; return; }
+    this.upgradeProgress++;
+    if (this.upgradeProgress >= U.roomsPerPick) {
+      this.upgradeProgress = 0;
+      this.pendingUpgrades++;
+      this.upgradeDelay = 1.2;
+    } else this.hud.bannerNote(`강화까지 방 ${U.roomsPerPick - this.upgradeProgress}개 더`);
   }
 
   private openUpgrade() {
@@ -1177,7 +1192,7 @@ export class Game {
     w.floor = m.floor as number;
     w.stats.floor = w.floor;
     this.clearFloor();
-    w.dungeon = new Dungeon(this.scene, m.seed as number, kinds);
+    w.dungeon = new Dungeon(this.scene, m.seed as number, kinds, w.floor);
     w.grid = w.dungeon.grid;
     const starts = w.dungeon.startPositions();
     w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));

@@ -1,4 +1,4 @@
-import { CONFIG } from '../config';
+import { CONFIG, type FloorStyle } from '../config';
 import { characterById, type Ability } from '../content/characters';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { PROPS, PROP_SETS } from '../content/props';
@@ -71,6 +71,8 @@ export interface DungeonData {
   rollers: { room: number; x0: number; z0: number; x1: number; z1: number }[];
   /** 지역 랜드마크 (3×3 가운데) */
   landmarks: { x: number; z: number; room: number; theme: ThemeId }[];
+  /** 이 층 스타일 이름 */
+  styleName: string;
 }
 
 export function mulberry32(seed: number) {
@@ -84,11 +86,17 @@ export function mulberry32(seed: number) {
   };
 }
 
-/** 메인 경로 순서로 테마를 나눈다: 앞 1/3 숲, 가운데 얼음 동굴, 뒤(보스 포함) 용암 */
-export function themeOf(order: number, mainLen: number): ThemeId {
-  if (order >= mainLen - 1) return 'lava';
+/** 이 층의 스타일 (층 스타일 목록을 돌아가며 쓴다) */
+export function floorStyle(floor: number): FloorStyle {
+  const list = CONFIG.dungeon.floorStyles;
+  return list[(Math.max(1, floor) - 1) % list.length];
+}
+
+/** 메인 경로 순서로 테마를 나눈다: 앞 1/3 · 가운데 · 뒤(보스 포함)를 층 스타일의 지역으로 */
+export function themeOf(order: number, mainLen: number, themes: ThemeId[] = ['forest', 'ice', 'lava']): ThemeId {
+  if (order >= mainLen - 1) return themes[2];
   const t = order / Math.max(1, mainLen - 1);
-  return t < 0.34 ? 'forest' : t < 0.67 ? 'ice' : 'lava';
+  return t < 0.34 ? themes[0] : t < 0.67 ? themes[1] : themes[2];
 }
 /** 테마에 맞는 액체: 용암 지역은 용암, 나머지는 물 */
 const liquidOf = (r: Room) => (r.theme === 'lava' ? Liquid.LAVA : Liquid.WATER);
@@ -127,7 +135,8 @@ const WORK = 1024, ORIGIN = 512;
 export const genDebug = { forceTemplate: '' };
 
 /** team: 이번 판 캐릭터 종류. 팀이 풀 수 있는 퍼즐만 낸다 */
-export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']): DungeonData {
+export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], floor = 1): DungeonData {
+  const style = floorStyle(floor);
   // 캐릭터 데이터의 퍼즐 능력으로 판단
   const can = (a: Ability) => team.some((id) => characterById(id)?.abilities.includes(a));
   const hasFire = can('burn'), hasIce = can('freeze');
@@ -148,9 +157,11 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     const forced = genDebug.forceTemplate && templatesFor(type).find((t) => t.id === genDebug.forceTemplate);
     if (forced) return forced;
     const list = templatesFor(type);
-    const total = list.reduce((a, t) => a + (t.weight ?? 1), 0);
+    // 층 스타일이 방 모양별 등장 배율을 바꾼다
+    const wt = (t: RoomTemplate) => (t.weight ?? 1) * (style.weights[t.id] ?? 1);
+    const total = list.reduce((a, t) => a + wt(t), 0);
     let x = rnd() * total;
-    for (const t of list) { x -= t.weight ?? 1; if (x <= 0) return t; }
+    for (const t of list) { x -= wt(t); if (x <= 0) return t; }
     return list[0];
   };
 
@@ -242,11 +253,11 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
       if (forbid && d[0] === forbid[0] && d[1] === forbid[1]) continue;
       if (!sideOk(p, d) || !sideOk(n, [-d[0], -d[1]])) continue;
       const horiz = d[0] !== 0;
-      const gap = ri(C.gap[0], C.gap[1]);
+      const gap = ri(style.gap[0], style.gap[1]);
       const [a0, a1] = doorRange(p, d);
       const la = ri(a0, a1);
       // 반은 곧은 복도, 반은 옆으로 비켜 가는 복도
-      const lb = rnd() < 0.5 || gap < 3 ? la : la + ri(-6, 6);
+      const lb = rnd() >= style.bend || gap < 3 ? la : la + ri(-6, 6);
       const hw = (n.w - 1) / 2, hh = (n.h - 1) / 2;
       const hl = horiz ? hh : hw; // 옆 방향 반폭
       const k = n.tpl.centerDoors ? 0 : ri(-(hl - cw - 1), hl - cw - 1);
@@ -294,11 +305,11 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
   for (let attempt = 0; attempt < C.attempts && !ok; attempt++) {
     occ.fill(0);
     nodes = []; links = [];
-    mainLen = ri(C.mainRooms[0], C.mainRooms[1]);
+    mainLen = ri(style.mainRooms[0], style.mainRooms[1]);
     // 방 종류: 시작 → (전투/퍼즐 섞기) → 보스. 첫 방 다음은 전투
     const middle = mainLen - 2;
     const types: RoomType[] = [];
-    const nPuzzle = Math.max(1, Math.round(middle * 0.4));
+    const nPuzzle = Math.max(1, Math.round(middle * style.puzzle));
     for (let i = 0; i < middle; i++) types.push(i < nPuzzle ? 'puzzle' : 'combat');
     shuffle(types);
     if (types[0] === 'puzzle' && types.includes('combat')) { const j = types.indexOf('combat'); [types[0], types[j]] = [types[j], types[0]]; }
@@ -359,7 +370,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     if (placed < C.branches[0] && !relax) continue;
 
     // 순환 통로 (메인 방끼리, 두 칸 이상 떨어진 방)
-    const nLoop = ri(C.loops[0], C.loops[1]);
+    const nLoop = ri(style.loops[0], style.loops[1]);
     const pairs: [Node, Node][] = [];
     for (let i = 0; i < mainLen; i++) for (let j = i + 2; j < mainLen - 1; j++) {
       const a = nodes[i], b = nodes[j];
@@ -367,7 +378,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     }
     let loops = 0;
     for (const [a, b] of shuffle(pairs)) { if (loops >= nLoop) break; if (tryLoop(a, b)) loops++; }
-    if (loops < C.loops[0] && !relax) continue;
+    if (loops < style.loops[0] && !relax) continue;
     ok = true;
   }
   if (!ok) throw new Error(`던전 배치 실패 (seed ${seed})`);
@@ -385,7 +396,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
     id: n.id, type: n.type, order: n.main ? n.order : -1, tier: n.tier, main: n.main, parent: n.parent,
     template: n.tpl.id, size: n.tpl.size, zoom: n.tpl.zoom ?? CONFIG.camera.roomZoom[n.tpl.size] ?? 1,
     x0: n.x0 + ox, x1: n.x1 + ox, z0: n.z0 + oz, z1: n.z1 + oz, cx: n.cx + ox, cz: n.cz + oz,
-    doors: [], state: 'idle', explored: false, theme: themeOf(n.tier, mainLen),
+    doors: [], state: 'idle', explored: false, theme: themeOf(n.tier, mainLen, style.themes),
   }));
 
   // 3) 방 깎기
@@ -399,7 +410,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice']):
 
   const data: DungeonData = {
     seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], corridors: [], shortcuts: [],
-    props: [], crates: [], vents: [], rollers: [], landmarks: [],
+    props: [], crates: [], vents: [], rollers: [], landmarks: [], styleName: style.name,
   };
   const iceTile = (x: number, z: number) => { grid.set(x, z, Tile.ICE); grid.iceHp[grid.idx(x, z)] = CONFIG.puzzle.iceTileHp; };
 

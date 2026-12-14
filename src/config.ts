@@ -1,3 +1,18 @@
+/** 층 스타일 (CONFIG.dungeon.floorStyles) */
+export interface FloorStyle {
+  name: string;
+  themes: ('forest' | 'ice' | 'lava')[];
+  /** 메인 경로 방 수 (시작·보스 포함) */
+  mainRooms: [number, number];
+  /** 방 사이 빈 칸 (복도 길이) */
+  gap: [number, number];
+  /** 순환 통로(지름길) 수 */
+  loops: [number, number];
+  bend: number;
+  puzzle: number;
+  weights: Record<string, number>;
+}
+
 // 모든 밸런스 수치는 이 파일 한 곳에서 조정한다.
 export const CONFIG = {
   camera: {
@@ -41,6 +56,8 @@ export const CONFIG = {
     highGroundRange: 0.2,
     highGroundLevel: 1,
     fallDamage: 10,
+    /** 벽에 파묻혔을 때 밀어내는 속도 (초당 칸) */
+    unstickSpeed: 6,
     lavaDamage: 18,
   },
   dodge: { cooldown: 0.9, distance: 3.2, duration: 0.18, iframes: 0.3 },
@@ -192,15 +209,9 @@ export const CONFIG = {
   },
   drops: { heartChance: 0.1, heartHeal: 18, magnet: 2.5, despawn: 20 },
   dungeon: {
-    /** 메인 경로 방 수 (시작·보스 포함) */
-    mainRooms: [8, 12] as [number, number],
     /** 곁가지 수 / 곁가지가 2칸(전투 → 보물)일 확률 */
     branches: [2, 4] as [number, number],
     deepBranch: 0.35,
-    /** 순환 통로(지름길) 수 */
-    loops: [1, 2] as [number, number],
-    /** 방 사이 빈 칸 (복도 길이) */
-    gap: [3, 9] as [number, number],
     corridorWidth: 3,
     /** 전투방 적 수: 넓이가 기준(21×21)보다 크면 늘린다 */
     enemyAreaRef: 441,
@@ -220,6 +231,21 @@ export const CONFIG = {
     },
     /** 배치 실패 시 다시 시도하는 횟수 */
     attempts: 120,
+    /**
+     * 층 스타일: 층마다 지역 색·방 수·복도 모양·자주 나오는 방 모양이 달라진다 (순서대로 돌아가며 쓴다).
+     * themes: 메인 경로 앞/가운데/뒤(보스 포함) 지역 · bend: 꺾인 복도 확률 · puzzle: 퍼즐방 비율
+     * weights: 방 모양별 등장 배율 (없는 모양은 1)
+     */
+    floorStyles: [
+      { name: '이끼 숲길', themes: ['forest', 'forest', 'ice'], mainRooms: [7, 9], gap: [3, 6], loops: [1, 1], bend: 0.3, puzzle: 0.35,
+        weights: { pillar_forest: 3, plaza_circle: 2, islands: 2, maze: 0.3, canyon: 0.3, hall_L: 0.5 } },
+      { name: '얼어붙은 동굴', themes: ['ice', 'ice', 'ice'], mainRooms: [9, 11], gap: [5, 10], loops: [1, 2], bend: 0.8, puzzle: 0.45,
+        weights: { canyon: 3, maze: 2.5, collapsed: 2, gallery: 1.5, plaza_circle: 0.4, pillar_forest: 0.6 } },
+      { name: '불타는 심층', themes: ['lava', 'lava', 'lava'], mainRooms: [9, 12], gap: [3, 7], loops: [2, 2], bend: 0.5, puzzle: 0.35,
+        weights: { pit_bridges: 3, terraced: 3, islands: 2, hall_U: 1.5, maze: 0.4, combat_pillars: 0.5 } },
+      { name: '무너진 신전', themes: ['ice', 'forest', 'lava'], mainRooms: [10, 12], gap: [4, 9], loops: [2, 3], bend: 0.6, puzzle: 0.4,
+        weights: { hall_L: 3, hall_U: 3, gallery: 3, plaza_circle: 2, collapsed: 1.5, pillar_forest: 0.5 } },
+    ] as FloorStyle[],
   },
   /** 성능: 플레이어에게서 먼 적은 이 간격(초)으로만 업데이트 */
   perf: { farEnemyDist: 26, farEnemyStep: 0.12 },
@@ -243,6 +269,8 @@ export const CONFIG = {
   },
   liquid: { freezeTime: 5, warnTime: 1.5 },
   /** 이야기: 전투 말풍선과 관계 */
+  /** 강화 선택 빈도: 일반 방(전투·퍼즐)은 이 수만큼 깨야 한 번. 보물·보스는 바로 한 번 */
+  upgrade: { roomsPerPick: 2, instant: ['treasure', 'boss'] as string[] },
   story: {
     /** 말풍선이 머리 위에 떠 있는 시간(초) */
     barkTime: 1.5,

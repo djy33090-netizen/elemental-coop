@@ -48,16 +48,22 @@ export abstract class Actor {
   dist(o: { x: number; z: number }) { return Math.hypot(o.x - this.x, o.z - this.z); }
 
   groundTop(grid: Grid) { return grid.topHeight(Math.round(this.x), Math.round(this.z)); }
+  /** 발 높이 기준: 가운데 칸이 구멍이거나, 발보다 훨씬 높은 칸(벽 속)이면 실제 발 높이를 쓴다 */
+  footTop(grid: Grid) {
+    const g = this.groundTop(grid);
+    return g > HOLE_LIMIT && g <= this.y + this.stepUp + 0.01 ? g : this.y;
+  }
 
   /** 축 분리 이동. 반환: 실제로 움직였는지 */
   move(grid: Grid, dx: number, dz: number, allowHole = false): boolean {
-    const g = this.groundTop(grid);
-    const cur = g > HOLE_LIMIT ? g : this.y;
+    const cur = this.footTop(grid);
     let moved = false;
     // 이미 벽에 조금 파고든 상태(문이 닫힘 등)라면, 덜 파고드는 쪽으로는 움직일 수 있게 → 빠져나올 수 있다
     const ok = (x: number, z: number) => {
       const p = penetration(grid, x, z, this.radius, cur, this.stepUp, allowHole);
-      return p === 0 || p < penetration(grid, this.x, this.z, this.radius, cur, this.stepUp, allowHole) - 1e-4;
+      if (p === 0) return true;
+      // 파고든 상태: 더 깊어지지만 않으면 (벽을 따라 미끄러지기 포함) 허용. 몸 가운데가 벽에 닿는 이동은 안 됨
+      return p < this.radius * 0.8 && p <= penetration(grid, this.x, this.z, this.radius, cur, this.stepUp, allowHole) + 1e-4;
     };
     if (dx && ok(this.x + dx, this.z)) { this.x += dx; moved = true; }
     if (dz && ok(this.x, this.z + dz)) { this.z += dz; moved = true; }
@@ -89,6 +95,40 @@ export abstract class Actor {
     }
     this.group.position.set(this.x, this.y, this.z);
     this.group.rotation.y = this.facing;
+  }
+
+  /** 몸이 벽 등에 파묻혀 있으면 조금씩 밀어낸다 (원인이 무엇이든 끼임이 남지 않게). 반환: 밀어냈는지 */
+  unstick(grid: Grid, dt: number): boolean {
+    const cur = this.footTop(grid);
+    const pen = (x: number, z: number) => penetration(grid, x, z, this.radius, cur, this.stepUp, false);
+    let p = pen(this.x, this.z);
+    if (p === 0) return false;
+    // 몸 가운데까지 벽에 들어갔으면 가까운 곳에서 가장 덜 파묻히는 자리로 바로 옮긴다
+    if (p >= this.radius - 1e-3) {
+      for (let s = 0.1; s <= 0.8 + 1e-6; s += 0.1) {
+        let bx = 0, bz = 0, best = p;
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          const q = pen(this.x + Math.cos(a) * s, this.z + Math.sin(a) * s);
+          if (q < best - 1e-5) { best = q; bx = Math.cos(a) * s; bz = Math.sin(a) * s; }
+        }
+        if (best < this.radius * 0.8) { this.x += bx; this.z += bz; p = best; break; }
+      }
+    }
+    let budget = CONFIG.world.unstickSpeed * dt;
+    while (p > 0 && budget > 1e-4) {
+      const s = Math.min(budget, p + 0.02);
+      let bx = 0, bz = 0, best = p;
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const q = pen(this.x + Math.cos(a) * s, this.z + Math.sin(a) * s);
+        if (q < best - 1e-5) { best = q; bx = Math.cos(a) * s; bz = Math.sin(a) * s; }
+      }
+      if (!bx && !bz) break;
+      this.x += bx; this.z += bz; p = best; budget -= s;
+    }
+    this.group.position.x = this.x; this.group.position.z = this.z;
+    return true;
   }
 
   overHole(grid: Grid) { return grid.isHole(Math.round(this.x), Math.round(this.z)); }
