@@ -1,4 +1,4 @@
-// ⚗️ 원소 반응표. 두 원소(또는 브론의 강타)가 만나면 무엇이 일어나는지 전부 여기 데이터로 적는다.
+// ⚗️ 원소 반응표. 두 원소(또는 곰돌의 강타)가 만나면 무엇이 일어나는지 전부 여기 데이터로 적는다.
 // 새 반응 = DEFS에 항목 + RULES에 '언제 터지는가' 한 줄 + coop/reactions.ts EFFECTS에 효과 함수.
 // 수치(피해·범위·게이지)는 config.reactions에 있다.
 import type { Sfx } from '../core/Audio';
@@ -17,7 +17,7 @@ export interface ReactionDef {
   /** 도감: 무엇과 무엇이 만나나 */
   combo: string;
   desc: string;
-  /** element: 두 원소 반응 / detonate: 브론의 강타가 터뜨림 / fusion: 합체 궁극기 */
+  /** element: 두 원소 반응 / detonate: 곰돌의 강타가 터뜨림 / fusion: 합체 궁극기 */
   kind: 'element' | 'detonate' | 'fusion';
   color: number;
   /** 글자 스타일 (style.css) */
@@ -32,11 +32,11 @@ export const REACTION_DEFS: ReactionDef[] = [
   { id: 'steam', name: 'STEAM BURST!', kr: '증기 폭발', combo: '🔥 + ❄️', kind: 'element', color: 0xf0f0f0, cls: 'r-steam', sfx: [['steam', 1]], shake: 0.55, hitstop: 0.07,
     desc: '화상 입은 적에게 얼음, 또는 냉기가 쌓인 적에게 불. 주변을 날려 버린다. 냉기가 많을수록 넓게 터진다' },
   { id: 'shatter', name: 'SHATTER!', kr: '산산조각', combo: '🧊 + 🔥 / 🛡️', kind: 'element', color: 0xbff0ff, cls: 'r-shatter', sfx: [['shatter', 1]], shake: 1, hitstop: 0.12,
-    desc: '빙결된 적을 불이나 브론의 강타로 깨뜨린다. 일반 적은 즉사, 파편이 옆 적을 얼려 연쇄된다' },
+    desc: '빙결된 적을 불이나 곰돌의 강타로 깨뜨린다. 일반 적은 즉사, 파편이 옆 적을 얼려 연쇄된다' },
   { id: 'vapor', name: 'VAPOR VEIL!', kr: '수증기 장막', combo: '🔥 바닥 + ❄️ 폭발', kind: 'element', color: 0xd0d8e0, cls: 'r-vapor', sfx: [['steam', 0.7]], shake: 0.4, hitstop: 0.05,
     desc: '불길이 깔린 바닥에서 냉기가 터지면 수증기가 피어오른다. 안에 있는 적은 앞을 보지 못한다' },
   { id: 'crush', name: 'FLAME CRUSH!', kr: '화염 분쇄', combo: '🔥 화상 + 🛡️ 강타', kind: 'detonate', color: 0xffa040, cls: 'r-crush', sfx: [['explode', 0.8], ['ignite', 0.7]], shake: 0.55, hitstop: 0.07,
-    desc: '동료가 건 화상을 브론이 강타로 터뜨린다. 폭발하며 주변 적에게 화상이 번진다' },
+    desc: '동료가 건 화상을 곰돌이 강타로 터뜨린다. 폭발하며 주변 적에게 화상이 번진다' },
   { id: 'plasma', name: 'PLASMA CHAIN!', kr: '플라스마 연쇄', combo: '🔥 + ⚡', kind: 'element', color: 0xff70c0, cls: 'r-plasma', sfx: [['thunder', 0.7], ['ignite', 0.6]], shake: 0.5, hitstop: 0.06,
     desc: '화상 입은 적에게 번개, 또는 감전된 적에게 불. 불붙은 번개가 적 여러 마리를 줄줄이 타고 넘는다' },
   { id: 'lava', name: 'MOLTEN GROUND!', kr: '용암화', combo: '🔥 + 🪨', kind: 'element', color: 0xff5020, cls: 'r-lava', sfx: [['explode', 0.6], ['rock', 0.8]], shake: 0.5, hitstop: 0.06,
@@ -48,9 +48,9 @@ export const REACTION_DEFS: ReactionDef[] = [
   { id: 'magnet', name: 'MAGNETIC STORM!', kr: '자기 폭풍', combo: '⚡ + 🪨', kind: 'element', color: 0xc080ff, cls: 'r-magnet', sfx: [['thunder', 0.5], ['quake', 0.4]], shake: 0.45, hitstop: 0.05,
     desc: '압박받는 적에게 번개, 또는 감전된 적에게 바위. 자기장이 생겨 주변 적을 가운데로 끌어모은다' },
   { id: 'overload', name: 'OVERLOAD!', kr: '과부하', combo: '⚡ 감전 + 🛡️ 강타', kind: 'detonate', color: 0xfff060, cls: 'r-overload', sfx: [['thunder', 1]], shake: 0.6, hitstop: 0.08,
-    desc: '동료가 건 감전을 브론이 강타로 터뜨린다. 쌓인 전기가 한꺼번에 터져 주변 적을 기절시킨다' },
+    desc: '동료가 건 감전을 곰돌이 강타로 터뜨린다. 쌓인 전기가 한꺼번에 터져 주변 적을 기절시킨다' },
   { id: 'rupture', name: 'RUPTURE!', kr: '지각 파열', combo: '🪨 압박 + 🛡️ 강타', kind: 'detonate', color: 0xd09050, cls: 'r-rupture', sfx: [['quake', 0.9], ['bossSlam', 0.5]], shake: 0.7, hitstop: 0.08,
-    desc: '동료가 건 압박을 브론이 강타로 터뜨린다. 땅이 터지며 주변 적을 크게 밀쳐 낸다' },
+    desc: '동료가 건 압박을 곰돌이 강타로 터뜨린다. 땅이 터지며 주변 적을 크게 밀쳐 낸다' },
   { id: 'firewhirl', name: 'FIRE WHIRL!', kr: '화염 회오리', combo: '🌀 + 🔥', kind: 'element', color: 0xff9050, cls: 'r-firewhirl', sfx: [['gust', 0.8], ['ignite', 0.7]], shake: 0.45, hitstop: 0.05,
     desc: '휩쓸린 적에게 불, 또는 화상 입은 적에게 바람. 불이 회오리를 타고 주변 적 모두에게 번진다' },
   { id: 'frostgale', name: 'FROST GALE!', kr: '서리 돌풍', combo: '🌀 + ❄️', kind: 'element', color: 0xc0f0ff, cls: 'r-frostgale', sfx: [['gust', 0.8], ['freeze', 0.7]], shake: 0.45, hitstop: 0.05,
@@ -60,10 +60,10 @@ export const REACTION_DEFS: ReactionDef[] = [
   { id: 'sandstorm', name: 'SANDSTORM!', kr: '모래 폭풍', combo: '🌀 + 🪨', kind: 'element', color: 0xe0c080, cls: 'r-sandstorm', sfx: [['gust', 0.8], ['rock', 0.7]], shake: 0.45, hitstop: 0.05,
     desc: '휩쓸린 적에게 바위, 또는 압박받는 적에게 바람. 모래바람이 주변 적을 짓누르고 앞을 못 보게 한다' },
   { id: 'tempest', name: 'TEMPEST!', kr: '폭풍 강타', combo: '🌀 휩쓸림 + 🛡️ 강타', kind: 'detonate', color: 0xa0ffd0, cls: 'r-tempest', sfx: [['gust', 1], ['heavyHit', 0.8]], shake: 0.6, hitstop: 0.08,
-    desc: '동료가 건 휩쓸림을 브론이 강타로 터뜨린다. 돌풍이 터지며 주변 적을 멀리 날려 버린다' },
+    desc: '동료가 건 휩쓸림을 곰돌이 강타로 터뜨린다. 돌풍이 터지며 주변 적을 멀리 날려 버린다' },
   { id: 'unison', name: 'UNISON BURST!', kr: '합체 궁극기', combo: '아무 두 동료 궁극기', kind: 'fusion', color: 0xffffff, cls: 'r-unison', sfx: [['explode', 1], ['charge', 0.6]], shake: 1, hitstop: 0.1,
     desc: '협동 게이지가 가득 찼을 때 붙어서 둘이 동시에 궁극기. 두 사람의 원소가 섞인 큰 폭발이 세 번 터진다' },
-  { id: 'fusion', name: 'ABSOLUTE VORTEX!', kr: '극한의 소용돌이', combo: '🔥 루카 + ❄️ 시엘 궁극기', kind: 'fusion', color: 0xff80ff, cls: 'r-fusion', sfx: [], shake: 1, hitstop: 0.12,
+  { id: 'fusion', name: 'ABSOLUTE VORTEX!', kr: '극한의 소용돌이', combo: '🔥 불멍 + ❄️ 빙냥 궁극기', kind: 'fusion', color: 0xff80ff, cls: 'r-fusion', sfx: [], shake: 1, hitstop: 0.12,
     desc: '협동 게이지가 가득 찼을 때 붙어서 둘이 동시에 궁극기. 불과 얼음의 소용돌이가 모든 것을 빨아들인다' },
 ];
 
@@ -74,7 +74,7 @@ export const REACTION_IDS = REACTION_DEFS.map((d) => d.id);
 export interface HitInfo {
   s: Status;
   element: Element;
-  /** 브론의 강타 */
+  /** 곰돌의 강타 */
   heavy: boolean;
   /** 상태이상을 건 쪽이 이번 공격자와 다른가 (같은 캐릭터 혼자서는 반응 X) */
   other(src: Player | null): boolean;
@@ -86,7 +86,7 @@ export const RULES: { id: ReactionId; when(h: HitInfo): boolean }[] = [
   { id: 'shatter', when: (h) => (h.element === 'fire' || h.heavy) && h.s.frozen > 0 && h.other(h.s.frozenBy) },
   // 화상 + 강타 (얼음 입힌 강타는 증기 폭발 쪽)
   { id: 'crush', when: (h) => h.heavy && h.element !== 'ice' && h.s.burn > 0 && h.other(h.s.burnBy) },
-  // 감전 + 강타 / 압박 + 강타 (브론)
+  // 감전 + 강타 / 압박 + 강타 (곰돌)
   { id: 'overload', when: (h) => h.heavy && h.s.shock > 0 && h.other(h.s.shockBy) },
   { id: 'rupture', when: (h) => h.heavy && h.s.press > 0 && h.other(h.s.pressBy) },
   { id: 'tempest', when: (h) => h.heavy && h.s.gust > 0 && h.other(h.s.gustBy) },

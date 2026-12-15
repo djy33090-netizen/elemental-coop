@@ -23,7 +23,7 @@ export const iceArrow: SkillDef = {
   },
 };
 
-// 냉기 줄기 원뿔: 시엘 앞으로 뻗는 반투명 서리
+// 냉기 줄기 원뿔: 빙냥 앞으로 뻗는 반투명 서리
 const coneGeo = (() => {
   const g = new THREE.ConeGeometry(1, 1, 10, 1, true);
   g.rotateX(-Math.PI / 2); // 뾰족한 쪽이 지팡이, 넓은 쪽이 앞(+z)

@@ -99,7 +99,7 @@ export const lightningStrike: SkillDef = {
   },
 };
 
-/** 궁극기 연쇄 폭풍: 몇 초 동안 노바에게서 번개가 적들을 줄줄이 타고 넘는다 */
+/** 궁극기 연쇄 폭풍: 몇 초 동안 찌릿에게서 번개가 적들을 줄줄이 타고 넘는다 */
 export const chainStorm: SkillDef = {
   id: 'storm', name: '연쇄 폭풍', icon: '🌀', cooldown: 0,
   execute(p, w) {

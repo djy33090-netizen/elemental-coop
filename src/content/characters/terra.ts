@@ -4,11 +4,11 @@ import type { CharacterDef } from './types';
 
 const T = CONFIG.terra;
 
-/** 🪨 테라 (대지 마법사): 느리고 단단하다. 무거운 바위로 압박하고 기둥으로 길을 막는다 */
+/** 🪨 토리 (대지 마법사): 느리고 단단하다. 무거운 바위로 압박하고 기둥으로 길을 막는다 */
 export const terra: CharacterDef = {
   id: 'terra',
-  name: '테라',
-  title: '대지 마법사',
+  name: '토리',
+  title: '대지 다람쥐',
   icon: '🪨',
   role: '원거리 · 방어',
   desc: '바위 던지기 · 땅 가르기(돌가시 줄) · 대지 갑옷(가까운 동료도 보호) · 대지 붕괴<br>압박: 느려지고 받는 피해 증가. 체력이 높고 느리다',
@@ -17,8 +17,7 @@ export const terra: CharacterDef = {
   skills: [rockThrow, fissure, earthArmor],
   ult: collapse,
   look: {
-    robe: 0x6a8a3a, robeDark: 0x4a6428, trim: 0xc8a060, hat: 0x5a4028, hatBand: 0x8ac050,
-    skin: 0xd8a880, hair: 0x5a3a20, orb: 0xd0a060, staff: 0x6a4a2a,
+    kind: 'squirrel', deco: 'earth', fur: 0xb8743a, dark: 0x7e4a22, belly: 0xf6e2c4, cape: 0x6a8a3a, trim: 0xc8a060, glow: 0x8ad040, glow2: 0xd8b060, orb: 0x8ac050, staff: 0x8a6a40,
   },
   ai: {
     melee: false,

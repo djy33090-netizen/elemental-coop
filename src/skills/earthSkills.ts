@@ -80,7 +80,7 @@ export const fissure: SkillDef = {
   },
 };
 
-/** 스킬2 대지 갑옷: 테라와 가까이 있는 동료에게 피해를 막아 주는 바위 껍질 */
+/** 스킬2 대지 갑옷: 토리와 가까이 있는 동료에게 피해를 막아 주는 바위 껍질 */
 export const earthArmor: SkillDef = {
   id: 'armor', name: '대지 갑옷', icon: '🛡️', cooldown: T.armor2.cooldown, lock: 0.2,
   execute(p, w) {

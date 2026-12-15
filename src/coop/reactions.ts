@@ -121,7 +121,7 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     trigger('magnet', e.x, e.y + e.height + 0.6, e.z, w, CONFIG.reactions.magnet.gauge);
     return { mult: 1, consumed: true };
   },
-  // ⚡ 감전 + 브론 강타 = 과부하: 주변 폭발 + 기절
+  // ⚡ 감전 + 곰돌 강타 = 과부하: 주변 폭발 + 기절
   overload: (e, _el, w, by) => {
     const C = CONFIG.reactions.overload;
     e.status.shock = 0;
@@ -134,7 +134,7 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     trigger('overload', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
     return { mult: 1.5, consumed: true };
   },
-  // 🪨 압박 + 브론 강타 = 지각 파열: 땅이 터지며 크게 밀쳐 낸다
+  // 🪨 압박 + 곰돌 강타 = 지각 파열: 땅이 터지며 크게 밀쳐 낸다
   rupture: (e, _el, w, by) => {
     const C = CONFIG.reactions.rupture;
     e.status.press = 0;
@@ -194,7 +194,7 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     trigger('sandstorm', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
     return { mult: 1, consumed: true };
   },
-  // 🌀 휩쓸림 + 브론 강타 = 폭풍 강타: 돌풍이 터지며 멀리 날린다
+  // 🌀 휩쓸림 + 곰돌 강타 = 폭풍 강타: 돌풍이 터지며 멀리 날린다
   tempest: (e, _el, w, by) => {
     const C = CONFIG.reactions.tempest;
     e.status.gust = 0;

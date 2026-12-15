@@ -2,55 +2,160 @@ import * as THREE from 'three';
 import { part, pivotPart, type Box } from '../core/Voxel';
 import type { Player } from './Player';
 
-export interface MageLook {
-  robe: number; robeDark: number; trim: number; hat: number; hatBand: number;
-  skin: number; hair: number; orb: number; beard?: number; staff: number;
+export type AnimalKind = 'dog' | 'cat' | 'bear' | 'fox' | 'squirrel' | 'rabbit';
+/** 원소 장식 종류 (none = 전사의 뿔 투구) */
+export type Deco = 'fire' | 'ice' | 'lightning' | 'earth' | 'wind' | 'none';
+
+/** 동물 캐릭터 모습: 털 색 + 원소 색 망토 + 빛나는 원소 장식 */
+export interface AnimalLook {
+  kind: AnimalKind;
+  deco: Deco;
+  fur: number; dark: number; belly: number;
+  cape: number; trim: number;
+  /** 빛나는 원소 장식 색 2가지 */
+  glow: number; glow2: number;
+  /** 지팡이 끝 구슬 색 */
+  orb: number; staff: number;
 }
 
-/** 복셀 마법사: 로브, 뾰족 모자, 빛나는 구슬이 달린 지팡이 */
-export function buildMage(p: Player, c: MageLook) {
+const PINK = 0xf2a0b0, BLACK = 0x1a1a22, WHITE = 0xffffff;
+
+/** 머리 높이 (몸통 기준) */
+const HY = 0.92;
+
+/**
+ * 동물 몸통·머리·귀·꼬리·원소 장식 상자. 팔과 다리는 움직여야 해서 따로 만든다.
+ * 반환: [보통 상자, 빛나는 상자]
+ */
+export function animalBoxes(c: AnimalLook, bw = c.kind === 'bear' ? 0.52 : 0.42): [Box[], Box[]] {
+  const b: Box[] = [], gl: Box[] = [];
+  const add = (...a: Box[]) => b.push(...a);
+  const mir = (x: number, y: number, z: number, w: number, h: number, d: number, col: number) => add([x, y, z, w, h, d, col], [-x, y, z, w, h, d, col]);
+  const G = (...a: Box[]) => gl.push(...a);
+  const hy = HY, top = hy + 0.25, hw = c.kind === 'bear' ? 0.6 : 0.56;
+  // 몸통 (망토 색 옷) + 배 + 뒤 망토 + 목도리
+  add([0, 0.42, 0, bw, 0.4, 0.34, c.cape], [0, 0.4, 0.172, 0.22, 0.26, 0.02, c.belly]);
+  add([0, 0.46, -0.18, bw - 0.02, 0.44, 0.03, c.cape]);
+  add([0, 0.63, 0, bw + 0.06, 0.08, 0.4, c.trim], [0.12, 0.56, 0.2, 0.08, 0.14, 0.03, c.trim]);
+  // 머리 (크게 = 귀엽게) + 반짝이는 눈 + 볼터치
+  add([0, hy, 0, hw, 0.5, 0.5, c.fur]);
+  mir(0.13, hy + 0.04, 0.252, 0.09, 0.11, 0.02, BLACK);
+  mir(0.11, hy + 0.07, 0.262, 0.035, 0.035, 0.01, WHITE);
+  mir(0.21, hy - 0.06, 0.252, 0.09, 0.05, 0.02, PINK);
+  // 주둥이
+  switch (c.kind) {
+    case 'dog': add([0, hy - 0.09, 0.28, 0.26, 0.15, 0.1, c.belly], [0, hy - 0.04, 0.34, 0.08, 0.06, 0.04, BLACK]); mir(0.13, hy + 0.15, 0.252, 0.07, 0.04, 0.02, c.belly); break;
+    case 'bear': add([0, hy - 0.1, 0.28, 0.24, 0.16, 0.08, c.belly], [0, hy - 0.05, 0.325, 0.09, 0.06, 0.03, BLACK]); break;
+    case 'cat': add([0, hy - 0.1, 0.262, 0.18, 0.1, 0.04, c.belly], [0, hy - 0.06, 0.28, 0.06, 0.04, 0.03, PINK]); break;
+    case 'fox': add([0, hy - 0.1, 0.29, 0.22, 0.12, 0.12, c.belly], [0, hy - 0.06, 0.36, 0.07, 0.05, 0.03, BLACK]); mir(0.2, hy - 0.08, 0.252, 0.14, 0.14, 0.02, c.belly); break;
+    default: add([0, hy - 0.1, 0.262, 0.16, 0.1, 0.04, c.belly], [0, hy - 0.06, 0.28, 0.06, 0.04, 0.03, c.kind === 'rabbit' ? PINK : BLACK]);
+  }
+  // 귀
+  switch (c.kind) {
+    case 'dog': mir(0.18, top + 0.06, 0, 0.16, 0.12, 0.1, c.fur); mir(0.18, top + 0.15, 0, 0.09, 0.08, 0.08, c.fur); mir(0.18, top + 0.07, 0.04, 0.08, 0.08, 0.03, c.belly); break;
+    case 'cat': mir(0.19, top + 0.05, 0, 0.15, 0.1, 0.08, c.fur); mir(0.2, top + 0.13, 0, 0.08, 0.08, 0.06, c.fur); mir(0.19, top + 0.06, 0.035, 0.08, 0.07, 0.02, PINK); break;
+    case 'bear': mir(0.23, top + 0.05, 0, 0.16, 0.14, 0.1, c.fur); mir(0.23, top + 0.05, 0.04, 0.08, 0.08, 0.03, c.belly); break;
+    case 'fox': mir(0.18, top + 0.07, 0, 0.17, 0.14, 0.1, c.fur); mir(0.18, top + 0.18, 0, 0.11, 0.1, 0.08, c.fur); mir(0.18, top + 0.26, 0, 0.06, 0.07, 0.06, c.dark); mir(0.18, top + 0.1, 0.045, 0.08, 0.1, 0.02, c.belly); break;
+    case 'squirrel': mir(0.18, top + 0.07, 0, 0.11, 0.16, 0.08, c.fur); mir(0.18, top + 0.18, -0.01, 0.06, 0.08, 0.06, c.dark); add([0, hy + 0.2, 0.252, 0.06, 0.1, 0.02, c.dark]); break;
+    case 'rabbit': mir(0.12, top + 0.22, -0.02, 0.11, 0.46, 0.09, c.fur); mir(0.12, top + 0.22, 0.03, 0.05, 0.36, 0.02, PINK); break;
+  }
+  // 꼬리
+  switch (c.kind) {
+    case 'dog': add([0, 0.5, -0.22, 0.13, 0.13, 0.12, c.fur], [0, 0.62, -0.26, 0.12, 0.12, 0.1, c.belly]); break;
+    case 'cat': add([0, 0.3, -0.26, 0.08, 0.08, 0.16, c.fur], [0, 0.48, -0.32, 0.08, 0.3, 0.08, c.fur], [0, 0.66, -0.3, 0.08, 0.08, 0.08, c.dark]); break;
+    case 'bear': add([0, 0.32, -0.21, 0.12, 0.12, 0.08, c.fur]); break;
+    case 'fox': add([0, 0.34, -0.28, 0.2, 0.2, 0.2, c.fur], [0, 0.52, -0.38, 0.24, 0.24, 0.24, c.fur], [0, 0.72, -0.42, 0.2, 0.18, 0.2, c.belly]); break;
+    case 'squirrel': add([0, 0.36, -0.3, 0.22, 0.24, 0.2, c.fur], [0, 0.62, -0.4, 0.26, 0.32, 0.22, c.fur], [0, 0.88, -0.36, 0.24, 0.22, 0.2, c.fur], [0, 1.02, -0.26, 0.18, 0.12, 0.16, c.belly]); break;
+    case 'rabbit': add([0, 0.32, -0.21, 0.15, 0.15, 0.1, WHITE]); break;
+  }
+  // 원소 장식 (빛나는 블록)
+  switch (c.deco) {
+    case 'fire': // 머리 위 불꽃 + 꼬리 끝 불꽃
+      G([0, top + 0.07, 0.04, 0.16, 0.12, 0.14, c.glow], [0, top + 0.17, 0.04, 0.1, 0.1, 0.1, c.glow], [0, top + 0.26, 0.03, 0.06, 0.08, 0.06, c.glow2], [0.05, top + 0.12, 0.08, 0.05, 0.06, 0.05, c.glow2]);
+      G([0, 0.73, -0.27, 0.1, 0.1, 0.1, c.glow], [0, 0.82, -0.28, 0.06, 0.08, 0.06, c.glow2]);
+      break;
+    case 'ice': // 얼음 왕관 + 꼬리 끝 얼음
+      G([0, top + 0.08, 0.16, 0.07, 0.16, 0.07, c.glow], [-0.09, top + 0.05, 0.16, 0.06, 0.1, 0.06, c.glow2], [0.09, top + 0.05, 0.16, 0.06, 0.1, 0.06, c.glow2], [0, top + 0.01, 0.16, 0.28, 0.04, 0.06, c.glow]);
+      G([0, 0.75, -0.3, 0.12, 0.12, 0.12, c.glow2]);
+      break;
+    case 'lightning': // 번개 머리핀 + 지그재그 번개 꼬리
+      G([0.12, top + 0.04, 0.2, 0.06, 0.1, 0.04, c.glow], [0.16, top - 0.03, 0.2, 0.1, 0.04, 0.04, c.glow], [0.2, top - 0.09, 0.2, 0.06, 0.1, 0.04, c.glow]);
+      G([0.04, 0.84, -0.42, 0.08, 0.12, 0.08, c.glow], [-0.03, 0.93, -0.42, 0.1, 0.06, 0.08, c.glow], [0.03, 1.01, -0.42, 0.08, 0.12, 0.08, c.glow2]);
+      break;
+    case 'earth': // 머리 새싹 + 꼬리 쪽 돌
+      add([0, top + 0.05, 0.02, 0.04, 0.12, 0.04, 0x5a8a2a]);
+      G([-0.07, top + 0.13, 0.02, 0.12, 0.05, 0.08, c.glow], [0.07, top + 0.16, 0.02, 0.12, 0.05, 0.08, c.glow]);
+      add([0.1, 0.2, -0.34, 0.12, 0.1, 0.1, 0x8a8478], [-0.08, 0.16, -0.32, 0.1, 0.08, 0.1, 0x9a9488]);
+      break;
+    case 'wind': // 귀 끝 바람빛 + 뒤로 날리는 목도리
+      G([0.12, top + 0.42, -0.02, 0.11, 0.08, 0.09, c.glow], [-0.12, top + 0.42, -0.02, 0.11, 0.08, 0.09, c.glow]);
+      add([0.12, 0.64, -0.26, 0.1, 0.06, 0.2, c.trim], [0.16, 0.66, -0.42, 0.1, 0.06, 0.16, c.trim], [0.22, 0.7, -0.54, 0.1, 0.05, 0.12, c.trim]);
+      G([0.26, 0.72, -0.62, 0.08, 0.04, 0.08, c.glow]);
+      break;
+    case 'none': // 뿔 달린 투구
+      add([0, top + 0.02, 0, 0.62, 0.08, 0.54, 0x9aa0aa], [0, top + 0.08, 0, 0.4, 0.08, 0.36, 0xb8bec8]);
+      add([0.33, top + 0.06, 0, 0.08, 0.08, 0.08, 0xf2e0c0], [-0.33, top + 0.06, 0, 0.08, 0.08, 0.08, 0xf2e0c0]);
+      add([0.37, top + 0.14, 0, 0.07, 0.12, 0.07, 0xf2e0c0], [-0.37, top + 0.14, 0, 0.07, 0.12, 0.07, 0xf2e0c0]);
+      break;
+  }
+  // 가슴 원소 문양
+  if (c.deco !== 'none') G([0, 0.5, 0.185, 0.1, 0.1, 0.02, c.glow], [0, 0.5, 0.19, 0.05, 0.05, 0.02, c.glow2]);
+  return [b, gl];
+}
+
+/** 빛나는 장식 재질 (조명과 상관없이 밝게) */
+const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+
+/**
+ * 발밑 원소 고리 + 몸 주변을 떠도는 빛 알갱이. 반환한 묶음을 Player.fx로 돌린다.
+ * 게임 시작 때 한 번만 만든다.
+ */
+export function elementAura(p: Player, c: AnimalLook) {
+  const fx = new THREE.Group();
+  const col = new THREE.Color(c.glow);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.025;
+  p.group.add(ring, disc);
+  if (c.deco !== 'none') {
+    const geo = new THREE.BoxGeometry(0.07, 0.07, 0.07);
+    const m1 = new THREE.MeshBasicMaterial({ color: c.glow }), m2 = new THREE.MeshBasicMaterial({ color: c.glow2 });
+    for (let k = 0; k < 6; k++) {
+      const a = k / 6 * Math.PI * 2 + 0.3, rr = 0.5 + (k % 2) * 0.12;
+      const m = new THREE.Mesh(geo, k % 2 ? m2 : m1);
+      m.position.set(Math.cos(a) * rr, 0.35 + (k * 0.17) % 0.8, Math.sin(a) * rr);
+      m.rotation.set(0.6, k, 0.3);
+      fx.add(m);
+    }
+  }
+  p.group.add(fx);
+  p.fx = fx;
+}
+
+/** 동물 마법사: 큰 머리, 원소 망토, 빛나는 구슬이 달린 지팡이 */
+export function buildAnimal(p: Player, c: AnimalLook) {
   const mat = p.mat;
   const b = p.body;
-  // 다리 (로브 아래로 살짝)
-  p.legL = pivotPart(-0.11, 0.3, 0, [[0, -0.15, 0, 0.14, 0.3, 0.16, 0x2a2430]], mat);
-  p.legR = pivotPart(0.11, 0.3, 0, [[0, -0.15, 0, 0.14, 0.3, 0.16, 0x2a2430]], mat);
+  const bw = 0.42, ax = bw / 2 + 0.05;
+  p.legL = pivotPart(-0.11, 0.22, 0.02, [[0, -0.11, 0, 0.15, 0.22, 0.17, c.dark]], mat);
+  p.legR = pivotPart(0.11, 0.22, 0.02, [[0, -0.11, 0, 0.15, 0.22, 0.17, c.dark]], mat);
   b.add(p.legL, p.legR);
-  const robe: Box[] = [
-    [0, 0.5, 0, 0.56, 0.42, 0.46, c.robeDark], // 치맛단
-    [0, 0.32, 0, 0.6, 0.08, 0.5, c.trim],
-    [0, 0.86, 0, 0.46, 0.34, 0.34, c.robe], // 상체
-    [0, 0.72, 0, 0.48, 0.07, 0.36, c.trim], // 허리띠
-    [0, 0.72, 0.18, 0.1, 0.1, 0.04, 0xf2c14e], // 버클
-    [0, 0.86, 0.175, 0.06, 0.3, 0.02, c.trim], // 앞섶
-  ];
-  // 머리 + 얼굴
-  const head: Box[] = [
-    [0, 1.2, 0, 0.36, 0.34, 0.34, c.skin],
-    [-0.08, 1.22, 0.175, 0.06, 0.06, 0.02, 0x1a1a22],
-    [0.08, 1.22, 0.175, 0.06, 0.06, 0.02, 0x1a1a22],
-    [0, 1.33, -0.05, 0.38, 0.1, 0.3, c.hair],
-    [0, 1.2, -0.17, 0.38, 0.3, 0.04, c.hair],
-  ];
-  if (c.beard) head.push([0, 1.08, 0.16, 0.3, 0.16, 0.06, c.beard], [0, 0.98, 0.17, 0.2, 0.1, 0.05, c.beard]);
-  // 뾰족 모자 (살짝 뒤로 꺾임)
-  const hat: Box[] = [
-    [0, 1.41, 0, 0.62, 0.06, 0.62, c.hat],
-    [0, 1.47, 0, 0.4, 0.08, 0.4, c.hatBand],
-    [0, 1.58, -0.02, 0.32, 0.16, 0.32, c.hat],
-    [0, 1.72, -0.06, 0.22, 0.14, 0.22, c.hat],
-    [0, 1.84, -0.12, 0.13, 0.12, 0.13, c.hat],
-    [0, 1.93, -0.2, 0.07, 0.08, 0.07, c.hatBand],
-  ];
-  b.add(part([...robe, ...head, ...hat], mat));
-  p.armL = pivotPart(-0.3, 1.0, 0, [[0, -0.17, 0, 0.13, 0.36, 0.14, c.robe], [0, -0.38, 0, 0.11, 0.08, 0.11, c.skin]], mat);
+  const [boxes, glow] = animalBoxes(c, bw);
+  b.add(part(boxes, mat));
+  if (glow.length) b.add(part(glow, glowMat));
+  p.armL = pivotPart(-ax, 0.56, 0.02, [[0, -0.12, 0, 0.11, 0.24, 0.13, c.fur]], mat);
   // 오른팔 + 지팡이 (팔을 들면 지팡이가 앞을 향한다)
-  p.armR = pivotPart(0.3, 1.0, 0, [
-    [0, -0.17, 0, 0.13, 0.36, 0.14, c.robe], [0, -0.38, 0, 0.11, 0.08, 0.11, c.skin],
-    [0, -0.4, 0.06, 0.06, 0.06, 0.9, c.staff],
-  ], mat);
-  const orb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshBasicMaterial({ color: new THREE.Color(c.orb).multiplyScalar(2.2) }));
-  orb.position.set(0, -0.4, 0.55);
+  const staff: Box[] = [[0, -0.12, 0, 0.11, 0.24, 0.13, c.fur]];
+  if (c.kind === 'squirrel') staff.push([0, -0.2, 0.18, 0.05, 0.05, 0.6, 0x8a6a40], [0, -0.2, 0.5, 0.16, 0.14, 0.14, 0xa86a2a], [0, -0.12, 0.5, 0.18, 0.06, 0.16, 0x6a4422]);
+  else staff.push([0, -0.2, 0.18, 0.05, 0.05, 0.62, c.staff]);
+  p.armR = pivotPart(ax, 0.56, 0.02, staff, mat);
+  const orb = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(c.orb).multiplyScalar(2) }));
+  orb.position.set(0, -0.2, 0.54);
+  if (c.kind === 'squirrel') orb.scale.setScalar(0.6); // 도토리 위의 작은 빛
   p.armR.add(orb);
   p.orb = orb;
   b.add(p.armL, p.armR);
+  b.scale.setScalar(1.15);
+  elementAura(p, c);
 }

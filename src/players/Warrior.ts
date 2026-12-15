@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
-import { part, pivotPart, type Box } from '../core/Voxel';
+import { part, pivotPart } from '../core/Voxel';
 import { Player } from './Player';
+import { animalBoxes, elementAura, type AnimalLook } from './models';
 import type { SkillDef } from '../skills/Skill';
 import type { CharacterDef } from '../content/characters/types';
 import { Obj, Tile } from '../dungeon/Grid';
@@ -40,7 +41,7 @@ const EL_CODE: Element[] = ['none', 'fire', 'ice', 'lightning', 'earth', 'wind']
 interface Slash { mesh: THREE.Mesh; t: number; life: number }
 
 /**
- * 🛡️ 브론 (전사): 단단하고 느리다. 한 번 한 번이 무겁다.
+ * 🛡️ 곰돌 (전사): 단단하고 느리다. 한 번 한 번이 무겁다.
  * 원소 입히기: 동료의 원소 범위 안에 들어가면 8초 동안 베기에 그 원소가 붙는다.
  * 폭발: 강타(heavy)는 적에게 걸린 상태이상을 터뜨린다 (빙결 → 산산조각, 화상 → 화염 분쇄)
  */
@@ -63,7 +64,7 @@ export class Warrior extends Player {
     buildWarrior(this);
     // 원소 입히기 때 대검 칼날이 빛난다
     this.glow = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 1.26), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.glow.position.set(0, -0.42, 0.9);
+    this.glow.position.set(0, -0.3, 0.9);
     this.glow.visible = false;
     this.armR.add(this.glow);
     // 발광 임계값보다 어둡게: 블룸이 반원 전체를 번쩍이게 만들지 않도록
@@ -331,51 +332,45 @@ export class Warrior extends Player {
   }
 }
 
-/** 복셀 전사: 판금 갑옷, 붉은 망토, 커다란 대검 */
+/** 곰 전사: 뿔 달린 투구, 갑옷 조끼, 둥근 방패와 커다란 대검 */
+export const BEAR_LOOK: AnimalLook = {
+  kind: 'bear', deco: 'none', fur: 0x8a5a34, dark: 0x5e3c22, belly: 0xd8b48a,
+  cape: 0x7a8494, trim: 0xc8ccd4, glow: 0xffc860, glow2: 0xffffff, orb: 0, staff: 0,
+};
+
 function buildWarrior(p: Player) {
   const mat = p.mat;
   const b = p.body;
-  const steel = 0x9aa2b0, dark = 0x5a6070, gold = 0xe0a040, red = 0xa8302a, skin = 0xe0b090;
-  p.legL = pivotPart(-0.13, 0.36, 0, [[0, -0.18, 0, 0.18, 0.36, 0.2, dark], [0, -0.33, 0.04, 0.2, 0.08, 0.26, 0x3a3e48]], mat);
-  p.legR = pivotPart(0.13, 0.36, 0, [[0, -0.18, 0, 0.18, 0.36, 0.2, dark], [0, -0.33, 0.04, 0.2, 0.08, 0.26, 0x3a3e48]], mat);
+  const c = BEAR_LOOK;
+  const gold = 0xe0a040, red = 0xa8302a;
+  p.legL = pivotPart(-0.13, 0.22, 0.02, [[0, -0.11, 0, 0.17, 0.22, 0.19, c.dark]], mat);
+  p.legR = pivotPart(0.13, 0.22, 0.02, [[0, -0.11, 0, 0.17, 0.22, 0.19, c.dark]], mat);
   b.add(p.legL, p.legR);
-  const torso: Box[] = [
-    [0, 0.48, 0, 0.5, 0.2, 0.34, dark], // 허리 갑옷
-    [0, 0.5, 0.15, 0.34, 0.3, 0.06, red], // 앞 휘장
-    [0, 0.8, 0, 0.6, 0.44, 0.4, steel], // 흉갑
-    [0, 0.84, 0.205, 0.36, 0.24, 0.02, 0xb8c0cc],
-    [0, 0.6, 0, 0.62, 0.06, 0.42, gold], // 허리띠
-    [0, 0.6, 0.21, 0.12, 0.1, 0.03, 0xf2c14e],
-    [0, 0.72, -0.24, 0.56, 0.6, 0.06, red], // 망토
-    [0, 0.4, -0.26, 0.5, 0.2, 0.05, 0x8a2420],
-    // 투구
-    [0, 1.2, 0, 0.42, 0.4, 0.4, steel],
-    [0, 1.18, 0.205, 0.34, 0.05, 0.02, 0x1a1a22], // 눈 틈
-    [0, 1.08, 0.205, 0.04, 0.14, 0.02, 0x4a5060],
-    [0, 1.42, 0, 0.12, 0.08, 0.36, gold], // 볏
-    [0, 1.48, -0.04, 0.06, 0.08, 0.26, red],
-    [0, 1.02, 0.1, 0.24, 0.06, 0.2, skin],
-  ];
-  b.add(part(torso, mat));
-  p.armL = pivotPart(-0.38, 1.0, 0, [
-    [0, 0.02, 0, 0.26, 0.16, 0.3, steel], [0, -0.2, 0, 0.16, 0.34, 0.18, dark], [0, -0.4, 0.02, 0.15, 0.1, 0.15, 0x6a5040],
+  const [boxes] = animalBoxes(c);
+  // 갑옷 허리띠 + 버클 + 붉은 망토
+  boxes.push([0, 0.46, 0.175, 0.4, 0.06, 0.02, 0x5a4030], [0, 0.46, 0.18, 0.08, 0.08, 0.02, gold], [0, 0.46, -0.2, 0.48, 0.42, 0.03, red]);
+  b.add(part(boxes, mat));
+  const ax = 0.33;
+  p.armL = pivotPart(-ax, 0.58, 0.02, [
+    [0, -0.12, 0, 0.13, 0.26, 0.15, c.fur], [0, -0.26, 0.02, 0.14, 0.08, 0.14, c.dark],
     // 둥근 방패 (팔 바깥쪽)
-    [-0.12, -0.28, 0.08, 0.06, 0.56, 0.46, 0x7a5030],
-    [-0.15, -0.28, 0.08, 0.02, 0.6, 0.5, gold],
-    [-0.16, -0.28, 0.08, 0.03, 0.46, 0.36, red],
-    [-0.18, -0.28, 0.08, 0.03, 0.14, 0.14, gold],
+    [-0.1, -0.2, 0.08, 0.06, 0.48, 0.4, 0x7a5030],
+    [-0.13, -0.2, 0.08, 0.02, 0.52, 0.44, gold],
+    [-0.14, -0.2, 0.08, 0.03, 0.4, 0.3, red],
+    [-0.16, -0.2, 0.08, 0.03, 0.12, 0.12, gold],
   ], mat);
-  p.armR = pivotPart(0.38, 1.0, 0, [
-    [0, 0.02, 0, 0.26, 0.16, 0.3, steel], [0, -0.2, 0, 0.16, 0.34, 0.18, dark], [0, -0.4, 0.02, 0.15, 0.1, 0.15, 0x6a5040],
+  p.armR = pivotPart(ax, 0.58, 0.02, [
+    [0, -0.12, 0, 0.13, 0.26, 0.15, c.fur], [0, -0.26, 0.02, 0.14, 0.08, 0.14, c.dark],
     // 대검: 손잡이, 코등이, 넓은 칼날
-    [0, -0.42, 0.06, 0.07, 0.07, 0.3, 0x5a3a24],
-    [0, -0.42, 0.24, 0.44, 0.08, 0.08, gold],
-    [0, -0.42, 0.9, 0.16, 0.05, 1.2, 0xd8dee8],
-    [0, -0.42, 0.9, 0.04, 0.06, 1.14, 0xa8b0bc],
-    [0, -0.42, 1.54, 0.08, 0.05, 0.1, 0xd8dee8],
+    [0, -0.3, 0.06, 0.07, 0.07, 0.3, 0x5a3a24],
+    [0, -0.3, 0.24, 0.44, 0.08, 0.08, gold],
+    [0, -0.3, 0.9, 0.16, 0.05, 1.2, 0xd8dee8],
+    [0, -0.3, 0.9, 0.04, 0.06, 1.14, 0xa8b0bc],
+    [0, -0.3, 1.54, 0.08, 0.05, 0.1, 0xd8dee8],
   ], mat);
   b.add(p.armL, p.armR);
   p.orb = new THREE.Object3D();
   p.armR.add(p.orb);
-  b.scale.setScalar(1.1);
+  b.scale.setScalar(1.25);
+  elementAura(p, c);
 }

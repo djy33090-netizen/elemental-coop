@@ -1058,7 +1058,7 @@ export class Game {
         const l = this.charLights[i];
         if (!l) return;
         l.color.setHex(p.def.ui.lightColor);
-        l.position.set(p.x, p.y + 1.4, p.z);
+        l.position.set(p.x, p.y + 1.05, p.z); // 머리 속에 숨긴다 (머리 바로 위에 두면 털이 하얗게 번진다)
         l.intensity = p.dead ? 0 : p.def.ui.light;
       });
       this.updateAimHints();

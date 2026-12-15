@@ -4,11 +4,11 @@ import type { CharacterDef } from './types';
 
 const W = CONFIG.warrior;
 
-/** 🛡️ 브론 (전사): 가장 단단하다. 동료의 원소를 무기에 입히고, 강타로 상태이상을 터뜨린다 (고유 모델·동작은 Warrior 클래스) */
+/** 🛡️ 곰돌 (전사): 가장 단단하다. 동료의 원소를 무기에 입히고, 강타로 상태이상을 터뜨린다 (고유 모델·동작은 Warrior 클래스) */
 export const warrior: CharacterDef = {
   id: 'warrior',
-  name: '브론',
-  title: '전사',
+  name: '곰돌',
+  title: '곰 전사',
   icon: '🛡️',
   role: '근접 · 탱커',
   desc: '3연속 대검 베기 · 방패 돌진 · 도발 · 대지 가르기<br>동료의 불길·눈보라에 들어가면 대검에 원소가 붙는다. 강타로 빙결은 산산조각, 화상은 화염 분쇄',

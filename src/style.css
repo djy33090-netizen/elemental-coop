@@ -397,7 +397,7 @@ canvas { display: block; }
 .ccard { background: #161a28; }
 .cclose { border-color: #8a7ac0; background: rgba(120,100,200,0.25); min-height: 48px; }
 
-/* ⚡ 노바 / 🪨 테라 */
+/* ⚡ 찌릿 / 🪨 토리 */
 .panel.nova { border-color: #ffd84a; background: linear-gradient(160deg, rgba(50,30,80,0.82), rgba(10,12,22,0.75)); }
 .nova .pname { color: #fff080; }
 .nova .hpfill { background: linear-gradient(#fff080, #b08a10); }
@@ -642,7 +642,7 @@ canvas { display: block; }
 .extras { flex-wrap: wrap; }
 .touch .mcard { padding: 6px 10px; } .touch .micon { font-size: 22px; }
 
-/* 🌀 실피 (바람) */
+/* 🌀 산들 (바람) */
 .panel.wind { border-color: #6ee0a8; background: linear-gradient(160deg, rgba(20,56,44,0.82), rgba(10,12,22,0.75)); }
 .wind .pname { color: #b8ffd8; }
 .wind .hpfill { background: linear-gradient(#b8ffd8, #2f8a68); }

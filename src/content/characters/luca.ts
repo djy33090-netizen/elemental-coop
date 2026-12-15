@@ -4,11 +4,11 @@ import type { CharacterDef } from './types';
 
 const F = CONFIG.fire;
 
-/** 🔥 루카 (불 마법사): 피해량 담당. 빠르고 약하다 */
+/** 🔥 불멍 (불 마법사): 피해량 담당. 빠르고 약하다 */
 export const luca: CharacterDef = {
   id: 'fire',
-  name: '루카',
-  title: '불 마법사',
+  name: '불멍',
+  title: '불꽃 강아지',
   icon: '🔥',
   role: '원거리 · 높은 피해',
   desc: '불꽃탄 연사 · 화염구 · 불길 대시 · 메테오<br>화상을 건다. 체력이 낮다',
@@ -17,8 +17,7 @@ export const luca: CharacterDef = {
   skills: [fireBolt, fireball, flameDash],
   ult: meteor,
   look: {
-    robe: 0xc0392b, robeDark: 0x8e2420, trim: 0xf2a03a, hat: 0x9a2a1a, hatBand: 0xffb040,
-    skin: 0xf0c8a0, hair: 0xe8582a, orb: 0xff7a20, staff: 0x5a3a24,
+    kind: 'dog', deco: 'fire', fur: 0xe08a3c, dark: 0xb8662a, belly: 0xfff0dc, cape: 0xc0392b, trim: 0xf2a03a, glow: 0xff6a1a, glow2: 0xffd040, orb: 0xff7a2a, staff: 0xd8c8a0,
   },
   ai: {
     melee: false,

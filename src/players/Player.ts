@@ -68,6 +68,8 @@ export abstract class Player extends Actor {
   // 모델 파츠
   legL!: THREE.Object3D; legR!: THREE.Object3D; armL!: THREE.Object3D; armR!: THREE.Object3D;
   orb!: THREE.Object3D;
+  /** 몸 주변을 도는 원소 빛 알갱이 (없으면 null) */
+  fx: THREE.Object3D | null = null;
   aimMarker: THREE.Mesh;
   /** 차징 지팡이: 모은 정도 0..1, 가득 찬 뒤 지난 시간 */
   /** 들고 있는 지팡이 id ('' = 지팡이 없음) */
@@ -293,7 +295,7 @@ export abstract class Player extends Actor {
   damageTakenMul() { return 1; }
   /** 도발 남은 시간: 0보다 크면 주변 적이 이 캐릭터만 노린다 */
   tauntT = 0;
-  /** 보호막 (테라의 대지 갑옷): 피해를 먼저 흡수한다 */
+  /** 보호막 (토리의 대지 갑옷): 피해를 먼저 흡수한다 */
   shield = 0;
   shieldT = 0;
   private shellFx: THREE.Mesh | null = null;
@@ -361,7 +363,8 @@ export abstract class Player extends Actor {
     if (this.hp - before >= 1) w.ui.floatText(`+${Math.round(this.hp - before)}`, this.x, this.y + 1.6, this.z, 'heal');
   }
 
-  protected pose(_dt: number) {
+  protected pose(dt: number) {
+    if (this.fx) { this.fx.rotation.y += dt * 1.6; this.fx.visible = !this.downed; }
     if (this.downed) {
       this.body.rotation.x = -Math.PI / 2 * 0.95;
       this.body.position.y = 0.2;

@@ -104,7 +104,7 @@ export const CONFIG = {
     blizzard: { duration: 5, radius: 4.5, range: 9, tick: 0.5, damage: 4, chillEvery: 2 },
     ultPerDamage: 0.22,
   },
-  /** 🛡️ 브론 (전사): 느리지만 한 방이 무겁다. 근접 연속 베기 + 기절 + 도발 */
+  /** 🛡️ 곰돌 (전사): 느리지만 한 방이 무겁다. 근접 연속 베기 + 기절 + 도발 */
   warrior: {
     hp: 160,
     speed: 4.4,
@@ -112,7 +112,7 @@ export const CONFIG = {
     armor: 0.8, // 받는 피해 배율
     cleave: { cooldown: 0.38, finisherCooldown: 0.8, damage: [14, 16, 34], range: 2.0, arc: 2.0, knock: [3, 4, 9], stun: [0, 0, 0.8], windup: 0.09, comboWindow: 0.9 },
     charge: { cooldown: 6, distance: 6, time: 0.34, damage: 20, stun: 1.0, knock: 9 },
-    /** 스킬2 도발: 주변 적이 브론만 노린다 + 받는 피해 감소 */
+    /** 스킬2 도발: 주변 적이 곰돌만 노린다 + 받는 피해 감소 */
     taunt: { cooldown: 9, duration: 4, radius: 7, guard: 0.6 },
     /** 궁극기 대지 가르기: 조준 방향으로 땅이 차례로 갈라진다 (상태이상 폭발) */
     split: { length: 9, width: 1.3, damage: 48, stun: 1.2, knock: 6, step: 0.05, windup: 0.3 },
@@ -121,7 +121,7 @@ export const CONFIG = {
     iceDamage: 1.6, // 얼음 장벽에 주는 피해 배율
     ultPerDamage: 0.16,
   },
-  /** ⚡ 노바: 가장 빠르고 가장 약하다. 튕기는 번개 구슬로 감전 */
+  /** ⚡ 찌릿: 가장 빠르고 가장 약하다. 튕기는 번개 구슬로 감전 */
   nova: {
     hp: 60,
     speed: 6.2,
@@ -134,7 +134,7 @@ export const CONFIG = {
     storm: { duration: 4, every: 0.35, damage: 14, jumps: 4, range: 9 },
     ultPerDamage: 0.16,
   },
-  /** 🪨 테라: 느리고 단단하다. 무거운 바위로 압박, 바위 기둥으로 길을 막는다 */
+  /** 🪨 토리: 느리고 단단하다. 무거운 바위로 압박, 바위 기둥으로 길을 막는다 */
   terra: {
     hp: 140,
     speed: 4.2,
@@ -142,14 +142,14 @@ export const CONFIG = {
     armor: 0.9,
     rock: { cooldown: 0.6, damage: 15, speed: 11, range: 9, knock: 4 },
     pillar: { cooldown: 3, range: 7, max: 4, duration: 12, hp: 80, damage: 14, knock: 6 },
-    /** 대지 갑옷: 테라 + range 안 동료에게 보호막 (동료는 allyRatio배) */
+    /** 대지 갑옷: 토리 + range 안 동료에게 보호막 (동료는 allyRatio배) */
     armor2: { cooldown: 10, duration: 4, shield: 45, range: 7, allyRatio: 0.8 },
     /** 땅 가르기: count개 돌가시가 gap칸 간격, every초마다 솟는다 */
     fissure: { cooldown: 5, count: 7, gap: 1.05, every: 0.06, width: 1.1, damage: 18, stun: 0.4, knock: 3 },
     collapse: { delay: 0.8, radius: 4, range: 8, damage: 60, stun: 1.5 },
     ultPerDamage: 0.18,
   },
-  /** 🌀 실피 (바람 마법사): 빠르고 가볍다. 꿰뚫는 바람 칼날로 휩쓸고, 다른 원소를 주변에 퍼뜨린다 */
+  /** 🌀 산들 (바람 마법사): 빠르고 가볍다. 꿰뚫는 바람 칼날로 휩쓸고, 다른 원소를 주변에 퍼뜨린다 */
   wind: {
     hp: 85,
     speed: 5.8,
@@ -168,11 +168,11 @@ export const CONFIG = {
   /** ✨ 캐릭터 패시브 (늘 켜져 있는 고유 능력) */
   passives: {
     fire: { radius: 2.6, burn: 3 }, // 화상 입은 적이 쓰러지면 radius 안 적에게 burn초 화상
-    ice: { radius: 2.6, chill: 35 }, // 시엘이 맞으면 radius 안 적에게 냉기
+    ice: { radius: 2.6, chill: 35 }, // 빙냥이 맞으면 radius 안 적에게 냉기
     warrior: { below: 0.35, mul: 0.7 }, // HP below 비율 아래에서 받는 피해 배율
-    nova: { cut: 0.6 }, // 감전된 적이 쓰러질 때 노바 스킬 쿨타임 감소(초)
+    nova: { cut: 0.6 }, // 감전된 적이 쓰러질 때 찌릿 스킬 쿨타임 감소(초)
     terra: { still: 0.6, mul: 0.75 }, // still초 제자리면 받는 피해 배율
-    wind: { range: 7, speed: 1.12 }, // 실피 주변 range칸 안 동료(+실피) 이동 속도 배율
+    wind: { range: 7, speed: 1.12 }, // 산들 주변 range칸 안 동료(+산들) 이동 속도 배율
   },
 
   // ── 상태이상 ──
@@ -216,14 +216,14 @@ export const CONFIG = {
     conduct: { damage: 16, range: 6, stun: 1, gauge: 14 }, // ❄️+⚡ 전도: 냉기 걸린 적 모두에게 전기
     permafrost: { damage: 18, radius: 2.6, chill: 60, gauge: 14 }, // ❄️+🪨 영구 동토
     magnet: { radius: 3.2, time: 3, pull: 3.5, every: 0.5, damage: 6, gauge: 14 }, // ⚡+🪨 자기 폭풍
-    overload: { damage: 30, radius: 2.6, stun: 1.2, gauge: 14 }, // ⚡ 감전 + 브론 강타
-    rupture: { damage: 34, radius: 3, stun: 1, knock: 7, gauge: 14 }, // 🪨 압박 + 브론 강타
+    overload: { damage: 30, radius: 2.6, stun: 1.2, gauge: 14 }, // ⚡ 감전 + 곰돌 강타
+    rupture: { damage: 34, radius: 3, stun: 1, knock: 7, gauge: 14 }, // 🪨 압박 + 곰돌 강타
     firewhirl: { damage: 16, radius: 3, burn: 4, gauge: 14 }, // 🌀+🔥 화염 회오리: 화상이 주변으로 번진다
     frostgale: { damage: 14, radius: 3.2, chill: 45, gauge: 14 }, // 🌀+❄️ 서리 돌풍: 주변에 큰 냉기
     thunderhead: { damage: 14, radius: 3.4, stun: 0.6, gauge: 14 }, // 🌀+⚡ 뇌운: 주변 모두 감전
     sandstorm: { damage: 12, radius: 3.2, blind: 3, gauge: 14 }, // 🌀+🪨 모래 폭풍: 압박 + 앞을 못 봄
-    tempest: { damage: 28, radius: 3, knock: 8, stun: 0.6, gauge: 14 }, // 🌀 휩쓸림 + 브론 강타
-    unison: { damage: 40, radius: 5, pulses: 3, every: 0.5 }, // 루카+시엘 말고 다른 두 사람의 합체 궁극기
+    tempest: { damage: 28, radius: 3, knock: 8, stun: 0.6, gauge: 14 }, // 🌀 휩쓸림 + 곰돌 강타
+    unison: { damage: 40, radius: 5, pulses: 3, every: 0.5 }, // 불멍+빙냥 말고 다른 두 사람의 합체 궁극기
     lockout: 0.25, // 같은 적에게 반응이 연달아 터지지 않는 시간
   },
   fusion: {

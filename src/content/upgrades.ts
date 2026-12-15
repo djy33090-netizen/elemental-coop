@@ -21,7 +21,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'i_rate', set: 'power', name: '서리 활시위', desc: '기본 공격 속도 · 냉기 줄기 냉기 +25%', for: 'ice', apply: (p) => { p.mods.attackSpeed *= 1.25; } },
   { id: 'i_storm', set: 'elem', name: '끝없는 겨울', desc: '블리자드 지속 +2초', for: 'ice', apply: (p) => { p.mods.ultTime *= 1.4; } },
   { id: 'i_hp', set: 'guard', name: '얼음 갑옷', desc: '최대 HP +35, 초당 HP 1 회복', for: 'ice', apply: (p) => { p.maxHp += 35; p.hp += 35; p.mods.regen += 1; } },
-  // 🛡️ 브론 (전사)
+  // 🛡️ 곰돌 (전사)
   { id: 'w_dmg', set: 'power', name: '무거운 대검', desc: '피해 +25%', for: 'warrior', apply: (p) => { p.mods.damage *= 1.25; } },
   { id: 'w_speed', set: 'power', name: '숙련된 검술', desc: '베기 속도 +20%', for: 'warrior', apply: (p) => { p.mods.attackSpeed *= 1.2; } },
   { id: 'w_taunt', set: 'guard', name: '철벽', desc: '도발 범위 +30%, 쿨타임 -20%', for: 'warrior', apply: (p) => { p.mods.areaMul *= 1.3; mulCd(p, 'taunt', 0.8); } },
@@ -29,14 +29,14 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'w_armor', set: 'guard', name: '강철 갑옷', desc: '최대 HP +40, 받는 피해 -10%', for: 'warrior', apply: (p) => { p.maxHp += 40; p.hp += 40; p.armor *= 0.9; } },
   { id: 'w_split', set: 'elem', name: '깊은 균열', desc: '대지 가르기 길이 +40%', for: 'warrior', apply: (p) => { p.mods.ultTime *= 1.4; } },
   { id: 'w_life', set: 'guard', name: '전투의 함성', desc: '초당 HP 1 회복', for: 'warrior', once: true, apply: (p) => { p.mods.regen += 1; } },
-  // ⚡ 노바
+  // ⚡ 찌릿
   { id: 'n_rate', set: 'power', name: '빠른 손끝', desc: '번개 구슬 속도 +20%', for: 'nova', apply: (p) => { p.mods.attackSpeed *= 1.2; } },
   { id: 'n_multi', set: 'power', name: '쌍둥이 구슬', desc: '번개 구슬이 2개씩 나간다', for: 'nova', once: true, apply: (p) => { p.mods.multiShot += 1; } },
   { id: 'n_blink', set: 'swift', name: '번개 걸음', desc: '번개 점멸 쿨타임 -35%', for: 'nova', apply: (p) => mulCd(p, 'blink', 0.65) },
   { id: 'n_cloud', set: 'elem', name: '큰 벼락', desc: '낙뢰 범위 +30%', for: 'nova', apply: (p) => { p.mods.areaMul *= 1.3; } },
   { id: 'n_storm', set: 'elem', name: '끝없는 폭풍', desc: '연쇄 폭풍 지속 +40%', for: 'nova', apply: (p) => { p.mods.ultTime *= 1.4; } },
   { id: 'n_hp', set: 'guard', name: '절연 망토', desc: '최대 HP +20', for: 'nova', apply: (p) => { p.maxHp += 20; p.hp += 20; } },
-  // 🪨 테라
+  // 🪨 토리
   { id: 't_dmg', set: 'power', name: '무거운 바위', desc: '피해 +25%', for: 'terra', apply: (p) => { p.mods.damage *= 1.25; } },
   { id: 't_multi', set: 'power', name: '돌 세례', desc: '바위가 2개씩 나간다', for: 'terra', once: true, apply: (p) => { p.mods.multiShot += 1; } },
   { id: 't_pillar', set: 'swift', name: '빠른 땅 가르기', desc: '땅 가르기 쿨타임 -35%', for: 'terra', apply: (p) => mulCd(p, 'fissure', 0.65) },

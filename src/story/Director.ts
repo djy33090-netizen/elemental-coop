@@ -25,7 +25,7 @@ export class StoryDirector {
 
   /** 이 시점의 장면 (이미 봤으면 null). 보여 줄 것으로 표시해 둔다 */
   scene(trigger: StoryTrigger, ctx: StoryCtx): ScenePlay | null {
-    // 대화로 본 것과 요약으로 본 것은 따로 기억 (다른 조합으로 먼저 봐도, 루카·시엘 대화는 나중에 볼 수 있게)
+    // 대화로 본 것과 요약으로 본 것은 따로 기억 (다른 조합으로 먼저 봐도, 불멍·빙냥 대화는 나중에 볼 수 있게)
     const s = SCENES.find((q) => q.trigger === trigger && q.floor === ctx.floor && !this.seen.has(q.cast.every((c) => ctx.pair.includes(c)) ? q.id : `${q.id}:sum`));
     if (!s) return null;
     const together = s.cast.every((c) => ctx.pair.includes(c));

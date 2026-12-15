@@ -324,7 +324,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
     <div class="extras"><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button><button class="xbtn metabtn">⭐ 영구 강화 <small>별조각 ${meta.stars}</small></button>${records.get().clears > 0 ? `<button class="xbtn hardbtn${meta.hard ? ' on' : ''}">😈 어려움 <small>${meta.hard ? '켜짐' : '꺼짐'}</small></button>` : ''}</div>
     ${recordLine()}
     ${ctl}
-    <div class="tips">핵심 콤보: 얼음 마법사가 냉기 줄기로 <b>빙결</b>🧊 → 불 마법사가 쏘면 <b>산산조각</b> (일반 적 즉사, 파편이 옆 적을 얼려 연쇄) · 반쯤 언 적에게 불 = <b>증기 폭발</b> · 화상 적에게 얼음 = 증기 폭발 · 화상 적에게 전사 강타 = <b>화염 분쇄</b><br>
+    <div class="tips">핵심 콤보: 얼음 고양이가 냉기 줄기로 <b>빙결</b>🧊 → 불꽃 강아지가 쏘면 <b>산산조각</b> (일반 적 즉사, 파편이 옆 적을 얼려 연쇄) · 반쯤 언 적에게 불 = <b>증기 폭발</b> · 화상 적에게 얼음 = 증기 폭발 · 화상 적에게 전사 강타 = <b>화염 분쇄</b><br>
       반응으로 협동 게이지를 채우고, 붙어서 <b>둘이 동시에 궁극기</b> → 합체 궁극기 <b>극한의 소용돌이</b></div>
     ${dev && !touch ? '<div class="tips dev">[개발 모드] Tab: 키보드+마우스가 조작할 캐릭터 전환 · F2: 방의 적 제거 · F3: 다음 방 · F4: 게이지 가득</div>' : ''}
 `;

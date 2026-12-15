@@ -6,7 +6,7 @@ import type { Bark, BarkEvent } from './types';
  * {p} = 동료 이름, {p:이/가}처럼 쓰면 조사까지 알맞게 붙는다. { rel } 이상일 때만 나오는 줄도 있다.
  */
 export const BARKS: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
-  // 루카: 다혈질, 밝음
+  // 불멍: 다혈질, 밝음
   fire: {
     reaction: ['봤지? 완벽해!', '하하, 터졌다!', { text: '{p}, 우리 최고야!', rel: 2 }],
     shatter: ['산산조각!', '얼려 줘서 고마워, 깨는 건 내 몫!'],
@@ -17,7 +17,7 @@ export const BARKS: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
     bossAppear: ['덤벼!', '크다... 그래도 탄다!'],
     puzzle: ['머리 쓰는 건 {p} 담당이지?', '불 붙일 데 없나?'],
   },
-  // 시엘: 차분, 건조
+  // 빙냥: 차분, 건조
   ice: {
     reaction: ['계산대로.', '나쁘지 않네.', { text: '...호흡이 맞아, {p}.', rel: 2 }],
     shatter: ['깨졌네.', '얼린 보람이 있어.'],
@@ -28,7 +28,7 @@ export const BARKS: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
     bossAppear: ['패턴부터 볼게.', '서두르지 마.'],
     puzzle: ['장치부터 확인해.', '적부터 막고 풀자.'],
   },
-  // 브론: 과묵한 노병
+  // 곰돌: 과묵한 노병
   warrior: {
     reaction: ['좋다.', '그거다.'],
     shatter: ['부숴라.', '박살.'],
@@ -39,7 +39,7 @@ export const BARKS: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
     bossAppear: ['내가 앞에 선다.', '십 년 만이군.'],
     puzzle: ['적은 내가 맡지.'],
   },
-  // 노바: 장난스럽고 말이 빠름
+  // 찌릿: 장난스럽고 말이 빠름
   nova: {
     reaction: ['펑! 봤어 봤어?', '찌릿찌릿~!', { text: '{p}, 우리 합 미쳤다!', rel: 2 }],
     shatter: ['와 다 깨졌다!', '번개보다 빨랐어!'],
@@ -50,7 +50,7 @@ export const BARKS: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
     bossAppear: ['우와 크다! 빨리 해치우자!', '번쩍번쩍하게 가 볼까!'],
     puzzle: ['이거 누르면 뭐 돼? 눌러 볼래!'],
   },
-  // 테라: 상냥하지만 고집
+  // 토리: 상냥하지만 고집
   terra: {
     reaction: ['땅이 기뻐해요.', '좋은 흐름이에요.', { text: '{p}, 함께라서 든든해요.', rel: 2 }],
     shatter: ['무너졌어요.', '조금 아팠겠네요.'],
@@ -61,7 +61,7 @@ export const BARKS: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
     bossAppear: ['물러서지 않을 거예요.', '땅이 떨고 있어요.'],
     puzzle: ['천천히 해도 돼요. 적은 제가 막을게요.'],
   },
-  // 실피: 장난스럽고 자유로움
+  // 산들: 장난스럽고 자유로움
   wind: {
     reaction: ['바람 타고 쫙 퍼졌다!', '휘이~ 멋지지?', { text: '{p}, 우리 바람이 잘 맞네!', rel: 2 }],
     shatter: ['조각이 바람에 날린다~', '와, 반짝반짝!'],

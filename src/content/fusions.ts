@@ -1,6 +1,6 @@
 // 🤝 합체 궁극기: 협동 게이지가 가득 찼을 때 둘이 동시에 궁극기.
 // 공통 효과(두 사람의 원소가 번갈아 터지는 큰 폭발 3번)에 짝마다 이름만 덮어쓴다.
-// 고유 효과는 루카+시엘의 '극한의 소용돌이' 하나뿐.
+// 고유 효과는 불멍+빙냥의 '극한의 소용돌이' 하나뿐.
 import type { CharacterId } from './characters/types';
 import type { ReactionId } from './reactions';
 

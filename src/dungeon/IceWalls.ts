@@ -13,13 +13,13 @@ geo.translate(0, 1.2, 0);
 const rockGeo = new THREE.BoxGeometry(0.9, 2.2, 0.9);
 rockGeo.translate(0, 1.1, 0);
 
-/** 얼음 마법사의 얼음벽 + 테라의 바위 기둥: 적과 적 투사체를 막는다. 얼음벽만 불에 녹는다 */
+/** 얼음 마법사의 얼음벽 + 토리의 바위 기둥: 적과 적 투사체를 막는다. 얼음벽만 불에 녹는다 */
 export class IceWalls {
   list: Wall[] = [];
   private mat = new THREE.MeshLambertMaterial({ color: 0xa8e8ff, emissive: 0x1a4a6a, transparent: true, opacity: 0.82 });
   private rockMat = new THREE.MeshLambertMaterial({ color: 0x8a6a4a, emissive: 0x1a1008 });
 
-  /** 테라의 바위 기둥 하나 (한 사람당 최대 개수를 넘으면 가장 오래된 것이 무너진다). 적은 무시하고 세운다 */
+  /** 토리의 바위 기둥 하나 (한 사람당 최대 개수를 넘으면 가장 오래된 것이 무너진다). 적은 무시하고 세운다 */
   placeRock(x: number, z: number, by: Player, w: World) {
     const g = w.grid, C = CONFIG.terra.pillar;
     if (!g.solid(x, z) || g.getObj(x, z) !== 0 || w.dungeon.isFeatureCell(x, z)) return false;
@@ -36,7 +36,7 @@ export class IceWalls {
     return true;
   }
 
-  /** (x,z) 근처에 다른 사람의 바위 기둥이 있나 (브론의 대지 원소 입히기) */
+  /** (x,z) 근처에 다른 사람의 바위 기둥이 있나 (곰돌의 대지 원소 입히기) */
   rockNear(x: number, z: number, self: Player, r: number) {
     return this.list.some((b) => b.rock && b.rock !== self && Math.hypot(b.x - x, b.z - z) <= r);
   }

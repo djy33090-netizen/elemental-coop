@@ -13,14 +13,14 @@ const P = CONFIG.passives;
 
 export const PASSIVES: Record<CharacterId, PassiveDef> = {
   fire: { name: '불씨 번짐', icon: '🔥', desc: `화상 입은 적이 쓰러지면 주변 적에게 화상이 번진다` },
-  ice: { name: '서리 피부', icon: '❄️', desc: `시엘이 맞으면 주변 적에게 냉기가 퍼진다` },
+  ice: { name: '서리 피부', icon: '❄️', desc: `빙냥이 맞으면 주변 적에게 냉기가 퍼진다` },
   warrior: { name: '불굴', icon: '🛡️', desc: `HP ${Math.round(P.warrior.below * 100)}% 아래에서 받는 피해 -${Math.round((1 - P.warrior.mul) * 100)}%` },
-  nova: { name: '과충전', icon: '⚡', desc: `감전된 적이 쓰러질 때마다 노바의 스킬 쿨타임 -${P.nova.cut}초` },
+  nova: { name: '과충전', icon: '⚡', desc: `감전된 적이 쓰러질 때마다 찌릿의 스킬 쿨타임 -${P.nova.cut}초` },
   terra: { name: '뿌리 내리기', icon: '🌱', desc: `${P.terra.still}초 동안 제자리에 있으면 받는 피해 -${Math.round((1 - P.terra.mul) * 100)}%` },
-  wind: { name: '순풍', icon: '🍃', desc: `실피와 가까이 있는 동료도 함께 이동 속도 +${Math.round((P.wind.speed - 1) * 100)}%` },
+  wind: { name: '순풍', icon: '🍃', desc: `산들과 가까이 있는 동료도 함께 이동 속도 +${Math.round((P.wind.speed - 1) * 100)}%` },
 };
 
-/** 제자리에 있은 시간 (테라). 방장·친구 화면 모두 위치 변화로 잰다 */
+/** 제자리에 있은 시간 (토리). 방장·친구 화면 모두 위치 변화로 잰다 */
 const still = new WeakMap<Player, { x: number; z: number; t: number }>();
 
 /** 매 프레임: 제자리 시간 재기 */
@@ -46,7 +46,7 @@ export function passiveDamageMul(p: Player, w: World): number {
   return (p.kind === 'warrior' || p.kind === 'terra') && passiveActive(p, w) ? (p.kind === 'warrior' ? P.warrior.mul : P.terra.mul) : 1;
 }
 
-/** 이동 속도 배율: 실피 본인 + 가까운 동료 */
+/** 이동 속도 배율: 산들 본인 + 가까운 동료 */
 export function passiveSpeedMul(p: Player, w: World): number {
   for (const q of w.players) {
     if (q.kind !== 'wind' || !q.alive()) continue;
@@ -55,7 +55,7 @@ export function passiveSpeedMul(p: Player, w: World): number {
   return 1;
 }
 
-/** 맞은 뒤 (시엘: 주변 적에게 냉기) */
+/** 맞은 뒤 (빙냥: 주변 적에게 냉기) */
 export function passiveOnHurt(p: Player, w: World) {
   if (p.kind !== 'ice') return;
   let n = 0;
@@ -67,7 +67,7 @@ export function passiveOnHurt(p: Player, w: World) {
   if (n) w.particles.ring(p.x, p.y + 0.15, p.z, 0xbff0ff, P.ice.radius, 22);
 }
 
-/** 적이 쓰러질 때 (루카: 화상 번짐 / 노바: 쿨타임 감소) */
+/** 적이 쓰러질 때 (불멍: 화상 번짐 / 찌릿: 쿨타임 감소) */
 export function passiveOnKill(e: Enemy, w: World) {
   const burning = e.status.burn > 0, shocked = e.status.shock > 0;
   for (const p of w.players) {

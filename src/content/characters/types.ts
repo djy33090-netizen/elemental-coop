@@ -2,7 +2,7 @@
 import type { Player } from '../../players/Player';
 import type { SkillDef } from '../../skills/Skill';
 import type { Element } from '../../status/Status';
-import type { MageLook } from '../../players/models';
+import type { AnimalLook } from '../../players/models';
 
 /** 캐릭터 id. 온라인 메시지·저장 데이터·지팡이·강화의 `for`에 그대로 쓰인다 */
 export type CharacterId = 'fire' | 'ice' | 'warrior' | 'nova' | 'terra' | 'wind';
@@ -43,8 +43,8 @@ export interface CharacterDef {
   /** [기본 공격, 스킬1, 스킬2] + 궁극기 */
   skills: [SkillDef, SkillDef, SkillDef];
   ult: SkillDef;
-  /** 마법사 모양 (기본 모델). 고유 모델·동작이 있는 캐릭터는 create로 직접 만든다 */
-  look?: MageLook;
+  /** 동물 모양 (기본 모델). 고유 모델·동작이 있는 캐릭터는 create로 직접 만든다 */
+  look?: AnimalLook;
   create?(index: number): Player;
   ai: CharacterAi;
   /** 던전 퍼즐: 이 팀이 풀 수 있는 퍼즐만 나온다 */

@@ -8,7 +8,7 @@ const RING = [
 /** 넓은 방 모양들 (맵 확장 5단계) */
 export const SHAPE_ROOMS_2: RoomTemplate[] = [
   {
-    // 섬: 가운데는 물(용암 지역은 용암) 호수, 섬 여러 개. 벽가 고리 길로 돌아가거나 시엘이 얼려서 건넌다
+    // 섬: 가운데는 물(용암 지역은 용암) 호수, 섬 여러 개. 벽가 고리 길로 돌아가거나 빙냥이 얼려서 건넌다
     id: 'islands', type: 'combat', size: 'large', weight: 1, allowBranch: true,
     variants: { mirror: true, rotate: true },
     spawnZones: [...RING!, { u: [-0.15, 0.15], v: [-0.15, 0.15] }],

@@ -65,7 +65,7 @@ export class Zones {
   }
 
   /**
-   * (x,z)에 깔린 동료의 원소 범위 (브론의 원소 입히기). self가 만든 것은 제외.
+   * (x,z)에 깔린 동료의 원소 범위 (곰돌의 원소 입히기). self가 만든 것은 제외.
    * 불길·메테오 불 = 불 / 눈보라·빙판 = 얼음
    */
   elementAt(x: number, z: number, self: Player, w: World): Element | null {
@@ -78,7 +78,7 @@ export class Zones {
     return null;
   }
 
-  // ── 뇌운 (노바): 아래의 적에게 번개가 떨어진다 ──
+  // ── 뇌운 (찌릿): 아래의 적에게 번개가 떨어진다 ──
   addCloud(x: number, z: number, by: Player, w: World) {
     const C = CONFIG.nova.cloud;
     const r = C.radius * by.mods.areaMul;

@@ -27,7 +27,7 @@ export interface AltarRt { a: Altar; i: number; top: THREE.Object3D; used: boole
 const ALTAR_COLOR = { challenge: 0xff5050, curse: 0xb050ff, shop: 0xffd040 };
 
 const HINT: Record<string, string> = {
-  icewall: '두꺼운 얼음이 출구를 막았다 — 불로 녹이거나 브론·테라가 깨부수자',
+  icewall: '두꺼운 얼음이 출구를 막았다 — 불로 녹이거나 곰돌·토리가 깨부수자',
   liquid: '건너편으로! 얼음 화살·서리 폭발로 얼린 길은 5초 뒤 녹는다 — 둘 다 건너가 3초 버티면 문이 열린다',
   torches: '횃불 세 개에 모두 불을 붙여라 — 찬 바람이 불을 끄고, 붙인 불도 곧 다 탄다. 얼음벽으로 바람을 막자',
   plates: '두 압력판을 함께 밟고 3초 버텨라 — 적이 밀어내려 한다',
@@ -478,7 +478,7 @@ export class Dungeon {
         this.hinted.add(r.id);
         if (r.type === 'puzzle') {
           let t = `퍼즐방: ${HINT[r.gate!]}`;
-          if (r.gate === 'icewall' && r.liquidKind) t += `\n${r.liquidKind === Liquid.LAVA ? '용암' : '물'}은 얼음 마법사가 얼려야 건널 수 있다`;
+          if (r.gate === 'icewall' && r.liquidKind) t += `\n${r.liquidKind === Liquid.LAVA ? '용암' : '물'}은 얼음 고양이가 얼려야 건널 수 있다`;
           w.ui.banner(t, 6);
         }
         if (r.type === 'treasure') w.ui.banner(r.special === 'shop' ? '상점방 — 동전으로 물건을 산다 (진열대 위에 서 있기)' : r.special === 'curse' ? '저주방 — 큰 힘에는 대가가 따른다' : r.special === 'challenge' ? '도전방 — 제단에 올라서면 시간 제한 전투' : '보물방!', 3);
