@@ -156,6 +156,12 @@ export class World {
   shake(a: number) { this.shakeT = Math.min(1, Math.max(this.shakeT, a)); }
 
   /** t초 뒤에 fn 실행 (예고 공격 등) */
+  /** 친구 화면: 방장이 넘긴 효과 하나 */
+  replayFx(a: number[]) {
+    if (a[0] === 2) this.boltFx(a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
+    else this.particles.replay(a);
+  }
+
   later(t: number, fn: () => void) { this.timers.push({ t, fn }); }
   updateTimers(dt: number) {
     const due = this.timers.filter((x) => (x.t -= dt) <= 0);
@@ -301,6 +307,13 @@ export class World {
 
   /** 번개 줄기 모양 (지그재그 파티클) */
   bolt(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) {
+    // 친구 화면에는 줄기 하나로 넘긴다 (작은 점 수십 개를 따로 보내지 않게)
+    const relay = this.particles.relay;
+    if (relay) { relay([2, x0, y0, z0, x1, y1, z1, color].map((v, i) => (i === 7 ? v : Math.round(v * 100) / 100))); this.particles.relay = null; }
+    try { this.boltFx(x0, y0, z0, x1, y1, z1, color); } finally { this.particles.relay = relay; }
+  }
+
+  private boltFx(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number) {
     const n = Math.max(3, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4));
     for (let i = 0; i <= n; i++) {
       const t = i / n, j = i === 0 || i === n ? 0 : 0.25;

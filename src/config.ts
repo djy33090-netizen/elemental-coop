@@ -520,4 +520,6 @@ export const CONFIG = {
   hard: { hp: 1.4, damage: 1.35, eliteBonus: 0.15, starMul: 1.5 },
   /** 모든 캐릭터를 처음부터 고를 수 있게 (보스 처치 해금 없이) */
   unlockAll: true,
+  /** 온라인: 친구 화면으로 보내는 효과·피해 숫자 최대 개수 (한 번 보낼 때) */
+  net: { maxFx: 60, maxTexts: 40 },
 };

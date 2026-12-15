@@ -132,6 +132,8 @@ export class Game {
   /** 친구에게 보낼 소리 [종류, 값, 값, ...] */
   private fxQueue: (string | number)[] = [];
   private tgQueue: number[][] = [];
+  private visQueue: number[][] = [];
+  private textQueue: [string, number, number, number, string][] = [];
   private tutorial!: Tutorial;
   private tut = { moved: 0, last: null as { x: number; z: number } | null, react0: 0 };
   private muteLabel: () => void = () => {};
@@ -265,6 +267,9 @@ export class Game {
     // 방장의 소리·연출을 친구 화면에도 (소리는 모아서 프레임마다 한 번에 보낸다)
     this.world.telegraphs.relay = (a) => { if (this.role === 'host' && this.net) this.tgQueue.push(a.map((v) => Math.round(v * 100) / 100)); };
     audio.relay = (kind, a, b) => { if (this.role === 'host' && this.net) this.fxQueue.push(kind, a, Math.round(b * 100) / 100); };
+    // 터지는 효과·피해 숫자도 친구 화면에 (한 번에 너무 많으면 넘치는 것은 버린다)
+    this.world.particles.relay = (a) => { if (this.role === 'host' && this.net && this.visQueue.length < CONFIG.net.maxFx) this.visQueue.push(a); };
+    this.hud.relay = (text, x, y, z, cls) => { if (this.role === 'host' && this.net && this.textQueue.length < CONFIG.net.maxTexts) this.textQueue.push([text, Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(z * 100) / 100, cls]); };
     this.world.onFinisher = (big) => { if (this.role === 'host') this.net?.send({ t: 'fin', big }); };
     this.world.onStreak = (n) => { if (this.role === 'host') this.net?.send({ t: 'stk', n }); };
     // 원소 반응: 친구 화면에도 이름을 띄우고 도감에 기록
@@ -1325,7 +1330,7 @@ export class Game {
       else if (this.state === 'camp') { if (c.confirm) this.camp?.leave(); }
       else if (this.state === 'result' && c.confirm) this.newRun('duo', false);
       if (this.state === 'play' || this.state === 'upgrade' || this.state === 'story') this.sendState(dt);
-      else { this.fxQueue = []; this.tgQueue = []; }
+      else { this.fxQueue = []; this.tgQueue = []; this.visQueue = []; this.textQueue = []; }
       return;
     }
     // 친구 폰: 조작은 보내고, 화면은 받은 상태로 그린다
@@ -1359,6 +1364,7 @@ export class Game {
     const w = this.world;
     if (this.fxQueue.length) { this.net?.send({ t: 'fx', l: this.fxQueue }); this.fxQueue = []; }
     if (this.tgQueue.length) { this.net?.send({ t: 'tg', l: this.tgQueue }); this.tgQueue = []; }
+    if (this.visQueue.length || this.textQueue.length) { this.net?.send({ t: 'vx', p: this.visQueue, f: this.textQueue }); this.visQueue = []; this.textQueue = []; }
     const hz = this.world.dungeon?.hazards.events;
     if (hz?.length) { this.net?.send({ t: 'hz', l: hz.splice(0) }); }
     this.snapT -= dt;
@@ -1416,6 +1422,12 @@ export class Game {
         break;
       }
       case 'alt': if (this.role === 'guest') w.dungeon?.markAltarUsed(m.i as number, w); break;
+      case 'vx': {
+        if (this.role !== 'guest' || !w.dungeon) break;
+        for (const a of (m.p as number[][]) ?? []) w.replayFx(a);
+        for (const f of (m.f as [string, number, number, number, string][]) ?? []) this.hud.floatText(f[0], f[1], f[2], f[3], f[4]);
+        break;
+      }
       case 'tg': if (this.role === 'guest') for (const a of m.l as number[][]) w.telegraphs.replay(a); break;
       case 'hz': if (this.role === 'guest' && w.dungeon) for (const a of m.l as number[][]) w.dungeon.hazards.replay(a, w); break;
       case 'fin': if (this.role === 'guest') { this.rig.punch = m.big ? 1.5 : 1; w.shake(m.big ? 1.2 : 0.6); } break;

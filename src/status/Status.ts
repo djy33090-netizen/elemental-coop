@@ -196,25 +196,22 @@ function weaken(e: Enemy, w: World) {
 /** 매 프레임 상태이상 진행 (화상 피해, 냉기 감소, 빙결 해제) */
 export function updateStatus(e: Enemy, dt: number, w: World) {
   const s = e.status;
+  statusFx(e, dt, w);
   s.lock = Math.max(0, s.lock - dt);
   s.blind = Math.max(0, s.blind - dt);
   s.staggerCd = Math.max(0, s.staggerCd - dt);
   if (s.shock > 0) {
     s.shock -= dt;
-    if (Math.random() < dt * 8) w.particles.burst(e.x + (Math.random() - 0.5) * e.radius * 2, e.y + e.height * Math.random(), e.z + (Math.random() - 0.5) * e.radius * 2, 0xfff080, 1, 1.5, 0.06, 0.2, 0);
   }
   if (s.press > 0) {
     s.press -= dt;
-    if (Math.random() < dt * 5) w.particles.burst(e.x, e.y + e.height + 0.1, e.z, 0xa08060, 1, 0.5, 0.1, 0.5, -1);
   }
   if (s.gust > 0) {
     s.gust -= dt;
-    if (Math.random() < dt * 7) { const a = Math.random() * Math.PI * 2; w.particles.burst(e.x + Math.cos(a) * e.radius * 1.2, e.y + e.height * Math.random(), e.z + Math.sin(a) * e.radius * 1.2, 0xc8ffe0, 1, 1.2, 0.07, 0.35, -0.5); }
   }
   if (s.burn > 0) {
     s.burn -= dt;
     s.burnTick -= dt;
-    if (Math.random() < dt * 14) w.particles.burst(e.x + (Math.random() - 0.5) * e.radius, e.y + e.height * (0.3 + Math.random() * 0.7), e.z + (Math.random() - 0.5) * e.radius, Math.random() < 0.5 ? 0xff7a20 : 0xffc040, 1, 0.5, 0.09, 0.45, 2.5);
     if (s.burnTick <= 0) {
       s.burnTick = 0.5;
       w.damageEnemy(e, s.burnDps * 0.5, { element: 'fire', kind: 'burn', by: s.burnBy ?? undefined, noReact: true, quiet: true });
@@ -233,14 +230,25 @@ export function updateStatus(e: Enemy, dt: number, w: World) {
     }
   } else if (s.weak > 0) {
     s.weak -= dt;
-    if (Math.random() < dt * 12) w.particles.burst(e.x + (Math.random() - 0.5) * e.radius * 2, e.y + e.height * Math.random(), e.z + (Math.random() - 0.5) * e.radius * 2, 0xbff0ff, 1, 0.5, 0.1, 0.6, 0.3);
     if (s.weak <= 0) { s.weak = 0; s.chillImmune = C.bossImmuneTime; }
   } else if (s.chill > 0) {
     s.sinceChill += dt;
     if (s.sinceChill > C.decayDelay) s.chill = Math.max(0, s.chill - C.decay * dt);
-    if (Math.random() < dt * s.chill * 0.08) w.particles.burst(e.x, e.y + e.height, e.z, 0xd8f4ff, 1, 0.4, 0.06, 0.5, 0.2);
   }
   s.updateFrozenVisual(e);
+}
+
+/** 상태이상 반짝임 (화상 불씨·감전 불꽃·서리 등). 방장·친구 화면이 각자 그린다 (보내지 않음) */
+export function statusFx(e: Enemy, dt: number, w: World) {
+  const s = e.status, relay = w.particles.relay, R = Math.random, P = w.particles;
+  P.relay = null;
+  if (s.shock > 0 && R() < dt * 8) P.burst(e.x + (R() - 0.5) * e.radius * 2, e.y + e.height * R(), e.z + (R() - 0.5) * e.radius * 2, 0xfff080, 1, 1.5, 0.06, 0.2, 0);
+  if (s.press > 0 && R() < dt * 5) P.burst(e.x, e.y + e.height + 0.1, e.z, 0xa08060, 1, 0.5, 0.1, 0.5, -1);
+  if (s.gust > 0 && R() < dt * 7) { const a = R() * Math.PI * 2; P.burst(e.x + Math.cos(a) * e.radius * 1.2, e.y + e.height * R(), e.z + Math.sin(a) * e.radius * 1.2, 0xc8ffe0, 1, 1.2, 0.07, 0.35, -0.5); }
+  if (s.burn > 0 && R() < dt * 14) P.burst(e.x + (R() - 0.5) * e.radius, e.y + e.height * (0.3 + R() * 0.7), e.z + (R() - 0.5) * e.radius, R() < 0.5 ? 0xff7a20 : 0xffc040, 1, 0.5, 0.09, 0.45, 2.5);
+  if (s.frozen <= 0 && s.weak > 0 && R() < dt * 12) P.burst(e.x + (R() - 0.5) * e.radius * 2, e.y + e.height * R(), e.z + (R() - 0.5) * e.radius * 2, 0xbff0ff, 1, 0.5, 0.1, 0.6, 0.3);
+  else if (s.frozen <= 0 && s.weak <= 0 && s.chill > 0 && R() < dt * s.chill * 0.08) P.burst(e.x, e.y + e.height, e.z, 0xd8f4ff, 1, 0.4, 0.06, 0.5, 0.2);
+  P.relay = relay;
 }
 
 /** 적 머리 위 아이콘 문자열 */

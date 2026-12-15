@@ -154,7 +154,15 @@ export class Hud {
     });
   }
 
+  /** 방장: 떠오르는 글자(피해 숫자 등)를 친구 화면에도 (온라인일 때만 설정) */
+  relay: ((text: string, x: number, y: number, z: number, cls: string) => void) | null = null;
+
   floatText(text: string, x: number, y: number, z: number, cls: string) {
+    this.relay?.(text, x, y, z, cls);
+    this.addFloat(text, x, y, z, cls);
+  }
+
+  private addFloat(text: string, x: number, y: number, z: number, cls: string) {
     const el = h('div', `float ${cls}`, text);
     this.root.append(el);
     const long = cls.startsWith('r-') || cls === 'hint' || cls === 'fusion-call';
@@ -165,7 +173,7 @@ export class Hud {
 
   /** 원소 반응 이름 (큰 글씨) */
   reaction(name: string, kr: string, x: number, y: number, z: number, cls: string) {
-    this.floatText(`<b>${name}</b><span>${kr}</span>`, x, y, z, `reaction ${cls}`);
+    this.addFloat(`<b>${name}</b><span>${kr}</span>`, x, y, z, `reaction ${cls}`); // 친구 화면에는 'rx'로 따로 간다
   }
 
   reviveMarker(i: number, p: Player | null, progress: number, near: boolean) {

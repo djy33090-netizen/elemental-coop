@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { Actor, canOccupy } from './Actor';
 import { voxelMaterial } from '../core/Voxel';
-import { Status, updateStatus, type Element } from '../status/Status';
+import { Status, updateStatus, statusFx, type Element } from '../status/Status';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import { eliteTick, type Affix } from './Elite';
@@ -268,7 +268,7 @@ export abstract class Enemy extends Actor {
   }
 
   /** 온라인 친구 화면: 방장이 보낸 위치·상태로 모습만 움직인다 */
-  puppet(dt: number) {
+  puppet(dt: number, w?: World) {
     this.animT += dt;
     this.group.position.set(this.x, this.y, this.z);
     this.group.rotation.y = this.facing;
@@ -280,6 +280,7 @@ export abstract class Enemy extends Actor {
     else if (s.burn > 0) this.mat.emissive.setRGB(0.45, 0.15, 0).multiplyScalar(0.6 + Math.sin(this.animT * 18) * 0.25);
     else this.frostTint();
     s.updateFrozenVisual(this);
+    if (w && this.spawnT <= 0) statusFx(this, dt, w);
     this.showBarrier();
     this.body.rotation.z = this.stun > 0 && s.frozen <= 0 ? Math.sin(this.animT * 30) * 0.08 : 0;
     if (s.frozen <= 0 && this.spawnT <= 0) this.animate(dt);

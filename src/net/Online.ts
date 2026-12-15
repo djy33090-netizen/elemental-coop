@@ -70,7 +70,7 @@ export function makeSnapshot(w: World) {
     e: w.enemies.filter((e) => !e.dead).map((e) => [
       e.id, ENEMY_KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.z), r2(e.facing), Math.round(e.hp), e.maxHp, r2(e.spawnT), r2(e.flash),
       r2(e.status.burn), Math.round(e.status.chill), r2(e.status.frozen), r2(e.stun), e.netFlag(), r2(e.status.weak), r2(e.status.freezeImmune + e.status.chillImmune), r2(e.status.shock), r2(e.status.press),
-      e.affix ? AFFIXES.indexOf(e.affix) : -1,
+      e.affix ? AFFIXES.indexOf(e.affix) : -1, r2(e.status.gust),
     ]),
     pr: w.projectiles.list.map((p) => [PROJ_TYPES.indexOf(p.type), r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz)]),
     g: Math.round(w.coopGauge),
@@ -149,7 +149,7 @@ export class SnapshotView {
         if (a[12] > e.status.frozen + 0.2 || e.status.frozenMax <= 0) e.status.frozenMax = a[12];
         e.status.frozen = a[12];
         e.status.weak = a[15] ?? 0; e.status.freezeImmune = a[16] ?? 0;
-        e.status.shock = a[17] ?? 0; e.status.press = a[18] ?? 0;
+        e.status.shock = a[17] ?? 0; e.status.press = a[18] ?? 0; e.status.gust = a[20] ?? 0;
         if ((a[19] ?? -1) >= 0 && !e.elite) eliteLook(e, AFFIXES[a[19]]);
       }
       for (const [id, o] of this.byId) {
@@ -186,7 +186,7 @@ export class SnapshotView {
       const e = o.e;
       if (Math.hypot(o.tx - e.x, o.tz - e.z) > 4) { e.x = o.tx; e.z = o.tz; }
       e.x += (o.tx - e.x) * k; e.y += (o.ty - e.y) * k; e.z += (o.tz - e.z) * k;
-      e.puppet(dt);
+      e.puppet(dt, w);
     }
   }
 
