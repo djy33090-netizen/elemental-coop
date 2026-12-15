@@ -97,6 +97,22 @@ export const lightningStrike: SkillDef = {
       }
       sfx('thunder', 0.6);
       w.shake(0.3);
+      const T = CONFIG.tree.nova;
+      // 🌳 낙뢰 비: 주변에 작은 번개
+      if (p.has('v1a') && !p.echoing) for (let k = 0; k < T.rainCount; k++) w.later(0.12 + k * 0.1, () => {
+        const a = Math.random() * Math.PI * 2, dd = 0.8 + Math.random() * T.rainRadius;
+        const rx = x + Math.cos(a) * dd, rz = z + Math.sin(a) * dd;
+        w.bolt(rx + 0.3, y + 6, rz, rx, y + 0.2, rz, 0xfff080);
+        w.explode(rx, rz, 1, T.rainDamage, 'lightning', p, { shock: CONFIG.status.shockTime, kind: 'rain', quiet: true });
+      });
+      // 🌳 천둥 기둥: 그 자리에 번개 기둥이 남아 계속 감전
+      if (p.has('v1b') && !p.echoing) {
+        w.telegraphs.circle(x, y, z, r * 0.8, T.pillarTicks * T.pillarEvery, 0xfff080);
+        for (let k = 1; k <= T.pillarTicks; k++) w.later(k * T.pillarEvery, () => {
+          w.bolt(x, y + 5, z, x, y + 0.2, z, 0xffffff);
+          w.explode(x, z, r * 0.8, T.pillarDamage, 'lightning', p, { shock: CONFIG.status.shockTime, kind: 'pillar', quiet: true });
+        });
+      }
     });
     return true;
   },
@@ -128,7 +144,8 @@ function stormStrike(p: Player, w: World) {
   w.damageEnemy(first, C.damage * p.mods.damage, { by: p, element: 'lightning', kind: 'storm', shock: CONFIG.status.shockTime, quiet: true });
   const seen = new Set<number>([first.id]);
   let cur: Enemy | null = first;
-  for (let j = 0; j < C.jumps && cur; j++) {
+  const jumps = C.jumps * (p.has('ult+') ? CONFIG.tree.nova.ultJumps : 1); // 🌳 연쇄 2배
+  for (let j = 0; j < jumps && cur; j++) {
     cur = w.chainLightning(cur, C.damage * 0.7 * p.mods.damage, p, seen);
     if (cur) seen.add(cur.id);
   }

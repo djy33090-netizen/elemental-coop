@@ -29,6 +29,14 @@ export class UpgradeMenu {
   sel = [1, 1];
   done = [false, false];
   onConfirm: (i: number, u: RolledUpgrade) => void = () => {};
+  /** 🎲 동전으로 다시 뽑기·빼기 (강화 카드일 때만 버튼이 보인다) */
+  onTool: (i: number, act: 'reroll' | 'ban', sel: number) => void = () => {};
+  private tools = false;
+  private toolEls: HTMLElement[] = [];
+  private players: Player[] = [];
+  private keyHint: string[] = [];
+  private solo = false;
+  private title = '';
   /** 온라인: 이 기기가 고르는 칸 (null이면 둘 다 이 기기) */
   localCol: number | null = null;
 
@@ -42,18 +50,20 @@ export class UpgradeMenu {
     this.render();
   }
 
-  open(players: Player[], choices: RolledUpgrade[][], keyHint: string[], solo = false) {
+  open(players: Player[], choices: RolledUpgrade[][], keyHint: string[], solo = false, title = '강화 선택', tools = false) {
+    this.players = players; this.keyHint = keyHint; this.solo = solo; this.title = title; this.tools = tools;
+    this.toolEls = [];
     this.choices = choices;
-    this.sel = [1, 1];
+    this.sel = [Math.min(1, choices[0].length - 1), Math.min(1, (choices[1]?.length ?? 1) - 1)];
     this.done = [false, false];
-    this.el.innerHTML = '<h2>강화 선택</h2>';
+    this.el.innerHTML = `<h2>${title}</h2>`;
     const row = h('div', 'up-row');
     this.cols = players.map((p, i) => {
       const col = h('div', `up-col ${p.kind}`);
       col.append(h('div', 'up-title', `${solo ? '' : `P${i + 1} `}${p.displayName}`), h('div', 'up-keys', keyHint[i]));
       const cards = choices[i].map((u) => {
         const R = RARITY_INFO[u.rarity], times = CONFIG.upgradeRarity.times[u.rarity] ?? 1;
-        const badge = R.name ? `<span class="rbadge ${R.css}">${R.name} · 효과 ×${times}</span>` : '';
+        const badge = u.legendOf ? `<span class="rbadge legend">전설 카드</span>` : u.pair ? `<span class="rbadge duo">짝꿍 카드</span>` : R.name ? `<span class="rbadge ${R.css}">${R.name} · 효과 ×${times}</span>` : '';
         const need = CONFIG.upgradeRarity.setNeed;
         const set = u.set ? `<div class="cset${u.have + 1 === need ? ' complete' : u.have >= need ? ' done' : ''}">${SET_INFO[u.set].name} 세트 ${Math.min(need, u.have + 1)}/${need}${u.have + 1 === need ? ` — 완성! ${SET_INFO[u.set].bonus}` : ''}</div>` : '';
         const c = h('div', `card${u.coop ? ' coop' : ''} ${R.css}`, `<div class="cname">${u.name}${badge}</div><div class="cdesc">${u.desc}</div>${set}`);
@@ -66,6 +76,15 @@ export class UpgradeMenu {
         col.append(c);
         return c;
       });
+      if (this.tools) {
+        const bar = h('div', 'up-tools');
+        const rr = h('button', 'up-tool reroll'), bn = h('button', 'up-tool ban');
+        rr.addEventListener('click', (e) => { e.stopPropagation(); if (!this.done[i] && (this.localCol === null || this.localCol === i)) this.onTool(i, 'reroll', this.sel[i]); });
+        bn.addEventListener('click', (e) => { e.stopPropagation(); if (!this.done[i] && (this.localCol === null || this.localCol === i)) this.onTool(i, 'ban', this.sel[i]); });
+        bar.append(rr, bn);
+        col.append(bar);
+        this.toolEls[i] = bar;
+      }
       const status = h('div', 'up-status');
       col.append(status);
       row.append(col);
@@ -92,6 +111,28 @@ export class UpgradeMenu {
     sfx('pick');
     this.onConfirm(i, u);
     return u;
+  }
+
+  /** 한 칸의 카드를 새로 바꾼다 (다시 뽑기·빼기) */
+  replaceCol(i: number, cards: RolledUpgrade[]) {
+    const keep = this.done.slice(), sel = this.sel.slice();
+    this.choices[i] = cards;
+    this.open(this.players, this.choices, this.keyHint, this.solo, this.title, this.tools);
+    this.done = keep; this.sel = sel; this.sel[i] = Math.min(this.sel[i], cards.length - 1);
+    this.render();
+    this.onRebuilt();
+  }
+  onRebuilt: () => void = () => {};
+  /** 버튼에 가격·남은 동전 표시 */
+  setCosts(reroll: number, ban: number, coins: number) {
+    for (const bar of this.toolEls) {
+      if (!bar) continue;
+      const [rr, bn] = Array.from(bar.children) as HTMLElement[];
+      rr.textContent = `🎲 다시 뽑기 ${reroll}🪙`;
+      bn.textContent = `✖ 고른 카드 빼기 ${ban}🪙`;
+      rr.classList.toggle('poor', coins < reroll);
+      bn.classList.toggle('poor', coins < ban);
+    }
   }
 
   allDone() { return this.done.every(Boolean); }

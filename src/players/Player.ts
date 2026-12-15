@@ -10,6 +10,8 @@ import type { World } from '../core/World';
 import { slot, type SkillDef, type SkillSlot } from '../skills/Skill';
 import type { CharacterDef, CharacterId } from '../content/characters/types';
 import type { Element } from '../status/Status';
+import { TREES, type TreeFlag } from '../content/skilltree';
+import { treeAfterCast } from '../skills/treeFx';
 
 export interface PlayerMods {
   damage: number;
@@ -82,6 +84,16 @@ export abstract class Player extends Actor {
   staffFull = 0;
   /** 유물: 회피 후 다음 기본 공격 강화 대기 */
   empower = false;
+  /** 🌳 스킬트리에서 배운 것 (레벨은 팀이 함께: World.team) */
+  tree = new Set<TreeFlag>();
+  /** 두 번 쓰기: 칸마다 덤 한 번이 준비됐는가, 다시 채워질 때까지 남은 시간 */
+  extraReady = [true, true, true];
+  extraT = [0, 0, 0];
+  /** 같은 스킬 한 번 더 (미리 만들어 둔 칸을 돌려 쓴다) */
+  echoes = [{ t: 0, i: 0, da: 0 }, { t: 0, i: 0, da: 0 }, { t: 0, i: 0, da: 0 }];
+  echoing = false;
+  /** 스킬을 쓰기 직전 위치 (점멸 자리 덫 등) */
+  castX = 0; castZ = 0;
 
   constructor(readonly index: number, readonly def: CharacterDef) {
     super(voxelMaterial());
@@ -113,7 +125,36 @@ export abstract class Player extends Actor {
   }
 
   alive() { return !this.downed && !this.dead; }
-  ultReady() { return this.ult >= CONFIG.ult.max; }
+  ultReady() { return this.ult >= CONFIG.ult.max && this.has('ult'); }
+  /** 스킬트리에서 이것을 배웠는가 */
+  has(f: TreeFlag) { return this.tree.has(f); }
+  /** 스킬 칸 번호 (1·2)가 트리의 스킬1·스킬2 중 무엇인가 */
+  treeSlot(which: 's1' | 's2') { return TREES[this.kind].s1 === 1 ? (which === 's1' ? 1 : 2) : which === 's1' ? 2 : 1; }
+  /** 아직 배우지 않아 못 쓰는 칸인가 (스킬2는 2레벨에) */
+  locked(i: number) { return i > 0 && i === this.treeSlot('s2') && !this.has('skill2'); }
+  lockHint = 0;
+  /** 스킬트리: 덤 한 번 다시 채우기 + 예약한 한 번 더 쓰기 */
+  private tickTree(dt: number, w: World) {
+    this.lockHint = Math.max(0, this.lockHint - dt);
+    for (let i = 0; i < 3; i++) if (!this.extraReady[i] && (this.extraT[i] -= dt) <= 0) this.extraReady[i] = true;
+    for (const e of this.echoes) {
+      if (e.t <= 0 || (e.t -= dt) > 0) continue;
+      e.t = 0;
+      if (!this.alive() || !this.slots[e.i]) continue;
+      const a = this.aimAngle, px = this.aimPoint.x, pz = this.aimPoint.z;
+      this.aimAngle += e.da;
+      // 바닥을 노리는 스킬(낙뢰)은 조금 옆을 친다
+      this.aimPoint.x += Math.sin(this.aimAngle + Math.PI / 2) * e.da * 8; this.aimPoint.z += Math.cos(this.aimAngle + Math.PI / 2) * e.da * 8;
+      this.echoing = true;
+      try { this.slots[e.i].def.execute(this, w); } finally { this.echoing = false; }
+      this.aimAngle = a; this.aimPoint.x = px; this.aimPoint.z = pz;
+    }
+  }
+  /** 한 번 더 쓰기 예약 (delay초 뒤 같은 칸을 조준 각도 da만큼 틀어서) */
+  queueEcho(i: number, delay: number, da: number) {
+    const e = this.echoes.find((q) => q.t <= 0);
+    if (e) { e.t = delay; e.i = i; e.da = da; }
+  }
 
   addUlt(n: number, w: World) {
     if (!this.alive()) return;
@@ -183,6 +224,7 @@ export abstract class Player extends Actor {
     if (this.streamFx) this.streamFx.visible = false;
     this.animT += dt;
     for (const s of this.slots) s.cd = Math.max(0, s.cd - dt);
+    this.tickTree(dt, w);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.iframes = Math.max(0, this.iframes - dt);
     this.lock = Math.max(0, this.lock - dt);
@@ -255,8 +297,11 @@ export abstract class Player extends Actor {
         for (let i = 0; i < this.slots.length; i++) {
           const s = this.slots[i];
           if (!want[i] || s.cd > 0) continue;
+          if (this.locked(i)) { if (i > 0 && !this.lockHint) { this.lockHint = 1; w.ui.floatText('Lv 2에 배워요', this.x, this.y + 1.8, this.z, 'fail'); } continue; }
+          this.castX = this.x; this.castZ = this.z;
           if (s.def.execute(this, w)) {
             s.cd = this.cooldownOf(i);
+            treeAfterCast(this, w, i);
             this.lock = s.def.lock ?? 0;
             this.swing = 1;
             break;

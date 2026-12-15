@@ -1,4 +1,5 @@
 import { regionOf } from '../dungeon/Generator';
+import { MAX_LEVEL } from '../content/skilltree';
 import { AFFIX_INFO } from '../entities/Elite';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
@@ -31,7 +32,7 @@ const h = (tag: string, cls = '', html = '') => {
 /** HTML 오버레이 HUD */
 export class Hud {
   root = h('div', 'hud');
-  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement }[] = [];
+  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement; lock: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement }[] = [];
   private floats: Floating[] = [];
   private bannerEl = h('div', 'banner');
   private bannerT = 0;
@@ -50,7 +51,8 @@ export class Hud {
   private darkKey = '';
   private streakEl = h('div', 'streak');
   private devEl = h('div', 'dev');
-  private coopEl = h('div', 'coopbar', '<div class="coop-label">협동 게이지</div><div class="coop-bar"><div class="coop-fill"></div></div>');
+  private coopEl = h('div', 'coopbar', '<div class="team-lv"><b class="tl-n">Lv 1</b><div class="tl-bar"><div class="tl-fill"></div></div></div><div class="coop-label">협동 게이지</div><div class="coop-bar"><div class="coop-fill"></div></div>');
+  private lvShown = -1;
   minimap = new Minimap();
   private camera: THREE.Camera | null = null;
   private v = new THREE.Vector3();
@@ -111,9 +113,10 @@ export class Hud {
         const key = h('div', 'key');
         const label = h('div', 'label', d.name);
         if (k === 3) { ultFill = h('div', 'ultfill'); s.append(ultFill); }
-        s.append(icon, cd, key, label);
+        const lock = h('div', 'lock');
+        s.append(icon, cd, key, label, lock);
         row.append(s);
-        return { el: s, cd, key };
+        return { el: s, cd, key, lock };
       });
       const pd = PASSIVES[p.kind as CharacterId];
       const pass = h('div', 'ppass', pd ? `${pd.icon} ${pd.name}` : '');
@@ -256,7 +259,12 @@ export class Hud {
       P.hpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
       P.el.classList.toggle('downed', p.downed);
       P.pass.classList.toggle('on', passiveActive(p, w));
+      // 🌳 아직 배우지 않은 것: 어둡게 + 배우는 레벨
+      P.pass.classList.toggle('locked', !p.has('passive'));
       p.slots.forEach((s, k) => {
+        const lk = p.locked(k);
+        P.skills[k].el.classList.toggle('locked', lk);
+        if (lk) P.skills[k].lock.textContent = 'Lv 2';
         const tot = p.cooldownOf(k);
         // 냉기 줄기: 기본 공격 칸이 자원 게이지 (과열이면 빨강)
         const res = k === 0 && s.def.id === 'stream' ? 1 - p.frost.v / CONFIG.ice.stream.resource : 0;
@@ -267,11 +275,22 @@ export class Hud {
       const ult = P.skills[3];
       P.ultFill.style.height = `${(p.ult / CONFIG.ult.max) * 100}%`;
       ult.el.classList.toggle('ready', p.ultReady());
+      ult.el.classList.toggle('locked', !p.has('ult'));
+      if (!p.has('ult')) ult.lock.textContent = 'Lv 5';
       ult.key.textContent = keys[3];
       const dk = P.skills[4];
       dk.cd.style.height = `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`;
       dk.key.textContent = keys[4];
     });
+    // 🌳 팀 레벨 · 경험치
+    const need = w.xpNeed();
+    (this.coopEl.querySelector('.tl-fill') as HTMLElement).style.width = `${need ? Math.min(100, (w.team.xp / need) * 100) : 100}%`;
+    if (this.lvShown !== w.team.level) {
+      this.lvShown = w.team.level;
+      const n = this.coopEl.querySelector('.tl-n') as HTMLElement;
+      n.textContent = w.team.level >= MAX_LEVEL ? 'Lv 10 MAX' : `Lv ${w.team.level}`;
+      n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+    }
     // 협동 게이지
     const full = w.coopGauge >= CONFIG.fusion.gaugeMax;
     (this.coopEl.querySelector('.coop-fill') as HTMLElement).style.width = `${(w.coopGauge / CONFIG.fusion.gaugeMax) * 100}%`;

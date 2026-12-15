@@ -76,6 +76,10 @@ export interface UpgradeDef extends Choice {
   staff?: string;
   /** 강화 세트 (같은 세트 3개를 모으면 보너스) */
   set?: UpgradeSet;
+  /** 짝꿍 카드: 이 두 캐릭터가 함께일 때만 나온다 */
+  pair?: [PlayerKind, PlayerKind];
+  /** 전설 카드: 이 세트 카드를 legendNeed장 이상 모았을 때만 나온다 (늘 전설 등급) */
+  legendOf?: UpgradeSet;
   apply(p: Player, w: World): void;
 }
 

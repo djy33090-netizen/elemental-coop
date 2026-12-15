@@ -114,11 +114,15 @@ export const frostStream: SkillDef = {
 export const iceSpear: SkillDef = {
   id: 'spear', name: '고드름 창', icon: '🗡️', cooldown: I.spear.cooldown, lock: 0.15,
   execute(p, w) {
-    const m = p.muzzle();
-    const n = 1 + p.mods.multiShot;
+    const m = p.muzzle(), T = CONFIG.tree.ice;
+    // 🌳 고드름 3갈래 · 관통 얼음창(멀리·세게) · 얼음 감옥(맞으면 바로 빙결)
+    const n = 1 + p.mods.multiShot + (p.has('up1') ? 2 : 0);
+    const gap = p.has('up1') ? T.spread : 0.2;
+    const range = I.spear.range * (p.has('v1a') ? T.longRange : 1), dmg = I.spear.damage * (p.has('v1a') ? T.longDamage : 1);
+    const chill = p.has('v1b') ? T.prisonChill : I.spear.chill;
     for (let i = 0; i < n; i++) {
-      const a = p.aimAngle + (i - (n - 1) / 2) * 0.2;
-      w.projectiles.spawn('iceArrow', m.x, m.z, a, I.spear.speed, I.spear.range, I.spear.damage * p.mods.damage, 'player', { by: p, element: 'ice', chill: I.spear.chill });
+      const a = p.aimAngle + (i - (n - 1) / 2) * gap;
+      w.projectiles.spawn('iceArrow', m.x, m.z, a, I.spear.speed, range, dmg * p.mods.damage, 'player', { by: p, element: 'ice', chill });
     }
     sfx('iceShot', 0.9);
     return true;
@@ -149,15 +153,28 @@ export const iceWall: SkillDef = {
     const fx = Math.round(Math.sin(a)), fz = Math.round(Math.cos(a));
     const cx = Math.round(p.x) + fx * 2, cz = Math.round(p.z) + fz * 2;
     const px = -fz, pz = fx; // 수직
-    const half = Math.floor((I.wall.width + p.mods.multiShot) / 2);
-    const cells = [];
+    const T = CONFIG.tree.ice;
+    const half = Math.floor((I.wall.width + p.mods.multiShot + (p.has('up2') ? T.wallExtra : 0)) / 2);
+    const cells: { x: number; z: number }[] = [];
     for (let i = -half; i <= half; i++) {
       cells.push({ x: cx + px * i, z: cz + pz * i });
       // 대각선이면 틈이 생기지 않게 한 칸 더
       if (fx !== 0 && fz !== 0 && i < half) cells.push({ x: cx + px * i + px, z: cz + pz * i });
     }
-    const n = w.iceWalls.place(cells, I.wall.hp, I.wall.duration + (p.mods.cd.wall ? 0 : 0), w);
+    const n = w.iceWalls.place(cells, I.wall.hp * (p.has('up2') ? T.wallHpMul : 1), I.wall.duration, w);
     if (!n) return false;
+    // 🌳 가시 성벽: 벽 옆의 적에게 얼음 가시
+    if (p.has('v2a')) {
+      const ticks = Math.floor(I.wall.duration / T.spikeEvery);
+      for (let k = 1; k <= ticks; k++) w.later(k * T.spikeEvery, () => {
+        for (const e of [...w.enemies]) {
+          if (e.dead || e.untargetable) continue;
+          if (!cells.some((c) => Math.abs(c.x - e.x) < 1.3 + e.radius && Math.abs(c.z - e.z) < 1.3 + e.radius)) continue;
+          w.damageEnemy(e, T.spikeDamage * p.mods.damage, { by: p, element: 'ice', kind: 'spike', chill: T.spikeChill, quiet: true, knock: 1 });
+          w.particles.burst(e.x, 0.4, e.z, 0xd8f8ff, 5, 2, 0.1, 0.3, 3);
+        }
+      });
+    }
     sfx('iceWall');
     return true;
   },
@@ -171,6 +188,13 @@ export const blizzard: SkillDef = {
     const d = Math.hypot(x - p.x, z - p.z);
     if (d > I.blizzard.range) { x = p.x + ((x - p.x) / d) * I.blizzard.range; z = p.z + ((z - p.z) / d) * I.blizzard.range; }
     w.zones.addBlizzard(x, z, p);
+    // 🌳 전체 빙결: 눈보라가 끝날 때 안의 적이 모두 얼어붙는다
+    if (p.has('ult+')) w.later(I.blizzard.duration * p.mods.ultTime, () => {
+      const r = I.blizzard.radius * p.mods.areaMul;
+      for (const e of [...w.enemies]) if (!e.dead && !e.untargetable && Math.hypot(e.x - x, e.z - z) <= r + e.radius) applyChill(e, w, p, CONFIG.tree.ice.prisonChill);
+      w.particles.ring(x, 0.3, z, 0xd8f8ff, r, 40);
+      sfx('freeze', 0.9);
+    });
     return true;
   },
 };

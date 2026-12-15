@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Tile } from '../dungeon/Grid';
 import type { SkillDef } from './Skill';
 import type { World } from '../core/World';
+import type { Player } from '../players/Player';
 
 const T = CONFIG.terra;
 
@@ -42,8 +43,18 @@ function spikeMesh(w: World) {
 export const fissure: SkillDef = {
   id: 'fissure', name: '땅 가르기', icon: '⛰️', cooldown: T.fissure.cooldown, lock: 0.2,
   execute(p, w) {
-    const C = T.fissure;
-    const a = p.aimAngle, dx = Math.sin(a), dz = Math.cos(a);
+    // 🌳 균열 2갈래
+    const R = CONFIG.tree.terra;
+    if (p.has('up1')) { fissureLine(p, w, p.aimAngle - R.forkAngle); fissureLine(p, w, p.aimAngle + R.forkAngle); }
+    else fissureLine(p, w, p.aimAngle);
+    w.shake(0.25);
+    return true;
+  },
+};
+function fissureLine(p: Player, w: World, a: number) {
+    const C = T.fissure, R = CONFIG.tree.terra;
+    const dx = Math.sin(a), dz = Math.cos(a);
+    const big = p.has('v1b') ? R.bigSpike : 1; // 🌳 가시 바위
     const hitSet = new Set<number>();
     const n = Math.round(C.count * (p.mods.areaMul > 1 ? 1.3 : 1));
     for (let i = 0; i < n; i++) {
@@ -65,29 +76,35 @@ export const fissure: SkillDef = {
         };
         rise();
         w.particles.burst(x, y + 0.2, z, 0x9a7a5a, 8, 3, 0.14, 0.5, 4);
+        m.scale.setScalar(big);
         for (const e of [...w.enemies]) {
-          if (e.dead || e.untargetable || hitSet.has(e.id) || Math.hypot(e.x - x, e.z - z) > C.width + e.radius) continue;
+          if (e.dead || e.untargetable || hitSet.has(e.id) || Math.hypot(e.x - x, e.z - z) > C.width * (big > 1 ? 1.3 : 1) + e.radius) continue;
           hitSet.add(e.id);
-          w.damageEnemy(e, C.damage * p.mods.damage, { by: p, element: 'earth', kind: 'fissure', press: CONFIG.status.pressTime, stun: C.stun, knock: C.knock, fromX: p.x, fromZ: p.z });
+          w.damageEnemy(e, C.damage * big * p.mods.damage, { by: p, element: 'earth', kind: 'fissure', press: CONFIG.status.pressTime, stun: C.stun, knock: C.knock, fromX: p.x, fromZ: p.z });
         }
         w.dungeon.features.hitCratesIn(x, z, C.width, C.damage, w);
         w.dungeon.hazards.hitElement(x, z, C.width, 'earth', w, p);
         if (i % 2 === 0) sfx('rock', 0.5);
+        // 🌳 지진 고리: 끝에서 둥근 지진
+        if (i === n - 1 && p.has('v1a')) {
+          w.explode(x, z, R.ringRadius, R.ringDamage, 'earth', p, { press: CONFIG.status.pressTime, stun: 0.4, knock: 3, kind: 'quakeRing' });
+          w.particles.ring(x, y + 0.2, z, 0xd0a060, R.ringRadius, 26);
+          sfx('quake', 0.5);
+        }
       });
     }
-    w.shake(0.25);
-    return true;
-  },
-};
+}
 
 /** 스킬2 대지 갑옷: 토리와 가까이 있는 동료에게 피해를 막아 주는 바위 껍질 */
 export const earthArmor: SkillDef = {
   id: 'armor', name: '대지 갑옷', icon: '🛡️', cooldown: T.armor2.cooldown, lock: 0.2,
   execute(p, w) {
     const amt = T.armor2.shield * (p.mods.areaMul > 1 ? 1.2 : 1);
+    // 🌳 함께 쓰는 갑옷: 동료도 같은 크기, 더 멀리
+    const share = p.has('v2b');
     for (const q of w.players) {
-      if (!q.alive() || (q !== p && Math.hypot(q.x - p.x, q.z - p.z) > T.armor2.range)) continue;
-      q.shield = Math.max(q.shield, q === p ? amt : amt * T.armor2.allyRatio);
+      if (!q.alive() || (q !== p && Math.hypot(q.x - p.x, q.z - p.z) > T.armor2.range * (share ? CONFIG.tree.terra.shareRange : 1))) continue;
+      q.shield = Math.max(q.shield, q === p || share ? amt : amt * T.armor2.allyRatio);
       q.shieldT = T.armor2.duration;
       w.particles.burst(q.x, 0.8, q.z, 0xb08850, 24, 3, 0.16, 0.5, 2);
       w.ui.floatText(q === p ? '대지 갑옷' : `대지 갑옷 → ${q.displayName}`, q.x, q.y + 2, q.z, 'earth');
@@ -109,6 +126,13 @@ export const collapse: SkillDef = {
     const r = C.radius * p.mods.areaMul;
     w.telegraphs.circle(x, w.grid.levelAt(Math.round(x), Math.round(z)), z, r, C.delay, 0xc08040);
     sfx('quake', 0.6);
+    // 🌳 두 번 붕괴
+    if (p.has('ult+')) w.later(C.delay + CONFIG.tree.terra.again, () => {
+      w.explode(x, z, r, C.damage, 'earth', p, { press: CONFIG.status.pressTime, stun: C.stun, knock: 3, kind: 'collapse' });
+      w.particles.burst(x, 0.3, z, 0x7a5a3a, 40, r * 2, 0.24, 1, 6);
+      sfx('quake');
+      w.shake(0.8);
+    });
     w.later(C.delay, () => {
       w.explode(x, z, r, C.damage, 'earth', p, { press: CONFIG.status.pressTime, stun: C.stun, knock: 3, kind: 'collapse' });
       for (let i = 0; i < 3; i++) w.particles.ring(x, 0.2 + i * 0.3, z, i === 1 ? 0xd0a060 : 0x8a6a4a, r * (0.5 + i * 0.25), 26);

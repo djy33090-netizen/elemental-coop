@@ -22,7 +22,7 @@ export class PauseMenu {
   el = h('div', 'pause');
   private items: HTMLElement[] = [];
   private sel = 0;
-  private page: 'main' | 'settings' | 'keys' = 'main';
+  private page: 'main' | 'settings' | 'keys' | 'tree' = 'main';
   open = false;
 
   constructor(
@@ -30,6 +30,8 @@ export class PauseMenu {
     private cb: { resume: () => void; quit: () => void; apply: () => void; tutorial: () => void },
     private online: () => boolean,
     private pair: () => CharacterId[] = () => [],
+    /** 🌳 스킬트리 화면 내용 (게임 중이 아니면 빈 문자열) */
+    private tree: () => string = () => '',
   ) {
     parent.appendChild(this.el);
     this.el.style.display = 'none';
@@ -65,6 +67,7 @@ export class PauseMenu {
       box.appendChild(h('div', 'pause-title', '일시정지'));
       if (this.online()) box.appendChild(h('div', 'pause-note', '온라인 플레이 중에는 게임이 멈추지 않아요'));
       btn('계속하기', () => this.cb.resume());
+      if (this.tree()) btn('🌳 스킬트리', () => this.render('tree'));
       btn('설정', () => this.render('settings'));
       btn('처음으로', () => this.cb.quit(), 'danger');
       // 이 짝이 낼 수 있는 반응
@@ -102,6 +105,11 @@ export class PauseMenu {
       (s as HTMLElement & { nudge?: (d: number) => void }).nudge = () => setS();
       btn('키 설정 보기', () => this.render('keys'));
       btn('처음 안내 다시 보기', () => this.cb.tutorial());
+      btn('뒤로', () => this.render('main'));
+    } else if (page === 'tree') {
+      box.classList.add('wide');
+      box.appendChild(h('div', 'pause-title', '스킬트리'));
+      box.appendChild(h('div', 'skilltree', this.tree()));
       btn('뒤로', () => this.render('main'));
     } else {
       box.appendChild(h('div', 'pause-title', '키 설정'));

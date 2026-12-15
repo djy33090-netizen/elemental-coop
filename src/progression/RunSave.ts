@@ -8,7 +8,7 @@ import type { Rarity } from '../content/types';
  * 능력치는 저장하지 않는다 — 고른 강화 카드를 순서대로 다시 적용해서 되살린다.
  * 형식이 바뀌면 VERSION을 올린다 (옛 저장은 버린다).
  */
-export const RUN_VERSION = 1;
+export const RUN_VERSION = 2;
 const KEY = 'ef-run';
 
 export interface RunSave {
@@ -40,6 +40,11 @@ export interface RunSave {
   curse: number;
   /** 뒤 단계(레벨·스킬트리·구한 주민·단서·유물)가 채운다 */
   lv: { level: number; xp: number; tree: string[] }[];
+  /** 아직 고르지 않은 스킬 갈래 (7·8레벨) */
+  treeQ?: ('v1' | 'v2')[];
+  /** 카드 다시 뽑기·빼기 쓴 횟수, 뺀 카드 */
+  cardUse?: { reroll: number; ban: number };
+  bans?: string[];
   rescued: string[];
   clues: string[];
   relics: string[];

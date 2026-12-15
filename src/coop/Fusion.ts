@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { treeFusion } from '../skills/treeFx';
 import { sfx } from '../core/Audio';
 import { trigger } from './reactions';
 import { fusionFor } from '../content/fusions';
@@ -16,7 +17,7 @@ export class Fusion {
 
   fusionPossible(p: Player, w: World) {
     const o = w.players.find((q) => q !== p);
-    return !!o && o.alive() && w.coopGauge >= CONFIG.fusion.gaugeMax && p.dist(o) <= CONFIG.fusion.range;
+    return !!o && o.alive() && p.has('ult') && o.has('ult') && w.coopGauge >= CONFIG.fusion.gaugeMax && p.dist(o) <= CONFIG.fusion.range;
   }
 
   request(p: Player, w: World) {
@@ -33,6 +34,7 @@ export class Fusion {
   }
 
   private personal(p: Player, w: World) {
+    if (!p.has('ult')) { w.ui.floatText('Lv 5에 배워요', p.x, p.y + 1.9, p.z, 'fail'); return; }
     if (!p.ultReady()) { w.ui.floatText('궁극기 충전 중', p.x, p.y + 1.9, p.z, 'fail'); return; }
     if (p.ultDef.execute(p, w)) {
       p.ult = 0;
@@ -51,6 +53,7 @@ export class Fusion {
     if (f.unique === 'vortex') w.zones.startVortex(x, z);
     else unison(x, z, a, b, w);
     trigger(f.reaction, x, 2.4, z, w);
+    treeFusion(x, z, w);
     w.onBond('fusion');
     w.ui.banner(`합체 궁극기 — ${f.name}!`, 2.5);
   }

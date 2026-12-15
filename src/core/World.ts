@@ -1,4 +1,5 @@
 import type { Rarity } from '../content/types';
+import { MAX_LEVEL } from '../content/skilltree';
 import type { BarkEvent, StoryTrigger } from '../content/story/types';
 import * as THREE from 'three';
 import { audio, sfx, type Sfx } from './Audio';
@@ -103,6 +104,24 @@ export class World {
   stats = newStats();
   coop = newCoop();
   coopGauge = 0;
+  /** 🌳 팀 레벨: 경험치는 둘이 함께 모으고 레벨도 같다 */
+  team = { level: 1, xp: 0 };
+  /** 친구 화면에 보낼 레벨 정보가 바뀌었는가 */
+  teamDirty = false;
+  onLevelUp: (level: number) => void = () => {};
+  /** 다음 레벨까지 필요한 경험치 (최고 레벨이면 0) */
+  xpNeed() { return this.team.level >= MAX_LEVEL ? 0 : CONFIG.tree.need[this.team.level - 1] ?? 0; }
+  gainXp(n: number) {
+    if (this.team.level >= MAX_LEVEL || n <= 0) return;
+    this.team.xp += n;
+    this.teamDirty = true;
+    while (this.team.level < MAX_LEVEL && this.team.xp >= this.xpNeed()) {
+      this.team.xp -= this.xpNeed();
+      this.team.level++;
+      this.onLevelUp(this.team.level);
+    }
+    if (this.team.level >= MAX_LEVEL) this.team.xp = 0;
+  }
   hitstopT = 0;
   /** 느린 화면 남은 시간 (실제 시간) */
   slowT = 0;
@@ -334,6 +353,9 @@ export class World {
     this.scene.remove(e.group);
     const big = e.boss;
     const frozen = e.status.frozen > 0;
+    // 🌳 경험치: 보스 > 정예 > 보통, 원소 반응이 이어지는 중이면 덤
+    const X = CONFIG.tree.xp;
+    this.gainXp((big ? X.boss : e.elite ? X.elite : X.normal) + (this.chain.t > 0 && this.chain.n > 0 ? X.reaction : 0));
     passiveOnKill(e, this);
     e.status.clearVisual(e);
     sfx(big ? 'explode' : frozen ? 'shatter' : 'enemyDie', frozen ? 0.5 : 1);

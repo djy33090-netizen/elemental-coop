@@ -1,5 +1,7 @@
 import { audio, sfx, type Sfx, type Track } from './Audio';
-import { tickPassives } from '../content/passives';
+import { tickPassives, PASSIVES } from '../content/passives';
+import { treeCard, treeCardById, stepAt, stepText, autoFlags, type TreeFlag } from '../content/skilltree';
+import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
 import { codexScreen } from '../ui/CodexScreen';
 import { REACTIONS, type ReactionId } from '../content/reactions';
@@ -51,9 +53,10 @@ import { slot } from '../skills/Skill';
 import type { Rarity } from '../content/types';
 import { records } from '../progression/Records';
 import { meta } from '../progression/Meta';
-import { rollChoices, applyUpgrade, resetUpgrades, packChoice, unpackChoice, UPGRADES, type RolledUpgrade } from '../progression/Upgrades';
+import { rollChoices, applyUpgrade, resetUpgrades, packChoice, unpackChoice, findCard, banCard, bannedCards, type RolledUpgrade } from '../progression/Upgrades';
 import { loadRun, saveRun, clearRun, RUN_VERSION, type RunSave } from '../progression/RunSave';
 import type { Stats } from './World';
+import { skillTreeHtml } from '../ui/SkillTreeScreen';
 import { PauseMenu } from '../ui/PauseMenu';
 import { CHARACTERS } from '../content/characters';
 import { Tutorial } from '../ui/Tutorial';
@@ -258,6 +261,8 @@ export class Game {
     this.hud.setCamera(this.rig.camera);
     this.world.ui = this.hud;
     this.menu = new UpgradeMenu(container);
+    this.menu.onTool = (i, act, sel) => this.cardTool(i, act, sel);
+    this.menu.onRebuilt = () => this.refreshCosts();
     this.menu.onConfirm = (i, u) => {
       // 온라인 친구 폰: 고른 것만 방장에게 알리고, 적용은 방장이 한다
       if (this.role === 'guest') { this.net?.send({ t: 'upc', sel: this.menu.choices[i].indexOf(u) }); return; }
@@ -306,7 +311,8 @@ export class Game {
     this.world.onVictory = () => { this.victoryT = CONFIG.feel.victoryDelay; };
     this.world.onReward = (r) => { this.rewardQueue.push(r); this.pendingUpgrades++; this.upgradeDelay = 1.2; };
     this.world.onAltar = (i) => { if (this.role === 'host') this.net?.send({ t: 'alt', i }); };
-    this.world.onRoomCleared = (r) => { this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
+    this.world.onLevelUp = (lv) => this.levelUp(lv);
+    this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
     this.world.onStory = (t) => this.playStory(t);
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
     // 전투 말풍선: 방장(또는 혼자)이 정해서 친구 화면에도 띄운다
@@ -357,7 +363,7 @@ export class Game {
       quit: () => { this.closePause(); this.quitToTitle(); },
       apply: () => this.applySettings(),
       tutorial: () => { Tutorial.reset(); this.startTutorial(); this.closePause(); },
-    }, () => !!this.role, () => this.kinds);
+    }, () => !!this.role, () => this.kinds, () => (this.world.players.length === 2 && this.world.dungeon ? skillTreeHtml(this.world.players, this.world.team.level) : ''));
     this.pauseBtn = document.createElement('button');
     this.pauseBtn.className = 'pausebtn';
     this.pauseBtn.textContent = '⏸ 메뉴';
@@ -372,6 +378,7 @@ export class Game {
       this.debug = new m.DebugPanel({
         dungeonData: () => this.world.dungeon?.data ?? null,
         rebuildFloor: (seed) => { if (this.state === 'play') this.buildFloor(seed); },
+        addXp: () => { const w = this.world; if (this.role !== 'guest') w.gainXp(Math.max(1, w.xpNeed() - w.team.xp)); },
       });
     });
     requestAnimationFrame(this.loop);
@@ -531,7 +538,7 @@ export class Game {
       stats: JSON.parse(JSON.stringify(w.stats)), coopGauge: w.coopGauge,
       hp: w.players.map((p) => Math.max(1, Math.round(p.hp))), ult: w.players.map((p) => p.ult),
       ups: this.upLog.slice(), pending: this.pendingUpgrades, rewards: this.rewardQueue.slice(), progress: this.upgradeProgress,
-      curse: w.curse, lv: [], rescued: this.rescued.slice(), clues: [], relics: [],
+      curse: w.curse, lv: w.players.map((p) => ({ level: w.team.level, xp: w.team.xp, tree: [...p.tree] })), treeQ: this.treeQueue.slice(), cardUse: { ...this.cardUse }, bans: bannedCards(), rescued: this.rescued.slice(), clues: [], relics: [],
     });
   }
   /** 개발 패널: 테스트 중엔 저장을 끌 수 있다 */
@@ -556,8 +563,15 @@ export class Game {
     for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     this.upLog = [];
     this.rescued = (s.rescued ?? []).slice();
+    // 🌳 레벨·스킬트리
+    w.team = { level: s.lv[0]?.level ?? 1, xp: s.lv[0]?.xp ?? 0 };
+    w.teamDirty = true;
+    w.players.forEach((p, i) => { for (const f of s.lv[i]?.tree ?? autoFlags(w.team.level)) p.tree.add(f as TreeFlag); });
+    this.treeQueue = (s.treeQ ?? []).slice();
+    this.cardUse = s.cardUse ? { ...s.cardUse } : { reroll: 0, ban: 0 };
+    for (const id of s.bans ?? []) banCard(id);
     for (const [i, id, rarity] of s.ups) {
-      const u = UPGRADES.find((x) => x.id === id), p = w.players[i];
+      const u = findCard(id), p = w.players[i];
       if (!u || !p) continue;
       applyUpgrade({ ...u, rarity }, p, w);
       this.upLog.push([i, id, rarity]);
@@ -674,6 +688,10 @@ export class Game {
     w.stats = newStats();
     w.coop = newCoop();
     w.coopGauge = 0;
+    w.team = { level: 1, xp: 0 };
+    w.teamDirty = true;
+    this.treeQueue = [];
+    this.cardUse = { reroll: 0, ban: 0 };
     w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
     w.players = this.kinds.map((k, i) => this.makePlayer(k, i, this.staffs[i]));
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
@@ -706,6 +724,7 @@ export class Game {
 
   /** seed를 주면 그 시드로 (개발 패널의 맵 다시 생성) */
   buildFloor(seed?: number) {
+    this.world.teamDirty = true;
     const w = this.world;
     this.clearFloor();
     this.seed = seed ?? (this.seed * 1103515245 + 12345) >>> 0;
@@ -1125,7 +1144,10 @@ export class Game {
     w.dungeon.update(dt, w);
     w.updateTimers(dt);
 
-    if (this.pendingUpgrades > 0 && !w.enemies.some((e) => !e.dead && e.boss)) {
+    if (this.treeQueue.length && !w.enemies.some((e) => !e.dead)) {
+      this.upgradeDelay -= dt;
+      if (this.upgradeDelay <= 0) this.openTreePick();
+    } else if (this.pendingUpgrades > 0 && !w.enemies.some((e) => !e.dead && e.boss)) {
       this.upgradeDelay -= dt;
       if (this.upgradeDelay <= 0) this.openUpgrade();
     }
@@ -1143,20 +1165,91 @@ export class Game {
     } else this.hud.bannerNote(`강화까지 방 ${U.roomsPerPick - this.upgradeProgress}개 더`);
   }
 
+  /** 🌳 7·8레벨: 스킬 갈래 고르기 (강화 메뉴를 그대로 쓴다. 두 사람 각자) */
+  private treeQueue: ('v1' | 'v2')[] = [];
+  private openTreePick() {
+    const which = this.treeQueue.shift()!;
+    const ps = this.world.players;
+    const flags: TreeFlag[] = which === 'v1' ? ['v1a', 'v1b'] : ['v2a', 'v2b'];
+    const cards = ps.map((p) => flags.map((f) => ({ ...treeCard(p.kind, f), rarity: 'common' as Rarity, have: 0 })));
+    this.openMenu(ps, cards, which === 'v1' ? '스킬 갈래 고르기 — 스킬1' : '스킬 갈래 고르기 — 스킬2');
+  }
+
+  /** 레벨이 올랐다: 두 사람 모두 같은 단계를 배운다 (방장·혼자 하기에서만 불린다) */
+  levelUp(lv: number) {
+    const w = this.world, st = stepAt(lv);
+    const got: string[] = [];
+    for (const p of w.players) {
+      if (st?.kind === 'auto') {
+        p.tree.add(st.flag);
+        const d = p.def;
+        const t = stepText(p.kind, st.flag, { s1: d.skills[p.treeSlot('s1')].name, s2: d.skills[p.treeSlot('s2')].name, ult: d.ult.name, passive: PASSIVES[p.kind].name });
+        got.push(`${p.displayName}: ${t.name}`);
+      }
+      // 레벨업 빛기둥
+      for (let k = 0; k < 4; k++) w.particles.burst(p.x, p.y + 0.3 + k * 0.7, p.z, k % 2 ? 0xfff2a0 : 0xffffff, 10, 1.2, 0.14, 0.9, -3);
+      w.particles.ring(p.x, p.y + 0.1, p.z, 0xffe070, 1.6, 24);
+    }
+    if (st?.kind === 'pick') { this.treeQueue.push(lv === 7 ? 'v1' : 'v2'); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('스킬 갈래를 고를 수 있어요!'); }
+    w.slowT = Math.max(w.slowT, CONFIG.tree.slow);
+    w.teamDirty = true;
+    sfx('levelUp');
+    this.hud.banner(`레벨 ${lv}! ${got.join(' · ')}`, 3.2);
+  }
+
   private openUpgrade() {
     this.pendingUpgrades--;
     const ps = this.world.players;
     const minR = this.rewardQueue.shift() ?? 'common';
-    const first = rollChoices(ps[0], this.world.floor, [], minR);
-    const second = rollChoices(ps[1], this.world.floor, first.filter((u) => u.coop), minR);
+    this.curMinR = minR;
+    const first = rollChoices(ps[0], this.world.floor, [], minR, ps[1]);
+    const second = rollChoices(ps[1], this.world.floor, first.filter((u) => u.coop), minR, ps[0]);
+    this.openMenu(ps, [first, second], '강화 선택');
+  }
+
+  /** 🎲 카드 다시 뽑기·빼기: 이번 판에 쓴 횟수 (쓸수록 비싸진다) */
+  private cardUse = { reroll: 0, ban: 0 };
+  private costView: [number, number, number] = [0, 0, 0];
+  private curMinR: Rarity = 'common';
+  private cardCost(a: 'reroll' | 'ban') { const C = CONFIG.cards[a]; return C.cost + C.step * this.cardUse[a]; }
+  private refreshCosts() {
+    if (this.role !== 'guest') this.costView = [this.cardCost('reroll'), this.cardCost('ban'), this.world.stats.coins];
+    this.menu.setCosts(...this.costView);
+  }
+  private cardTool(i: number, act: 'reroll' | 'ban', sel: number) {
+    if (this.role === 'guest') { this.net?.send({ t: 'upq', a: act, sel }); return; }
+    const w = this.world, ps = w.players, cost = this.cardCost(act);
+    if (w.stats.coins < cost) { sfx('blocked'); this.hud.banner('동전이 모자라요', 1.5); return; }
+    w.stats.coins -= cost;
+    this.cardUse[act]++;
+    const cur = this.menu.choices[i], other = this.menu.choices[1 - i] ?? [];
+    let fresh: RolledUpgrade[];
+    if (act === 'ban') {
+      // 빼기: 고른 카드는 이번 판에 다시 안 나오고, 그 자리에만 새 카드
+      banCard(cur[sel].id);
+      const pick = rollChoices(ps[i], w.floor, [...cur, ...other.filter((u) => u.coop)], this.curMinR, ps[1 - i])[0];
+      fresh = cur.slice();
+      if (pick) fresh[sel] = pick; else fresh.splice(sel, 1);
+      if (!fresh.length) fresh = cur.filter((_, k) => k !== sel).length ? cur.filter((_, k) => k !== sel) : cur;
+    } else fresh = rollChoices(ps[i], w.floor, [...cur, ...other.filter((u) => u.coop)], this.curMinR, ps[1 - i]);
+    this.menu.replaceCol(i, fresh);
+    sfx('reroll');
+    if (this.role === 'host') this.net?.send({ t: 'upr', i, c: fresh.map(packChoice), cost: this.costView });
+  }
+
+  private openMenu(ps: Player[], cards: RolledUpgrade[][], title: string) {
+    const [first, second] = cards;
+    const tools = title === '강화 선택';
     const hint = (m: string) => m === 'touch' ? '카드를 눌러 선택' : m === 'pad' ? '스틱 ◀▶ · A 선택' : m === 'keys' ? '◀▶ · 넘패드1 선택' : 'A/D · Space 선택 (클릭도 가능)';
     if (this.role === 'host') {
-      this.menu.open(ps, [first, second], [hint(this.hud.keyModes[0]), '친구가 고르는 중'], false);
+      this.menu.open(ps, [first, second], [hint(this.hud.keyModes[0]), '친구가 고르는 중'], false, title, tools);
       this.menu.localCol = 0;
-      this.net?.send({ t: 'up', c: [first.map(packChoice), second.map(packChoice)] });
+      this.refreshCosts();
+      this.net?.send({ t: 'up', c: [first.map(packChoice), second.map(packChoice)], title, tools, cost: this.costView });
     } else {
-      this.menu.open(ps, [first, second], this.mode === 'solo' ? [hint(this.hud.keyModes[0]), hint(this.hud.keyModes[0])] : this.hud.keyModes.map(hint), this.mode === 'solo');
+      this.menu.open(ps, [first, second], this.mode === 'solo' ? [hint(this.hud.keyModes[0]), hint(this.hud.keyModes[0])] : this.hud.keyModes.map(hint), this.mode === 'solo', title, tools);
       this.menu.localCol = null;
+      this.refreshCosts();
     }
     this.state = 'upgrade';
     this.cursor.visible = false;
@@ -1547,6 +1640,7 @@ export class Game {
     if (this.fxQueue.length) { this.net?.send({ t: 'fx', l: this.fxQueue }); this.fxQueue = []; }
     if (this.tgQueue.length) { this.net?.send({ t: 'tg', l: this.tgQueue }); this.tgQueue = []; }
     if (this.visQueue.length || this.textQueue.length) { this.net?.send({ t: 'vx', p: this.visQueue, f: this.textQueue }); this.visQueue = []; this.textQueue = []; }
+    if (w.teamDirty) { w.teamDirty = false; this.net?.send({ t: 'lv', l: w.team.level, x: w.team.xp, tr: w.players.map((p) => [...p.tree]) }); }
     const hz = this.world.dungeon?.hazards.events;
     if (hz?.length) { this.net?.send({ t: 'hz', l: hz.splice(0) }); }
     this.snapT -= dt;
@@ -1584,6 +1678,15 @@ export class Game {
         if (this.role === 'host' && this.state === 'upgrade') { this.menu.sel[1] = m.sel as number; this.menu.confirm(1); }
         break;
       case 'floor': if (this.role === 'guest') this.guestFloor(m); break;
+      case 'lv': {
+        // 🌳 팀 레벨·스킬트리 (친구 화면: HUD 표시용. 스킬 효과는 방장이 계산한다)
+        if (this.role !== 'guest') break;
+        const up = (m.l as number) > w.team.level;
+        w.team = { level: m.l as number, xp: m.x as number };
+        (m.tr as string[][]).forEach((fl, i) => { const p = w.players[i]; if (p) { p.tree.clear(); for (const f of fl) p.tree.add(f as TreeFlag); } });
+        if (up) { sfx('levelUp'); for (const p of w.players) w.particles.ring(p.x, p.y + 0.1, p.z, 0xffe070, 1.6, 24); }
+        break;
+      }
       case 's': if (this.role === 'guest') this.view.receive(m as unknown as Snapshot); break;
       case 'grid': {
         if (this.role !== 'guest' || !w.grid) break;
@@ -1634,13 +1737,21 @@ export class Game {
         const ids = m.c as string[][];
         const choices = ids.map((a) => a.map(unpackChoice).filter((u): u is RolledUpgrade => !!u));
         const hint = this.touch ? '카드를 눌러 선택' : 'A/D · Space 선택 (클릭도 가능)';
-        this.menu.open(w.players, choices, ['친구가 고르는 중', hint], false);
+        this.menu.open(w.players, choices, ['친구가 고르는 중', hint], false, (m.title as string) ?? '강화 선택', !!m.tools);
+        if (m.cost) { this.costView = m.cost as [number, number, number]; this.menu.setCosts(...this.costView); }
         this.menu.localCol = 1;
         this.state = 'upgrade';
         this.cursor.visible = false;
         this.touchPads.forEach((t) => t.show(false));
         break;
       }
+      case 'upq': if (this.role === 'host' && this.state === 'upgrade') this.cardTool(1, m.a as 'reroll' | 'ban', m.sel as number); break;
+      case 'upr':
+        if (this.role === 'guest' && this.state === 'upgrade') {
+          this.costView = m.cost as [number, number, number];
+          this.menu.replaceCol(m.i as number, (m.c as string[]).map(unpackChoice).filter((u): u is RolledUpgrade => !!u));
+        }
+        break;
       case 'upd': if (this.role === 'guest') this.menu.setRemote(m.i as number, m.sel as number, true); break;
       case 'upx':
         if (this.role === 'guest' && this.state === 'upgrade') {

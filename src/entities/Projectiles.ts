@@ -170,6 +170,14 @@ export class Projectiles {
         }
         // 얼음벽 (스킬)
         if (g.getObj(cx, cz) === Obj.ICEWALL) {
+          // 🌳 반사벽: 빙냥의 얼음벽에 맞은 적 투사체는 되돌아간다
+          if (p.owner === 'enemy' && newCell && w.players.some((q) => q.kind === 'ice' && q.has('v2b'))) {
+            p.owner = 'player'; p.mesh.rotation.y += Math.PI; p.vx = -p.vx; p.vz = -p.vz; p.by = w.players.find((q) => q.kind === 'ice');
+            p.life = Math.max(p.life, 1.2);
+            w.particles.burst(p.x, p.y, p.z, 0xbff0ff, 8, 3, 0.1, 0.3, 1);
+            sfx('iceShot', 0.4);
+            continue;
+          }
           if (p.owner === 'enemy' || p.element === 'fire' || p.element === 'earth') {
             if (p.element === 'fire' && p.owner === 'player') w.iceWalls.damageAt(cx, cz, p.type === 'fireball' ? 999 : p.dmg * 2, w);
             else w.particles.burst(p.x, p.y, p.z, 0xbff0ff, 5, 2, 0.08, 0.3, 1);
@@ -283,6 +291,17 @@ export class Projectiles {
     const r = C.radius * (p.by?.mods.areaMul ?? 1);
     sfx('explode', 0.8);
     w.explode(p.x, p.z, r, p.dmg, 'fire', p.by, { burn: CONFIG.status.burnTime, knock: 5, kind: 'fireball' });
+    const by = p.by, F = CONFIG.tree.fire;
+    if (!by || p.kind === 'split') return;
+    // 🌳 분열 화염구: 작은 불꽃으로 갈라진다
+    if (by.has('v1a')) for (let i = 0; i < F.splitCount; i++)
+      this.spawn('bolt', p.x, p.z, (i / F.splitCount) * Math.PI * 2, CONFIG.fire.bolt.speed * 0.8, 4, F.splitDamage * by.mods.damage, 'player', { by, element: 'fire', kind: 'split' });
+    // 🌳 지옥불 구덩이: 터진 자리에 불바다
+    if (by.has('v1b')) {
+      const R = Math.round(F.pitRadius);
+      for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++)
+        if (dx * dx + dz * dz <= F.pitRadius * F.pitRadius) w.zones.addFlame(Math.round(p.x) + dx, Math.round(p.z) + dz, F.pitTime, by, w);
+    }
   }
 
   clear() { this.list.forEach((p) => this.release(p)); this.list = []; }

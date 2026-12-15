@@ -87,7 +87,7 @@ export class PartnerAI implements InputSource {
       }
       // 스킬 (캐릭터 데이터가 언제 쓸지 정한다)
       if (this.skillT <= 0) {
-        const use = ai.skill({ td, near, ready: [me.slots[1].cd <= 0, me.slots[2].cd <= 0] });
+        const use = ai.skill({ td, near, ready: [me.slots[1].cd <= 0 && !me.locked(1), me.slots[2].cd <= 0 && !me.locked(2)] });
         if (use) { if (use[0] === 1) c.skill1 = true; else c.skill2 = true; this.skillT = use[1]; }
       }
       // 궁극기: 적이 모여 있거나 보스
@@ -141,7 +141,7 @@ export class PartnerAI implements InputSource {
     const near = !this.blocked(me.x, me.z, lead.x, lead.z) || this.w.grid.isHole(Math.round(me.x + (lead.x - me.x) / me.dist(lead) * 0.9), Math.round(me.z + (lead.z - me.z) / me.dist(lead) * 0.9));
     const dash = me.crossRule('dash'), dodge = me.crossRule('dodge'), blink = me.crossRule('blink');
     if (near && dodge && me.dodgeCd <= 0) { c.dodge = true; return true; }
-    const slotOf = (ids: string[]) => me.slots.findIndex((s, i) => i > 0 && ids.includes(s.def.id) && s.cd <= 0);
+    const slotOf = (ids: string[]) => me.slots.findIndex((s, i) => i > 0 && ids.includes(s.def.id) && s.cd <= 0 && !me.locked(i));
     if (near && (dash || blink)) {
       const k = slotOf(dash ? ['dash', 'charge'] : ['blink']);
       if (k === 1) { c.skill1 = true; return true; }

@@ -17,7 +17,7 @@ export type Sfx =
   | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
   | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale'
   | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade'
-  | 'timber' | 'iceResonance' | 'evaporate' | 'frostBreak';
+  | 'timber' | 'iceResonance' | 'evaporate' | 'frostBreak' | 'levelUp' | 'reroll';
 
 /** 곡: 상황 이름(explore·battle·boss…) 또는 음악 파일 이름(boss_thorn, lament…) */
 export type Track = 'none' | 'explore' | 'battle' | 'battle2' | 'boss' | 'final' | 'title' | 'camp' | 'town' | 'victory' | 'defeat'
@@ -348,6 +348,10 @@ export class AudioSys {
       case 'solve': [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.3, { type: 'sine', vol: 0.12 * v, delay: i * 0.08 })); break;
       case 'chest': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.25, { type: 'triangle', vol: 0.12 * v, delay: i * 0.05 })); break;
       case 'pick': this.tone(660, 0.1, { type: 'square', vol: 0.08 * v }); this.tone(990, 0.15, { type: 'square', vol: 0.08 * v, delay: 0.08 }); break;
+      // 레벨업: 위로 올라가는 반짝임 + 받쳐 주는 화음
+      case 'levelUp': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => { this.tone(f, 0.35, { type: 'triangle', vol: 0.1 * v, delay: i * 0.07 }); this.tone(f * 2, 0.25, { type: 'sine', vol: 0.04 * v, delay: i * 0.07 + 0.03 }); }); this.tone(196, 0.9, { type: 'sine', vol: 0.12 * v, attack: 0.05 }); break;
+      // 카드 다시 뽑기: 휘리릭 섞는 소리
+      case 'reroll': for (let i = 0; i < 4; i++) this.hiss(0.05, { vol: 0.08 * v, freq: 3000 + i * 600, type: 'highpass', delay: i * 0.05 }); this.tone(700, 0.12, { type: 'square', vol: 0.05 * v, delay: 0.2 }); break;
       case 'ui': this.tone(880, 0.05, { type: 'square', vol: 0.05 * v }); break;
       case 'arrow': this.hiss(0.12, { vol: 0.15 * v, freq: 3500, type: 'highpass' }); this.tone(1200, 0.06, { type: 'triangle', vol: 0.05 * v, slide: 0.6 }); break;
       case 'roar': this.tone(70, 1.2, { type: 'sawtooth', vol: 0.3 * v, slide: 0.6, attack: 0.1 }); this.tone(73, 1.2, { type: 'sawtooth', vol: 0.25 * v, slide: 0.55, attack: 0.1 }); this.hiss(1.2, { vol: 0.2 * v, freq: 400 }); break;

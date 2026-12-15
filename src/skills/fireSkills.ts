@@ -44,11 +44,19 @@ export const flameDash: SkillDef = {
     p.dashVX = Math.sin(a) * sp; p.dashVZ = Math.cos(a) * sp;
     p.facing = a;
     p.iframes = Math.max(p.iframes, F.dash.time + 0.1);
+    // 🌳 오래 타는 잔불(불길 2배) · 점화 돌진(지나가는 적에게 피해 + 화상)
+    const trail = F.dash.trail * (p.has('up2') ? CONFIG.tree.fire.trailMul : 1);
+    const hit = p.has('v2a') ? new Set<number>() : null;
     p.onDashStep = (ww) => {
-      ww.zones.addFlame(p.x, p.z, F.dash.trail, p, ww);
+      ww.zones.addFlame(p.x, p.z, trail, p, ww);
+      if (hit) for (const e of [...ww.enemies]) {
+        if (e.dead || e.untargetable || hit.has(e.id) || Math.hypot(e.x - p.x, e.z - p.z) > 1 + e.radius) continue;
+        hit.add(e.id);
+        ww.damageEnemy(e, CONFIG.tree.fire.igniteDamage * p.mods.damage, { by: p, element: 'fire', kind: 'ignite', burn: CONFIG.status.burnTime, knock: 3, fromX: p.x, fromZ: p.z });
+      }
       ww.particles.burst(p.x, 0.4, p.z, 0xff8030, 3, 1.5, 0.14, 0.4, 1.5);
     };
-    w.zones.addFlame(p.x, p.z, F.dash.trail, p, w);
+    w.zones.addFlame(p.x, p.z, trail, p, w);
     sfx('dash');
     return true;
   },
@@ -62,6 +70,18 @@ export const meteor: SkillDef = {
     const d = Math.hypot(x - p.x, z - p.z);
     if (d > F.meteor.range) { x = p.x + ((x - p.x) / d) * F.meteor.range; z = p.z + ((z - p.z) / d) * F.meteor.range; }
     w.zones.addMeteor(x, z, p, w);
+    // 🌳 유성우: 메테오 뒤 작은 운석이 쏟아진다
+    if (p.has('ult+')) {
+      const R = CONFIG.tree.fire;
+      for (let i = 0; i < R.rainCount; i++) w.later(F.meteor.delay + 0.25 + i * 0.18, () => {
+        const a = Math.random() * Math.PI * 2, d = Math.random() * R.rainRadius;
+        const rx = x + Math.cos(a) * d, rz = z + Math.sin(a) * d;
+        w.bolt(rx + 2, 9, rz - 2, rx, 0.3, rz, 0xff7a20);
+        w.explode(rx, rz, 1.4, R.rainDamage, 'fire', p, { burn: CONFIG.status.burnTime, knock: 2, kind: 'rain', quiet: true });
+        w.particles.burst(rx, 0.4, rz, 0xff8a30, 12, 4, 0.16, 0.5, 3);
+        sfx('fireball', 0.4);
+      });
+    }
     return true;
   },
 };

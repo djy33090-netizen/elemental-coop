@@ -140,11 +140,13 @@ export class TouchPad implements InputSource {
       if (b.icon.textContent !== s.def.icon) b.icon.textContent = s.def.icon;
       const tot = p.cooldownOf(i);
       b.cd.style.height = `${tot > 0 && i > 0 ? (s.cd / tot) * 100 : 0}%`;
+      b.el.classList.toggle('locked', p.locked(i));
     }
     const u = this.btns.get('ult')!;
     if (u.icon.textContent !== p.ultDef.icon) u.icon.textContent = p.ultDef.icon;
     u.fill!.style.height = `${(p.ult / CONFIG.ult.max) * 100}%`;
     u.el.classList.toggle('ready', p.ultReady());
+    u.el.classList.toggle('locked', !p.has('ult'));
     this.btns.get('dodge')!.cd.style.height = `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`;
     const f = this.btns.get('follow');
     if (f) { const t = follow ? '함께' : '대기'; if (f.icon.textContent !== t) f.icon.textContent = t; f.el.classList.toggle('on', !!follow); }

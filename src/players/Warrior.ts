@@ -78,7 +78,7 @@ export class Warrior extends Player {
     this.showImbue();
   }
 
-  damageTakenMul() { return this.tauntT > 0 ? W.taunt.guard : 1; }
+  damageTakenMul() { return this.tauntT > 0 ? (this.has('up2') ? CONFIG.tree.warrior.tauntGuard : W.taunt.guard) : 1; }
 
   cooldownOf(i: number) {
     if (i === 0) return (this.combo === 0 ? W.cleave.finisherCooldown : W.cleave.cooldown) / this.mods.attackSpeed;
@@ -237,8 +237,18 @@ export class Warrior extends Player {
         hit.add(e.id);
         ww.damageEnemy(e, C.damage * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'charge', knock: C.knock, stun: C.stun, heavy: true, big: true, fromX: this.x - Math.sin(a), fromZ: this.z - Math.cos(a) });
         ww.shake(0.35);
+        // 🌳 연쇄 돌진: 맞히면 쿨타임이 바로 줄어든다 (돌진 한 번에 한 번)
+        if (this.has('v1a') && hit.size === 1) ww.later(0, () => { const s = this.slots[this.treeSlot('s1')]; s.cd *= 1 - CONFIG.tree.warrior.chainCut; });
       }
     };
+    // 🌳 방패 밀치기: 돌진 끝에 앞쪽 적을 크게 밀쳐 낸다
+    if (this.has('v1b')) w.later(C.time + 0.02, () => {
+      const B = CONFIG.tree.warrior;
+      const fx = this.x + Math.sin(a), fz = this.z + Math.cos(a);
+      w.explode(fx, fz, B.bashRadius, B.bashDamage, 'none', this, { knock: B.bashKnock, stun: 0.5, kind: 'bash' });
+      w.particles.ring(fx, 0.4, fz, 0xffd070, B.bashRadius, 24);
+      sfx('slam', 0.6);
+    });
     sfx('dash');
     sfx('launch', 0.6);
     return true;
@@ -272,10 +282,13 @@ export class Warrior extends Player {
     this.splitT = C.windup + 0.25;
     const len = C.length * this.mods.ultTime;
     const ox = this.x, oz = this.z;
-    const sx = Math.sin(a), sz = Math.cos(a);
     sfx('charge', 0.6);
     const hit = new Set<number>();
     const steps = Math.ceil(len / 0.9);
+    // 🌳 세 갈래 가르기
+    const angles = this.has('ult+') ? [a, a - CONFIG.tree.warrior.splitAngle, a + CONFIG.tree.warrior.splitAngle] : [a];
+    for (const ang of angles) {
+    const sx = Math.sin(ang), sz = Math.cos(ang);
     for (let i = 1; i <= steps; i++) {
       w.later(C.windup + i * C.step, () => {
         const d = i * 0.9, x = ox + sx * d, z = oz + sz * d;
@@ -295,6 +308,7 @@ export class Warrior extends Player {
         if (w.dungeon.features.hitCrate(cx, cz, C.damage, w)) return;
         if (w.grid.get(cx, cz) === Tile.ICE) w.dungeon.damageIce(cx, cz, C.damage * W.iceDamage, w, 'heavy');
       });
+    }
     }
     w.later(C.windup, () => { sfx('bossSlam'); w.shake(0.9); w.hitstop(0.08); });
     return true;

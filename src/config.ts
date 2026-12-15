@@ -557,6 +557,38 @@ export const CONFIG = {
   hard: { hp: 1.4, damage: 1.35, eliteBonus: 0.15, starMul: 1.5 },
   /** 모든 캐릭터를 처음부터 고를 수 있게 (보스 처치 해금 없이) */
   unlockAll: true,
+  /** 🃏 짝꿍·전설 카드와 카드 다시 뽑기/빼기 (src/content/cards2.ts) */
+  cards: {
+    duo: { dmg: 1.1, big: 1.4, hp: 20, rate: 1.15, area: 1.15, speed: 1.08, cd: 0.88, regen: 1, armor: 0.9, heal: 2 },
+    /** 짝꿍 카드가 선택지에 나올 확률 (협동 카드 자리) */
+    duoChance: 0.35,
+    legend: { dmg: 1.4, area: 1.35, ult: 1.4, hp: 60, armor: 0.8, speed: 1.15, cd: 0.75 },
+    /** 전설 카드가 나오려면 같은 세트를 몇 장 모아야 하나, 나올 확률 */
+    legendNeed: 2, legendChance: 0.4,
+    /** 동전: 다시 뽑기·빼기 가격 (쓸 때마다 step만큼 오른다) */
+    reroll: { cost: 5, step: 3 },
+    ban: { cost: 3, step: 2 },
+  },
+  /** 🌳 레벨·스킬트리 (src/content/skilltree.ts). 경험치는 둘이 함께 모으고 레벨도 같다 */
+  tree: {
+    /** 다음 레벨까지 필요한 경험치 (1→2, 2→3, …, 9→10) */
+    need: [10, 16, 22, 28, 34, 40, 46, 52, 60],
+    xp: { normal: 1, elite: 6, boss: 30, reaction: 1, room: 3 },
+    /** 레벨업 연출: 느린 화면 시간 */
+    slow: 0.5,
+    /** 두 번 쓰기(돌진 2회 충전·이중 점멸): 첫 번째 뒤 짧은 쿨타임 */
+    chargeGap: 0.4,
+    /** 같은 스킬을 한 번 더 (화염구 2연발·낙뢰 2줄기·돌풍 2연타): 늦게 나가는 시간, 두 번째의 각도 차이 */
+    echoDelay: 0.22, echoAngle: 0.12,
+    fire: { trailMul: 2, splitCount: 6, splitDamage: 9, pitRadius: 2, pitTime: 4, igniteDamage: 14, phoenixRadius: 2.6, phoenixDamage: 34, rainCount: 6, rainDamage: 26, rainRadius: 3.5 },
+    ice: { spread: 0.22, wallExtra: 2, wallHpMul: 2, longRange: 1.6, longDamage: 1.5, prisonChill: 200, spikeDamage: 10, spikeChill: 40, spikeEvery: 0.6 },
+    warrior: { tauntGuard: 0.4, chainCut: 0.6, bashRadius: 2.6, bashKnock: 12, bashDamage: 18, shoutStun: 1.2, roarShield: 30, splitAngle: 0.45 },
+    nova: { trapTicks: 4, trapEvery: 0.7, rainCount: 5, rainDamage: 12, rainRadius: 3, pillarTicks: 6, pillarEvery: 0.5, pillarDamage: 10, tailDamage: 14, ultJumps: 2 },
+    terra: { forkAngle: 0.35, shardRadius: 2.6, shardDamage: 20, ringRadius: 2.6, ringDamage: 22, bigSpike: 1.6, prisonRadius: 3, prisonStun: 1.6, shareRange: 2, again: 0.9 },
+    wind: { twinAngle: 0.28, pull: -6, bladeDamage: 2, bladeArc: 0.7, pathRange: 1.8, wingRadius: 1.5, wingPull: 1.6, eyeMul: 2 },
+    /** 합심 숙련: 합체 궁극기 때 가운데에 한 번 더 터지는 힘 */
+    coop: { damage: 40, radius: 4.5 },
+  },
   /** 온라인: 친구 화면으로 보내는 효과·피해 숫자 최대 개수 (한 번 보낼 때) */
   net: { maxFx: 60, maxTexts: 40 },
 };
