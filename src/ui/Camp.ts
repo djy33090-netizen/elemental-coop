@@ -3,7 +3,7 @@ import { pairCardHtml } from './PairCard';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { createPlayer, charDef, type CharacterId } from '../content/characters';
-import { campLines, REL_NAME, type CampLine } from '../content/story/camp';
+import { campLines, fillCamp, REL_NAME, type CampLine } from '../content/story/camp';
 import { boxesGeometry, type Box } from '../core/Voxel';
 import type { Player } from '../players/Player';
 import { josa } from './josa';
@@ -70,7 +70,7 @@ export class Camp {
     });
     // 화면 글자
     const [a, b] = kinds.map((k) => charDef(k));
-    this.lines = campLines(kinds[0], kinds[1], lv).map(([s, t]) => [s, t.replace('{a}', a.name).replace('{b}', b.name)] as CampLine);
+    this.lines = campLines(kinds[0], kinds[1], lv).map(([s, t]) => [s, fillCamp(t, a.name, b.name)] as CampLine);
     const hearts = '♥'.repeat(lv) + '♡'.repeat(3 - lv);
     this.el.className = 'camp';
     this.el.innerHTML = `

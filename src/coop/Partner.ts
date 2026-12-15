@@ -92,6 +92,21 @@ export class PartnerAI implements InputSource {
       if (d < td && d < 13 && w.lineOfSight(me.x, me.z, e.x, e.z, 0.8)) { tgt = e; td = d; }
     }
 
+    // 🔥 근처에 적이 없으면 꺼진 횃불에 불을 붙인다 (불·번개 캐릭터)
+    if ((!tgt || td > 8) && !this.meFn && (me.element === 'fire' || me.element === 'lightning') && w.dungeon) {
+      let best: { x: number; z: number } | null = null, bd = 10;
+      for (const t of w.dungeon.torches) {
+        if (t.lit) continue;
+        const d = Math.hypot(t.f.x - me.x, t.f.z - me.z);
+        if (d < bd && Math.hypot(t.f.x - lead.x, t.f.z - lead.z) < 12 && w.lineOfSight(me.x, me.z, t.f.x, t.f.z, 0.5)) { bd = d; best = t.f; }
+      }
+      if (best) {
+        c.aimWorld = { x: best.x, z: best.z };
+        c.fire = true;
+        if (bd > 6) this.go(best.x - me.x, best.z - me.z, c);
+        return c;
+      }
+    }
     let mx = 0, mz = 0;
     const dl = me.dist(lead);
     // 동료가 강(액체·구멍) 건너편에 있으면 각자의 방법으로 건넌다

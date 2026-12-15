@@ -6,6 +6,8 @@ import type { CharacterId } from '../content/characters';
 import { charDef } from '../content/characters';
 import { josa } from '../ui/josa';
 import { worldSave } from '../progression/RunSave';
+import { REGIONS } from '../content/regions';
+import { campLines, fillCamp } from '../content/story/camp';
 
 /** 화면에 보여 줄 한 줄 (말하는 사람·이름·말투가 이번 판 짝에 맞게 정해진 뒤) */
 export interface PlayLine {
@@ -46,6 +48,11 @@ export class StoryDirector {
    */
   scene(triggers: StoryTrigger[], ctx: StoryCtx, once: Set<string>): ScenePlay | null {
     const found = triggers.flatMap((t) => SCENES.filter((s) => s.trigger === t && (!s.region || s.region === ctx.region) && (s.n === undefined || s.n === ctx.floor) && !once.has(s.id)));
+    return this.build(found, ctx, once, true);
+  }
+
+  /** 장면들을 이번 짝에 맞춰 한 줄씩 만든다. mark: 본 장면으로 기록 (개발 패널 점검은 기록하지 않는다) */
+  build(found: typeof SCENES, ctx: StoryCtx, once: Set<string>, mark: boolean): ScenePlay | null {
     if (!found.length) return null;
     const [a, b] = ctx.pair;
     const rage = rageOf(ctx.pair), calm = rage === a ? b : a;
@@ -62,7 +69,7 @@ export class StoryDirector {
     let seen = true;
     for (const s of found) {
       once.add(s.id);
-      if (!worldSave.has('scenes', s.id)) { seen = false; worldSave.add('scenes', s.id); }
+      if (mark && !worldSave.has('scenes', s.id)) { seen = false; worldSave.add('scenes', s.id); }
       s.lines.forEach((l, k) => {
         if (l.condition && !l.condition(ctx)) return;
         const who = l.speaker === 'A' ? a : l.speaker === 'B' ? b : l.speaker === 'rage' ? rage : l.speaker === 'calm' ? calm : l.speaker;
@@ -103,3 +110,46 @@ export class StoryDirector {
 const text = (b: Bark) => (typeof b === 'string' ? b : b.text);
 /** {p} → 이름, {p:이/가} → 이름+조사 */
 const fillP = (t: string, name: string) => t.replace(/\{p(?::([^}]+))?\}/g, (_m, pair?: string) => (pair ? josa(name, pair as Parameters<typeof josa>[1]) : name));
+
+/**
+ * 🎬 개발용 대사 점검: 모든 장면을 모든 짝(15쌍)으로 만들어 보고 이상한 줄을 찾는다.
+ * 빈 줄, 채워지지 않은 {A}, 조사 괄호 표기 '을(를)', 두 칸 띄어쓰기, 짝이 안 맞는 괄호·따옴표, 앞뒤 공백.
+ */
+export function auditScenes(pairs: [CharacterId, CharacterId][]): string[] {
+  const d = new StoryDirector(), issues = new Set<string>();
+  for (const pair of pairs) for (const sc of SCENES) {
+    const ctx = { pair, rel: 3, region: sc.region ?? 'rabbit', floor: sc.n ?? 1, clues: 99, rescued: REGIONS.map((r) => r.id) } as StoryCtx;
+    const play = d.build([sc], ctx, new Set(), false);
+    if (!play) { if (sc.lines.length) issues.add(`${sc.id}: 줄이 하나도 안 나옴 (${pair.join('+')})`); continue; }
+    play.lines.forEach((l, i) => {
+      const t = l.text, at = `${sc.id} #${i + 1} (${pair.join('+')})`;
+      if (!t || !t.trim()) issues.add(`${at}: 빈 줄`);
+      if (/[{}]/.test(t)) issues.add(`${at}: 채워지지 않은 자리 — ${t}`);
+      if (/(을\(를\)|이\(가\)|은\(는\)|과\(와\))/.test(t)) issues.add(`${at}: 조사 괄호 — ${t}`);
+      if (/ {2,}/.test(t) || t !== t.trim()) issues.add(`${at}: 띄어쓰기 — "${t}"`);
+      const cnt = (c: string) => t.split(c).length - 1;
+      if (cnt('(') !== cnt(')')) issues.add(`${at}: 괄호 짝 — ${t}`);
+      if (cnt('"') % 2 || cnt('“') !== cnt('”')) issues.add(`${at}: 따옴표 짝 — ${t}`);
+      if (/undefined|null|NaN/.test(t)) issues.add(`${at}: 값 없음 — ${t}`);
+      if (l.speaker === 'resident' && !l.name) issues.add(`${at}: 주민 이름 없음`);
+    });
+  }
+  // 전투 말풍선·모닥불 대화도 같은 규칙으로
+  const check = (at: string, t: string) => {
+    if (!t || !t.trim()) issues.add(`${at}: 빈 줄`);
+    if (/[{}]/.test(t)) issues.add(`${at}: 채워지지 않은 자리 — ${t}`);
+    if (/(을\(를\)|이\(가\)|은\(는\)|과\(와\))/.test(t)) issues.add(`${at}: 조사 괄호 — ${t}`);
+    if (/ {2,}/.test(t) || t !== t.trim()) issues.add(`${at}: 띄어쓰기 — "${t}"`);
+    if (t.split('(').length !== t.split(')').length) issues.add(`${at}: 괄호 짝 — ${t}`);
+  };
+  for (const [who, evs] of Object.entries(BARKS)) for (const [ev, list] of Object.entries(evs ?? {})) for (const b of list ?? []) {
+    for (const [, partner] of pairs.filter(([x]) => x === who).slice(0, 1)) check(`말풍선 ${who}/${ev}`, fillP(text(b), charDef(partner).name));
+  }
+  for (const [a, b] of pairs) for (let lv = 0; lv <= 3; lv++) campLines(a, b, lv).forEach(([, t], i) => check(`모닥불 ${a}+${b} 관계${lv} #${i + 1}`, fillCamp(t, charDef(a).name, charDef(b).name)));
+  return [...issues];
+}
+/** 모든 장면을 순서대로 (한 짝 기준) — 개발 패널에서 차례로 틀어 본다 */
+export function allScenePlays(pair: [CharacterId, CharacterId]): ScenePlay[] {
+  const d = new StoryDirector();
+  return SCENES.map((sc) => d.build([sc], { pair, rel: 3, region: sc.region ?? 'rabbit', floor: sc.n ?? 1, clues: 99, rescued: REGIONS.map((r) => r.id) } as StoryCtx, new Set(), false)).filter((p): p is ScenePlay => !!p);
+}

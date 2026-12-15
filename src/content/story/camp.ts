@@ -47,3 +47,12 @@ export const campLines = (a: CharacterId, b: CharacterId, lv: number): CampLine[
   if (pair && [a, b].sort()[0] !== a) return lines.map(([s, t]) => [(1 - s) as 0 | 1, t]);
   return lines;
 };
+
+/** {a}/{b} → 이름. 뒤에 '랑'이 붙으면 받침 따라 '이랑/랑' (빙냥이랑 · 토리랑) */
+export const fillCamp = (t: string, a: string, b: string) =>
+  t.replace(/\{([ab])\}(랑)?/g, (_m, k: string, rang?: string) => {
+    const n = k === 'a' ? a : b;
+    if (!rang) return n;
+    const ch = n.charCodeAt(n.length - 1);
+    return n + (ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 ? '이랑' : '랑');
+  });

@@ -27,6 +27,7 @@ import { Cutscene } from '../ui/Cutscene';
 import { portraits } from '../ui/Portraits';
 import { Town } from '../ui/Town';
 import { Together } from '../coop/Together';
+import { auditScenes, allScenePlays } from '../story/Director';
 import { Pet } from '../coop/Pet';
 import { skinPlayer } from '../players/Skin';
 import { cosmetics } from '../progression/Cosmetics';
@@ -1017,6 +1018,31 @@ export class Game {
       if (this.state === 'story') this.state = 'play';
       if (this.role === 'host') this.net?.send({ t: 'cse' });
     };
+  }
+
+  /**
+   * 🎬 개발용: 모든 장면을 순서대로 튼다 (auto면 한 줄씩 자동으로 넘김).
+   * 먼저 15쌍 모두로 대사를 점검해 이상한 줄을 콘솔에 적는다. 본 장면 기록은 남기지 않는다.
+   */
+  playAllScenes(auto = true, step = 0.35) {
+    const ids = CHARACTERS.map((c) => c.id), pairs: [Kind, Kind][] = [];
+    for (let i = 0; i < ids.length; i++) for (let j = 0; j < ids.length; j++) if (i !== j) pairs.push([ids[i], ids[j]]);
+    const issues = auditScenes(pairs);
+    console.info(`[장면 점검] 문제 ${issues.length}개`, issues);
+    const pair = (this.kinds.length === 2 ? this.kinds : ['fire', 'ice']) as [Kind, Kind];
+    const plays = allScenePlays(pair);
+    let k = 0;
+    const next = () => {
+      if (k >= plays.length) { this.hud.banner(`🎬 장면 ${plays.length}개 끝 · 대사 문제 ${issues.length}개`, 4); return; }
+      const pl = plays[k++];
+      console.info(`[장면 ${k}/${plays.length}] ${pl.id} — ${pl.lines.length}줄`);
+      this.showCutscene(pl, false);
+      const cs = this.cutscene!;
+      cs.onEnd = () => { this.container.classList.remove('story-on'); setTimeout(next, 200); };
+      if (auto) { const tick = setInterval(() => { if (cs.done) { clearInterval(tick); return; } cs.next(); }, step * 1000); }
+    };
+    next();
+    return { scenes: plays.length, issues };
   }
 
   /** 대화창을 조용히 닫는다 (처음으로·새 판) */

@@ -102,6 +102,7 @@ export class DebugPanel {
     town.add({ go: () => console.info('[업적]', achievements.check().map((a) => a.name), achievements.ctx()) }, 'go').name('📜 업적 다시 확인 (콘솔)');
     town.add({ go: () => { const g = this.host as unknown as { world: { players: { hfT: number }[] }; together: { onHighFive: () => void } } | null; g?.world.players.forEach((p) => (p.hfT = CONFIG.together.hfBuff)); g?.together.onHighFive(); } }, 'go').name('🙌 하이파이브 힘 켜기');
     town.close();
+    prog.add({ go: () => (this.host as unknown as { playAllScenes: (auto: boolean) => void } | null)?.playAllScenes(true) }, 'go').name('🎬 모든 장면 차례로 (대사 점검)');
     prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');
     if (host) {

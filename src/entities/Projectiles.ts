@@ -185,8 +185,8 @@ export class Projectiles {
             continue;
           }
         }
-        // 불 투사체: 횃불 점화, 얼음 타일 녹이기
-        if (p.owner === 'player' && p.element === 'fire' && w.dungeon.tryIgnite(p.x, p.z, w)) { alive = this.hitStop(p, w); continue; }
+        // 불·번개 투사체: 횃불 점화 (찌릿의 번개도 불을 붙인다), 얼음 타일 녹이기
+        if (p.owner === 'player' && (p.element === 'fire' || p.element === 'lightning') && w.dungeon.tryIgnite(p.x, p.z, w)) { alive = this.hitStop(p, w); continue; }
         if (g.get(cx, cz) === Tile.ICE) {
           // 원소마다 깨는 속도가 다르다 (불은 녹이고, 번개는 금을 내고, 바람은 깎고, 얼음은 공명시킨다)
           if (p.owner === 'player') w.dungeon.damageIce(cx, cz, p.type === 'fireball' ? 999 : p.dmg * 1.5, w, p.element);
