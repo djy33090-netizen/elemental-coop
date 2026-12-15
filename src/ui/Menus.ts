@@ -294,7 +294,10 @@ function recordLine() {
   return `<div class="records">🏆 최고 기록${R.clears ? ` · 클리어 ${R.clears}회 (최단 ${fmtTime(R.fastestClear)})` : ''} · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 처치 ${R.maxStreak} · 산산조각 ${R.maxChain}연쇄${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''} <small>(${R.runs}판)</small></div>`;
 }
 
-export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex' | 'meta' | 'hard') => void) {
+/** 이어하기 버튼에 보여 줄 저장 요약 */
+export interface SaveInfo { label: string; pair: string; time: number; mode: string }
+
+export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex' | 'meta' | 'hard' | 'continue') => void, save: SaveInfo | null = null) {
   const el = h('div', 'overlay title');
   const ctl = touch ? `
     <div class="ctl">
@@ -316,6 +319,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
   el.innerHTML = `
     <h1><span class="tf">불</span>과 <span class="ti">얼음</span></h1>
     <div class="sub">2인 협동 쿼터뷰 복셀 던전 액션 — 원소 영웅 ${CHARACTERS.filter((c) => unlocks.has(c.id)).length}/${CHARACTERS.length}명 중 둘을 골라 함께${CONFIG.unlockAll ? '' : ' · 보스를 쓰러뜨리면 새 동료가 합류한다'}</div>
+    ${save ? `<button class="mode continue">▶ 이어하기<small>${save.label} · ${save.pair} · ${save.mode} · ${fmtTime(save.time)}${touch ? '' : ' · C 키'}</small></button>` : ''}
     <div class="modes">
       <button class="mode solo">1인 플레이<small>${touch ? 'AI 동료와 함께' : 'K 키'}</small></button>
       <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>
@@ -328,6 +332,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
       반응으로 협동 게이지를 채우고, 붙어서 <b>둘이 동시에 궁극기</b> → 합체 궁극기 <b>극한의 소용돌이</b></div>
     ${dev && !touch ? '<div class="tips dev">[개발 모드] Tab: 키보드+마우스가 조작할 캐릭터 전환 · F2: 방의 적 제거 · F3: 다음 방 · F4: 게이지 가득</div>' : ''}
 `;
+  el.querySelector('.continue')?.addEventListener('click', () => onStart('continue'));
   el.querySelector('.solo')!.addEventListener('click', () => onStart('solo'));
   el.querySelector('.duo')!.addEventListener('click', () => onStart('duo'));
   el.querySelector('.online')!.addEventListener('click', () => onStart('online'));
@@ -395,4 +400,25 @@ export function metaScreen(parent: HTMLElement, onClose: () => void) {
   draw();
   parent.appendChild(el);
   return { el, close };
+}
+
+/** 예/아니오 확인 창 (새로하기 덮어쓰기 등). Esc·아니오 = 취소 */
+export function confirmBox(parent: HTMLElement, text: string, yes: string, onYes: () => void, onNo: () => void = () => {}) {
+  const el = h('div', 'overlay confirm');
+  el.innerHTML = `<div class="confirm-box"><p>${text}</p><div class="row"><button class="mode cyes">${yes}</button><button class="mode cno">취소</button></div></div>`;
+  const close = (ok: boolean) => {
+    el.remove();
+    window.removeEventListener('keydown', key, true);
+    sfx('ui');
+    if (ok) onYes(); else onNo();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.code === 'Escape') { e.stopPropagation(); close(false); }
+    else if (e.code === 'Enter' || e.code === 'Space') { e.stopPropagation(); e.preventDefault(); close(true); }
+  };
+  el.querySelector('.cyes')!.addEventListener('click', () => close(true));
+  el.querySelector('.cno')!.addEventListener('click', () => close(false));
+  window.addEventListener('keydown', key, true);
+  parent.appendChild(el);
+  return el;
 }

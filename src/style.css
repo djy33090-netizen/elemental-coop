@@ -694,3 +694,14 @@ canvas { display: block; }
 .camp-bot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .camp-bot .paircard { max-width: min(520px, 92vw); }
 .touch .paircard { font-size: 11px; padding: 7px 9px; } .touch .pc-title { font-size: 12px; }
+
+/* 이어하기 · 확인 창 */
+.mode.continue { border-color: #ffd36a; background: linear-gradient(180deg, #5a4416, #3a2a0c); margin: 0 auto 12px; min-width: 300px; }
+.mode.continue small { font-size: 12px; font-weight: 600; opacity: .85; }
+.overlay.confirm { background: rgba(0, 0, 0, .55); z-index: 60; display: flex; align-items: center; justify-content: center; }
+.confirm-box { background: #1a1d28; border: 1px solid #ffffff30; border-radius: 14px; padding: 22px 26px; max-width: 420px; text-align: center; }
+.confirm-box p { margin: 0 0 16px; font-size: 16px; line-height: 1.5; }
+.confirm-box .row { display: flex; gap: 10px; justify-content: center; }
+.confirm-box .mode { min-width: 120px; min-height: 48px; padding: 8px 16px; font-size: 16px; }
+.confirm-box .cyes { border-color: #ff8a6a; background: #4a2018; }
+.confirm-box .cno { border-color: #ffffff50; background: #262a38; }

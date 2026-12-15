@@ -1,3 +1,4 @@
+import { clearRun, loadRun } from '../progression/RunSave';
 import { unlocks } from '../progression/Unlocks';
 import GUI from 'lil-gui';
 import { CONFIG } from '../config';
@@ -34,6 +35,8 @@ export class DebugPanel {
     stream.add(CONFIG.ice.stream, 'overheat', 0, 5, 0.1).name('과열(초)');
     const prog = this.gui.addFolder('진행');
     prog.add(unlocks, 'all').name('캐릭터 모두 해금 (다음 선택 화면부터)').onChange((v: boolean) => unlocks.setAll(v));
+    prog.add({ go: () => { clearRun(); } }, 'go').name('저장한 판 지우기');
+    prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');
     if (host) {
       const map = this.gui.addFolder('맵');

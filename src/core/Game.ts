@@ -37,7 +37,7 @@ import { Keyboard, Mouse, P1Source, P2KeySource, GamepadSource, MergedSource, ty
 import { Dungeon } from '../dungeon/Dungeon';
 import { setRunSeed, getRunSeed } from '../dungeon/Generator';
 import { Hud } from '../ui/Hud';
-import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, metaScreen, type Mode, type Kind } from '../ui/Menus';
+import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, metaScreen, confirmBox, type Mode, type Kind } from '../ui/Menus';
 import { Net, type NetMsg } from '../net/Net';
 import { InputPacker, RemoteSource, SnapshotView, makeSnapshot, SNAP_HZ, INPUT_HZ, type Snapshot } from '../net/Online';
 import { TouchPad, isTouchDevice } from '../ui/TouchControls';
@@ -49,9 +49,11 @@ import { slot } from '../skills/Skill';
 import type { Rarity } from '../content/types';
 import { records } from '../progression/Records';
 import { meta } from '../progression/Meta';
-import { rollChoices, applyUpgrade, resetUpgrades, packChoice, unpackChoice, type RolledUpgrade } from '../progression/Upgrades';
+import { rollChoices, applyUpgrade, resetUpgrades, packChoice, unpackChoice, UPGRADES, type RolledUpgrade } from '../progression/Upgrades';
+import { loadRun, saveRun, clearRun, RUN_VERSION, type RunSave } from '../progression/RunSave';
 import type { Stats } from './World';
 import { PauseMenu } from '../ui/PauseMenu';
+import { CHARACTERS } from '../content/characters';
 import { Tutorial } from '../ui/Tutorial';
 import { settings } from '../ui/Settings';
 
@@ -91,6 +93,10 @@ export class Game {
   pendingUpgrades = 0;
   /** 특별한 방 보상: 다음 강화 화면의 최소 등급 (순서대로) */
   private rewardQueue: Rarity[] = [];
+  /** 이번 판에 고른 강화 (저장·복원용, 고른 순서대로) */
+  private upLog: [number, string, Rarity][] = [];
+  /** 온라인 방장이 이어하기로 방을 열었으면 친구가 들어오자마자 그 판으로 */
+  private resumeOnline: RunSave | null = null;
   /** 엔딩까지 남은 시간 (0이면 없음) */
   private victoryT = 0;
   upgradeDelay = 0;
@@ -250,6 +256,7 @@ export class Game {
       // 온라인 친구 폰: 고른 것만 방장에게 알리고, 적용은 방장이 한다
       if (this.role === 'guest') { this.net?.send({ t: 'upc', sel: this.menu.choices[i].indexOf(u) }); return; }
       const p = this.world.players[i];
+      this.upLog.push([i, u.id, u.rarity ?? 'common']);
       const done = applyUpgrade(u, p, this.world);
       if (done) {
         // 세트 완성: 짧은 알림 (친구 화면에도 배너가 간다)
@@ -452,12 +459,109 @@ export class Game {
       if (m === 'codex') this.openCodex();
       else if (m === 'meta') this.openMeta();
       else if (m === 'hard') { meta.setHard(!meta.hard); sfx('ui'); this.overlay?.remove(); this.showTitle(); }
-      else if (m === 'online') this.openLobby();
-      else this.start(m, true);
-    });
+      else if (m === 'continue') this.continueRun();
+      else this.titlePick(m, true);
+    }, this.saveInfo());
   }
 
   private codexUi: { el: HTMLElement; close: () => void } | null = null;
+  private confirmEl: HTMLElement | null = null;
+
+  /** 타이틀 이어하기 버튼에 보여 줄 요약 */
+  private saveInfo() {
+    const s = loadRun();
+    if (!s) return null;
+    const names = s.kinds.map((k) => CHARACTERS.find((c) => c.id === k)?.name ?? k);
+    return { label: s.label, pair: names.join(' & '), time: s.stats.time, mode: s.mode === 'solo' ? '1인' : s.mode === 'duo' ? '2인' : '온라인' };
+  }
+
+  /** 새로하기: 저장된 판이 있으면 덮어써도 되는지 먼저 묻는다 */
+  private titlePick(m: Mode | 'online', fromTap = false) {
+    if (this.confirmEl) return;
+    const go = () => { if (m === 'online') this.openLobby(); else this.start(m, fromTap); };
+    if (!loadRun()) { go(); return; }
+    sfx('ui');
+    this.confirmEl = confirmBox(this.container, '저장된 판이 있어요.<br>새로 시작하면 <b>저장된 판이 지워져요</b>. 새로 할까요?', '새로 하기', () => { this.confirmEl = null; clearRun(); go(); }, () => { this.confirmEl = null; });
+  }
+
+  /** 이어하기: 온라인 판이면 방을 열고 친구를 기다린다 */
+  private continueRun() {
+    const s = loadRun();
+    if (!s) return;
+    audio.unlock();
+    sfx('ui');
+    if (s.mode === 'online') { this.resumeOnline = s; this.openLobby(); return; }
+    this.overlay?.remove();
+    this.overlay = null;
+    this.mode = s.mode;
+    this.kinds = s.kinds;
+    this.staffs = s.staffs;
+    this.setupInputs();
+    this.resumeRun(s);
+  }
+
+  /** 지역에 들어설 때 저장 (온라인 친구 폰은 저장하지 않는다) */
+  private saveNow() {
+    const w = this.world;
+    if (this.role === 'guest' || w.players.length < 2 || !w.dungeon || this.dev && this.noSave) return;
+    saveRun({
+      v: RUN_VERSION, at: Date.now(), mode: this.role ? 'online' : this.mode,
+      kinds: this.kinds.slice(), staffs: this.staffs.slice(), runSeed: getRunSeed(),
+      floor: w.floor, seed: this.seed, label: `${w.floor}층 「${w.dungeon.data.styleName}」`, hard: w.hard,
+      stats: JSON.parse(JSON.stringify(w.stats)), coopGauge: w.coopGauge,
+      hp: w.players.map((p) => Math.max(1, Math.round(p.hp))), ult: w.players.map((p) => p.ult),
+      ups: this.upLog.slice(), pending: this.pendingUpgrades, rewards: this.rewardQueue.slice(), progress: this.upgradeProgress,
+      curse: w.curse, lv: [], rescued: [], clues: [], relics: [],
+    });
+  }
+  /** 개발 패널: 테스트 중엔 저장을 끌 수 있다 */
+  noSave = false;
+
+  /** 저장한 판을 그 지역 입구부터 되살린다 */
+  resumeRun(s: RunSave) {
+    this.overlay?.remove();
+    this.overlay = null;
+    resetUpgrades();
+    setRunSeed(s.runSeed);
+    const w = this.world;
+    w.floor = s.floor;
+    w.coop = newCoop();
+    w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
+    w.players = s.kinds.map((k, i) => this.makePlayer(k, i, s.staffs[i]));
+    w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
+    // 영구 강화 → 고른 강화를 순서대로 다시 적용 (능력치는 저장하지 않는다)
+    const B = meta.bonus();
+    w.hard = s.hard;
+    w.heartMul = B.heart;
+    for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
+    this.upLog = [];
+    for (const [i, id, rarity] of s.ups) {
+      const u = UPGRADES.find((x) => x.id === id), p = w.players[i];
+      if (!u || !p) continue;
+      applyUpgrade({ ...u, rarity }, p, w);
+      this.upLog.push([i, id, rarity]);
+    }
+    w.stats = s.stats;
+    w.stats.floor = w.floor;
+    w.coopGauge = s.coopGauge;
+    w.players.forEach((p, i) => { p.hp = Math.min(p.maxHp, s.hp[i] ?? p.maxHp); p.ult = s.ult[i] ?? 0; });
+    this.hud.buildPanels(w.players);
+    this.hud.root.style.display = '';
+    this.pendingUpgrades = s.pending;
+    this.rewardQueue = s.rewards.slice();
+    this.upgradeProgress = s.progress;
+    this.upgradeDelay = 2;
+    this.victoryT = 0;
+    this.closeCutscene();
+    this.closeCamp();
+    this.buildFloor(s.seed);
+    w.curse = s.curse;
+    this.state = 'play';
+    this.touchPads.forEach((t) => t.show(true));
+    sfx('portal');
+    this.hud.banner(`이어하기 — ${s.label}`, 3);
+    this.playStory('floorStart');
+  }
 
   /** 영구 강화 상점 */
   private openMeta() {
@@ -538,6 +642,8 @@ export class Game {
     this.mode = mode;
     if (resetInputs) this.setupInputs();
     resetUpgrades();
+    this.upLog = [];
+    this.resumeOnline = null;
     // 이번 판의 지역 순서를 섞는다
     setRunSeed(Math.floor(Math.random() * 1e9));
     const w = this.world;
@@ -566,6 +672,7 @@ export class Game {
     this.state = 'play';
     if (B.card) { this.pendingUpgrades = 1; this.upgradeDelay = 2.5; }
     this.startTutorial();
+    this.saveNow();
     this.playStory('floorStart');
     this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
@@ -731,6 +838,7 @@ export class Game {
     w.stats.floor = w.floor;
     for (const p of w.players) { if (p.downed) p.revive(w, 0.5); else p.heal(p.maxHp * 0.5, w); }
     this.buildFloor();
+    this.saveNow();
     sfx('portal');
     this.hud.banner(`${w.floor}층 「${w.dungeon.data.styleName}」 — 적이 더 강해졌다!`, 3);
     this.bond(CONFIG.story.relPoints.floor);
@@ -796,8 +904,10 @@ export class Game {
       // 도감이 열려 있으면 닫기만
       if (this.kb.wasPressed('Escape', 'Enter', 'Space') || this.pad.read().confirm) this.codexUi.close();
     } else if (this.state === 'title') {
-      if (this.kb.wasPressed('KeyK')) this.start('solo');
-      else if (this.kb.wasPressed('Enter', 'NumpadEnter') || this.pad.read().confirm) this.start('duo');
+      if (this.confirmEl) { /* 확인 창이 열려 있으면 그 창이 키를 받는다 */ }
+      else if (this.kb.wasPressed('KeyC') && loadRun()) this.continueRun();
+      else if (this.kb.wasPressed('KeyK')) this.titlePick('solo');
+      else if (this.kb.wasPressed('Enter', 'NumpadEnter') || this.pad.read().confirm) this.titlePick('duo');
     } else if (this.state === 'lobby') {
       // 대기실: 버튼으로만 조작
     } else if (this.role) {
@@ -1022,6 +1132,8 @@ export class Game {
 
   private gameOver(cleared = false) {
     this.victoryT = 0;
+    // 게임 오버·엔딩: 저장한 판은 끝난다
+    if (this.role !== 'guest') clearRun();
     if (cleared) this.world.stats.cleared = true;
     if (this.role === 'host') this.net?.send({ t: 'over', stats: this.world.stats, hard: this.world.hard });
     this.state = 'result';
@@ -1252,7 +1364,11 @@ export class Game {
     lobby.busy(true);
     lobby.say('방 만드는 중…');
     const net = this.newNet();
-    net.onOpen = () => { if (this.net === net && this.state === 'lobby') this.onlineSelect(); };
+    net.onOpen = () => {
+      if (this.net !== net || this.state !== 'lobby') return;
+      const s = this.resumeOnline;
+      if (s) { this.resumeOnline = null; this.onlineResume(s); } else this.onlineSelect();
+    };
     try {
       const code = await net.host();
       if (this.net !== net) return;
@@ -1281,6 +1397,18 @@ export class Game {
       lobby.busy(false);
       lobby.say(Game.netError(e), true);
     }
+  }
+
+  /** 온라인 이어하기: 친구가 들어오면 캐릭터 선택 없이 저장한 판으로 */
+  private onlineResume(s: RunSave) {
+    this.lobby?.remove();
+    this.lobby = null;
+    this.mode = 'duo';
+    this.kinds = s.kinds;
+    this.staffs = s.staffs;
+    this.setupInputs();
+    this.netInfo.style.display = '';
+    this.resumeRun(s);
   }
 
   /** 연결됨 → 각자 자기 칸에서 캐릭터 선택 */
