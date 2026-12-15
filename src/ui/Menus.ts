@@ -1,3 +1,5 @@
+import { relations } from '../progression/Relations';
+import { pairBond, REL_REWARDS } from '../content/pairs';
 import { pairCardHtml } from './PairCard';
 import { skillTreeHtml } from './SkillTreeScreen';
 import { createPlayer } from '../content/characters';
@@ -241,7 +243,12 @@ export class CharSelect {
     const key = kinds.join('+') + (this.treeEl.hidden ? '' : '+t');
     if (key === this.preKey) return;
     this.preKey = key;
-    this.pairEl.innerHTML = kinds.length === 2 && kinds[0] !== kinds[1] ? pairCardHtml(kinds) : '';
+    if (kinds.length === 2 && kinds[0] !== kinds[1]) {
+      // 💞 관계 단계 보상 + 짝 전용 패시브 (단짝이 되면 켜짐)
+      const lv = relations.level(kinds[0], kinds[1]), pb = pairBond(kinds[0], kinds[1]);
+      const rw = REL_REWARDS.slice(1).map((t, i) => `<span class="${lv >= i + 1 ? 'on' : 'off'}">${t}</span>`).join(' · ');
+      this.pairEl.innerHTML = pairCardHtml(kinds) + `<div class="pd-bond">관계 ${lv}단계 · ${rw}${pb ? `<br>짝 전용 패시브: <b>${pb.name}</b> — ${pb.desc}${lv >= 3 ? ' ✔' : ' (단짝이 되면)'}</div>` : '</div>'}`;
+    } else this.pairEl.innerHTML = '';
     if (!this.treeEl.hidden) {
       const ps = kinds.map((k, i) => {
         let p = CharSelect.treePlayers.get(k);

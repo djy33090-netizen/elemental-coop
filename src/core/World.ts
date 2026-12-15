@@ -176,6 +176,8 @@ export class World {
   /** 어려움 모드 · 영구 강화 하트 배율 (방장 기준) */
   hard = false;
   heartMul = 1;
+  /** 🐥 삐약이: 하트를 더 멀리서 */
+  magnetMul = 1;
   /** 원소 반응이 터질 때 (온라인: 친구 화면에도 보낸다) */
   onReaction: (id: ReactionId, x: number, y: number, z: number) => void = () => {};
   /** 층 보스를 쓰러뜨렸을 때 (캐릭터 해금) */
@@ -188,7 +190,7 @@ export class World {
   /** 전투 말풍선 (who: 말하는 캐릭터, 없으면 아무나) */
   onBark: (ev: BarkEvent, who?: Player, force?: boolean) => void = () => {};
   /** 관계 점수가 오르는 일 (부활·합체 등) */
-  onBond: (kind: 'revive' | 'fusion') => void = () => {};
+  onBond: (kind: 'revive' | 'fusion' | 'highFive') => void = () => {};
   nextFloor: () => void = () => {};
 
   constructor(readonly scene: THREE.Scene) {
@@ -291,6 +293,8 @@ export class World {
   damageEnemy(e: Enemy, amount: number, o: DamageOpts): number {
     if (e.dead || e.spawnT > 0 || e.dmgTaken <= 0) return 0;
     // 😈 원소가 뒤집힌 사람의 공격은 통하지 않는다
+    // 🙌 하이파이브 힘
+    if (o.by && o.by.hfT > 0) amount *= CONFIG.together.hfDamage;
     if (o.by && o.by.invertT > 0) {
       if (this.hitSfxT <= 0) { this.ui.floatText('뒤집힘!', e.x, e.y + e.height + 0.3, e.z, 'fail'); this.hitSfxT = 0.25; }
       return 0;

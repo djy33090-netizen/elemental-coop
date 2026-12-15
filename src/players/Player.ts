@@ -50,6 +50,9 @@ export abstract class Player extends Actor {
   /** 받는 피해 배율 (전사 갑옷) */
   armor = 1;
   ult = 0;
+  /** 🙌 하이파이브 힘 남은 시간 / 💎 입은 꾸미기 */
+  hfT = 0;
+  skin = '';
   downed = false;
   lastSafe = { x: 0, z: 0 };
   dodgeCd = 0;

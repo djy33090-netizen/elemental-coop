@@ -428,6 +428,19 @@ export const CONFIG = {
     /** 오늘의 우물: 고정 위협 단계 */
     dailyThreat: 3,
   },
+  /** 🙌 함께 놀기 (14단계): 하이파이브·부활 연타·나눠 먹기·관계 보상 */
+  together: {
+    /** 하이파이브: 이 거리 안에서 둘이 window초 안에 같이 누르면 */
+    hfRange: 2.0, hfWindow: 0.45, hfCd: 15, hfBuff: 6, hfDamage: 1.15, hfRel: 1,
+    /** 부활 연타: 쓰러진 사람이 버튼을 누를 때마다 (돕는 사람이 있을 때) */
+    mash: 0.04,
+    /** 하트를 먹으면 옆 사람도 이만큼 (비율) */
+    shareHeal: 0.4,
+    /** 관계 단계 보상: 1 믿음 → 부활 빨라짐, 2 호흡 → 하이파이브 버프 길어짐, 3 단짝 → 짝 전용 패시브 */
+    relRevive: 1.2, relHfTime: 1.5,
+  },
+  /** 💎 꾸미기·🐾 펫 가격 */
+  cosmetics: { skinPrice: [20, 35, 50], petPrice: [25, 30, 35, 40, 50], pets: { chick: 1.8, turtle: 1.08, bee: 0.3, butterfly: 1.1, hedgehog: 1.05 } },
   town: {
     walkSpeed: 5.2, talkRange: 2.4,
     /** 대장간: 지금 레벨 → 다음 레벨 비용 (Lv1→2, 2→3, 3→4, 4→5) */
@@ -626,7 +639,7 @@ export const CONFIG = {
     /** 관계 단계 0~3에 필요한 점수 */
     relLevels: [0, 4, 10, 20],
     /** 관계 점수: 부활시켜 줌 / 함께 층을 넘김 / 합체 궁극기 / 보스 처치 */
-    relPoints: { revive: 2, floor: 1, fusion: 1, boss: 2 },
+    relPoints: { revive: 2, floor: 1, fusion: 1, boss: 2, highFive: 1 },
     /** 체력이 이 비율 아래로 떨어지면 '위험' 말풍선 */
     lowHp: 0.3,
     /** 야영: 관계 단계(0~3)별로 둘이 앉는 각도 차이(도). 가까울수록 붙어 앉는다 */

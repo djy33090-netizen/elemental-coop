@@ -26,6 +26,12 @@ import type { RegionId } from '../content/regions';
 import { Cutscene } from '../ui/Cutscene';
 import { portraits } from '../ui/Portraits';
 import { Town } from '../ui/Town';
+import { Together } from '../coop/Together';
+import { Pet } from '../coop/Pet';
+import { skinPlayer } from '../players/Skin';
+import { cosmetics } from '../progression/Cosmetics';
+import { achievements } from '../progression/Achievements';
+import { pairBond, pairKey } from '../content/pairs';
 import { well, setWell, wellReward, wellSave, dailySeed, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
 import { Camp } from '../ui/Camp';
 import * as THREE from 'three';
@@ -113,6 +119,12 @@ export class Game {
   staffs: string[] = ['', ''];
   private charSel: CharSelect | null = null;
   revive = new Revive();
+  /** 🙌 하이파이브 */
+  together = new Together();
+  /** 🐾 이번 판의 펫 (호스트·혼자 하기만) */
+  private pet: Pet | null = null;
+  /** 온라인: 상대가 입은 꾸미기 */
+  private remoteSkin = '';
   pendingUpgrades = 0;
   /** 특별한 방 보상: 다음 강화 화면의 최소 등급 (순서대로) */
   private rewardQueue: Rarity[] = [];
@@ -346,6 +358,17 @@ export class Game {
     this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
     this.world.onStory = () => this.storyBossIntro();
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
+    this.together.onHighFive = () => { achievements.count('highFives'); achievements.check(); };
+    // 한꺼번에 여러 개 얻으면 한 줄로 모아서
+    let got: string[] = [];
+    achievements.onGet = (a) => {
+      if (!got.length) setTimeout(() => {
+        sfx('solve', 0.6);
+        this.toast(got.length === 1 ? `📜 업적 <b>${got[0]}</b> — 까옥 우체통에 편지가 왔다` : `📜 업적 ${got.length}개 — ${got.slice(0, 4).join(' · ')}${got.length > 4 ? ' …' : ''}<br><small>까옥 우체통에 편지가 왔다</small>`);
+        got = [];
+      }, 30);
+      got.push(`${a.icon} ${a.name}`);
+    };
     // 전투 말풍선: 방장(또는 혼자)이 정해서 친구 화면에도 띄운다
     this.world.onBark = (ev, who, force) => {
       const w = this.world;
@@ -628,6 +651,7 @@ export class Game {
     w.heartMul = B.heart * well.m.heart;
     for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp * well.m.maxHp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     this.upLog = [];
+    this.applyPerks();
     this.rescued = (s.rescued ?? []).slice();
     // 🌳 레벨·스킬트리
     w.team = { level: s.lv[0]?.level ?? 1, xp: s.lv[0]?.xp ?? 0 };
@@ -797,6 +821,8 @@ export class Game {
     w.heartMul = B.heart * well.m.heart;
     w.stats.coins += B.coins;
     for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp * well.m.maxHp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
+    const bondText = this.applyPerks();
+    if (bondText) setTimeout(() => { if (this.state === 'play') this.hud.banner(bondText, 4); }, 8400);
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
     this.pendingUpgrades = 0;
@@ -840,7 +866,7 @@ export class Game {
       const g = w.grid;
       this.gridSent = { tiles: g.tiles.slice(), open: g.open.slice(), fr: g.frozen.slice(), br: g.bridge.slice() };
       this.snapT = 0;
-      this.net?.send({ t: 'floor', seed: this.seed, rs: getRunSeed(), floor: w.floor, kinds: this.kinds, staffs: this.staffs, fresh: w.floor === 1 });
+      this.net?.send({ t: 'floor', seed: this.seed, rs: getRunSeed(), floor: w.floor, kinds: this.kinds, staffs: this.staffs, skins: [cosmetics.skinFor(this.kinds[0]), this.remoteSkin], fresh: w.floor === 1 });
     }
   }
 
@@ -1020,6 +1046,7 @@ export class Game {
     if (this.role === 'guest' || !a || !b) return;
     const lv = relations.add(a.kind, b.kind, n);
     if (lv) {
+      achievements.check();
       sfx('charge', 0.5);
       this.hud.banner(`💞 ${a.displayName} & ${b.displayName} — 관계 ${lv}단계 (${['', '믿음', '호흡', '단짝'][lv]})`, 3);
     }
@@ -1032,6 +1059,7 @@ export class Game {
     if (!this.rescued.includes(r.id)) this.rescued.push(r.id);
     worldSave.add('rescued', r.id);
     worldSave.add('clues', r.id);
+    achievements.check();
   }
 
   /** 해금 안내는 기기마다 다르므로 친구 화면으로 넘기지 않는 배너(show)로 띄운다 */
@@ -1332,6 +1360,9 @@ export class Game {
       if (d < min && d > 1e-4) p.move(w.grid, ((p.x - e.x) / d) * (min - d), ((p.z - e.z) / d) * (min - d));
     }
     if (this.revive.update(dt, w)) { this.gameOver(); return; }
+    this.together.auto = !this.role && this.mode === 'solo';
+    this.together.update(dt, w);
+    if (this.pet && w.players[0]) { const p0 = w.players[this.role ? 0 : this.mode === 'solo' ? this.active : 0]; this.pet.update(dt, p0.x, p0.z, p0.y); }
     // 엔딩: 마지막 보스를 쓰러뜨리고 잠시 뒤 (대화가 끝나면) 승리 화면
     this.storyBossPhases();
     if (this.victoryT > 0 && !this.cutscene) { this.victoryT -= dt; if (this.victoryT <= 0) { this.gameOver(true); return; } }
@@ -1497,12 +1528,20 @@ export class Game {
     this.state = 'result';
     this.cursor.visible = false;
     this.touchPads.forEach((t) => t.show(false));
+    // 📜 모든 판을 합친 숫자 → 업적
+    const st = this.world.stats;
+    achievements.count('kills', st.kills);
+    achievements.count('reactions', Object.values(st.reactions).reduce((a, b) => a + (b ?? 0), 0));
+    achievements.count('triples', st.triples);
+    achievements.count('revives', st.revives[0] + st.revives[1]);
+    if (well.mode) achievements.count('wellRuns');
     let stars = meta.earn(this.world.stats, this.world.hard);
     const wellLine = well.mode ? this.wellResult(cleared, stars) : null;
     if (wellLine) stars += wellLine.extra;
     this.overlay = resultScreen(this.container, this.world.stats, this.world.players, cleared, this.touch, records.submit(this.world.stats), () => {
       if (this.state === 'result') this.newRun();
     }, stars);
+    achievements.check();
     if (wellLine) this.overlay.querySelector('h1, h2')?.after(Object.assign(document.createElement('div'), { className: 'well-result', innerHTML: wellLine.html }));
   }
 
@@ -1715,11 +1754,64 @@ export class Game {
 
   private makePlayer(k: Kind, i: number, staffId: string) {
     const p = createPlayer(k, i);
+    const sk = this.skinFor(i, k);
+    if (sk) skinPlayer(p, sk);
     addSilhouette(p.group, CONFIG.view.silhouette[i] ?? 0xffffff);
     const st = staffById(staffId) ?? staffById(defaultStaff(k));
     if (st && st.for === k) { p.slots[0] = slot(st); p.staffId = st.id; }
     this.loadArts(p);
     return p;
+  }
+
+  /** 💎 이 칸 캐릭터가 입을 꾸미기 (온라인이면 내 캐릭터만 내 것, 상대는 받은 것) */
+  private skinFor(i: number, k: Kind) {
+    if (!this.role) return cosmetics.skinFor(k);
+    const mine = this.role === 'host' ? 0 : 1;
+    return i === mine ? cosmetics.skinFor(k) : this.remoteSkin;
+  }
+
+  /** 판을 시작할 때: 관계 단계 보상·짝 전용 패시브·펫 */
+  private applyPerks() {
+    const w = this.world, [a, b] = w.players, T = CONFIG.together, PC = CONFIG.cosmetics.pets;
+    this.together.reset();
+    this.together.buffMul = 1;
+    w.magnetMul = 1;
+    let bondText = '';
+    if (a && b) {
+      const lv = relations.level(a.kind, b.kind);
+      if (lv >= 1) w.coop.reviveSpeed *= T.relRevive;
+      if (lv >= 2) this.together.buffMul = T.relHfTime;
+      const pb = pairBond(a.kind, b.kind);
+      if (lv >= 3 && pb) { for (const p of w.players) pb.apply(p); bondText = `💞 단짝 패시브 · ${pb.name} — ${pb.desc}`; }
+      achievements.pairTried(pairKey(a.kind, b.kind));
+    }
+    this.pet?.dispose();
+    this.pet = null;
+    const pid = cosmetics.data.pet;
+    if (pid && this.role !== 'guest' && a) {
+      this.pet = new Pet(pid);
+      this.pet.place(a.x - 1, a.z);
+      this.scene.add(this.pet.group);
+      for (const p of w.players) {
+        if (pid === 'turtle') { p.maxHp = Math.round(p.maxHp * PC.turtle); p.hp = Math.min(p.maxHp, p.hp * PC.turtle); }
+        if (pid === 'bee') p.mods.regen += PC.bee;
+        if (pid === 'butterfly') p.mods.ultCharge *= PC.butterfly;
+        if (pid === 'hedgehog') p.mods.damage *= PC.hedgehog;
+      }
+      if (pid === 'chick') w.magnetMul = PC.chick;
+    }
+    return bondText;
+  }
+
+  /** 작은 알림 (업적 등) — 화면 위에 잠깐 */
+  toast(html: string) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = html;
+    const n = this.container.querySelectorAll('.toast').length;
+    el.style.top = `${70 + n * 44}px`;
+    this.container.appendChild(el);
+    setTimeout(() => el.remove(), 3800);
   }
 
   /** 🎒 보관함에서 낀 아티팩트를 캐릭터에 (쿨타임은 같은 것이면 유지) */
@@ -1951,6 +2043,7 @@ export class Game {
     switch (m.t) {
       case 'sel': this.charSel?.setRemote(m.i as number, m.sel as number, m.done as boolean, m.staff as string); break;
       case 'in': if (this.role === 'host') this.remote.set(m.c as PlayerCommand); break;
+      case 'skin': if (this.role === 'host' && typeof m.id === 'string') { this.remoteSkin = m.id; const p = this.world.players[1]; if (p && p.skin !== m.id) skinPlayer(p, m.id); } break;
       case 'upc':
         if (this.role === 'host' && this.state === 'upgrade') { this.menu.sel[1] = m.sel as number; this.menu.confirm(1); }
         break;
@@ -2065,6 +2158,7 @@ export class Game {
     this.menu.close();
     const kinds = m.kinds as Kind[];
     const staffs = (m.staffs as string[]) ?? ['', ''];
+    this.remoteSkin = (m.skins as string[] | undefined)?.[0] ?? '';
     this.kinds = kinds;
     this.staffs = staffs;
     if (m.fresh) this.startTutorial();
@@ -2075,7 +2169,9 @@ export class Game {
       w.players = kinds.map((k, i) => this.makePlayer(k, i, staffs[i]));
       w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
       this.hud.buildPanels(w.players);
-    }
+      // 💎 내 꾸미기를 호스트에게 알린다
+      this.net?.send({ t: 'skin', id: cosmetics.skinFor(kinds[1]) });
+    } else if (w.players[0] && w.players[0].skin !== this.remoteSkin) skinPlayer(w.players[0], this.remoteSkin);
     w.floor = m.floor as number;
     w.stats.floor = w.floor;
     if (typeof m.rs === 'number') setRunSeed(m.rs);
@@ -2115,6 +2211,8 @@ export class Game {
     this.closeCutscene();
     this.closeCamp();
     this.closeTown();
+    this.pet?.dispose();
+    this.pet = null;
     this.wellPick = null;
     setWell('');
     this.state = 'title';

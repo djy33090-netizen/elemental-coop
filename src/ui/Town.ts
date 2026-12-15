@@ -12,6 +12,13 @@ import { meta } from '../progression/Meta';
 import { townSave } from '../progression/TownSave';
 import { records } from '../progression/Records';
 import { josa } from './josa';
+import { CHARACTERS } from '../content/characters';
+import { SKINS, PETS } from '../content/cosmetics';
+import { cosmetics } from '../progression/Cosmetics';
+import { achievements } from '../progression/Achievements';
+import { ACHIEVEMENTS } from '../content/achievements';
+import { skinPlayer } from '../players/Skin';
+import { Pet } from '../coop/Pet';
 import { wellSave, wellReward, dailySeed, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
 import type { Player } from '../players/Player';
 import type { PlayerCommand } from '../core/Input';
@@ -28,6 +35,8 @@ export class Town {
   readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
   readonly el = h('div', 'town');
   private walker: Player;
+  private kind: CharacterId;
+  private pet: Pet | null = null;
   private x = 0;
   private z = 4;
   private target: { x: number; z: number } | null = null;
@@ -59,7 +68,11 @@ export class Town {
     this.scene.add(sun);
     this.build();
     this.walker = createPlayer(kind, 0);
+    this.kind = kind;
+    skinPlayer(this.walker, cosmetics.skinFor(kind));
     this.scene.add(this.walker.group);
+    this.refreshPet();
+    achievements.check();
     this.el.innerHTML = `
       <div class="town-top"><div class="town-title">🏫 학교 마을</div><div class="town-sub">구한 주민들이 돌아와 가게를 열었다 · ${touch ? '바닥을 눌러 걷고, 가게 이름을 눌러 들어가기' : 'WASD·클릭으로 걷기 · F / Space 들어가기'}</div></div>
       <div class="town-coins"></div>
@@ -223,6 +236,7 @@ export class Town {
     this.camera.lookAt(this.x, 0.8, this.z);
     // 움직이는 것들
     this.portalRing.rotation.z += dt * 1.2;
+    this.pet?.update(dt, this.x, this.z);
     if (this.water) this.water.position.y = 0.48 + Math.sin(this.t * 2) * 0.02;
     // 가까운 가게
     let best: StallDef | null = null, bd = T.talkRange;
@@ -327,14 +341,54 @@ export class Town {
         if (unread) townSave.data.read.push(r.id);
       }
       townSave.save();
-      body.append(h('div', 'tp-note', '📜 업적 편지는 곧 도착한다.'));
+      // 📜 업적 편지: 보상(🔮)을 받는다
+      const un = achievements.unclaimed();
+      body.append(h('div', 'tp-sub', `📜 업적 ${achievements.data.got.length} / ${ACHIEVEMENTS.length}`));
+      for (const a of un) {
+        const row = h('div', 'tp-row', `<span class="ti">${a.icon}</span><span><b>${a.name}</b> <span class="tp-new">새 편지</span><br><em>${a.desc}</em></span>`);
+        row.append(buyBtn(`받기 🔮+${a.reward}`, null, () => { const n = achievements.claim(a.id); if (!n) return false; meta.add(n); return true; }));
+        body.append(row);
+      }
+      const done = ACHIEVEMENTS.filter((a) => achievements.data.claimed.includes(a.id));
+      const left = ACHIEVEMENTS.filter((a) => !achievements.data.got.includes(a.id));
+      if (done.length) body.append(h('div', 'tp-note ach-list', done.map((a) => `${a.icon} ${a.name}`).join(' · ')));
+      if (left.length) body.append(h('div', 'tp-note ach-list dim', '아직: ' + left.map((a) => `${a.icon} ${a.name} <small>(${a.desc})</small>`).join(' · ')));
     } else if (s.kind === 'observatory') {
       if (records.get().clears > 0) body.append(h('div', 'tp-say', '두루: …오래 잤구나, 토리. 기록은 다 읽었다. 우물 밑에서 아직 무언가가 울리고 있어. 갈 준비가 되면 말해 다오.'));
       else body.append(h('div', 'tp-note', '악마의 문을 닫으면 깨어날지도 모른다.'));
     } else if (s.kind === 'well') {
       this.fillWell(body);
-    } else if (s.kind === 'skins' || s.kind === 'garden') {
-      body.append(h('div', 'tp-note', s.kind === 'skins' ? '찬란이 새 옷감을 고르는 중이다. 곧 꾸미기 상품이 들어온다.' : '보름이 화단을 고르는 중이다. 곧 작은 친구들이 놀러 온다.'));
+    } else if (s.kind === 'skins') {
+      // 💎 캐릭터마다 3벌. 산 것은 눌러서 입기 (기본으로 되돌리기 가능)
+      for (const c of CHARACTERS) {
+        const cur = cosmetics.skinFor(c.id);
+        body.append(h('div', 'tp-sub', `${c.icon} ${c.name} <small>${c.title}</small>`));
+        const row = h('div', 'skin-row');
+        const base = h('button', `pbtn skin-chip${cur ? '' : ' on'}`, '기본');
+        base.addEventListener('click', () => { this.wearSkin(c.id, ''); redraw(); });
+        row.append(base);
+        for (const sk of SKINS[c.id]) {
+          const own = cosmetics.data.skins.includes(sk.id);
+          const b = h('button', `pbtn skin-chip${cur === sk.id ? ' on' : ''}${own ? '' : ' buy'}`, `${sk.icon} ${sk.name}${own ? '' : ` <b>🔮 ${sk.price}</b>`}`) as HTMLButtonElement;
+          if (!own && sk.price > meta.stars) b.disabled = true;
+          b.addEventListener('click', () => {
+            if (!own) { if (!meta.spend(sk.price)) { sfx('blocked', 0.5); return; } cosmetics.data.skins.push(sk.id); sfx('buy'); achievements.check(); }
+            this.wearSkin(c.id, sk.id);
+            redraw();
+          });
+          row.append(b);
+        }
+        body.append(row);
+      }
+    } else if (s.kind === 'garden') {
+      // 🐾 펫: 데려오면 다음 판부터 따라다니며 작은 힘을 보탠다 (한 마리만)
+      for (const pd of PETS) {
+        const own = cosmetics.data.pets.includes(pd.id), on = cosmetics.data.pet === pd.id;
+        const row = h('div', 'tp-row', `<span class="ti">${pd.icon}</span><span><b>${pd.name}</b>${on ? ' <small>함께 다니는 중</small>' : ''}<br><em>${pd.desc}</em></span>`);
+        if (!own) row.append(buyBtn('데려오기', pd.price, () => { if (!meta.spend(pd.price)) return false; cosmetics.data.pets.push(pd.id); cosmetics.data.pet = pd.id; cosmetics.save(); this.refreshPet(); achievements.check(); return true; }));
+        else row.append(buyBtn(on ? '쉬게 하기' : '데려가기', null, () => { cosmetics.data.pet = on ? '' : pd.id; cosmetics.save(); this.refreshPet(); return true; }));
+        body.append(row);
+      }
     }
   }
 
@@ -367,6 +421,20 @@ export class Town {
       if (cur > 0) body.append(h('div', 'tp-note wl-list', CONFIG.well.threats.slice(0, cur).map((t, i) => `${i + 1}. <b>${t.name}</b> — ${t.desc}`).join('<br>')));
     }
     body.append(h('div', 'tp-note', '한 단계를 깨면 다음 단계가 열린다. 보통 판은 가운데 출발 포탈로.'));
+  }
+
+  private wearSkin(k: CharacterId, id: string) {
+    cosmetics.data.eq[k] = id;
+    cosmetics.save();
+    if (k === this.kind) skinPlayer(this.walker, id);
+  }
+  private refreshPet() {
+    this.pet?.dispose();
+    this.pet = null;
+    if (!cosmetics.data.pet) return;
+    this.pet = new Pet(cosmetics.data.pet);
+    this.pet.place(this.x - 1, this.z + 0.5);
+    this.scene.add(this.pet.group);
   }
 
   private depart() {
