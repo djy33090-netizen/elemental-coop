@@ -100,6 +100,33 @@ export class IceWalls {
     }
   }
 
+  /** 온라인: 친구 화면으로 보낼 벽 목록 [x, z, 종류(0 얼음·1 바위 기둥·2 요새 바위), 남은 시간] */
+  net() { return this.list.map((b) => [b.x, b.z, b.rock ? 1 : b.stone ? 2 : 0, Math.round(b.t * 10) / 10]); }
+
+  /** 친구 화면: 받은 목록에 맞춰 벽을 세우고 치운다 (깜빡임·사라짐은 방장 시간을 따른다) */
+  applyNet(a: number[][] | undefined, w: World) {
+    if (!a) return;
+    const keep = new Set<number>();
+    for (const [x, z, k, t] of a) {
+      keep.add(x * 4096 + z);
+      let b = this.at(x, z);
+      if (!b) {
+        const stone = k !== 0;
+        const mesh = new THREE.Mesh(stone ? rockGeo : geo, stone ? this.rockMat : this.mat.clone());
+        mesh.position.set(x, w.grid.baseHeight(x, z), z);
+        mesh.castShadow = true;
+        this.scene.add(mesh);
+        w.grid.setObj(x, z, Obj.ICEWALL);
+        b = { x, z, hp: 1, t, mesh, stone };
+        this.list.push(b);
+        w.particles.burst(x, 0.3, z, stone ? 0x9a7a5a : 0xd8f8ff, 8, 2, 0.12, 0.5, 3);
+      }
+      b.t = t;
+      if (!b.stone) (b.mesh.material as THREE.MeshLambertMaterial).opacity = t < 1 && Math.floor(t * 10) % 2 === 0 ? 0.4 : 0.82;
+    }
+    for (const b of [...this.list]) if (!keep.has(b.x * 4096 + b.z)) this.remove(b, w, !b.stone);
+  }
+
   clear() {
     for (const b of this.list) { this.scene.remove(b.mesh); if (!b.rock && !b.stone) (b.mesh.material as THREE.Material).dispose(); }
     this.list = [];

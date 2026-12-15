@@ -90,6 +90,7 @@ export function makeSnapshot(w: World) {
     ch: (() => { const c = w.dungeon?.challengeLeft(); return c ? [r2(c.t), c.x, c.z] : null; })(),
     al: w.allies.net(),
     wr: w.war.net(),
+    iw: w.iceWalls.net(),
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
@@ -196,6 +197,7 @@ export class SnapshotView {
       w.stats.coins = s.c ?? 0;
       w.curse = s.cu ?? 1;
       w.dungeon?.setRemoteChallenge(s.ch ?? null);
+      w.iceWalls.applyNet(s.iw, w);
     } else {
       w.projectiles.coast(dt);
     }
