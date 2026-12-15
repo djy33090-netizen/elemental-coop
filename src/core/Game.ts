@@ -1252,7 +1252,7 @@ export class Game {
     this.story.update(dt);
     if (w.hitstopT > 0) { w.hitstopT -= dt; return; }
     // 느린 화면: 실제 시간으로 줄고, 그동안 게임 시간은 느리게 흐른다
-    if (w.slowT > 0) { w.slowT -= dt; dt *= CONFIG.feel.finisher.scale; }
+    if (w.slowT > 0) { w.slowT -= dt; if (CONFIG.feel.slowMo) dt *= CONFIG.feel.finisher.scale; }
 
     const prev = w.players.map((p) => ({ x: p.x, z: p.z }));
     w.players.forEach((p, i) => { p.update(dt, w, cmds[i]); p.updateShield(dt, w.scene); });
@@ -1452,7 +1452,7 @@ export class Game {
     }
     if (this.state !== 'title' && this.state !== 'lobby' && w.players.length) {
       const halted = w.hitstopT > 0 || (this.pauseMenu.open && !this.role);
-      w.particles.update(halted ? 0 : w.slowT > 0 ? dt * CONFIG.feel.finisher.scale : dt);
+      w.particles.update(halted ? 0 : w.slowT > 0 && CONFIG.feel.slowMo ? dt * CONFIG.feel.finisher.scale : dt);
       if (w.punch > 0) { this.rig.punch = Math.max(this.rig.punch, w.punch); w.punch = 0; }
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
       this.updateView(dt);

@@ -200,7 +200,7 @@ export class World {
   /** 💚 치유 연출 */
   healed: Healed;
 
-  hitstop(t: number) { this.hitstopT = Math.max(this.hitstopT, t); }
+  hitstop(t: number) { if (CONFIG.feel.freeze) this.hitstopT = Math.max(this.hitstopT, t); }
   shake(a: number) { this.shakeT = Math.min(1, Math.max(this.shakeT, a)); }
 
   /** t초 뒤에 fn 실행 (예고 공격 등) */

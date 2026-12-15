@@ -63,6 +63,9 @@ export const CONFIG = {
     numPopTime: 0.14,
     /** 적을 쓰러뜨릴 때 짧은 멈춤(초). 0 = 멈추지 않음 (흐름이 끊기지 않게) */
     killStop: 0,
+    /** 반응·공명·큰 타격 때 화면이 잠깐 멈추거나 느려지는 연출. false = 모두 끔 (흐름이 끊기지 않게) */
+    freeze: false,
+    slowMo: false,
     shakeDecay: 6,
     /** 방의 마지막 적·보스를 쓰러뜨리면 느린 화면: 시간(초, 실제 시간. 보통 방은 0 = 느려지지 않음) · 느려지는 배율 · 화면 당김 */
     finisher: { time: 0, bossTime: 1.4, scale: 0.25, punch: 0.16 },
@@ -318,6 +321,8 @@ export const CONFIG = {
   bosses: {
     /** 체력이 이 비율 아래로 내려가면 격노 */
     enrageAt: 0.5,
+    /** 모든 지역 보스 체력 배율 (보스방에서 나올 때) */
+    hpMul: 1.5,
     /** 5층부터 다시 나오는 보스는 '고대' 강화판: 더 일찍 격노하고 더 아프다 */
     ancientEnrageAt: 0.75, ancientDamage: 1.15,
     /** 최종 보스: 원소의 왕. phaseTime초마다 왕관(원소)을 바꾼다 */

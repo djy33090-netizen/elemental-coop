@@ -497,6 +497,7 @@ export class Dungeon {
       b.name = region.bossName;
       intro = `${region.bossName} — ${how(BOSS_TEXT[kind].intro)}`;
     }
+    for (const b of this.bosses) b.hp = b.maxHp = Math.round(b.maxHp * CONFIG.bosses.hpMul);
     this.clearText = kind === 'king' ? `${josa(region.bossName, '이/가')} 쓰러졌다!`
       : kind === 'principal' ? BOSS_TEXT.principal.clear
       : `${josa(region.bossName, '을/를')} 치유했다!` + (region.resident ? ` ${region.resident.icon} ${josa(region.resident.name, '이/가')} 돌아왔다` : '');
