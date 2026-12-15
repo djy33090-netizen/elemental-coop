@@ -1,6 +1,6 @@
 import { pairCardHtml } from './PairCard';
 import type { CharacterId } from '../content/characters';
-import { settings, saveSettings, type Quality } from './Settings';
+import { settings, saveSettings, type Quality, type Light } from './Settings';
 
 const h = (tag: string, cls: string, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 
@@ -98,6 +98,15 @@ export class PauseMenu {
       q.classList.add('prow');
       q.innerHTML = `<span>그래픽 품질</span><b>◀ ${qName[settings.quality]} ▶</b>`;
       (q as HTMLElement & { nudge?: (d: number) => void }).nudge = (d) => setQ(d);
+      // 🌞 밝기: 기본 · 밝게 · 대낮
+      const ls: Light[] = ['base', 'bright', 'day'];
+      const lName = { base: '기본 (어둑)', bright: '밝게', day: '🌞 대낮' };
+      const lb = btn('', () => setL(1));
+      const lTxt = () => `<span>화면 밝기</span><b>◀ ${lName[settings.light]} ▶</b>`;
+      const setL = (d: number) => { settings.light = ls[(ls.indexOf(settings.light) + d + 3) % 3]; lb.innerHTML = lTxt(); saveSettings(); this.cb.apply(); };
+      lb.classList.add('prow');
+      lb.innerHTML = lTxt();
+      (lb as HTMLElement & { nudge?: (d: number) => void }).nudge = (d) => setL(d);
       const s = btn('', () => setS());
       const setS = () => { settings.shake = !settings.shake; s.innerHTML = `<span>화면 흔들림</span><b>${settings.shake ? '켜짐' : '꺼짐'}</b>`; saveSettings(); this.cb.apply(); };
       s.classList.add('prow');

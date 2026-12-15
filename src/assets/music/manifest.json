@@ -17,7 +17,7 @@
  },
  "explore_forest": {
   "loop": true,
-  "len": 62.60868
+  "len": 58.18181
  },
  "explore_ice": {
   "loop": true,
@@ -25,7 +25,7 @@
  },
  "explore_lava": {
   "loop": true,
-  "len": 57.6
+  "len": 60.0
  },
  "explore_storm": {
   "loop": true,
@@ -37,11 +37,11 @@
  },
  "explore_crystal": {
   "loop": true,
-  "len": 68.57143
+  "len": 64.0
  },
  "explore_dark": {
   "loop": true,
-  "len": 61.71429
+  "len": 60.0
  },
  "battle": {
   "loop": true,
@@ -113,34 +113,38 @@
  },
  "boss_thorn": {
   "loop": true,
-  "len": 64.0
+  "len": 60.0
  },
  "boss_frost": {
   "loop": true,
-  "len": 66.66667
+  "len": 63.63637
  },
  "boss_magma": {
   "loop": true,
-  "len": 61.53846
+  "len": 61.6
  },
  "boss_twins": {
   "loop": true,
-  "len": 63.15789
+  "len": 58.37837
  },
  "boss_storm": {
   "loop": true,
-  "len": 58.53658
+  "len": 55.81395
  },
  "boss_sand": {
   "loop": true,
-  "len": 64.86488
+  "len": 61.2
  },
  "boss_crystal": {
   "loop": true,
-  "len": 68.57143
+  "len": 63.52941
  },
  "boss_shadow": {
   "loop": true,
-  "len": 60.7595
+  "len": 73.22034
+ },
+ "explore_temple": {
+  "loop": true,
+  "len": 63.15789
  }
 }

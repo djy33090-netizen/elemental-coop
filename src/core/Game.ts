@@ -1187,6 +1187,8 @@ export class Game {
     if (boss) return boss.kind === 'king' ? 'king' : w.floor >= CONFIG.dungeon.ancientFrom ? 'ancient' : (w.dungeon.rooms[this.darkRoom]?.theme ?? 'forest');
     // 악마의 문은 지역 전용 탐험곡
     if (regionOf(w.floor).id === 'gate') return 'gate';
+    // 해달 신전도 전용 탐험곡 (음악팩 2)
+    if (regionOf(w.floor).id === 'temple') return 'temple';
     return w.dungeon.rooms[this.darkRoom]?.theme ?? w.dungeon.rooms[0]?.theme ?? 'forest';
   }
 
@@ -1531,16 +1533,20 @@ export class Game {
     const t = THEMES[id];
     const b = this.blend;
     b.step(t, snap ? 1 : 1 - Math.exp(-dt * 1.6));
-    this.hemi.color.copy(b.sky); this.hemi.groundColor.copy(b.ground); this.hemi.intensity = b.hemi * (this.touch ? 1.15 : 1);
-    this.sun.color.copy(b.sun); this.sun.intensity = b.sunInt;
-    (this.scene.fog as THREE.Fog).color.copy(b.fog);
-    (this.scene.background as THREE.Color).copy(b.fog);
-    this.renderer.toneMappingExposure = b.exposure;
-    if (this.bloom) this.bloom.strength = b.bloom;
+    // 🌞 밝기 설정: 테마 위에 햇빛을 섞는다 (대낮 = 전부, 밝게 = 절반)
+    const D = CONFIG.daylight, k = D.mix[settings.light] ?? 0;
+    const T = Game.dayTmp;
+    this.hemi.color.copy(b.sky).lerp(T.setHex(D.sky), k); this.hemi.groundColor.copy(b.ground).lerp(T.setHex(D.ground), k);
+    this.hemi.intensity = (b.hemi + (D.hemi - b.hemi) * k) * (this.touch ? 1.15 : 1);
+    this.sun.color.copy(b.sun).lerp(T.setHex(D.sun), k); this.sun.intensity = b.sunInt + (D.sunInt - b.sunInt) * k;
+    (this.scene.fog as THREE.Fog).color.copy(b.fog).lerp(T.setHex(D.fog), k);
+    (this.scene.background as THREE.Color).copy((this.scene.fog as THREE.Fog).color);
+    this.renderer.toneMappingExposure = b.exposure + (D.exposure - b.exposure) * k;
+    if (this.bloom) this.bloom.strength = b.bloom + (D.bloom - b.bloom) * k;
     if (this.grade) {
       const u = this.grade.uniforms;
       u.uShadow.value.copy(b.shadow); u.uHigh.value.copy(b.high);
-      u.uSat.value = b.sat; u.uContrast.value = b.contrast; u.uVignette.value = b.vignette;
+      u.uSat.value = b.sat; u.uContrast.value = b.contrast + (D.contrast - b.contrast) * k; u.uVignette.value = b.vignette * (1 - k * (1 - D.vignette));
     }
     for (const a of this.ambient) {
       a.points.visible = !!d && a.kind === t.particles;
@@ -1568,6 +1574,7 @@ export class Game {
   }
 
   /** 어둠의 숲: 방이 어두우면 캐릭터 둘레만 보인다 (화로를 켤수록 밝아진다) */
+  private static dayTmp = new THREE.Color();
   private darkLevel = 0;
   private darkRoom = -1;
   private updateDarkness(dt: number) {
@@ -1580,7 +1587,7 @@ export class Game {
     const rid = w.grid.room(Math.round(cx), Math.round(cz));
     if (rid >= 0) this.darkRoom = rid;
     const room = this.darkRoom >= 0 ? w.dungeon.rooms[this.darkRoom] : null;
-    const want = w.dungeon.hazards.darkness(room ?? null);
+    const want = w.dungeon.hazards.darkness(room ?? null) * (1 - (CONFIG.daylight.mix[settings.light] ?? 0) * (1 - CONFIG.daylight.dark));
     this.darkLevel += (want - this.darkLevel) * (1 - Math.exp(-2.5 * dt));
     const v = new THREE.Vector3(cx, (me?.y ?? 0) + 0.8, cz).project(this.rig.camera);
     const sx = (v.x * 0.5 + 0.5) * window.innerWidth, sy = (-v.y * 0.5 + 0.5) * window.innerHeight;

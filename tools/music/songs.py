@@ -236,7 +236,7 @@ def ost(s, inst, bar, chords, offs, octave=3, vel=0.55, half=False):
         root, _ = chord(c, octave)
         for st, off in enumerate(offs):
             if off is None or (half and st % 2): continue
-            s.add(inst, (bar + k) * 16 + st, 1, root + off, vel if st % 4 else vel * 1.25)
+            s.add(inst, (bar + k) * s.bar + st, 1, root + off, vel if st % 4 else vel * 1.25)
 
 # ------------------------------------------------------------ 챕터 (슬픔): 층 시작 이야기 장면
 def lament():
@@ -796,6 +796,460 @@ SONGS.update({
     'prologue': prologue, 'town': town, 'explore_school': explore_school, 'explore_gate': explore_gate,
     'defense': defense, 'resonance': resonance, 'blackfire': blackfire, 'sky_cracks': sky_cracks,
     'ending': ending, 'postcredits': postcredits,
+    'boss_thorn': boss_thorn, 'boss_frost': boss_frost, 'boss_magma': boss_magma, 'boss_twins': boss_twins,
+    'boss_storm': boss_storm, 'boss_sand': boss_sand, 'boss_crystal': boss_crystal, 'boss_shadow': boss_shadow,
+})
+
+
+# ============================================================ 지역마다 다른 장르 (2차)
+from render import midi as _midi
+
+def comp(s, inst, bar, chords, pat, octave=3, vel=0.5, mode='chord', dur=2, per=1):
+    """반주 리듬: pat의 x(강)·o(약) 자리에 화음(chord) 또는 근음(root)·근음+5도(power)"""
+    for k, c in enumerate(chords):
+        root, notes = chord(c, octave)
+        ns = {'chord': notes[:3], 'root': [root], 'power': [root, root + 7], 'low': [root - 12]}[mode]
+        for rep in range(per):
+            for st, ch in enumerate(pat):
+                if ch not in 'xo': continue
+                for m in ns: s.add(inst, (bar + k * per + rep) * s.bar + st, dur, m, vel * (1 if ch == 'x' else 0.6))
+
+def cycle(s, inst, start_step, end_step, seq, vel=0.5, dur=2):
+    """마디와 상관없이 seq(음 이름 또는 None)를 계속 되풀이 (미니멀리즘 위상 어긋남용)"""
+    k = 0
+    for st in range(start_step, end_step):
+        m = seq[k % len(seq)]; k += 1
+        if m: s.add(inst, st, dur, _midi(m), vel * (0.85 + 0.3 * RNG.random()))
+
+def pad_bars(text, extra):
+    """4/4 선율의 마디마다 쉼표를 붙여 다른 박자에 맞춘다"""
+    return ' | '.join(seg.strip() + f' r {extra}' for seg in text.split('|'))
+
+from render import RNG
+
+# ------------------------------------------------------------ 토끼굴 마을 탐험: 6/8 민요 (오카리나·하프·피치카토·손북)
+FOLK_A = 'A4 4 B4 2 C5 4 D5 2 | E5 6 D5 4 B4 2 | G4 4 A4 2 B4 4 G4 2 | D5 6 B4 6 | A4 4 B4 2 C5 4 E5 2 | F#5 6 E5 4 D5 2 | E5 4 C5 2 B4 4 G4 2 | A4 12'
+FOLK_B = 'E5 4 F#5 2 G5 4 E5 2 | A5 6 G5 4 E5 2 | D5 4 E5 2 F#5 4 D5 2 | B4 6 G4 6 | C5 4 D5 2 E5 4 G5 2 | A5 6 B5 4 A5 2 | G5 4 E5 2 D5 4 B4 2 | A4 12'
+def explore_forest():
+    s = Song(99, 32, bar=12)
+    s.tone = dict(lowcut=70, highcut=7500, mid=0.15, width=0.8)  # 지역 소리 질감
+    s.wet = 0.35
+    s.reverb_time = 2.0
+    A = ['Am', 'G', 'Am', 'G', 'Am', 'D', 'Em', 'Am']
+    B = ['Em', 'Am', 'D', 'G', 'C', 'Am', 'Em', 'Am']
+    prog = A + A + B + A
+    s.arp('harp', 0, prog, octave=4, pat=(0, 2, 4, 2, 4, 2), rate=2, vel=0.42)
+    comp(s, 'pizz', 0, prog, 'x.....o.....', octave=3, vel=0.6, mode='root')
+    s.drums(2, 30, doum='x.....x.....', tek='..o.o...o.o.', shaker='x.o.o.x.o.o.')
+    s.mel('ocarina', 8, FOLK_A, 0.75)
+    s.mel('fiddle', 16, FOLK_B, 0.6)
+    s.mel('ocarina', 24, FOLK_A, 0.75)
+    s.mel('fiddle', 24, 'C5 12 | B4 12 | C5 12 | B4 12 | C5 12 | A4 12 | B4 12 | C5 12', 0.35)
+    return s, (lambda n: wind(n, 400, 2500, 0.02, 2))
+
+# ------------------------------------------------------------ 가시덩굴 어미: 6/8 광기 어린 바이올린
+def boss_thorn():
+    s = Song(138, 46, bar=12)
+    s.tone = dict(lowcut=70, highcut=7500, mid=0.15, width=0.8)  # 지역 소리 질감
+    s.wet = 0.35
+    s.reverb_time = 2.2
+    dA = remap(FOLK_A, {'F#': 'F', 'B': 'Bb'})
+    dB = remap(FOLK_B, {'F#': 'F', 'B': 'Bb'})
+    A = ['Am', 'Gm', 'Am', 'Gm', 'Am', 'Dm', 'Bb', 'Am']
+    B = ['C', 'Am', 'Dm', 'Gm', 'C', 'Am', 'Gm', 'A']
+    O = ['Am', 'G', 'Am', 'G', 'Am', 'D', 'Em', 'Am']
+    prog = A[:4] + A + B + O + A + B + ['Am', 'A']
+    for a, b in ((0, 20), (28, 46)):
+        comp(s, 'pizz', a, prog[a:b], 'x.x.x.x.x.x.', octave=3, vel=0.6, mode='root')
+        comp(s, 'stac', a, prog[a:b], 'x.....x.....', octave=4, vel=0.45, mode='chord', dur=1)
+        s.drums(a, b - a, taiko='X.....x.....', tek='..x.x...x.x.', hat='x.x.x.x.x.x.',
+                tom=['............'] * 7 + ['x.x.x.x.xxxx'])
+    s.mel('fiddle', 4, dA, 0.85)
+    s.mel('fiddle', 12, dB, 0.85)
+    s.mel('brass', 12, dB, 0.6, tr=-12)
+    s.block('choir', 12, B, octave=4, vel=0.4)
+    # 원래는 아이들을 재우던 엄마: 숲의 민요가 그대로
+    s.arp('harp', 20, O, octave=4, pat=(0, 2, 4, 2, 4, 2), rate=2, vel=0.4)
+    s.block('pad', 20, O, octave=3, vel=0.25)
+    s.mel('ocarina', 20, FOLK_A, 0.7)
+    s.mel('fiddle', 28, dA, 0.9)
+    s.mel('brass', 28, dA, 0.65, tr=-12)
+    s.block('choir', 28, A, octave=4, vel=0.45)
+    s.mel('fiddle', 36, dB, 0.9)
+    s.mel('brass', 36, dB, 0.7, tr=-12)
+    s.hit('impact', 4, 0, 0.7); s.hit('impact', 28, 0, 0.85)
+    s.add('riser', 26 * 12, 24, 0, 0.8)
+    for b in (4, 12, 28, 36): s.hit('crash', b, 0, 0.75)
+    return s, None
+
+# ------------------------------------------------------------ 얼음창고 포구 탐험: 3/4 항구 아코디언 왈츠
+WALTZ_A = 'B4 4 E5 4 F#5 4 | G5 8 F#5 4 | E5 4 D5 4 B4 4 | E5 12 | G5 4 A5 4 B5 4 | C6 8 B5 4 | A5 4 G5 4 F#5 4 | B5 12'
+WALTZ_B = 'E6 8 D6 4 | C6 8 B5 4 | A5 4 B5 4 C6 4 | B5 12 | G5 8 F#5 4 | E5 4 F#5 4 G5 4 | F#5 4 D#5 4 B4 4 | E5 12'
+def explore_ice():
+    s = Song(108, 36, bar=12)
+    s.tone = dict(lowcut=140, bright=0.5, width=1.8)  # 지역 소리 질감
+    s.wet = 0.8
+    s.reverb_time = 2.6
+    A = ['Em', 'Em', 'G', 'Em', 'C', 'Am', 'D', 'B']
+    B = ['C', 'Am', 'Am', 'Em', 'C', 'Am', 'B', 'Em']
+    prog = A[:4] + A + B + A + B
+    comp(s, 'upright', 0, prog, 'x...........', octave=2, vel=0.7, mode='root', dur=4)
+    comp(s, 'reed', 0, prog[:28], '....x...x...', octave=4, vel=0.35, mode='chord', dur=3)
+    comp(s, 'reed', 28, prog[28:], '....o...o...', octave=4, vel=0.3, mode='chord', dur=3)
+    s.mel('reed', 4, WALTZ_A, 0.8, tr=-12 + 12)
+    s.mel('celesta', 12, WALTZ_B, 0.6)
+    s.mel('fiddle', 20, WALTZ_A, 0.6)
+    s.mel('celesta', 28, WALTZ_B, 0.5)
+    s.block('glass', 28, B, octave=4, vel=0.35)
+    s.drums(4, 24, brush='....x...x...')
+    return s, (lambda n: wind(n, 120, 900, 0.05, 6))
+
+# ------------------------------------------------------------ 서리 거인: 5/4 육중한 얼음 행진
+def boss_frost():
+    s = Song(132, 28, bar=20)
+    s.tone = dict(lowcut=140, bright=0.5, width=1.8)  # 지역 소리 질감
+    s.wet = 0.8
+    s.reverb_time = 3.0
+    A = ['Em', 'Em', 'Am', 'F', 'Em', 'Em', 'Am', 'B']
+    Bq = ['C', 'G', 'Am', 'B']
+    Br = ['Em', 'C', 'Am', 'B']
+    prog = ['Em', 'Em', 'F', 'B'] + A + Bq + Br + A
+    O = [0, None, 0, None, 1, None, 0, None, 7, None, 0, None, 0, None, 1, None, 3, None, -2, None]
+    ost(s, 'stac', 0, prog[:16], O, 2, 0.6)
+    ost(s, 'stac', 20, prog[20:], O, 2, 0.65)
+    s.bass('dbass', 4, prog[4:16] + prog[20:], pat='x...........x.......', vel=0.6, octave=1, length=6)
+    beat = dict(taiko='X...........x.......', kick='X.....x.....X.......', snare='........x.......x...', hat='x.x.x.x.x.x.x.x.x.x.')
+    s.drums(4, 12, **beat); s.drums(20, 8, **beat)
+    s.drums(0, 4, taiko='X...........x.......')
+    s.mel('brass', 4, 'E4 12 F4 8 | G4 12 B4 8 | C5 12 B4 4 A4 4 | F4 20 | E4 12 F4 8 | G4 12 B4 8 | A4 8 B4 4 C5 8 | B3 20', 0.9)
+    s.mel('choir', 12, 'E5 12 D5 8 | C5 12 B4 8 | A4 8 B4 4 C5 8 | B4 20', 0.6)
+    s.arp('celesta', 12, Bq, octave=5, pat=(0, 2, 4, 5, 4, 2, 1, 3, 5, 3), rate=2, vel=0.35)
+    # 아내와 함께 듣던 오르골
+    s.block('glass', 16, Br, octave=4, vel=0.4)
+    s.mel('celesta', 16, 'B5 12 F#5 8 | G5 12 E5 8 | C6 12 A5 8 | F#5 20', 0.65)
+    s.mel('brass', 20, 'E4 12 F4 8 | G4 12 B4 8 | C5 12 B4 4 A4 4 | F4 20 | E4 12 F4 8 | G4 12 B4 8 | A4 8 B4 4 C5 8 | B3 20', 0.95)
+    s.mel('strings', 20, 'E5 12 F5 8 | G5 12 B5 8 | C6 12 B5 4 A5 4 | F5 20 | E5 12 F5 8 | G5 12 B5 8 | A5 8 B5 4 C6 8 | B4 20', 0.6)
+    s.block('choir', 20, A, octave=4, vel=0.4)
+    s.arp('celesta', 20, A, octave=5, pat=(0, 2, 4, 2), rate=2, vel=0.3)
+    s.hit('impact', 4, 0, 0.8); s.hit('impact', 20, 0, 0.9)
+    s.add('riser', 18 * 20, 40, 0, 0.8)
+    for b in (4, 20): s.hit('crash', b, 0, 0.75)
+    return s, (lambda n: wind(n, 600, 4000, 0.03, 4))
+
+# ------------------------------------------------------------ 대장간 마을 탐험: 모루 리듬의 공장 그루브 (반박자)
+def explore_lava():
+    s = Song(88, 22)
+    s.tone = dict(highcut=2400, low=0.5, drive=1.6, width=0.7)  # 지역 소리 질감
+    s.wet = 0.3
+    s.reverb_time = 1.6
+    A = ['Cm', 'Cm', 'Db', 'Db', 'Cm', 'Cm', 'Bbm', 'Ab']
+    prog = A + A + ['Cm', 'Cm', 'Db', 'Db', 'G', 'G']
+    s.hold('drone', 0, 22, 'C2', vel=0.5)
+    s.drums(0, 22, anvil='x..x..x...x.x...', kick='X.....x.X.......', clap=['........x.......'] * 3 + ['........x.....x.'], shaker='..o...o...o...o.')
+    comp(s, 'dbass', 2, prog[2:], 'x..x..x...x.x...', octave=2, vel=0.6, mode='root', dur=2)
+    for b in (3, 7, 11, 15, 19): s.add('riser', b * 16 + 8, 8, 0, 0.35)
+    s.mel('brass', 8, 'C4 8 Db4 4 Eb4 4 | C4 16 | G4 8 Ab4 4 G4 4 | F4 8 Eb4 8 | Eb4 8 F4 4 G4 4 | Ab4 8 G4 8 | F4 4 Eb4 4 Db4 4 Eb4 4 | C4 16', 0.85)
+    s.block('choir', 16, prog[16:], octave=3, vel=0.4)
+    s.mel('strings', 16, 'G4 16 | G4 16 | Ab4 16 | Ab4 16 | B4 16 | D5 16', 0.5)
+    return s, (lambda n: np.stack([lp(loop_noise(n, 30, 200), 120)] * 2) * 0.1)
+
+# ------------------------------------------------------------ 마그마 군주: 7/8 쇳덩이 메탈
+def boss_magma():
+    s = Song(150, 44, bar=14)
+    s.tone = dict(highcut=2400, low=0.5, drive=2.4, width=0.7)  # 지역 소리 질감
+    s.wet = 0.3
+    s.reverb_time = 1.8
+    A = ['Cm', 'Cm', 'Db', 'Cm', 'Cm', 'Cm', 'Gb', 'G']
+    B = ['Ab', 'Ab', 'Db', 'Db', 'Cm', 'Cm', 'G', 'G']
+    Br = ['Cm', 'Fm', 'Cm', 'Fm', 'Ab', 'Db', 'G', 'C']
+    prog = ['Cm'] * 4 + A + B + Br + A + B
+    R = [0, 0, None, 0, 0, None, 0, None, 0, 0, None, 1, None, 3]
+    ost(s, 'dbass', 0, prog[:20], R, 2, 0.75)
+    ost(s, 'dbass', 28, prog[28:], R, 2, 0.8)
+    beat = dict(kick='X.......X.....', snare='....X......X..', hat='x.x.x.x.x.x.x.', anvil='x...x...x.....')
+    s.drums(0, 20, **beat); s.drums(28, 16, **beat)
+    s.drums(20, 8, anvil='x.............')
+    s.mel('brass', 4, 'C4 4 Eb4 4 Gb4 6 | F4 4 Eb4 4 Db4 6 | C4 4 Eb4 4 G4 6 | Ab4 8 G4 6 | C5 4 Bb4 4 Ab4 6 | G4 4 F4 4 Eb4 6 | Gb4 8 F4 6 | G4 14', 0.9)
+    MB = 'Ab4 8 C5 6 | Eb5 8 C5 6 | Db5 8 F5 6 | Ab5 14 | G5 4 F5 4 Eb5 6 | D5 8 C5 6 | B4 8 D5 6 | G4 14'
+    s.mel('brass', 12, MB, 0.9, tr=-12)
+    s.mel('choir', 12, MB, 0.5, tr=-12)
+    # 아들을 위해 망치를 들던 아버지: 대장간 선율이 피아노로
+    s.block('pad', 20, Br, octave=3, vel=0.3)
+    s.mel('piano', 20, 'C5 4 Eb5 4 G5 6 | Ab5 8 F5 6 | Eb5 4 F5 4 G5 6 | Ab5 8 F5 6 | Eb5 4 Ab5 4 C6 6 | Db6 8 Ab5 6 | B5 8 D6 6 | C6 14', 0.7)
+    s.mel('brass', 28, 'C4 4 Eb4 4 Gb4 6 | F4 4 Eb4 4 Db4 6 | C4 4 Eb4 4 G4 6 | Ab4 8 G4 6 | C5 4 Bb4 4 Ab4 6 | G4 4 F4 4 Eb4 6 | Gb4 8 F4 6 | G4 14', 0.95)
+    s.block('choir', 28, A, octave=3, vel=0.5)
+    s.mel('brass', 36, MB, 0.95, tr=-12)
+    s.mel('strings', 36, MB, 0.6)
+    s.hit('impact', 4, 0, 0.8); s.hit('impact', 28, 0, 0.9)
+    s.add('riser', 26 * 14, 28, 0, 0.8)
+    for b in (4, 12, 28, 36): s.hit('crash', b, 0, 0.75)
+    return s, None
+
+# ------------------------------------------------------------ 해달 신전 탐험: 가믈란 (금속 건반이 맞물림)
+PELOG = ['E3', 'F3', 'G3', 'B3', 'C4', 'E4', 'F4', 'G4', 'B4', 'C5', 'E5', 'F5', 'G5', 'B5', 'C6', 'E6']
+def gatra(seq_list, beats):
+    out = []
+    while len(out) < beats:
+        for g in seq_list: out.extend(g)
+    return out[:beats]
+def kotekan(s, inst_a, inst_b, bar, bars, core, scale, up=5, vel=0.4):
+    """맞물리는 16분음표: 한 쪽은 짝수 칸, 다른 쪽은 홀수 칸"""
+    for beat in range(bars * 4):
+        c = core[beat % len(core)] + up
+        st = bar * s.bar + beat * 4
+        for k, (inst, off) in enumerate(((inst_a, 0), (inst_b, 2), (inst_a, 1), (inst_b, 1))):
+            idx = min(max(c + off, 0), len(scale) - 1)
+            s.add(inst, st + k, 1, _midi(scale[idx]), vel * (1 if k == 0 else 0.8))
+def explore_temple():
+    s = Song(76, 20)
+    s.tone = dict(mid=0.35, width=1.7)  # 지역 소리 질감
+    s.wet = 0.75
+    s.reverb_time = 3.2
+    core = gatra([[5, 7, 6, 5, 8, 9, 8, 7], [7, 8, 9, 10, 9, 8, 6, 5], [6, 5, 3, 4, 5, 6, 7, 5], [9, 8, 7, 8, 6, 7, 5, 5]], 80)
+    for i, c in enumerate(core): s.add('gamelan', i * 4, 4, _midi(PELOG[c]), 0.55)
+    kotekan(s, 'gamelan', 'celesta', 4, 16, core, PELOG, up=3, vel=0.3)
+    for b in range(0, 20, 4): s.add('gong', b * 16, 16, 0, 0.6)
+    for b in range(2, 20, 4): s.add('gong', b * 16, 16, _midi('A2'), 0.35)
+    s.drums(4, 16, tom='x.....o.x.....o.', tek='....x.......x.x.')
+    s.block('ooh', 0, ['E5'] * 20, octave=3, vel=0.25)
+    s.mel('ocarina', 8, 'B5 8 C6 4 B5 4 | G5 16 | F5 8 G5 4 F5 4 | E5 16 | G5 8 B5 4 C6 4 | E6 12 C6 4 | B5 8 G5 8 | F5 16 | E5 8 F5 4 G5 4 | B5 16 | C6 4 B5 4 G5 4 F5 4 | E5 16', 0.6)
+    return s, None
+
+# ------------------------------------------------------------ 쌍둥이 수호자: 빠른 가믈란 + 불(금관)·얼음(종) 주고받기
+PELOG_D = ['E3', 'F3', 'G3', 'Bb3', 'C4', 'E4', 'F4', 'G4', 'Bb4', 'C5', 'E5', 'F5', 'G5', 'Bb5', 'C6', 'E6']
+def boss_twins():
+    s = Song(148, 36)
+    s.tone = dict(mid=0.35, width=1.7)  # 지역 소리 질감
+    s.wet = 0.75
+    s.reverb_time = 2.4
+    core = gatra([[5, 6, 7, 8, 7, 6, 5, 4], [8, 9, 8, 7, 6, 7, 5, 5]], 144)
+    for i, c in enumerate(core):
+        if not (80 <= i < 112): s.add('gamelan', i * 4, 4, _midi(PELOG_D[c]), 0.55)
+    kotekan(s, 'gamelan', 'celesta', 0, 20, core, PELOG_D, up=4, vel=0.32)
+    kotekan(s, 'gamelan', 'celesta', 28, 8, core, PELOG_D, up=4, vel=0.35)
+    for b in range(0, 36, 2):
+        if not (20 <= b < 28): s.add('gong', b * 16, 16, 0, 0.55)
+    beat = dict(taiko='X..x..x.X..x.x..', tek='x.x..x.x.x..x.x.', kick='X.......X.......')
+    s.drums(4, 16, **beat); s.drums(28, 8, **beat)
+    call = 'E4 4 G4 4 Bb4 4 C5 4 | Bb4 8 G4 8 | r 16 | r 16 | F4 4 G4 4 Bb4 4 G4 4 | E4 16 | r 16 | r 16'
+    resp = 'r 16 | r 16 | E6 4 C6 4 Bb5 4 G5 4 | Bb5 8 C6 8 | r 16 | r 16 | F6 4 E6 4 C6 4 Bb5 4 | E6 16'
+    for b in (4, 12, 28):
+        s.mel('brass', b, call, 0.9)
+        s.mel('bell', b, resp, 0.7)
+    s.block('choir', 12, ['C', 'Bb', 'Em', 'E'] * 2, octave=4, vel=0.35)
+    # 둘이 같은 선율을 함께 (원래 남매는 한 목소리였다)
+    uni = 'E5 8 F5 8 | G5 16 | Bb5 8 G5 8 | E5 16 | F5 8 G5 8 | Bb5 8 C6 8 | Bb5 16 | E5 16'
+    s.mel('brass', 20, uni, 0.6, tr=-12)
+    s.mel('bell', 20, uni, 0.55)
+    s.mel('glass', 20, uni, 0.4)
+    s.add('gong', 20 * 16, 16, 0, 0.6); s.add('gong', 24 * 16, 16, 0, 0.6)
+    s.hit('impact', 4, 0, 0.7); s.hit('impact', 28, 0, 0.85)
+    s.add('riser', 26 * 16, 32, 0, 0.8)
+    return s, None
+
+# ------------------------------------------------------------ 두루미 기상탑 탐험: 신스웨이브
+def explore_storm():
+    s = Song(112, 28)
+    s.tone = dict(bright=0.45, pump=0.45, width=1.6)  # 지역 소리 질감
+    s.wet = 0.4
+    s.reverb_time = 2.2
+    I = ['Bm', 'G', 'D', 'A'] * 2
+    A = ['Bm', 'G', 'D', 'A', 'Bm', 'G', 'Em', 'F#']
+    B = ['Bm', 'G', 'D', 'A', 'Bm', 'G', 'F#', 'F#']
+    prog = I + A + B + ['Bm', 'G', 'D', 'A']
+    s.arp('pulse', 0, prog, octave=4, pat=(0, 1, 2, 3, 4, 3, 2, 1), rate=1, vel=0.4, hold=0.8)
+    s.block('pad', 0, prog, octave=3, vel=0.35)
+    s.bass('dbass', 4, prog[4:], pat='x.o.x.o.x.o.x.o.', vel=0.45, octave=2, length=2)
+    s.drums(4, 20, kick808='X...X...X...X...', clap='....x.......x...', ohat='..x...x...x...x.', hat='o.o.o.o.o.o.o.o.')
+    s.drums(24, 4, kick808='X.......X.......', ohat='..x...x...x...x.')
+    s.mel('lead', 8, MEL['storm'][0], 0.8)
+    s.mel('lead', 16, MEL['storm'][1], 0.8)
+    s.add('riser', 6 * 16, 32, 0, 0.5)
+    return s, (lambda n: thunder(n, [b * 16 + 4 for b in (3, 14, 25)], s.step, 0.25))
+
+# ------------------------------------------------------------ 폭풍 감시자: 드럼앤베이스 (174)
+def boss_storm():
+    s = Song(172, 40)
+    s.tone = dict(bright=0.45, pump=0.55, width=1.6)  # 지역 소리 질감
+    s.wet = 0.4
+    s.reverb_time = 2.0
+    I = ['Bm', 'Bm', 'G', 'G', 'Em', 'Em', 'F#', 'F#']
+    A = ['Bm', 'G', 'D', 'A', 'Bm', 'G', 'Em', 'F#']
+    B = ['Bm', 'C', 'D', 'A', 'Bm', 'C', 'F#', 'F#']
+    Br = ['Bm', 'G', 'D', 'A'] * 2
+    prog = I + A + B + Br + A
+    AC = [0, None, 0, 12, None, 0, None, 3, 0, None, 7, None, 5, None, 3, None]
+    ost(s, 'acid', 0, prog[:24], AC, 2, 0.7)
+    ost(s, 'acid', 32, prog[32:], AC, 2, 0.75)
+    brk = dict(kick=['X.........X.....', 'X.........X..x..'], snare='....X..o....X.o.', hat='xoxoxoxoxoxoxoxo')
+    s.drums(8, 16, **brk); s.drums(32, 8, **brk)
+    s.drums(0, 8, hat='x.x.x.x.x.x.x.x.', kick=['X...............'])
+    s.block('pad', 0, prog, octave=3, vel=0.35)
+    dA, dB = remap(MEL['storm'][0], {'C#': 'C'}), remap(MEL['storm'][1], {'C#': 'C'})
+    s.mel('lead', 8, dA, 0.85)
+    s.mel('lead', 16, dB, 0.85)
+    s.block('choir', 16, B, octave=4, vel=0.4)
+    # 스승이 보던 하늘: 원래 선율이 종소리로, 북 없이
+    s.mel('bell', 24, MEL['storm'][0], 0.6)
+    s.block('glass', 24, Br, octave=4, vel=0.4)
+    s.mel('lead', 32, dA, 0.9)
+    s.mel('strings', 32, dA, 0.55)
+    s.add('riser', 6 * 16, 32, 0, 0.8); s.add('riser', 30 * 16, 32, 0, 0.9)
+    s.hit('impact', 8, 0, 0.8); s.hit('impact', 32, 0, 0.9)
+    return s, (lambda n: thunder(n, [b * 16 for b in (1, 13, 25, 37)], s.step, 0.25))
+
+# ------------------------------------------------------------ 오아시스 탐험: 막숨 리듬 + 우드·네이, 패드 없이
+def explore_desert():
+    s = Song(96, 24)
+    s.tone = dict(mid=0.6, width=0.3, lowcut=60)  # 지역 소리 질감
+    s.wet = 0.25
+    s.reverb_time = 2.0
+    s.hold('drone', 0, 24, 'D2', vel=0.5)
+    for b in range(24): s.mel('oud', b, 'D3 4 A3 4 D4 4 A3 4', 0.35)
+    s.drums(2, 22, doum='x.......x.......', tek='..x...x.....x...', shaker='.o.o.o.o.o.o.o.o')
+    s.mel('oud', 4, MEL['desert'][0], 0.85)
+    s.mel('flute', 12, MEL['desert'][1], 0.55, tr=-12)
+    s.mel('oud', 20, 'D5 1 Eb5 1 F#5 1 G5 1 A5 2 G5 2 F#5 2 Eb5 2 D5 4 | A5 1 Bb5 1 C6 1 D6 1 C6 2 Bb5 2 A5 2 G5 2 A5 4 | G5 2 F#5 2 Eb5 2 F#5 2 G5 4 Eb5 4 | D5 16', 0.75)
+    return s, (lambda n: wind(n, 500, 3000, 0.03, 2))
+
+# ------------------------------------------------------------ 모래 벌레 여왕: 9/8 춤곡 (2+2+2+3)
+def boss_sand():
+    s = Song(150, 34, bar=18)
+    s.tone = dict(mid=0.6, width=0.3, lowcut=60)  # 지역 소리 질감
+    s.wet = 0.25
+    s.reverb_time = 2.0
+    A = ['D', 'D', 'Cm', 'D', 'Gm', 'Cm', 'Eb', 'D']
+    prog = ['D', 'D'] + A + A + A + A
+    R = [0, None, 1, None, 4, None, 1, None, 0, None, 1, None, 7, None, 6, None, 4, None]
+    ost(s, 'oud', 0, prog[:18], R, 3, 0.55)
+    ost(s, 'oud', 26, prog[26:], R, 3, 0.6)
+    s.hold('drone', 0, 34, 'D2', vel=0.5)
+    doum = 'x' + '.' * 11 + 'x' + '.' * 5
+    tek = '....x...x......x..'
+    beat = dict(doum=doum, tek=tek, taiko=doum, hat='x.x.x.x.x.x.x.x.x.')
+    s.drums(2, 16, **beat); s.drums(26, 8, **beat)
+    MA = 'D4 4 Eb4 4 F#4 4 G4 6 | A4 4 G4 4 F#4 4 Eb4 6 | D4 4 Eb4 4 D4 4 C4 6 | D4 18 | G4 4 A4 4 Bb4 4 C5 6 | Bb4 4 A4 4 G4 4 F#4 6 | G4 4 F#4 4 Eb4 4 F#4 6 | D4 18'
+    s.mel('brass', 2, MA, 0.9)
+    s.mel('brass', 10, MA, 0.9)
+    s.mel('strings', 10, MA, 0.55, tr=12)
+    s.block('choir', 10, A, octave=4, vel=0.4)
+    # 대상단의 노래: 원래 선율이 피리로
+    s.mel('flute', 18, pad_bars(MEL['desert'][0], 2), 0.6, tr=-12)
+    s.drums(18, 8, doum=doum)
+    s.mel('brass', 26, MA, 0.95)
+    s.mel('oud', 26, MA, 0.6, tr=12)
+    s.hit('impact', 2, 0, 0.7); s.hit('impact', 26, 0, 0.85)
+    s.add('riser', 24 * 18, 36, 0, 0.8)
+    return s, (lambda n: wind(n, 500, 3000, 0.03, 3))
+
+# ------------------------------------------------------------ 수정 골목 탐험: 미니멀리즘 (12칸·13칸 패턴이 서서히 어긋남)
+def explore_crystal():
+    s = Song(120, 32)
+    s.tone = dict(lowcut=180, bright=0.9, width=1.9)  # 지역 소리 질감
+    s.wet = 0.7
+    s.reverb_time = 3.0
+    end = 32 * 16
+    cycle(s, 'celesta', 0, end, ['A5', None, 'E6', None, 'C#6', None, 'F#6', 'B5', None, 'E6', None, 'G#5'], vel=0.32)
+    cycle(s, 'bell', 32, end, ['D6', None, None, 'A5', None, 'F#6', None, None, 'E6', None, 'C#6', None, None], vel=0.3)
+    cycle(s, 'pizz', 64, end, ['D4', None, 'A4', None, 'F#4', None, 'A4', None], vel=0.35)
+    prog = ['Dmaj7', 'Bm7', 'Gmaj7', 'A'] * 2
+    s.block('glass', 0, prog, per=4, octave=4, vel=0.4)
+    s.bass('sub', 0, prog, per=4, pat='x...............', vel=0.35, length=16)
+    s.drums(8, 24, shaker='x.o.x.o.x.o.x.o.')
+    s.mel('ocarina', 16, 'F#5 32 | E5 32 | D5 32 | E5 32'.replace(' 32', ' 16 | r 16') if False else 'F#5 16 | F#5 16 | E5 16 | E5 16 | D5 16 | D5 16 | E5 16 | C#5 16 | F#5 16 | A5 16 | G5 16 | F#5 16 | E5 16 | D5 16 | E5 16 | E5 16', 0.45)
+    return s, None
+
+# ------------------------------------------------------------ 수정 거울 군주: 3:4 폴리리듬 + 거울 돌림노래
+def boss_crystal():
+    s = Song(136, 36)
+    s.tone = dict(lowcut=180, bright=0.9, width=1.9)  # 지역 소리 질감
+    s.wet = 0.7
+    s.reverb_time = 3.0
+    I = ['Dm', 'Dm', 'Bb', 'A']
+    A = ['Dm', 'C', 'Bb', 'A', 'Gm', 'A', 'Dm', 'E']
+    Br = ['Dmaj7', 'E', 'Bm7', 'A', 'Gmaj7', 'A', 'F#m', 'E']
+    prog = I + A + A + Br + A
+    # 3칸마다 한 번: 4박 위에 3박 패턴이 겹친다
+    for a, b in ((0, 20), (28, 36)):
+        for k, c in enumerate(prog[a:b]):
+            _, ns = chord(c, 5)
+            tones = [ns[0], ns[1], ns[2], ns[0] + 12]
+            for j, st in enumerate(range(0, 16, 3)): s.add('celesta', (a + k) * 16 + st, 2, tones[j % 4], 0.35)
+        comp(s, 'pizz', a, prog[a:b], 'x.o.x.o.x.o.x.o.', octave=3, vel=0.5, mode='root', dur=1)
+    beat = dict(kick='X...X...X...X...', clap='....x.......x...', hat='x..x..x..x..x..x')
+    s.drums(4, 16, **beat); s.drums(28, 8, **beat)
+    s.drums(0, 4, hat='x..x..x..x..x..x')
+    a = remap(MEL['crystal'][0], {'F#': 'F', 'C#': 'C', 'G#': 'G'})
+    b = remap(MEL['crystal'][1], {'F#': 'F', 'C#': 'C', 'G#': 'G'})
+    echo = lambda t: 'r 3 ' + t.rsplit(' ', 1)[0] + ' ' + str(int(t.rsplit(' ', 1)[1]) - 3)
+    for bar, m in ((4, a), (12, b), (28, a)):
+        s.mel('bell', bar, m, 0.75)
+        s.mel('glass', bar, echo(m), 0.4, tr=12)
+        s.mel('strings', bar, m, 0.45, tr=-12)
+    s.block('ooh', 12, A, octave=4, vel=0.35)
+    # 공작이 처음 만들던 아름다운 것: 원래 선율, 북 없이
+    s.mel('celesta', 20, MEL['crystal'][0], 0.6)
+    s.block('glass', 20, Br, octave=4, vel=0.35)
+    s.hit('impact', 4, 0, 0.7); s.hit('impact', 28, 0, 0.85)
+    s.add('riser', 26 * 16, 32, 0, 0.8)
+    return s, None
+
+# ------------------------------------------------------------ 까마귀 숲 탐험: 3/4 어두운 자장가 (오르골)
+LULL_A = 'D5 4 G5 4 A5 4 | Bb5 8 A5 4 | G5 4 F#5 4 G5 4 | D5 12 | Eb5 4 D5 4 C5 4 | Bb4 8 C5 4 | D5 4 C5 4 A4 4 | D5 12'
+LULL_B = 'G5 4 Bb5 4 D6 4 | C6 8 Bb5 4 | A5 4 G5 4 F#5 4 | G5 12 | Eb5 4 G5 4 Bb5 4 | A5 8 G5 4 | F#5 4 A5 4 C6 4 | D6 12'
+def explore_dark():
+    s = Song(96, 32, bar=12)
+    s.tone = dict(highcut=2100, wobble=0.0035, crackle=0.35, width=0.45)  # 지역 소리 질감
+    s.wet = 0.5
+    s.reverb_time = 3.6
+    A = ['Gm', 'Gm', 'D', 'Gm', 'Cm', 'Gm', 'D', 'D']
+    B = ['Gm', 'Cm', 'D', 'Gm', 'Eb', 'Cm', 'D', 'D']
+    prog = A + A + B + A
+    comp(s, 'upright', 0, prog, 'x...........', octave=2, vel=0.6, mode='root', dur=4)
+    s.drums(8, 24, brush='....x...x...')
+    s.mel('celesta', 0, LULL_A, 0.6, tr=12)
+    s.mel('cbell', 8, LULL_A, 0.45)
+    s.mel('celesta', 16, LULL_B, 0.55, tr=12)
+    s.mel('fiddle', 16, 'Bb3 12 | C4 12 | A3 12 | Bb3 12 | G3 12 | Eb4 12 | A3 12 | F#3 12', 0.4)
+    s.mel('celesta', 24, LULL_A, 0.5, tr=12)
+    s.block('ooh', 24, A, octave=3, vel=0.3)
+    return s, (lambda n: wind(n, 200, 900, 0.04, 2))
+
+# ------------------------------------------------------------ 그림자 사냥꾼: 어두운 탱고 (3+3+2)
+def boss_shadow():
+    s = Song(118, 36)
+    s.tone = dict(highcut=2100, wobble=0.0035, crackle=0.35, width=0.45)  # 지역 소리 질감
+    s.wet = 0.5
+    s.reverb_time = 2.2
+    A = ['Gm', 'Ab', 'Cm', 'D', 'Gm', 'Ab', 'Cm', 'D']
+    B = ['Eb', 'Ab', 'Cm', 'D', 'Eb', 'Db', 'C', 'D']
+    Br = ['Gm', 'Cm', 'D', 'Gm', 'Eb', 'Cm', 'D', 'D']
+    prog = A[:4] + A + B + Br + A
+    for a, b in ((0, 20), (28, 36)):
+        comp(s, 'upright', a, prog[a:b], 'x.....x.....x...', octave=2, vel=0.75, mode='root', dur=3)
+        comp(s, 'reed', a, prog[a:b], 'x...x...x...x...', octave=4, vel=0.4, mode='chord', dur=2)
+        comp(s, 'piano', a, prog[a:b], 'x...............', octave=3, vel=0.4, mode='chord', dur=2)
+        # 끌어당기는 꾸밈 (아라스트레): 마디 끝 16분음표 셋이 다음 마디로 미끄러진다
+        for k, c in enumerate(prog[a:b]):
+            root, _ = chord(c, 4)
+            for j in range(3): s.add('stac', (a + k) * 16 + 13 + j, 1, root - 3 + j, 0.4 + 0.1 * j)
+        s.drums(a, b - a, tom='x.....x.....x...')
+    dA = remap(MEL['dark'][0], {'A': 'Ab'})
+    dB = remap(MEL['dark'][1], {'A': 'Ab'})
+    s.mel('fiddle', 4, dA, 0.85)
+    s.mel('reed', 12, dB, 0.85)
+    s.mel('fiddle', 12, dB, 0.45, tr=-12)
+    # 편지를 나르던 우체부: 오르골로 원래 선율
+    s.mel('celesta', 20, MEL['dark'][0], 0.6, tr=12)
+    comp(s, 'pizz', 20, Br, 'x.....x.....x...', octave=3, vel=0.4, mode='root', dur=1)
+    s.mel('fiddle', 28, dA, 0.9)
+    s.mel('reed', 28, dA, 0.6, tr=-12)
+    s.hit('impact', 4, 0, 0.6); s.hit('impact', 28, 0, 0.75)
+    return s, (lambda n: wind(n, 200, 900, 0.03, 3))
+
+SONGS.update({
+    'explore_forest': explore_forest, 'explore_ice': explore_ice, 'explore_lava': explore_lava, 'explore_temple': explore_temple,
+    'explore_storm': explore_storm, 'explore_desert': explore_desert, 'explore_crystal': explore_crystal, 'explore_dark': explore_dark,
     'boss_thorn': boss_thorn, 'boss_frost': boss_frost, 'boss_magma': boss_magma, 'boss_twins': boss_twins,
     'boss_storm': boss_storm, 'boss_sand': boss_sand, 'boss_crystal': boss_crystal, 'boss_shadow': boss_shadow,
 })

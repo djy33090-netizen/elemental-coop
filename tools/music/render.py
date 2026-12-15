@@ -329,6 +329,101 @@ def i_cbell(f, dur, v):
     """금 간 종: 두 음이 살짝 어긋나 맥놀이가 생긴다"""
     return i_bell(f, dur, v * 0.7) + i_bell(f * 2 ** (38 / 1200), dur, v * 0.5)
 
+
+def i_pizz(f, dur, v):
+    """현 피치카토 (손가락으로 튕김)"""
+    return i_pluck(f, 0.05, v, bright=0.9, decay=0.3) * 1.3
+
+def i_fiddle(f, dur, v):
+    """바이올린: 늦게 들어오는 비브라토 + 활 긁는 소리"""
+    n = N(dur + 0.2)
+    ph = phase(f, n, vib=0.007, vib_rate=6.0, vib_delay=0.18, bend=(-0.01, 0.04))
+    w = saw(ph) * 0.8 + saw(ph * 1.002) * 0.4
+    body = bp(w, 300, 900) * 0.8 + bp(w, 1800, 3600) * 0.9 + lp(w, 4500) * 0.3
+    bow = bp(noise(n), 2000, 7000) * 0.05
+    return (body + bow) * env(n, dur, 0.05, 0.2, 0.85, 0.15) * v * 0.22
+
+def i_ocarina(f, dur, v):
+    n = N(dur + 0.2)
+    ph = phase(f, n, vib=0.006, vib_rate=5.2, vib_delay=0.25)
+    w = sine(ph) + 0.06 * sine(ph * 3) + bp(noise(n), f * 0.8, min(f * 2.5, 18000)) * 0.1
+    return w * env(n, dur, 0.04, 0.15, 0.85, 0.12) * v * 0.24
+
+def i_reed(f, dur, v):
+    """아코디언·반도네온: 살짝 어긋난 리드 두 개가 떨림을 만든다"""
+    n = N(dur + 0.15)
+    out = np.zeros(n)
+    for c, g in ((-7, 1.0), (7, 1.0), (-1200, 0.45)):
+        p = phase(f * 2 ** (c / 1200), n) % 1.0
+        out += np.where(p < 0.32, 1.0, -0.47) * g
+    return lp(out, 3200) * env(n, dur, 0.03, 0.15, 0.9, 0.1) * v * 0.09
+
+def i_gamelan(f, dur, v):
+    """가믈란 금속 건반: 두 짝이 일부러 어긋나 웅웅 맥놀이(옴박)"""
+    n = N(min(dur + 2.0, 3.5)); t = np.arange(n) / SR
+    L = np.zeros(n); R = np.zeros(n)
+    for ch, df in ((L, 0.0), (R, 5.5)):
+        for m, g, d in ((1, 1.0, 1.4), (2.01, 0.35, 3.0), (3.9, 0.2, 5.0), (5.6, 0.08, 8.0)):
+            if (f + df) * m < SR * 0.45:
+                ch += g * np.sin(2 * np.pi * (f + df) * m * t + RNG.random()) * np.exp(-t * d)
+    a = np.clip(t / 0.002, 0, 1)
+    return np.stack([L * a, R * a]) * v * 0.16
+
+def d_gong(f, dur, v):
+    n = N(5.0); t = np.arange(n) / SR
+    base = f if f else 68
+    w = sum(g * np.sin(2 * np.pi * base * m * t + RNG.random()) * np.exp(-t * d) for m, g, d in ((1, 1, 0.5), (1.47, 0.5, 0.8), (2.02, 0.35, 1.0), (2.83, 0.2, 1.6)))
+    w *= np.clip(t / 0.03, 0, 1) * (1 + 0.15 * np.sin(2 * np.pi * 2.5 * t))
+    return w * v * 0.45
+
+def i_dbass(f, dur, v):
+    """찌그러뜨린 베이스 (대장간·메탈)"""
+    n = N(dur + 0.08)
+    ph = phase(f, n)
+    w = lp(saw(ph) + sq(ph * 0.5) * 0.5, 900)
+    w = lp(np.tanh(w * 3.5), 2600)
+    return w * env(n, dur, 0.003, 0.1, 0.85, 0.05) * v * 0.3
+
+def d_kick808(f, dur, v):
+    n = N(0.7); t = np.arange(n) / SR
+    fr = 48 + 80 * np.exp(-t / 0.04)
+    w = np.tanh(np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-t / 0.35) * 1.6)
+    return w * v * 0.7
+
+def d_clap(f, dur, v):
+    n = N(0.3); t = np.arange(n) / SR
+    e = np.zeros(n)
+    for k in range(3): e += (t >= k * 0.011) * np.exp(-np.maximum(t - k * 0.011, 0) / 0.008)
+    e += (t >= 0.033) * np.exp(-np.maximum(t - 0.033, 0) / 0.09) * 0.8
+    return bp(noise(n), 900, 3500) * e * v * 0.45
+
+def i_lead(f, dur, v):
+    """신스 리드 (신스웨이브)"""
+    n = N(dur + 0.15)
+    ph = phase(f, n, vib=0.004, vib_rate=5.5, vib_delay=0.3, bend=(-0.02, 0.02))
+    w = saw(ph) + saw(phase(f * 1.006, n)) * 0.8 + sq(ph * 0.5) * 0.3
+    return lp(w, 3800) * env(n, dur, 0.01, 0.2, 0.8, 0.12) * v * 0.12
+
+def i_acid(f, dur, v):
+    """꽥꽥거리는 애시드 베이스 (드럼앤베이스)"""
+    n = N(dur + 0.05); t = np.arange(n) / SR
+    w = saw(phase(f, n))
+    fe = np.exp(-t / 0.09)
+    out = lp(w, 300) + (lp(w, 2600) - lp(w, 300)) * fe + bp(w, f * 2.5, f * 4.5) * fe * 1.2
+    return np.tanh(out * 1.5) * env(n, dur, 0.003, 0.1, 0.8, 0.04) * v * 0.3
+
+def i_upright(f, dur, v):
+    """콘트라베이스 피치카토"""
+    n = N(min(dur + 0.4, 1.5)); t = np.arange(n) / SR
+    w = sum((1 / k ** 1.6) * np.sin(2 * np.pi * f * k * t) * np.exp(-t * (2.5 + k * 1.2)) for k in range(1, 7))
+    w += np.sin(2 * np.pi * f * 0.5 * t) * np.exp(-t * 18) * 0.3
+    return w * np.clip(t / 0.003, 0, 1) * v * 0.5
+
+def d_brush(f, dur, v):
+    n = N(0.25); t = np.arange(n) / SR
+    e = np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.08)
+    return bp(noise(n), 3000, 9000) * e * v * 0.18
+
 INST = {
     'pad': i_pad, 'glass': i_glass, 'strings': i_strings, 'stac': lambda f, d, v: i_strings(f, d, v, True),
     'trem': i_tremolo, 'harp': i_pluck, 'guitar': lambda f, d, v: i_pluck(f, d, v, bright=0.7, decay=0.8),
@@ -337,6 +432,8 @@ INST = {
     'drone': i_drone, 'pulse': i_pulse,
     'kick': d_kick, 'snare': d_snare, 'hat': d_hat, 'ohat': d_ohat, 'crash': d_crash, 'taiko': d_taiko, 'tom': d_tom,
     'doum': d_doum, 'tek': d_tek, 'shaker': d_shaker, 'timp': d_timp, 'boom': d_boom, 'piano': i_piano, 'riser': i_riser, 'impact': d_impact, 'tick': d_tick, 'anvil': d_anvil, 'cbell': i_cbell,
+    'pizz': i_pizz, 'fiddle': i_fiddle, 'ocarina': i_ocarina, 'reed': i_reed, 'gamelan': i_gamelan, 'gong': d_gong, 'dbass': i_dbass,
+    'kick808': d_kick808, 'clap': d_clap, 'lead': i_lead, 'acid': i_acid, 'upright': i_upright, 'brush': d_brush,
 }
 # 섞는 비율: (음량, 좌우 -1..1, 잔향 보내기)
 MIX = {
@@ -347,6 +444,9 @@ MIX = {
     'kick': (0.55, 0, 0.05), 'snare': (0.8, 0.05, 0.25), 'hat': (0.6, 0.35, 0.1), 'ohat': (0.6, 0.35, 0.15), 'crash': (0.7, -0.2, 0.3),
     'taiko': (0.45, -0.1, 0.3), 'tom': (0.55, 0.2, 0.3), 'doum': (0.6, -0.1, 0.2), 'tek': (0.8, 0.3, 0.2), 'shaker': (0.6, -0.4, 0.15),
     'timp': (0.5, 0.1, 0.4), 'boom': (0.5, 0, 0.5), 'piano': (1.2, 0.05, 0.45), 'riser': (0.8, 0.2, 0.4), 'impact': (0.6, 0, 0.5), 'tick': (0.5, 0.3, 0.1), 'anvil': (0.5, -0.25, 0.3), 'cbell': (1.0, 0.2, 0.6),
+    'pizz': (1.0, 0.3, 0.3), 'fiddle': (1.3, -0.1, 0.4), 'ocarina': (1.2, 0.05, 0.4), 'reed': (1.1, -0.15, 0.3), 'gamelan': (1.0, 0, 0.45),
+    'gong': (0.8, 0, 0.5), 'dbass': (0.8, 0, 0.05), 'kick808': (0.6, 0, 0.05), 'clap': (0.7, 0.1, 0.3), 'lead': (1.2, 0.05, 0.35),
+    'acid': (0.8, 0, 0.1), 'upright': (0.9, -0.05, 0.15), 'brush': (0.6, 0.3, 0.2),
 }
 
 # ---------------------------------------------------------------- 곡 만들기
@@ -361,16 +461,22 @@ def chord(sym, octave=4):
     return root, [root + x for x in q]
 
 class Song:
-    def __init__(self, bpm, bars, loop=True, tail=5.0):
-        self.bpm, self.bars, self.loop = bpm, bars, loop
+    def __init__(self, bpm, bars, loop=True, tail=5.0, bar=16):
+        """bar = 한 마디의 16분음표 수 (4/4=16, 3/4=12, 6/8=12, 5/4=20, 7/8=14, 9/8=18)"""
+        self.bpm, self.bars, self.loop, self.bar = bpm, bars, loop, bar
         self.step = 60 / bpm / 4
-        self.L = int(round(bars * 16 * self.step * SR))
+        self.L = int(round(bars * bar * self.step * SR))
         self.tail = N(tail)
         self.ev = []  # (inst, start_step, dur_steps, midi or 0, vel)
     def add(self, inst, st, dur, m, vel=0.8): self.ev.append((inst, st, dur, m, vel))
     # 음표 글: 'D5 4 E5 2 r 2 | F5 8'  (숫자 = 16분음표 수)
     def mel(self, inst, bar, text, vel=0.8, tr=0, legato=1.0):
-        st = bar * 16
+        st = bar * self.bar
+        segs = text.split('|')
+        for k, seg in enumerate(segs[:-1]):
+            t = seg.split()
+            tot = sum(float(d) for d in t[1::2])
+            if abs(tot - self.bar) > 1e-6: print(f'  [경고] {inst} {bar}마디부터 {k}번째 마디 길이 {tot} != {self.bar}')
         tok = text.replace('|', ' ').split()
         for name, d in zip(tok[0::2], tok[1::2]):
             d = float(d)
@@ -380,12 +486,12 @@ class Song:
         for k, c in enumerate(chords):
             _, notes = chord(c, octave)
             for m in list(notes) + [notes[0] + e for e in extra]:
-                self.add(inst, (bar + k * per) * 16, dur if dur else per * 16, m, vel)
+                self.add(inst, (bar + k * per) * self.bar, dur if dur else per * self.bar, m, vel)
     def arp(self, inst, bar, chords, per=1, octave=4, pat=(0, 1, 2, 3), rate=2, vel=0.6, hold=1.5, span=None):
         for k, c in enumerate(chords):
             _, notes = chord(c, octave)
             tones = sorted(set(notes[:3] + [notes[0] + 12, notes[1] + 12, notes[2] + 12]))
-            steps = per * 16
+            steps = per * self.bar
             j = 0
             for s in range(0, steps, rate):
                 if span and s >= span: break
@@ -393,7 +499,7 @@ class Song:
                 if idx is None: continue
                 m = tones[idx % len(tones)] + 12 * (idx // len(tones))
                 acc = 1.0 if s % 8 == 0 else 0.8
-                self.add(inst, (bar + k * per) * 16 + s, rate * hold, m, vel * acc * (0.9 + 0.2 * RNG.random()))
+                self.add(inst, (bar + k * per) * self.bar + s, rate * hold, m, vel * acc * (0.9 + 0.2 * RNG.random()))
     def bass(self, inst, bar, chords, per=1, octave=2, pat='x...x...x...x...', vel=0.8, length=None):
         """pat 기호: x 근음, o 옥타브 위, 5 다섯째 음, b 반음 위, . 쉼"""
         for k, c in enumerate(chords):
@@ -404,7 +510,7 @@ class Song:
                     if ch == '.': continue
                     m = {'x': root, 'o': root + 12, '5': fifth, 'b': root + 1, '3': notes[1]}[ch]
                     ln = length or next((j for j in range(1, 16) if s + j >= len(pat) or pat[s + j] != '.'), 1)
-                    self.add(inst, (bar + k * per + rep) * 16 + s, ln, m, vel * (1.0 if s % 4 == 0 else 0.82))
+                    self.add(inst, (bar + k * per + rep) * self.bar + s, ln, m, vel * (1.0 if s % 4 == 0 else 0.82))
     def drums(self, bar, bars, **pats):
         for b in range(bars):
             for name, p in pats.items():
@@ -412,11 +518,11 @@ class Song:
                 for s, ch in enumerate(pp):
                     if ch in 'xXo':
                         v = {'X': 1.0, 'x': 0.8, 'o': 0.45}[ch]
-                        self.add(name, (bar + b) * 16 + s, 1, 0, v * (0.93 + 0.14 * RNG.random()))
-    def hit(self, inst, bar, step=0, vel=0.9, m=0): self.add(inst, bar * 16 + step, 4, m, vel)
+                        self.add(name, (bar + b) * self.bar + s, 1, 0, v * (0.93 + 0.14 * RNG.random()))
+    def hit(self, inst, bar, step=0, vel=0.9, m=0): self.add(inst, bar * self.bar + step, 4, m, vel)
     def hold(self, inst, bar, bars, name, every=4, vel=0.6):
         """긴 지속음: every 마디마다 다시 친다"""
-        for b in range(bar, bar + bars, every): self.add(inst, b * 16, every * 16, midi(name), vel)
+        for b in range(bar, bar + bars, every): self.add(inst, b * self.bar, every * self.bar, midi(name), vel)
 
     def render(self, extras=None, rms_db=-21.0):
         total = self.L + self.tail
@@ -443,7 +549,7 @@ class Song:
         wet = reverb(send, self.reverb_time if hasattr(self, 'reverb_time') else 2.4)
         full = np.zeros((2, max(total, wet.shape[1])))
         full[:, :total] += dry
-        full[:, :wet.shape[1]] += wet * 0.55
+        full[:, :wet.shape[1]] += wet * getattr(self, 'wet', 0.55)
         if self.loop:  # 루프: L을 넘는 여운·잔향을 앞으로 접어 넣는다
             out = full[:, :self.L].copy()
             for k in range(self.L, full.shape[1], self.L):
@@ -454,6 +560,7 @@ class Song:
             out = full[:, :total]
             fade = N(1.0)
             out[:, -fade:] *= np.linspace(1, 0, fade)
+        if getattr(self, 'tone', None): out = master(out, self.tone, self)
         out = hp(out, 35)
         # 저음이 너무 크면 낮은 대역만 줄인다 (전체가 위 대역보다 4dB 넘게 크지 않게)
         hi = hp(out, 180)
@@ -466,6 +573,39 @@ class Song:
         out *= 10 ** (rms_db / 20) / max(rms, 1e-9)
         out = np.tanh(out * 1.1) / 1.1  # 부드러운 리미터
         return out.astype(np.float32)
+
+
+def master(x, tone, song):
+    """곡마다 다른 소리 질감 (지역의 개성). 반복 곡은 두 번 이어 붙여 처리한 뒤 뒤쪽을 써서 이음매가 생기지 않게 한다"""
+    n = x.shape[1]
+    y = np.concatenate([x, x], 1) if song.loop else x.copy()
+    t = np.arange(y.shape[1]) / SR
+    rms = np.sqrt(np.mean(y ** 2)) + 1e-9
+    y = y / rms * 0.15
+    if 'width' in tone:
+        mid, side = (y[0] + y[1]) / 2, (y[0] - y[1]) / 2 * tone['width']
+        y = np.stack([mid + side, mid - side])
+    if 'lowcut' in tone: y = hp(y, tone['lowcut'])
+    if 'highcut' in tone: y = lp(lp(y, tone['highcut']), tone['highcut'])
+    if 'bright' in tone: y = y + tone['bright'] * hp(y, 3500)
+    if 'mid' in tone: y = y + tone['mid'] * bp(y, 700, 3000)
+    if 'low' in tone: y = y + tone['low'] * lp(y, 160)
+    if 'drive' in tone:
+        d = tone['drive']; y = np.tanh(y * d * 4) / (d * 4) * 1.0
+    if 'pump' in tone:  # 킥이 울릴 때마다 나머지가 숨을 쉬듯 출렁인다 (4분음표마다)
+        q = song.step * 4
+        ph = (t % q)
+        y = y * (1 - tone['pump'] * np.exp(-ph / (q * 0.35)))
+    if 'wobble' in tone:  # 낡은 테이프: 음이 천천히 흔들린다 (반복 길이에 딱 맞는 주기)
+        Lsec = n / SR
+        cyc = max(1, round(Lsec / 1.6))
+        dly = tone['wobble'] * (1 + np.sin(2 * np.pi * cyc * t / Lsec)) / 2
+        idx = np.arange(y.shape[1]) - dly * SR
+        y = np.stack([np.interp(idx, np.arange(y.shape[1]), ch) for ch in y])
+    if 'crackle' in tone:
+        c = crackle(y.shape[1] // (2 if song.loop else 1), tone['crackle'])
+        y = y + (np.concatenate([c, c], 1) if song.loop else c)
+    return y[:, n:] if song.loop else y
 
 _irs = {}
 def reverb(x, t60):

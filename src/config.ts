@@ -402,7 +402,41 @@ export const CONFIG = {
       burst: { radius: 3.2, damage: 22 }, pool: { n: 7, radius: 1.4, damage: 16 }, beam: { length: 12, width: 1.2, damage: 18 }, pull: 6,
     },
   },
+  /** 🌞 밝기 설정 '대낮'일 때 섞는 햇빛 (밝게 = 절반). dark = 어둠 방 어둠 배율 */
+  daylight: {
+    mix: { base: 0, bright: 0.5, day: 1 },
+    /** 테마 값에서 이 값으로 다가간다 (더하지 않음 → 밝은 지역이 하얗게 날아가지 않게) */
+    sky: 0xe8f2ff, ground: 0x9a8a66, hemi: 1.15, sun: 0xfff0cc, sunInt: 1.25, fog: 0x8fb8d4,
+    exposure: 1.0, vignette: 0.15, contrast: 1.0, bloom: 0.35, dark: 0.35,
+  },
   drops: { heartChance: 0.14, heartHeal: 18, magnet: 2.5, despawn: 20 },
+  /** 🎒 아티팩트: 누구나 끼는 쿨타임 아이템 2칸. 위력 = 등급 배율 × (1 + (레벨-1) × perLv) */
+  artifacts: {
+    lvMax: 5, perLv: 0.15,
+    rarityMul: { common: 1, rare: 1.2, epic: 1.4 },
+    /** 얻는 확률: 보스는 항상, 보물 상자·정예는 확률. 등급 가중치 */
+    drop: { treasure: 0.5, elite: 0.08, weight: { common: 6, rare: 3, epic: 1 } },
+    /** 처음 시작할 때 주는 것 */
+    starter: ['feather', 'spring'],
+    /** AI 동료가 쓰는 거리 / 회복 샘을 쓰는 체력 비율 */
+    aiRange: 7, aiHealAt: 0.6,
+    feather: { cd: 7, dist: 5, iframes: 0.45, radius: 2, knock: 9 },
+    spring: { cd: 22, time: 6, radius: 3, heal: 5 },
+    magnet: { cd: 14, radius: 7, pull: 11, damage: 4 },
+    bomb: { cd: 12, ahead: 5, radius: 2.6, damage: 30 },
+    quake: { cd: 14, radius: 3.6, damage: 20, stun: 1.0 },
+    vine: { cd: 14, ahead: 4, radius: 2.8, damage: 8, stun: 2.4 },
+    fireTotem: { cd: 16, time: 6, radius: 3.2, every: 0.5, damage: 7 },
+    iceTotem: { cd: 16, time: 6, radius: 3.2, every: 0.5, damage: 4, chill: 22 },
+    rod: { cd: 14, time: 6, radius: 6.5, every: 0.7, damage: 15 },
+    guard: { cd: 20, shield: 30, time: 5 },
+    wind: { cd: 13, radius: 4.2, knock: 13, damage: 6 },
+    frostRing: { cd: 16, radius: 4.2, damage: 8, chill: 70 },
+    spirit: { cd: 20, time: 10, every: 0.6, range: 7.5, damage: 8 },
+    hourglass: { cd: 24, cut: 5, ult: 15 },
+    bell: { cd: 18, radius: 4.6, damage: 6 },
+    bond: { cd: 25, heal: 18 },
+  },
   dungeon: {
     /** 곁가지 수 / 곁가지가 2칸(전투 → 보물)일 확률 */
     branches: [2, 4] as [number, number],
