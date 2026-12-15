@@ -1,4 +1,5 @@
 import { FOES } from '../content/foes';
+import { ARTIFACTS, ARTIFACT_IDS } from '../content/artifacts';
 import { REGIONS } from '../content/regions';
 import { clearRun, loadRun } from '../progression/RunSave';
 import { unlocks } from '../progression/Unlocks';
@@ -23,6 +24,7 @@ export interface DebugHost {
   /** 👾 마물 하나(또는 한 무리) 앞에 소환 */
   spawnFoe(kind: string, elite: boolean): void;
   spawnBoss(kind: string): void;
+  giveArtifact(id: string): void;
 }
 
 /**
@@ -63,6 +65,14 @@ export class DebugPanel {
     foe.add(boss, 'kind', Object.fromEntries(REGIONS.map((r) => [`👑 ${r.bossName}`, r.boss]))).name('보스');
     foe.add({ go: () => this.host?.spawnBoss(boss.kind) }, 'go').name('보스 앞에 소환');
     foe.close();
+    // 🎒 아티팩트 얻기 (같은 것을 또 얻으면 레벨 업)
+    const art = this.gui.addFolder('🎒 아티팩트');
+    const ap = { id: 'spirit' };
+    art.add(ap, 'id', Object.fromEntries(ARTIFACT_IDS.map((k) => [`${ARTIFACTS[k].icon} ${ARTIFACTS[k].name}`, k]))).name('종류');
+    art.add({ go: () => this.host?.giveArtifact(ap.id) }, 'go').name('얻기 (+1 레벨)');
+    art.add({ go: () => { for (const k of ARTIFACT_IDS) this.host?.giveArtifact(k); } }, 'go').name('모두 얻기');
+    art.add(CONFIG.artifacts, 'perLv', 0, 0.5, 0.01).name('레벨당 위력');
+    art.close();
     prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');
     if (host) {

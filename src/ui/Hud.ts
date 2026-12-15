@@ -1,3 +1,4 @@
+import { ARTIFACTS, artCd, artPower, type ArtifactId } from '../content/artifacts';
 import { settings } from './Settings';
 import { regionOf } from '../dungeon/Generator';
 import { MAX_LEVEL } from '../content/skilltree';
@@ -17,10 +18,10 @@ interface Floating { el: HTMLElement; x: number; y: number; z: number; t: number
 
 export type KeyMode = 'mouse' | 'pad' | 'keys' | 'touch';
 const KEYS: Record<KeyMode, string[]> = {
-  mouse: ['클릭', 'Q', 'E', 'R', 'Space'],
-  keys: ['1', '2', '3', '5', '0'],
-  pad: ['RT', 'LB', 'RB', 'Y', 'A'],
-  touch: ['', '', '', '', ''],
+  mouse: ['클릭', 'Q', 'E', 'R', 'Space', '1', '2'],
+  keys: ['1', '2', '3', '5', '0', '4', '6'],
+  pad: ['RT', 'LB', 'RB', 'Y', 'A', 'LT', 'B'],
+  touch: ['', '', '', '', '', '', ''],
 };
 
 const h = (tag: string, cls = '', html = '') => {
@@ -33,7 +34,7 @@ const h = (tag: string, cls = '', html = '') => {
 /** HTML 오버레이 HUD */
 export class Hud {
   root = h('div', 'hud');
-  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement; lock: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement }[] = [];
+  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement; lock: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement; arts: { el: HTMLElement; icon: HTMLElement; cd: HTMLElement; key: HTMLElement; lv: HTMLElement; id: string }[] }[] = [];
   private floats: Floating[] = [];
   private bannerEl = h('div', 'banner');
   private bannerT = 0;
@@ -132,9 +133,17 @@ export class Hud {
       const pd = PASSIVES[p.kind as CharacterId];
       const pass = h('div', 'ppass', pd ? `${pd.icon} ${pd.name}` : '');
       if (pd) pass.title = pd.desc;
+      // 🎒 아티팩트 두 칸
+      const arts = [0, 1].map(() => {
+        const s = h('div', 'skill art');
+        const icon = h('div', 'icon'), cd = h('div', 'cd'), key = h('div', 'key'), lv = h('div', 'label');
+        s.append(icon, cd, key, lv);
+        row.append(s);
+        return { el: s, icon, cd, key, lv, id: '' as string };
+      });
       el.append(name, pass, bar, row);
       this.root.append(el);
-      this.panels.push({ el, hp, hpText, skills, name, ultFill, pass });
+      this.panels.push({ el, hp, hpText, skills, name, ultFill, pass, arts });
     }
   }
 
@@ -306,6 +315,20 @@ export class Hud {
       const dk = P.skills[4];
       dk.cd.style.height = `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`;
       dk.key.textContent = keys[4];
+      P.arts.forEach((A, j) => {
+        const a = p.arts[j];
+        const id = a?.id ?? '';
+        if (A.id !== id) {
+          A.id = id;
+          const d = id ? ARTIFACTS[id as ArtifactId] : null;
+          A.icon.textContent = d ? d.icon : '·';
+          A.el.className = `skill art${d ? ` r-${d.rarity}` : ' empty'}`;
+          A.el.title = d ? `${d.name} — ${d.desc(artPower(d.id, a.lv))}` : '빈 칸 (일시정지 → 🎒 아티팩트)';
+        }
+        A.lv.textContent = id ? `Lv${a.lv}` : '';
+        A.cd.style.height = `${id ? Math.min(1, a.cd / artCd(id as ArtifactId)) * 100 : 0}%`;
+        A.key.textContent = keys[5 + j] ?? '';
+      });
     });
     // 🌳 팀 레벨 · 경험치
     const need = w.xpNeed();

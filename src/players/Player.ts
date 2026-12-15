@@ -1,3 +1,4 @@
+import { emptyArts, type ArtSlot } from '../coop/Artifacts';
 import { BLOCKED, HOLE_LIMIT } from '../dungeon/Grid';
 import * as THREE from 'three';
 import { sfx } from '../core/Audio';
@@ -54,6 +55,8 @@ export abstract class Player extends Actor {
   dodgeT = 0;
   dodgeX = 0; dodgeZ = 0;
   iframes = 0;
+  /** 🎒 아티팩트 두 칸 (id·레벨·쿨타임) */
+  arts: ArtSlot[] = emptyArts();
   lock = 0;
   animT = 0;
   swing = 0;
@@ -224,6 +227,7 @@ export abstract class Player extends Actor {
     if (this.streamFx) this.streamFx.visible = false;
     this.animT += dt;
     for (const s of this.slots) s.cd = Math.max(0, s.cd - dt);
+    for (const a of this.arts) a.cd = Math.max(0, a.cd - dt);
     this.tickTree(dt, w);
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.iframes = Math.max(0, this.iframes - dt);
@@ -287,6 +291,8 @@ export abstract class Player extends Actor {
       }
     }
     this.resolveAim(cmd, w);
+    if (cmd.art1) w.artifacts.use(this, 0, w);
+    if (cmd.art2) w.artifacts.use(this, 1, w);
     if (this.dashT <= 0 && this.dodgeT <= 0) {
       // 조준 중이거나 쏘는 중이면 조준 방향을 본다
       if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;

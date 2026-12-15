@@ -1,3 +1,4 @@
+import { ARTIFACT_IDS } from '../content/artifacts';
 import { AFFIXES, eliteLook } from '../entities/Elite';
 import { makeFoe } from '../entities/foes';
 import { worldSave } from '../progression/RunSave';
@@ -29,7 +30,7 @@ const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardia
   'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
-const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow'] as const;
+const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow', 'art1', 'art2'] as const;
 
 export class InputPacker {
   private acc: Partial<PlayerCommand> = {};
@@ -43,7 +44,7 @@ export class InputPacker {
   }
 }
 
-const EMPTY: PlayerCommand = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false, dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false };
+const EMPTY: PlayerCommand = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false, dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false, art1: false, art2: false };
 
 /** 방장 쪽: 친구 폰에서 온 조작을 P2 입력으로 쓴다 */
 export class RemoteSource implements InputSource {
@@ -74,6 +75,7 @@ export function makeSnapshot(w: World) {
       r2(p.x), r2(p.y), r2(p.z), r2(p.facing), Math.round(p.hp), p.maxHp, Math.round(p.ult), p.downed ? 1 : 0,
       p.moving ? 1 : 0, r2(p.swing), r2(p.dodgeT), r2(p.iframes), r2(p.aimAngle),
       ...p.slots.map((s) => r2(s.cd)), p.netExtra().map(r2), r2(p.shield),
+      p.arts.flatMap((a) => [a.id ? ARTIFACT_IDS.indexOf(a.id) : -1, a.lv, r2(a.cd)]),
     ]),
     e: w.enemies.filter((e) => !e.dead).map((e) => [
       e.id, ENEMY_KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.z), r2(e.facing), Math.round(e.hp), e.maxHp, r2(e.spawnT), r2(e.flash),
@@ -142,6 +144,8 @@ export class SnapshotView {
         for (let j = 0; j < n; j++) p.slots[j].cd = a[13 + j] as number;
         p.setNetExtra((a[13 + n] as number[]) ?? []);
         p.shield = (a[14 + n] as number) ?? 0;
+        const ar = (a[15 + n] as number[]) ?? [];
+        p.arts.forEach((s, j) => { const k = ar[j * 3] ?? -1; s.id = k >= 0 ? ARTIFACT_IDS[k] ?? null : null; s.lv = ar[j * 3 + 1] ?? 0; s.cd = ar[j * 3 + 2] ?? 0; });
         p.updateShield(0, w.scene);
       });
       const seen = new Set<number>();

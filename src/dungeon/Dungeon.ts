@@ -711,6 +711,7 @@ export class Dungeon {
         w.addCoopGauge(30);
         w.ui.banner('보물! 둘 다 회복 + 협동 게이지 + 강화 선택', 2.5);
         w.onRoomCleared(this.rooms[c.f.room]);
+        if (Math.random() < CONFIG.artifacts.drop.treasure) w.onArtifact(c.f.x, 0, c.f.z);
       }
     }
 
@@ -750,6 +751,7 @@ export class Dungeon {
       const r = this.rooms[e.room];
       // 🏡 원래 주민으로 돌아오는 연출: 쓰러진 자리에 주민 이름이 떠오른다
       const res = regionOf(w.floor).resident;
+      w.onArtifact(e.x, e.y, e.z);
       if (res) w.ui.floatText(`${res.icon} ${res.name} — ${res.who}`, e.x, e.y + e.height + 0.8, e.z, 'r-resident');
       r.state = 'cleared';
       this.setRoomDoors(r, true);

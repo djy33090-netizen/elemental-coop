@@ -155,4 +155,5 @@ export function eliteReward(e: Enemy, w: World) {
   w.addCoopGauge(C.gauge);
   w.ui.floatText(`정예 처치! 협동 게이지 +${C.gauge}`, e.x, e.y + e.height + 1.2, e.z, 'hint');
   sfx('chest', 0.6);
+  if (Math.random() < CONFIG.artifacts.drop.elite) w.onArtifact(e.x, e.y, e.z);
 }

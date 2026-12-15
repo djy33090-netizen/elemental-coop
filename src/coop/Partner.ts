@@ -20,6 +20,7 @@ export class PartnerAI implements InputSource {
 
   /** me/lead를 주면 동료 NPC용 (w.players 밖의 캐릭터가 가장 가까운 플레이어를 따른다) */
   constructor(private w: World, private idx: () => number, private meFn?: () => Player | undefined, private leadFn?: () => Player | undefined) {}
+  private artT = 0;
   private getMe() { return this.meFn ? this.meFn() : this.w.players[this.idx()]; }
   private getLead() { return this.leadFn ? this.leadFn() : this.w.players[1 - this.idx()]; }
 
@@ -38,6 +39,13 @@ export class PartnerAI implements InputSource {
     const lead = this.getLead();
     if (!me || !lead || !me.alive() || !w.grid) return c;
     this.skillT -= 1 / 60;
+    // 🎒 아티팩트: 적이 모였거나 누가 다쳤을 때 (가끔만 살핀다)
+    this.artT -= 1 / 60;
+    if (this.artT <= 0) {
+      this.artT = CONFIG.artifacts.aiEvery;
+      const k = w.artifacts.aiPick(me, w);
+      if (k === 0) c.art1 = true; else if (k === 1) c.art2 = true;
+    }
 
     // 쓰러진 동료 살리기가 최우선
     if (lead.downed) {

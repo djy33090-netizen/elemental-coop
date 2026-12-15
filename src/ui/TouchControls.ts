@@ -1,9 +1,10 @@
+import { ARTIFACTS, artCd } from '../content/artifacts';
 import { emptyCommand, type InputSource, type PlayerCommand } from '../core/Input';
 import { CHARACTERS } from '../content/characters';
 import type { Player } from '../players/Player';
 import { CONFIG } from '../config';
 
-type BtnId = 'fire' | 'skill1' | 'skill2' | 'ult' | 'dodge' | 'swap' | 'follow';
+type BtnId = 'fire' | 'skill1' | 'skill2' | 'ult' | 'dodge' | 'swap' | 'follow' | 'art1' | 'art2';
 
 export function isTouchDevice() {
   return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -84,7 +85,7 @@ export class TouchPad implements InputSource {
       div('tlabel', ab).textContent = '조준';
       this.aim = new Stick(az, ab, ak, false, 50);
     }
-    const ids: BtnId[] = layout === 'solo' ? ['skill1', 'skill2', 'ult', 'dodge', 'swap', 'follow'] : ['fire', 'skill1', 'skill2', 'ult', 'dodge'];
+    const ids: BtnId[] = layout === 'solo' ? ['skill1', 'skill2', 'ult', 'dodge', 'swap', 'follow', 'art1', 'art2'] : ['fire', 'skill1', 'skill2', 'ult', 'dodge', 'art1', 'art2'];
     for (const id of ids) {
       const b = div(`tbtn ${id}`, this.el);
       const fill = id === 'ult' ? div('tfill', b) : undefined;
@@ -123,6 +124,8 @@ export class TouchPad implements InputSource {
     c.dodge = this.pressed.has('dodge');
     c.swap = this.pressed.has('swap');
     c.follow = this.pressed.has('follow');
+    c.art1 = this.pressed.has('art1');
+    c.art2 = this.pressed.has('art2');
     c.confirm = this.pressed.has('fire');
     this.pressed.clear();
     return c;
@@ -148,6 +151,15 @@ export class TouchPad implements InputSource {
     u.el.classList.toggle('ready', p.ultReady());
     u.el.classList.toggle('locked', !p.has('ult'));
     this.btns.get('dodge')!.cd.style.height = `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`;
+    // 🎒 아티팩트 버튼: 아이콘 + 쿨타임 (빈 칸은 숨김)
+    (['art1', 'art2'] as const).forEach((bid, j) => {
+      const b = this.btns.get(bid)!, a = p.arts[j];
+      const d = a?.id ? ARTIFACTS[a.id] : null;
+      b.el.style.display = d ? '' : 'none';
+      if (!d) return;
+      if (b.icon.textContent !== d.icon) b.icon.textContent = d.icon;
+      b.cd.style.height = `${Math.min(1, a.cd / artCd(d.id)) * 100}%`;
+    });
     const f = this.btns.get('follow');
     if (f) { const t = follow ? '함께' : '대기'; if (f.icon.textContent !== t) f.icon.textContent = t; f.el.classList.toggle('on', !!follow); }
   }

@@ -1,3 +1,5 @@
+import { armory } from '../progression/Armory';
+import { ARTIFACTS, ARTIFACT_IDS, RARITY_NAME, artCd, artPower } from '../content/artifacts';
 import { REACTION_DEFS } from '../content/reactions';
 import { codex } from '../progression/Codex';
 import { JOURNAL } from '../content/story/scenes';
@@ -58,6 +60,17 @@ function foesHtml() {
   return `<div class="sub">👑 보스 ${bossSeen} / ${REGIONS.length}</div><div class="cgrid">${bosses}</div><div class="sub">모두 마물이 된 주민들 — 쓰러뜨리면 원래 모습으로 돌아온다. 만난 마물 ${FOE_IDS.filter((i) => seen.includes(i)).length} / ${FOE_IDS.length}</div><div class="cgrid">${cards}</div>`;
 }
 
+/** 🎒 아티팩트 도감: 가진 것만 이름·설명·레벨 */
+function artsHtml() {
+  const own = armory.owned();
+  const cards = ARTIFACT_IDS.map((id) => {
+    const d = ARTIFACTS[id], lv = armory.level(id);
+    if (!lv) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">${RARITY_NAME[d.rarity]}</div><div class="cdesc">아직 얻지 못한 아티팩트</div></div>`;
+    return `<div class="ccard"><div class="cname">${d.icon} ${d.name} <small>Lv${lv}</small></div><div class="ccombo">${RARITY_NAME[d.rarity]} · 쿨타임 ${artCd(id)}초</div><div class="cdesc">${d.desc(artPower(id, lv))}</div></div>`;
+  }).join('');
+  return `<div class="sub">누구나 두 칸에 끼는 쿨타임 아이템. 모은 것 ${own.length} / ${ARTIFACT_IDS.length}</div><div class="cgrid">${cards}</div>`;
+}
+
 /** 📖 반응 도감: 일으켜 본 반응만 이름·설명이 보이고, 나머지는 ??? */
 export function codexScreen(parent: HTMLElement, onClose: () => void) {
   const el = document.createElement('div');
@@ -66,11 +79,12 @@ export function codexScreen(parent: HTMLElement, onClose: () => void) {
     if (!codex.has(d.id)) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">? + ?</div><div class="cdesc">아직 일으킨 적 없는 반응</div></div>`;
     return `<div class="ccard" style="--c:${hex(d.color)}"><div class="cname">${d.kr} <small>${d.name}</small></div><div class="ccombo">${d.combo}</div><div class="cdesc">${d.desc}</div></div>`;
   }).join('');
-  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="fo">👾 마물 <small>${FOE_IDS.filter((i) => worldSave.data.foes.includes(i)).length} / ${FOE_IDS.length}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
+  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="fo">👾 마물 <small>${FOE_IDS.filter((i) => worldSave.data.foes.includes(i)).length} / ${FOE_IDS.length}</small></button><button class="ctab" data-t="ar">🎒 아티팩트 <small>${armory.owned().length} / ${ARTIFACT_IDS.length}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
     <div class="cpage" data-p="rx"><div class="sub">서로 다른 두 캐릭터의 원소가 만나면 반응이 일어난다. 혼자서는 일으킬 수 없다</div>
     <div class="cgrid">${cards}</div></div>
     <div class="cpage" data-p="rs" style="display:none">${resonanceHtml()}</div>
  <div class="cpage" data-p="fo" style="display:none">${foesHtml()}</div>
+    <div class="cpage" data-p="ar" style="display:none">${artsHtml()}</div>
     <div class="cpage" data-p="jr" style="display:none">${journalHtml()}</div>
     <button class="mode cclose">닫기</button>`;
   el.querySelectorAll<HTMLElement>('.ctab').forEach((b) => b.addEventListener('click', () => {

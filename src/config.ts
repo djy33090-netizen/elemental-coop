@@ -419,7 +419,7 @@ export const CONFIG = {
     /** 처음 시작할 때 주는 것 */
     starter: ['feather', 'spring'],
     /** AI 동료가 쓰는 거리 / 회복 샘을 쓰는 체력 비율 */
-    aiRange: 7, aiHealAt: 0.6,
+    aiRange: 7, aiHealAt: 0.6, aiEvery: 0.8,
     feather: { cd: 7, dist: 5, iframes: 0.45, radius: 2, knock: 9 },
     spring: { cd: 22, time: 6, radius: 3, heal: 5 },
     magnet: { cd: 14, radius: 7, pull: 11, damage: 4 },

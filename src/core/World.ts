@@ -28,6 +28,7 @@ import { Particles } from './Particles';
 import { Telegraphs } from './Telegraphs';
 import { Resonance, resElOf } from '../coop/Resonance';
 import { Allies } from '../coop/Allies';
+import { Artifacts } from '../coop/Artifacts';
 import { War } from '../war/War';
 import { Fusion } from '../coop/Fusion';
 import { elementalHit, type ReactionId } from '../coop/reactions';
@@ -112,6 +113,8 @@ export class World {
   fusion = new Fusion();
   /** ✨ 삼중 공명 */
   resonance = new Resonance();
+  /** 🎒 아티팩트 효과 (샘·토템·정령 등) */
+  artifacts = new Artifacts();
   /** 🤝 동료 NPC */
   allies: Allies;
   /** ⚔️ 전황·지역 이벤트·습격 */
@@ -176,6 +179,8 @@ export class World {
   onReaction: (id: ReactionId, x: number, y: number, z: number) => void = () => {};
   /** 층 보스를 쓰러뜨렸을 때 (캐릭터 해금) */
   onBossCleared: (floor: number) => void = () => {};
+  /** 🎒 아티팩트 떨어뜨리기 (보관함에 들어간다) */
+  onArtifact: (x: number, y: number, z: number) => void = () => {};
   /** 이야기 장면을 띄울 때 (보스 등장 등) */
   /** 보스가 나타났다 (이야기 장면) */
   onStory: (t: 'bossIntro') => void = () => {};

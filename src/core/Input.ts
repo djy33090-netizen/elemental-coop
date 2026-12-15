@@ -22,12 +22,15 @@ export interface PlayerCommand {
   swap: boolean; // 1인 모드: 조작 캐릭터 전환 / 개발 모드 전환
   map: boolean; // 전체 지도 열기/닫기 (패드 Back)
   follow: boolean; // 1인 모드: 동료 따라오기/대기
+  /** 🎒 아티팩트 1·2칸 (이번 프레임에 눌림) */
+  art1: boolean;
+  art2: boolean;
 }
 
 export function emptyCommand(): PlayerCommand {
   return {
     moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false,
-    dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false,
+    dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false, art1: false, art2: false,
   };
 }
 
@@ -97,6 +100,8 @@ export class P1Source implements InputSource {
     c.confirm = k.wasPressed('Space', 'KeyJ');
     c.swap = k.wasPressed('Tab');
     c.follow = k.wasPressed('KeyG');
+    c.art1 = k.wasPressed('Digit1');
+    c.art2 = k.wasPressed('Digit2');
     return c;
   }
 }
@@ -123,6 +128,8 @@ export class P2KeySource implements InputSource {
     c.menuLeft = k.wasPressed('ArrowLeft');
     c.menuRight = k.wasPressed('ArrowRight');
     c.confirm = k.wasPressed('Numpad1', 'Comma', 'NumpadEnter');
+    c.art1 = k.wasPressed('Numpad4', 'BracketLeft');
+    c.art2 = k.wasPressed('Numpad6', 'BracketRight');
     return c;
   }
 }
@@ -164,6 +171,8 @@ export class GamepadSource implements InputSource {
     cmd.map = edge(8);
     cmd.swap = edge(11);
     cmd.follow = edge(10);
+    cmd.art1 = edge(6);
+    cmd.art2 = edge(1);
     this.prevStickX = sx;
     this.prev = pad.buttons.map((b) => b.pressed || b.value > 0.4);
     return cmd;
@@ -184,6 +193,7 @@ export class MergedSource implements InputSource {
       out.dodge ||= c.dodge; out.interact ||= c.interact; out.menuLeft ||= c.menuLeft;
       out.menuRight ||= c.menuRight; out.confirm ||= c.confirm;
       out.swap ||= c.swap; out.follow ||= c.follow; out.map ||= c.map;
+      out.art1 ||= c.art1; out.art2 ||= c.art2;
     }
     return out;
   }

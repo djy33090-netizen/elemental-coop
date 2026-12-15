@@ -72,6 +72,8 @@ import { PauseMenu } from '../ui/PauseMenu';
 import { CHARACTERS } from '../content/characters';
 import { Tutorial } from '../ui/Tutorial';
 import { settings } from '../ui/Settings';
+import { armory } from '../progression/Armory';
+import { ARTIFACTS, RARITY_NAME, artPower, type ArtifactId } from '../content/artifacts';
 
 type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result' | 'story' | 'camp';
 
@@ -304,6 +306,7 @@ export class Game {
     // 원소 반응: 친구 화면에도 이름을 띄우고 도감에 기록
     this.world.onReaction = (id, x, y, z) => { if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
     // 층 보스 처치 → 캐릭터 해금 (기기마다 저장. 친구 기기에도 알린다)
+    this.world.onArtifact = (x, y, z) => { if (this.role !== 'guest') this.gainArtifact(x, y, z); };
     this.world.onBossCleared = (floor) => {
       const st = this.world.stats, ft = st.time - st.floorT0;
       if (ft > 1 && (st.bestFloorTime <= 0 || ft < st.bestFloorTime)) st.bestFloorTime = ft;
@@ -386,6 +389,8 @@ export class Game {
       quit: () => { this.closePause(); this.quitToTitle(); },
       apply: () => this.applySettings(),
       tutorial: () => { Tutorial.reset(); this.startTutorial(); this.closePause(); },
+      arts: () => this.world.players.forEach((p) => this.loadArts(p)),
+      artsLocked: () => this.role === 'guest',
     }, () => !!this.role, () => this.kinds, () => (this.world.players.length === 2 && this.world.dungeon ? skillTreeHtml(this.world.players, this.world.team.level) : ''));
     this.pauseBtn = document.createElement('button');
     this.pauseBtn.className = 'pausebtn';
@@ -410,6 +415,10 @@ export class Game {
           const s = w.findSolidNear(p.x + Math.sin(p.facing) * 4, p.z + Math.cos(p.facing) * 4);
           const room = w.grid.room(Math.round(p.x), Math.round(p.z));
           for (const e of spawnPack(w, kind as EnemySpawn, s.x, s.z, room)) if (elite) makeElite(e, w);
+        },
+        giveArtifact: (id: string) => {
+          armory.gain(id as ArtifactId);
+          this.world.players.forEach((p) => this.loadArts(p));
         },
         spawnBoss: (kind: string) => {
           if (this.role === 'guest') return;
@@ -809,6 +818,7 @@ export class Game {
     w.allies.clear();
     if (this.role === 'guest') w.war.resetGuest(); else w.war.clear();
     w.resonance.clear();
+    w.artifacts.clear();
     w.sixReady = false;
     w.telegraphs.clear();
     w.particles.clear();
@@ -1293,6 +1303,7 @@ export class Game {
     w.enemies = w.enemies.filter((e) => !e.dead);
     w.projectiles.update(dt, w);
     w.zones.update(dt, w);
+    w.artifacts.update(dt, w);
     w.iceWalls.update(dt, w);
     w.pickups.update(dt, w);
     w.telegraphs.update(dt);
@@ -1627,7 +1638,31 @@ export class Game {
     addSilhouette(p.group, CONFIG.view.silhouette[i] ?? 0xffffff);
     const st = staffById(staffId) ?? staffById(defaultStaff(k));
     if (st && st.for === k) { p.slots[0] = slot(st); p.staffId = st.id; }
+    this.loadArts(p);
     return p;
+  }
+
+  /** 🎒 보관함에서 낀 아티팩트를 캐릭터에 (쿨타임은 같은 것이면 유지) */
+  loadArts(p: Player) {
+    const row = armory.data.eq[p.index] ?? [];
+    p.arts.forEach((a, j) => {
+      const id = row[j] ?? null;
+      if (a.id !== id) a.cd = 0;
+      a.id = id; a.lv = id ? armory.level(id) : 0;
+    });
+  }
+
+  /** 🎒 아티팩트를 얻는다 (보스·보물·정예). 방장에서만 */
+  gainArtifact(x: number, y: number, z: number) {
+    const w = this.world;
+    const id = armory.roll();
+    const r = armory.gain(id);
+    const d = ARTIFACTS[id];
+    w.players.forEach((p) => this.loadArts(p));
+    sfx('artGet');
+    w.particles.burst(x, y + 1, z, 0xffe9a0, 30, 3, 0.14, 0.9, 3);
+    w.ui.floatText(`${d.icon} ${d.name} ${r.fresh ? '획득!' : `Lv ${r.lv}`}`, x, y + 2.2, z, 'r-art');
+    w.ui.banner(r.fresh ? `🎒 새 아티팩트 — ${d.icon} ${d.name} (${RARITY_NAME[d.rarity]})\n${d.desc(artPower(id, r.lv))}` : `🎒 ${d.icon} ${d.name} 강화 → Lv ${r.lv}`, 3.5);
   }
 
   // ───────────────────────── 온라인 협동 ─────────────────────────

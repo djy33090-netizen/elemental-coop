@@ -18,7 +18,7 @@ export type Sfx =
   | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale'
   | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade'
   | 'timber' | 'iceResonance' | 'evaporate' | 'frostBreak' | 'levelUp' | 'reroll' | 'triple' | 'quad' | 'allyJoin' | 'allyDown' | 'bell' | 'boom' | 'shout' | 'crumble'
-  | 'wardBreak' | 'beam' | 'dash' | 'summon' | 'block' | 'bite' | 'burrow' | 'reflect' | 'raccoon' | 'revive';
+  | 'wardBreak' | 'beam' | 'dash' | 'summon' | 'block' | 'bite' | 'burrow' | 'reflect' | 'raccoon' | 'revive' | 'artifact' | 'artGet';
 
 /** 곡: 상황 이름(explore·battle·boss…) 또는 음악 파일 이름(boss_thorn, lament…) */
 export type Track = 'none' | 'explore' | 'battle' | 'battle2' | 'boss' | 'final' | 'title' | 'camp' | 'town' | 'victory' | 'defeat'
@@ -370,6 +370,8 @@ export class AudioSys {
       case 'burrow': this.hiss(0.5, { vol: 0.12 * v, freq: 200, type: 'lowpass' }); this.tone(60, 0.4, { type: 'sine', vol: 0.12 * v }); break;
       case 'reflect': this.tone(1760, 0.18, { type: 'sine', vol: 0.07 * v, slide: 1.3 }); this.tone(2640, 0.14, { type: 'sine', vol: 0.04 * v, delay: 0.03 }); break;
       case 'raccoon': [660, 880, 990, 1320].forEach((f, i) => this.tone(f, 0.12, { type: 'square', vol: 0.035 * v, delay: i * 0.07 })); break;
+      case 'artifact': this.tone(660, 0.12, { type: 'triangle', vol: 0.08 * v }); this.tone(990, 0.2, { type: 'sine', vol: 0.05 * v, delay: 0.05, slide: 1.3 }); this.hiss(0.25, { vol: 0.04 * v, freq: 2400, type: 'bandpass' }); break;
+      case 'artGet': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, { type: 'triangle', vol: 0.09 * v, delay: i * 0.08 })); this.tone(1568, 0.8, { type: 'sine', vol: 0.04 * v, delay: 0.34 }); break;
       case 'revive': this.tone(330, 0.6, { type: 'sine', vol: 0.08 * v, slide: 1.6 }); this.hiss(0.6, { vol: 0.05 * v, freq: 900, type: 'bandpass' }); break;
       case 'reroll': for (let i = 0; i < 4; i++) this.hiss(0.05, { vol: 0.08 * v, freq: 3000 + i * 600, type: 'highpass', delay: i * 0.05 }); this.tone(700, 0.12, { type: 'square', vol: 0.05 * v, delay: 0.2 }); break;
       case 'ui': this.tone(880, 0.05, { type: 'square', vol: 0.05 * v }); break;
