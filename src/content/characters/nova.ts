@@ -26,6 +26,6 @@ export const nova: CharacterDef = {
     skill: ({ td, near, ready }) => (near >= 2 && ready[0] ? [1, 1.5] : td < 8 && ready[1] ? [2, 2] : null),
   },
   unlock: { floor: 5, text: '5층 보스를 쓰러뜨리면 합류' },
-  abilities: [],
+  abilities: ['crack', 'blink', 'ignite'],
   ui: { cursor: 0xfff080, light: 6, lightColor: 0xffe070 },
 };

@@ -47,6 +47,7 @@ export const CONFIG = {
     reviveTime: 2.0,
     reviveRange: 1.7,
     reviveHpRatio: 0.4,
+    aiRepath: 0.5, // AI 동료가 강 건널 길을 다시 찾는 간격(초)
   },
   feel: {
     /** 마지막 보스를 쓰러뜨린 뒤 승리 화면까지 (초, 엔딩 대화가 끝난 뒤부터) */
@@ -65,6 +66,10 @@ export const CONFIG = {
     finisher: { time: 0.7, bossTime: 1.4, scale: 0.25, punch: 0.16 },
     /** 연속 처치: window초 안에 다음 처치를 하면 이어진다. every마다 협동 게이지 보상 */
     streak: { window: 2.5, show: 3, every: 10, gauge: 15 },
+    /** 원소 반응 연계: window초 안에 다음 반응이 터지면 이어진다 */
+    chain: { window: 4 },
+    /** 원소 반응이 터질 때 짧은 슬로모션 (실제 시간) */
+    reactionSlow: 0.16,
   },
   world: {
     /** 걸어서 오를 수 있는 높이: 1단(블록 1개)까지. 2단 이상은 계단·경사로 */
@@ -192,8 +197,8 @@ export const CONFIG = {
   /** 냉기 게이지 (적마다 0~100). 100이 되면 빙결 */
   chill: {
     max: 100,
-    decay: 30, // 맞지 않으면 초당 감소
-    decayDelay: 0.25, // 마지막으로 맞은 뒤 이 시간이 지나야 줄기 시작
+    decay: 20, // 맞지 않으면 초당 감소 (30이면 짝이 맞히기 전에 냉기가 풀려 반응이 잘 안 터졌다)
+    decayDelay: 1.0, // 마지막으로 맞은 뒤 이 시간이 지나야 줄기 시작
     slow: [0.8, 0.5, 0.12], // 1~33 / 34~66 / 67~99 일 때 속도 배율
     perHit: 34, // 서리 폭발 등 '한 번 냉기'의 양
     freezeTime: 2,
@@ -210,6 +215,7 @@ export const CONFIG = {
     steam: { damage: 30, radius: 2.3, knock: 5, gauge: 12, minScale: 0.5, maxScale: 1.5 }, // 냉기 게이지에 비례한 범위
     shatter: { eliteRatio: 0.4, bossMult: 3, shardDamage: 16, radius: 2, shardChill: 30, gauge: 18, chainWindow: 2.5 },
     vapor: { radius: 3, duration: 3, gauge: 15 },
+    frostbreak: { damage: 14, radius: 2.4, chill: 45, gauge: 14, minMult: 1.3, maxMult: 2 }, // ❄️ 냉기 + 곰돌 강타: 냉기가 많을수록 세게
     crush: { damage: 26, radius: 2.4, knock: 6, burn: 3, gauge: 14 }, // 화염 분쇄: 화상 적을 전사가 강타
     plasma: { damage: 18, jumps: 4, range: 4, burn: 3, gauge: 14 }, // 🔥+⚡ 플라스마 연쇄
     lava: { damage: 20, radius: 2, time: 4, gauge: 14 }, // 🔥+🪨 용암화: 주변 바닥이 용암(불길)
@@ -395,6 +401,30 @@ export const CONFIG = {
     crate: { hp: 18, heartChance: 0.25 },
   },
   liquid: { freezeTime: 5, warnTime: 1.5 },
+  /** 지형 호환: 누구나 모든 장애물을 넘는다. 원소마다 속도·방법만 다르다 (content/terrain.ts) */
+  terrain: {
+    /** 두꺼운 얼음 타일에 주는 피해 배율 (원소별). heavy = 곰돌 강타 */
+    iceBreak: { fire: 1, ice: 0.45, lightning: 0.8, earth: 1, wind: 0.5, none: 0.6, heavy: 1 } as Record<string, number>,
+    /** 두 원소가 이 시간 안에 같은 얼음 덩어리를 맞히면 반응으로 한꺼번에 깨진다 */
+    iceComboWindow: 3,
+    /** 같은 얼음 덩어리로 보는 범위 (칸) */
+    iceComboRange: 3,
+    /** 물을 불로 증발시킨 얕은 바닥 / 토리의 징검돌이 남는 시간 */
+    dryTime: 5,
+    stoneTime: 6,
+    /** 쓰러진 통나무 다리 (판이 끝날 때까지) */
+    logTime: 9999,
+    logHp: 30,
+    /** 강 건너기: 대시·회피·점멸이 액체 위를 지나갈 수 있는 최대 칸 수 */
+    cross: {
+      fire: { mode: 'dash', tiles: 3 },
+      warrior: { mode: 'dash', tiles: 2 },
+      nova: { mode: 'blink', tiles: 4 },
+      wind: { mode: 'dodge', tiles: 4 },
+    } as Record<string, { mode: 'dash' | 'dodge' | 'blink'; tiles: number }>,
+    /** 몸으로 바람을 막는 캐릭터 (방패를 든 곰돌) */
+    bodyBlock: ['warrior'] as string[],
+  },
   /** 이야기: 전투 말풍선과 관계 */
   /** 소리: 긴박감 */
   audio: {

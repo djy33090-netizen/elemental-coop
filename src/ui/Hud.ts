@@ -8,7 +8,7 @@ import type { Enemy } from '../entities/Enemy';
 import type { BossBar } from '../entities/Bosses';
 import type { World } from '../core/World';
 import { Minimap } from './Minimap';
-import { statusIcons } from '../status/Status';
+import { reactionChips } from '../status/Status';
 
 interface Floating { el: HTMLElement; x: number; y: number; z: number; t: number; life: number; rise: number; pop: number }
 
@@ -75,9 +75,10 @@ export class Hud {
   setCamera(c: THREE.Camera) { this.camera = c; }
 
   /** 연속 처치 수 (0이면 숨김). 숫자가 바뀔 때마다 튀어 오른다 */
-  streak(n: number) {
-    if (n <= 0) { this.streakEl.classList.remove('on'); return; }
-    this.streakEl.innerHTML = `<b>${n}</b> 연속 처치`;
+  /** 연속 처치 n + 원소 반응 연계 chain (둘 중 하나만 있어도 보인다) */
+  streak(n: number, chain = 0) {
+    if (n <= 0 && chain <= 0) { this.streakEl.classList.remove('on'); return; }
+    this.streakEl.innerHTML = (n > 0 ? `<b>${n}</b> 연속 처치` : '') + (chain > 0 ? `<em class="chain">연계 <b>×${chain}</b></em>` : '');
     this.streakEl.classList.add('on');
     this.streakEl.classList.toggle('hot', n >= 10);
     this.streakEl.classList.remove('pop'); void this.streakEl.offsetWidth; this.streakEl.classList.add('pop');
@@ -196,11 +197,11 @@ export class Hud {
   setDev(text: string) { this.devEl.textContent = text; }
 
   // 월드에 고정된 이름표 (상태이상 아이콘 등)
-  private labels = new Map<string, { el: HTMLElement; x: number; y: number; z: number; seen: boolean }>();
-  label(id: string, text: string, x: number, y: number, z: number, cls = '') {
+  private labels = new Map<string, { el: HTMLElement; x: number; y: number; z: number; seen: boolean; last: string }>();
+  label(id: string, text: string, x: number, y: number, z: number, cls = '', html = false) {
     let l = this.labels.get(id);
-    if (!l) { l = { el: h('div', 'wlabel'), x, y, z, seen: true }; this.root.append(l.el); this.labels.set(id, l); }
-    if (l.el.textContent !== text) l.el.textContent = text;
+    if (!l) { l = { el: h('div', 'wlabel'), x, y, z, seen: true, last: '' }; this.root.append(l.el); this.labels.set(id, l); }
+    if (l.last !== text) { l.last = text; if (html) l.el.innerHTML = text; else l.el.textContent = text; }
     if (l.el.className !== `wlabel ${cls}`) l.el.className = `wlabel ${cls}`;
     l.x = x; l.y = y; l.z = z; l.seen = true;
   }
@@ -218,7 +219,7 @@ export class Hud {
     const id = `cg${e.id}`;
     let l = this.labels.get(id);
     if (!l) {
-      l = { el: h('div', 'wlabel cgauge', '<div class="cbar"><div class="cfill"></div></div><span class="crk">🧊</span>'), x: 0, y: 0, z: 0, seen: true };
+      l = { el: h('div', 'wlabel cgauge', '<div class="cbar"><div class="cfill"></div></div><span class="crk">🧊</span>'), x: 0, y: 0, z: 0, seen: true, last: '' };
       this.root.append(l.el);
       this.labels.set(id, l);
     }
@@ -303,8 +304,8 @@ export class Hud {
     this.labels.forEach((l) => (l.seen = false));
     for (const e of w.enemies) {
       if (e.dead) continue;
-      const icons = statusIcons(e as Enemy);
-      if (icons) this.label(`st${e.id}`, icons, e.x, e.y + e.height + 0.5, e.z, 'status');
+      const chips = reactionChips(e as Enemy);
+      if (chips) this.label(`st${e.id}`, chips, e.x, e.y + e.height + 0.5, e.z, 'status', true);
       const en = e as Enemy;
       if (en.affix) this.label(`el${e.id}`, `정예 · ${AFFIX_INFO[en.affix].name}${en.enragedElite ? '!' : ''}`, e.x, e.y + e.height * en.sizeMul + 0.95, e.z, `elite ${AFFIX_INFO[en.affix].css}`);
       this.gauge(e as Enemy);

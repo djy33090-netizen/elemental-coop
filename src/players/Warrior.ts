@@ -155,7 +155,7 @@ export class Warrior extends Player {
           if (Math.abs(da) > arc / 2 + 0.3) continue;
         }
         if (w.dungeon.features.hitCrate(cx, cz, dmg * this.mods.damage, w)) continue;
-        w.dungeon.damageIce(cx, cz, dmg * W.iceDamage * this.mods.damage, w);
+        w.dungeon.damageIce(cx, cz, dmg * W.iceDamage * this.mods.damage, w, 'heavy');
         w.particles.burst(cx, 0.8, cz, 0xd8f8ff, 6, 3, 0.12, 0.4, 2);
         hits++;
       }
@@ -293,7 +293,7 @@ export class Warrior extends Player {
           w.damageEnemy(e, C.damage * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'split', knock: C.knock, stun: C.stun, heavy: true, big: true, fromX: x - sx, fromZ: z - sz });
         }
         if (w.dungeon.features.hitCrate(cx, cz, C.damage, w)) return;
-        if (w.grid.get(cx, cz) === Tile.ICE) w.dungeon.damageIce(cx, cz, C.damage * W.iceDamage, w);
+        if (w.grid.get(cx, cz) === Tile.ICE) w.dungeon.damageIce(cx, cz, C.damage * W.iceDamage, w, 'heavy');
       });
     }
     w.later(C.windup, () => { sfx('bossSlam'); w.shake(0.9); w.hitstop(0.08); });

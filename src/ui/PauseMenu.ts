@@ -1,3 +1,5 @@
+import { pairCardHtml } from './PairCard';
+import type { CharacterId } from '../content/characters';
 import { settings, saveSettings, type Quality } from './Settings';
 
 const h = (tag: string, cls: string, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
@@ -27,6 +29,7 @@ export class PauseMenu {
     parent: HTMLElement,
     private cb: { resume: () => void; quit: () => void; apply: () => void; tutorial: () => void },
     private online: () => boolean,
+    private pair: () => CharacterId[] = () => [],
   ) {
     parent.appendChild(this.el);
     this.el.style.display = 'none';
@@ -64,6 +67,9 @@ export class PauseMenu {
       btn('계속하기', () => this.cb.resume());
       btn('설정', () => this.render('settings'));
       btn('처음으로', () => this.cb.quit(), 'danger');
+      // 이 짝이 낼 수 있는 반응
+      const card = pairCardHtml(this.pair());
+      if (card) box.appendChild(h('div', 'pause-pair', card));
     } else if (page === 'settings') {
       box.appendChild(h('div', 'pause-title', '설정'));
       const slider = (label: string, key: 'sfx' | 'music') => {

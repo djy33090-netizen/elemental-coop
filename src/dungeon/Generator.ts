@@ -1,5 +1,5 @@
 import { CONFIG, type FloorStyle } from '../config';
-import { characterById, type Ability } from '../content/characters';
+import { canPass } from '../content/terrain';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { PROPS, PROP_SETS } from '../content/props';
 import { THEME_IDS, type ThemeId } from '../render/Themes';
@@ -60,6 +60,8 @@ export interface DungeonData {
   rooms: Room[];
   plates: Feature[]; // 동시에 밟아야 하는 압력판 (방마다 2개)
   torches: Feature[]; // 불로 붙이는 횃불 (방마다 2개)
+  /** 강가의 통나무 기둥: 때리면 dir 쪽으로 쓰러져 cells(액체 칸)를 덮는 다리가 된다 */
+  logs: { x: number; z: number; room: number; dir: Dir; cells: number[] }[];
   winds: Wind[];
   iceGates: { room: number; cells: number[] }[]; // 녹여야 하는 얼음 벽
   goals: { room: number; cells: Set<number> }[]; // 액체 건너편 (모두 도착하면 해결)
@@ -168,14 +170,12 @@ export const genDebug = { forceTemplate: '' };
 /** team: 이번 판 캐릭터 종류. 팀이 풀 수 있는 퍼즐만 낸다 */
 export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], floor = 1): DungeonData {
   const style = floorStyle(floor);
-  // 캐릭터 데이터의 퍼즐 능력으로 판단
-  const can = (a: Ability) => team.some((id) => characterById(id)?.abilities.includes(a));
-  const hasFire = can('burn'), hasIce = can('freeze');
-  // 얼음 장벽: 불 또는 부수기 / 액체: 얼리기 필요 / 횃불: 불 + 얼음 / 압력판: 누구나
+  // 지형 호환표(content/terrain.ts)와 캐릭터 능력으로 '이 짝이 넘을 수 있는가'를 판단한다
+  const canIce = canPass(team, 'ice'), canLiquid = canPass(team, 'liquid');
   const gates: GatePuzzle[] = ['plates'];
-  if (hasFire || can('smash')) gates.push('icewall');
-  if (hasIce) gates.push('liquid');
-  if (hasFire && hasIce) gates.push('torches');
+  if (canIce) gates.push('icewall');
+  if (canLiquid) gates.push('liquid');
+  if (canPass(team, 'torches')) gates.push('torches');
   const rnd = mulberry32(seed);
   const ri = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
   const pick = <T,>(arr: T[]) => arr[Math.floor(rnd() * arr.length)];
@@ -426,7 +426,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
           parent = n;
         }
         if (good) {
-          links[links.length - 1].cracked = true; // 보물방 앞 복도는 얼음으로 막혀 있다
+          // 보물방 앞 복도는 얼음으로 막혀 있다 (이 짝이 얼음을 넘을 수 있을 때만)
+          if (canIce) links[links.length - 1].cracked = true;
           // 나가는 길을 못 내면 다른 자리에 다시 놓아 본다 (마지막 시도는 그대로 둔다)
           if (makeExit(parent) || rep === C.exitRetries) { placed++; done = true; break; }
         }
@@ -493,7 +494,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
   }
 
   const data: DungeonData = {
-    seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], altars: [], corridors: [], shortcuts: [],
+    seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], altars: [], corridors: [], shortcuts: [], logs: [],
     props: [], crates: [], vents: [], rollers: [], landmarks: [], styleName: style.name,
   };
   const iceTile = (x: number, z: number) => { grid.set(x, z, Tile.ICE); grid.iceHp[grid.idx(x, z)] = CONFIG.puzzle.iceTileHp; };
@@ -668,12 +669,19 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     const river = (u0: number, u1: number) => {
       r.liquidKind = liquidOf(r);
       for (let u = u0; u <= u1; u++) for (let v = -half; v <= half; v++) grid.setLiquid(...L(u, v), r.liquidKind);
+      // 최후의 안전장치: 강가(들어오는 쪽)에 누구나 쓰러뜨릴 수 있는 통나무 기둥 → 쓰러지면 강을 가로지르는 다리
+      const vl = pick([-1, 1]) * Math.max(1, Math.floor(half) - 1);
+      const [lx, lz] = L(u1 + 1, vl);
+      const cells: number[] = [];
+      for (let u = u1; u >= u0; u--) cells.push(grid.idx(...L(u, vl)));
+      grid.obj[grid.idx(lx, lz)] = Obj.CRATE;
+      data.logs.push({ x: lx, z: lz, room: r.id, dir: [dx, dz] as Dir, cells });
     };
     if (r.gate === 'icewall') {
       const cells: number[] = [];
       for (let u = 1; u <= 2; u++) for (let v = -1; v <= 1; v++) { const [x, z] = L(u, v); iceTile(x, z); cells.push(grid.idx(x, z)); }
       data.iceGates.push({ room: r.id, cells });
-      if (rnd() < 0.6 && hasIce) river(4, 5);
+      if (rnd() < 0.6 && canLiquid) river(4, 5);
     } else if (r.gate === 'liquid') {
       river(4, 6);
       const cells = new Set<number>();

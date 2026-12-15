@@ -6,6 +6,7 @@ import { makeElite } from '../entities/Elite';
 import { Hazards } from './Hazards';
 import { generateDungeon, floorBoss, type DungeonData, type Room, type Feature, type Altar } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
+import { pairReaction, REACTIONS, type IceHitter } from '../content/reactions';
 import { WorldMesh } from './WorldMesh';
 import type { LightSource } from '../render/LightPool';
 import type { ThemeId } from '../render/Themes';
@@ -27,9 +28,9 @@ export interface AltarRt { a: Altar; i: number; top: THREE.Object3D; used: boole
 const ALTAR_COLOR = { challenge: 0xff5050, curse: 0xb050ff, shop: 0xffd040 };
 
 const HINT: Record<string, string> = {
-  icewall: '두꺼운 얼음이 출구를 막았다 — 불로 녹이거나 곰돌·토리가 깨부수자',
-  liquid: '건너편으로! 얼음 화살·서리 폭발로 얼린 길은 5초 뒤 녹는다 — 둘 다 건너가 3초 버티면 문이 열린다',
-  torches: '횃불 세 개에 모두 불을 붙여라 — 찬 바람이 불을 끄고, 붙인 불도 곧 다 탄다. 얼음벽으로 바람을 막자',
+  icewall: '두꺼운 얼음이 출구를 막았다 — 누구나 깰 수 있다 (불은 빠르고 바람·얼음은 느리다). 두 원소를 함께 맞히면 한꺼번에 깨진다',
+  liquid: '건너편으로! 얼리기·증발·징검돌·점멸·활공·돌진으로 건너거나, 강가의 통나무를 쓰러뜨려 다리를 놓자 — 둘 다 건너가 3초 버티면 문이 열린다',
+  torches: '횃불 세 개에 모두 불을 붙여라 — 찬 바람이 불을 끈다. 불·번개로 붙이거나 돌풍으로 불씨를 날리고, 얼음벽·바위 기둥·곰돌의 방패로 바람을 막자',
   plates: '두 압력판을 함께 밟고 3초 버텨라 — 적이 밀어내려 한다',
 };
 
@@ -223,6 +224,13 @@ export class Dungeon {
     return false;
   }
 
+  /** 조건에 맞는 자리의 횃불에 불을 붙인다 (산들의 돌풍이 불씨를 옮긴다) */
+  igniteWhere(test: (x: number, z: number) => boolean, w: World) {
+    let hit = false;
+    for (const t of this.torches) if (!t.lit && test(t.f.x, t.f.z)) hit = this.tryIgnite(t.f.x, t.f.z, w, 0.1) || hit;
+    return hit;
+  }
+
   /** 불 공격이 닿은 곳 근처 횃불에 불을 붙인다. 반환: 횃불에 맞았는지 */
   tryIgnite(x: number, z: number, w: World, r = 0.55) {
     let hit = false;
@@ -241,17 +249,63 @@ export class Dungeon {
     return hit;
   }
 
-  /** 두꺼운 얼음 타일에 불 피해 */
-  damageIce(x: number, z: number, dmg: number, w: World) {
+  /** 얼음 타일마다 마지막으로 맞힌 원소와 시각 (두 원소가 만나면 반응으로 한꺼번에 깨진다) */
+  private iceMark = new Map<number, { el: IceHitter; t: number }>();
+
+  /**
+   * 두꺼운 얼음 타일에 피해. 원소마다 깨는 속도가 다르다 (config.terrain.iceBreak).
+   * 다른 원소가 iceComboWindow초 안에 같은 얼음 덩어리를 맞히면 반응으로 덩어리 전체가 산산조각난다.
+   */
+  damageIce(x: number, z: number, dmg: number, w: World, el: IceHitter = 'none') {
     if (this.grid.get(x, z) !== Tile.ICE) return;
-    const i = this.grid.idx(x, z);
-    this.grid.iceHp[i] -= dmg;
+    const T = CONFIG.terrain, g = this.grid;
+    const i = g.idx(x, z);
+    // 반응: 근처 얼음에 다른 원소 자국이 남아 있나
+    if (el !== 'none') {
+      const R = T.iceComboRange;
+      let other: IceHitter | null = null;
+      for (let dz = -R; dz <= R && !other; dz++) for (let dx = -R; dx <= R; dx++) {
+        const m = this.iceMark.get(g.idx(x + dx, z + dz));
+        if (m && m.el !== el && m.el !== 'none' && this.time - m.t < T.iceComboWindow && g.get(x + dx, z + dz) === Tile.ICE) { other = m.el; break; }
+      }
+      if (other) { this.shatterIce(x, z, el, other, w); return; }
+      this.iceMark.set(i, { el, t: this.time });
+    }
+    g.iceHp[i] -= dmg * (T.iceBreak[el] ?? 1);
     w.particles.burst(x, 0.9, z, 0xe8f8ff, 4, 2, 0.12, 0.4, 2);
-    if (this.grid.iceHp[i] <= 0) {
-      this.grid.set(x, z, Tile.FLOOR);
-      sfx('melt');
+    if (g.iceHp[i] <= 0) {
+      g.set(x, z, Tile.FLOOR);
+      this.iceMark.delete(i);
+      sfx(el === 'fire' ? 'melt' : 'shatter', el === 'fire' ? 1 : 0.5);
       w.particles.burst(x, 0.8, z, 0xf0f8ff, 24, 3, 0.25, 0.9, 3);
     }
+  }
+
+  /** 두 원소의 반응: 이어진 얼음 덩어리를 한꺼번에 깬다 */
+  private shatterIce(x: number, z: number, a: IceHitter, b: IceHitter, w: World) {
+    const g = this.grid;
+    const seen = new Set<number>([g.idx(x, z)]);
+    const stack: [number, number][] = [[x, z]];
+    while (stack.length && seen.size < 60) {
+      const [cx, cz] = stack.pop()!;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx, nz = cz + dz, ni = g.idx(nx, nz);
+        if (seen.has(ni) || g.get(nx, nz) !== Tile.ICE) continue;
+        seen.add(ni);
+        stack.push([nx, nz]);
+      }
+    }
+    for (const i of seen) {
+      const cx = i % g.w, cz = Math.floor(i / g.w);
+      g.set(cx, cz, Tile.FLOOR);
+      this.iceMark.delete(i);
+      w.particles.burst(cx, 0.8, cz, 0xf0f8ff, 14, 4, 0.22, 0.8, 3);
+    }
+    const id = pairReaction(a, b);
+    const R = id ? REACTIONS[id] : null;
+    w.ui.reaction(R ? R.name : 'RESONANCE!', `${R ? R.kr : '공명'} — 얼음이 한꺼번에!`, x, 1.6, z, R ? R.cls : 'r-shatter');
+    sfx('iceResonance');
+    w.shake(0.5);
   }
 
   private setDoorTiles(door: { tiles: number[] }, open: boolean) {
@@ -451,11 +505,14 @@ export class Dungeon {
   }
 
   /** 바람을 거슬러 올라가며 얼음벽이 있는지 본다 */
-  private shielded(t: TorchRt, dir: [number, number]) {
+  private shielded(t: TorchRt, dir: [number, number], w: World) {
     let x = t.f.x, z = t.f.z;
+    // 방패를 든 곰돌은 바람 앞에 서서 몸으로 막는다
+    const blockers = w.players.filter((p) => p.alive() && CONFIG.terrain.bodyBlock.includes(p.kind));
     for (let k = 0; k < 20; k++) {
       x -= dir[0]; z -= dir[1];
       if (this.grid.getObj(x, z) === Obj.ICEWALL) return true;
+      if (blockers.some((p) => Math.abs(p.x - x) <= 0.8 && Math.abs(p.z - z) <= 0.8)) return true;
       const tt = this.grid.get(x, z);
       if (tt === Tile.WALL || tt === Tile.VOID || tt === Tile.DOOR) return false;
     }
@@ -478,7 +535,7 @@ export class Dungeon {
         this.hinted.add(r.id);
         if (r.type === 'puzzle') {
           let t = `퍼즐방: ${HINT[r.gate!]}`;
-          if (r.gate === 'icewall' && r.liquidKind) t += `\n${r.liquidKind === Liquid.LAVA ? '용암' : '물'}은 얼음 고양이가 얼려야 건널 수 있다`;
+          if (r.gate === 'icewall' && r.liquidKind) t += `\n${r.liquidKind === Liquid.LAVA ? '용암' : '물'}은 각자의 방법으로 건너자 — 강가의 통나무를 쓰러뜨려도 된다`;
           w.ui.banner(t, 6);
         }
         if (r.type === 'treasure') w.ui.banner(r.special === 'shop' ? '상점방 — 동전으로 물건을 산다 (진열대 위에 서 있기)' : r.special === 'curse' ? '저주방 — 큰 힘에는 대가가 따른다' : r.special === 'challenge' ? '도전방 — 제단에 올라서면 시간 제한 전투' : '보물방!', 3);
@@ -590,7 +647,7 @@ export class Dungeon {
     for (const t of this.torches) {
       const r = this.rooms[t.f.room];
       const wind = this.data.winds.find((q) => q.room === t.f.room);
-      t.shield = !!wind && this.shielded(t, wind.dir);
+      t.shield = !!wind && this.shielded(t, wind.dir, w);
       if (t.lit) {
         t.flame.children.forEach((m, i) => {
           const a = this.time * 3 + i * 1.3;

@@ -7,8 +7,13 @@ import type { AnimalLook } from '../../players/models';
 /** 캐릭터 id. 온라인 메시지·저장 데이터·지팡이·강화의 `for`에 그대로 쓰인다 */
 export type CharacterId = 'fire' | 'ice' | 'warrior' | 'nova' | 'terra' | 'wind';
 
-/** 퍼즐을 풀 수 있는 능력: burn 불 붙이기·얼음 녹이기 / freeze 액체 얼리기 / smash 얼음 깨부수기 */
-export type Ability = 'burn' | 'freeze' | 'smash';
+/**
+ * 지형·퍼즐을 넘는 능력. 모든 캐릭터가 모든 장애물을 넘을 수 있고, 원소마다 방법과 속도만 다르다.
+ * 얼음: melt 녹임 · shatter 얼음끼리 공명 · smash 부숨 · crack 낙뢰 균열 · erode 바람 칼날로 깎음
+ * 강: freeze 얼려서 다리 · bridge 증발/징검돌 · blink 점멸 · glide 활공 · leap 대시·돌진으로 도약
+ * 횃불: ignite 불 붙이기 · windblock 바람 막기
+ */
+export type Ability = 'melt' | 'shatter' | 'smash' | 'crack' | 'erode' | 'freeze' | 'bridge' | 'blink' | 'glide' | 'leap' | 'ignite' | 'windblock';
 
 /** AI 동료가 스킬을 쓸 때 보는 정보 */
 export interface AiView {
@@ -47,7 +52,7 @@ export interface CharacterDef {
   look?: AnimalLook;
   create?(index: number): Player;
   ai: CharacterAi;
-  /** 던전 퍼즐: 이 팀이 풀 수 있는 퍼즐만 나온다 */
+  /** 던전 퍼즐: 생성기는 '이 짝이 넘을 수 있는가'를 이 목록으로 판단한다 (content/terrain.ts) */
   abilities: Ability[];
   /** 화면 표시: 조준 커서 색, 캐릭터가 들고 다니는 빛의 색·세기 */
   ui: { cursor: number; light: number; lightColor: number };

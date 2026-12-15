@@ -20,6 +20,9 @@ export const enum Obj {
 
 export const enum Liquid { NONE = 0, LAVA = 1, WATER = 2 }
 
+/** 액체 위를 건널 수 있게 만든 것 (그림·녹는 규칙이 다르다) */
+export const enum Bridge { ICE = 0, DRY = 1, STONE = 2, LOG = 3 }
+
 export const BLOCKED = 99;
 /** 구멍(떨어지는 곳)의 높이. 바닥 높이 -2 ~ 2와 겹치지 않게 아주 낮게 둔다 */
 export const HOLE = -10;
@@ -33,7 +36,9 @@ export class Grid {
   obj: Uint8Array; // 얼음벽 오버레이
   roomId: Int16Array; // 방 내부 타일이면 방 id, 아니면 -1
   liquid: Uint8Array; // LIQUID 타일 종류
-  frozen: Float32Array; // 얼어 있는 남은 시간 (LIQUID)
+  frozen: Float32Array; // 건널 수 있는 남은 시간 (LIQUID: 얼음·얕은 바닥·징검돌·통나무)
+  /** 액체 위 다리 종류: Bridge 값 */
+  bridge: Uint8Array;
   iceHp: Float32Array; // ICE 타일 남은 체력
   /** 바닥 높이 단계 (-2 ~ 2). 1단 = 블록 1개 */
   level: Int8Array;
@@ -51,6 +56,7 @@ export class Grid {
     this.roomId = new Int16Array(n).fill(-1);
     this.liquid = new Uint8Array(n);
     this.frozen = new Float32Array(n);
+    this.bridge = new Uint8Array(n);
     this.iceHp = new Float32Array(n);
     this.level = new Int8Array(n);
     this.rail = new Uint8Array(n);
@@ -76,20 +82,23 @@ export class Grid {
   isLiquid(x: number, z: number) { return this.get(x, z) === Tile.LIQUID; }
   isFrozen(x: number, z: number) { return this.isLiquid(x, z) && this.frozen[this.idx(x, z)] > 0; }
 
-  /** 액체 칸을 얼린다. 반환: 새로 얼었는지 */
-  freeze(x: number, z: number, t = CONFIG.liquid.freezeTime) {
+  /** 액체 칸을 얼린다(또는 kind 다리를 놓는다). 통나무 다리는 덮어쓰지 않는다. 반환: 새로 건널 수 있게 됐는지 */
+  freeze(x: number, z: number, t = CONFIG.liquid.freezeTime, kind: Bridge = Bridge.ICE) {
     if (!this.isLiquid(x, z)) return false;
     const i = this.idx(x, z);
+    if (this.frozen[i] > 0 && this.bridge[i] === Bridge.LOG) return false;
     const fresh = this.frozen[i] <= 0;
+    if (fresh || kind === Bridge.LOG || t > this.frozen[i]) this.bridge[i] = kind;
     this.frozen[i] = Math.max(this.frozen[i], t);
     return fresh;
   }
-  /** 불로 녹인다. 반환: 녹았는지 */
+  /** 불로 녹인다 (얼음 다리만). 반환: 녹았는지 */
   melt(x: number, z: number) {
-    if (!this.isFrozen(x, z)) return false;
+    if (!this.isFrozen(x, z) || this.bridge[this.idx(x, z)] !== Bridge.ICE) return false;
     this.frozen[this.idx(x, z)] = 0;
     return true;
   }
+  isWater(x: number, z: number) { return this.isLiquid(x, z) && this.liquid[this.idx(x, z)] === Liquid.WATER; }
 
   /** 타일 자체 높이. 구멍/녹은 액체는 -1 */
   baseHeight(x: number, z: number): number {

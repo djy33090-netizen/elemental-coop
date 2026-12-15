@@ -39,7 +39,7 @@ export class Zones {
   addFlame(x: number, z: number, t: number, by: Player | null, w: World) {
     const cx = Math.round(x), cz = Math.round(z);
     if (!w.grid.solid(cx, cz) && !w.grid.isLiquid(cx, cz)) return;
-    if (w.grid.melt(cx, cz)) { sfx('melt', 0.4); w.particles.burst(cx, 0.2, cz, 0xf0f8ff, 6, 2, 0.15, 0.5, 2); }
+    w.liquidHit(cx, cz, 'fire');
     if (!w.grid.solid(cx, cz)) return;
     const key = w.grid.idx(cx, cz);
     const f = this.flames.get(key);

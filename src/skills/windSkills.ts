@@ -1,3 +1,4 @@
+import { Tile } from '../dungeon/Grid';
 // 🌀 산들(바람 마법사)의 스킬. 바람은 적을 '휩쓸림' 상태로 만들고,
 // 휩쓸린 적이 다른 원소를 맞으면(또는 다른 상태이상 걸린 적이 바람을 맞으면) 그 원소가 주변으로 퍼진다.
 import { CONFIG } from '../config';
@@ -40,6 +41,11 @@ export const gale: SkillDef = {
       if (e.dead || e.untargetable || !inCone(e.x, e.z, e.radius)) continue;
       w.damageEnemy(e, C.damage * p.mods.damage, { by: p, element: 'wind', kind: 'gale', gust: CONFIG.status.gustTime, knock: C.knock, fromX: p.x, fromZ: p.z });
     }
+    // 지형: 얼음 타일을 바람으로 깎고, 횃불에는 불씨를 실어 나른다
+    for (let cz = Math.round(p.z - R); cz <= Math.round(p.z + R); cz++)
+      for (let cx = Math.round(p.x - R); cx <= Math.round(p.x + R); cx++)
+        if (w.grid.get(cx, cz) === Tile.ICE && inCone(cx, cz)) w.dungeon.damageIce(cx, cz, C.damage, w, 'wind');
+    if (w.dungeon.igniteWhere((x, z) => inCone(x, z), w)) w.ui.floatText('불씨를 날랐다!', p.x, p.y + 2, p.z, 'wind');
     // 적 투사체 날려 버리기
     let blown = 0;
     for (const q of w.projectiles.list) if (q.owner === 'enemy' && q.life > 0 && inCone(q.x, q.z)) { q.life = 0; blown++; }

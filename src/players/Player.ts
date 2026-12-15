@@ -1,4 +1,4 @@
-import { HOLE_LIMIT } from '../dungeon/Grid';
+import { BLOCKED, HOLE_LIMIT } from '../dungeon/Grid';
 import * as THREE from 'three';
 import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
@@ -212,14 +212,18 @@ export abstract class Player extends Actor {
 
     if (this.dashT > 0) {
       this.dashT -= dt;
-      this.move(w.grid, this.dashVX * dt, this.dashVZ * dt);
+      const cr = this.crossRule('dash');
+      this.move(w.grid, this.dashVX * dt, this.dashVZ * dt, !!cr);
       this.onDashStep?.(w);
+      if (cr) this.crossStep(w, cr.tiles, Math.hypot(this.dashVX, this.dashVZ), 'dash', dt);
       if (this.dashT <= 0) this.onDashStep = null;
       this.moving = true;
     } else if (this.dodgeT > 0) {
       this.dodgeT -= dt;
       const sp = CONFIG.dodge.distance / CONFIG.dodge.duration;
-      this.move(w.grid, this.dodgeX * sp * dt, this.dodgeZ * sp * dt);
+      const cr = this.crossRule('dodge');
+      this.move(w.grid, this.dodgeX * sp * dt, this.dodgeZ * sp * dt, !!cr);
+      if (cr) this.crossStep(w, cr.tiles, sp, 'dodge', dt);
     } else {
       if (mag > 0.1) {
         const slow = (this.lock > 0 ? 0.4 : cmd.fire ? 0.8 : 1) * (w.dungeon?.hazards.slowAt(this.x, this.z) ?? 1);
@@ -263,7 +267,8 @@ export abstract class Player extends Actor {
     }
 
     this.physics(dt, w.grid, false);
-    this.unstick(w.grid, dt);
+    // 강을 건너는 중에는 액체 위에 떠 있어도 밀어내지 않는다
+    if (this.holeRun <= 0) this.unstick(w.grid, dt);
     const cx = Math.round(this.x), cz = Math.round(this.z);
     if (this.overHole(w.grid) && this.dodgeT <= 0 && this.dashT <= 0) {
       this.falling = 0.45;
@@ -276,6 +281,46 @@ export abstract class Player extends Actor {
     this.aimMarker.position.set(this.x, this.y + 0.05, this.z);
     this.aimMarker.rotation.y = this.aimAngle;
     this.pose(dt);
+  }
+
+  /** 강 건너기 규칙 (config.terrain.cross): 이 캐릭터의 대시·회피가 액체 위를 지나갈 수 있는가 */
+  crossRule(mode: 'dash' | 'dodge' | 'blink') {
+    const c = CONFIG.terrain.cross[this.def.id];
+    return c && c.mode === mode ? c : null;
+  }
+  /** 이번 대시·회피에서 구멍(액체) 위를 지난 거리 */
+  private holeRun = 0;
+  /**
+   * 대시·회피 중 액체 위: tiles칸까지는 떠서 지나간다. 끝날 때 아직 액체 위면 앞쪽 가장 가까운 땅까지 조금 더 간다(활공·도약).
+   * 그래도 땅이 없으면 평소처럼 떨어진다.
+   */
+  private crossStep(w: World, tiles: number, speed: number, mode: 'dash' | 'dodge', dt: number) {
+    const over = this.overHole(w.grid);
+    this.holeRun = over ? this.holeRun + speed * dt : 0;
+    const left = mode === 'dash' ? this.dashT : this.dodgeT;
+    if (over && this.holeRun > tiles + 0.5) { this.stopCross(mode); return; }
+    if (left > 0 || !over) { if (left <= 0) this.holeRun = 0; return; }
+    // 끝났는데 액체 위: 앞쪽 땅을 찾는다
+    const vx = mode === 'dash' ? this.dashVX : this.dodgeX, vz = mode === 'dash' ? this.dashVZ : this.dodgeZ;
+    const n = Math.hypot(vx, vz) || 1;
+    const room = tiles + 0.5 - this.holeRun;
+    const cur = this.groundTop(w.grid);
+    for (let d = 0.25; d <= room; d += 0.25) {
+      const x = this.x + (vx / n) * d, z = this.z + (vz / n) * d;
+      if (w.grid.topHeight(Math.round(x), Math.round(z)) >= BLOCKED) break;
+      if (w.grid.isHole(Math.round(x), Math.round(z))) continue;
+      if (!canOccupy(w.grid, x, z, this.radius, Math.max(cur, 0), CONFIG.world.stepUp, false)) continue;
+      // 땅까지 이어서 간다
+      if (mode === 'dash') this.dashT = (d + this.radius) / speed;
+      else this.dodgeT = (d + this.radius) / speed;
+      if (this.def.id === 'wind') w.particles.burst(this.x, this.y + 0.4, this.z, 0xc8ffe0, 6, 2, 0.1, 0.4, -0.5);
+      return;
+    }
+    this.holeRun = 0;
+  }
+  private stopCross(mode: 'dash' | 'dodge') {
+    if (mode === 'dash') { this.dashT = 0; this.onDashStep = null; } else this.dodgeT = 0;
+    this.holeRun = 0;
   }
 
   /** 온라인 친구 화면: 방장이 보낸 상태로 모습만 움직인다 (게임 로직은 돌리지 않음) */

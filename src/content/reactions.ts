@@ -5,7 +5,7 @@ import type { Sfx } from '../core/Audio';
 import type { Element, Status } from '../status/Status';
 import type { Player } from '../players/Player';
 
-export type ReactionId = 'steam' | 'shatter' | 'vapor' | 'crush' | 'fusion'
+export type ReactionId = 'steam' | 'shatter' | 'frostbreak' | 'vapor' | 'crush' | 'fusion'
   | 'plasma' | 'lava' | 'conduct' | 'permafrost' | 'magnet' | 'overload' | 'rupture' | 'unison'
   | 'firewhirl' | 'frostgale' | 'thunderhead' | 'sandstorm' | 'tempest';
 
@@ -33,6 +33,8 @@ export const REACTION_DEFS: ReactionDef[] = [
     desc: '화상 입은 적에게 얼음, 또는 냉기가 쌓인 적에게 불. 주변을 날려 버린다. 냉기가 많을수록 넓게 터진다' },
   { id: 'shatter', name: 'SHATTER!', kr: '산산조각', combo: '🧊 + 🔥 / 🛡️', kind: 'element', color: 0xbff0ff, cls: 'r-shatter', sfx: [['shatter', 1]], shake: 1, hitstop: 0.12,
     desc: '빙결된 적을 불이나 곰돌의 강타로 깨뜨린다. 일반 적은 즉사, 파편이 옆 적을 얼려 연쇄된다' },
+  { id: 'frostbreak', name: 'FROST BREAK!', kr: '서리 깨기', combo: '❄️ 냉기 + 🛡️ 강타', kind: 'detonate', color: 0xd8f4ff, cls: 'r-frostbreak', sfx: [['frostBreak', 1]], shake: 0.5, hitstop: 0.07,
+    desc: '동료가 건 냉기(얼기 전)를 곰돌이 강타로 깨뜨린다. 서리 파편이 튀어 주변 적에게 큰 냉기를 퍼뜨리고, 냉기가 많을수록 세게 맞는다' },
   { id: 'vapor', name: 'VAPOR VEIL!', kr: '수증기 장막', combo: '🔥 바닥 + ❄️ 폭발', kind: 'element', color: 0xd0d8e0, cls: 'r-vapor', sfx: [['steam', 0.7]], shake: 0.4, hitstop: 0.05,
     desc: '불길이 깔린 바닥에서 냉기가 터지면 수증기가 피어오른다. 안에 있는 적은 앞을 보지 못한다' },
   { id: 'crush', name: 'FLAME CRUSH!', kr: '화염 분쇄', combo: '🔥 화상 + 🛡️ 강타', kind: 'detonate', color: 0xffa040, cls: 'r-crush', sfx: [['explode', 0.8], ['ignite', 0.7]], shake: 0.55, hitstop: 0.07,
@@ -90,6 +92,8 @@ export const RULES: { id: ReactionId; when(h: HitInfo): boolean }[] = [
   { id: 'overload', when: (h) => h.heavy && h.s.shock > 0 && h.other(h.s.shockBy) },
   { id: 'rupture', when: (h) => h.heavy && h.s.press > 0 && h.other(h.s.pressBy) },
   { id: 'tempest', when: (h) => h.heavy && h.s.gust > 0 && h.other(h.s.gustBy) },
+  // 냉기(얼기 전) + 강타 = 서리 깨기 (다른 강타 반응이 없을 때)
+  { id: 'frostbreak', when: (h) => h.heavy && h.element !== 'fire' && h.s.chilled && h.other(h.s.chillBy) },
   // 화상 + 얼음 / 냉기 + 불
   { id: 'steam', when: (h) => (h.element === 'ice' && h.s.burn > 0 && h.other(h.s.burnBy)) || (h.element === 'fire' && h.s.chilled && h.other(h.s.chillBy)) },
   // 화상 + 번개 / 감전 + 불
@@ -108,3 +112,16 @@ export const RULES: { id: ReactionId; when(h: HitInfo): boolean }[] = [
   { id: 'thunderhead', when: (h) => (h.element === 'lightning' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && h.s.shock > 0 && h.other(h.s.shockBy)) },
   { id: 'sandstorm', when: (h) => (h.element === 'earth' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && h.s.press > 0 && h.other(h.s.pressBy)) },
 ];
+
+/** 반응을 일으키는 쪽: 원소 또는 곰돌의 강타 */
+export type IceHitter = Element | 'heavy';
+
+/** 두 시전자의 원소(또는 강타)가 만나면 어떤 반응들이 나는가 (첫 번째가 대표). 짝 안내 카드·얼음 공명에 쓴다 */
+export const PAIR_REACTIONS: Record<string, ReactionId[]> = {
+  'fire+ice': ['steam', 'shatter', 'vapor'], 'fire+lightning': ['plasma'], 'earth+fire': ['lava'], 'ice+lightning': ['conduct'], 'earth+ice': ['permafrost'], 'earth+lightning': ['magnet'],
+  'fire+wind': ['firewhirl'], 'ice+wind': ['frostgale'], 'lightning+wind': ['thunderhead'], 'earth+wind': ['sandstorm'],
+  'fire+heavy': ['crush'], 'heavy+ice': ['shatter', 'frostbreak'], 'heavy+lightning': ['overload'], 'earth+heavy': ['rupture'], 'heavy+wind': ['tempest'],
+};
+const pairKey = (a: IceHitter, b: IceHitter) => [a, b].sort().join('+');
+export function pairReactions(a: IceHitter, b: IceHitter): ReactionId[] { return PAIR_REACTIONS[pairKey(a, b)] ?? []; }
+export function pairReaction(a: IceHitter, b: IceHitter): ReactionId | null { return pairReactions(a, b)[0] ?? null; }

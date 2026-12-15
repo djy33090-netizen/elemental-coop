@@ -8,7 +8,7 @@ import { passiveDamageMul, passiveOnHurt, passiveOnKill } from '../content/passi
 const HIT_LAYER: Partial<Record<string, Sfx>> = { fire: 'hitFire', ice: 'hitIce', lightning: 'hitBolt', earth: 'hitEarth', wind: 'hitWind' };
 import { eliteReward, eliteSplit } from '../entities/Elite';
 import { CONFIG } from '../config';
-import { Tile, type Grid } from '../dungeon/Grid';
+import { Bridge, Tile, type Grid } from '../dungeon/Grid';
 import type { Dungeon } from '../dungeon/Dungeon';
 import type { Room } from '../dungeon/Generator';
 import { IceWalls } from '../dungeon/IceWalls';
@@ -110,9 +110,11 @@ export class World {
   punch = 0;
   /** 마지막 적 연출이 났을 때 (온라인: 친구 화면에도) */
   onFinisher: (big: boolean) => void = () => {};
-  onStreak: (n: number) => void = () => {};
+  onStreak: (n: number, chain: number) => void = () => {};
   /** 연속 처치 */
   streak = { n: 0, t: 0 };
+  /** 연계: 원소 반응이 이어진 횟수 (연속 처치 표시와 함께 보인다) */
+  chain = { n: 0, t: 0 };
   shakeT = 0;
   shatterChain = 0;
   lastShatterT = -99;
@@ -169,7 +171,11 @@ export class World {
     this.hitSfxT -= dt;
     if (this.streak.t > 0) {
       this.streak.t -= dt;
-      if (this.streak.t <= 0) { this.streak.n = 0; this.ui.streak(0); this.onStreak(0); }
+      if (this.streak.t <= 0) { this.streak.n = 0; this.showStreak(); }
+    }
+    if (this.chain.t > 0) {
+      this.chain.t -= dt;
+      if (this.chain.t <= 0) { this.chain.n = 0; this.showStreak(); }
     }
   }
   clearTimers() { this.timers = []; }
@@ -364,14 +370,30 @@ export class World {
     if (n > 1) this.ui.floatText(`+${n} 동전`, x, y + 0.4, z, 'coin');
   }
 
+  /** 연속 처치·연계 표시 (오른쪽 숫자). 친구 화면에도 보낸다 */
+  showStreak() {
+    const n = this.streak.n >= CONFIG.feel.streak.show ? this.streak.n : 0;
+    const c = this.chain.n >= 2 ? this.chain.n : 0;
+    this.ui.streak(n, c);
+    this.onStreak(n, c);
+  }
+
+  /** 원소 반응이 터졌다: 연계 횟수 */
+  countChain() {
+    const k = this.chain;
+    k.n = k.t > 0 ? k.n + 1 : 1;
+    k.t = CONFIG.feel.chain.window;
+    this.showStreak();
+  }
+
   /** 연속 처치: 이어질수록 소리가 높아지고, 일정 수마다 협동 게이지 보상 */
   private countStreak(e: Enemy) {
     const S = CONFIG.feel.streak, k = this.streak;
     k.n = k.t > 0 ? k.n + 1 : 1;
     this.stats.maxStreak = Math.max(this.stats.maxStreak, k.n);
     k.t = S.window;
-    if (k.n >= S.show) { this.ui.streak(k.n); audio.streak(k.n); }
-    this.onStreak(k.n);
+    if (k.n >= S.show) audio.streak(k.n);
+    this.showStreak();
     if (k.n % S.every === 0) {
       this.addCoopGauge(S.gauge);
       this.ui.floatText(`${k.n} 연속! 협동 게이지 +${S.gauge}`, e.x, e.y + e.height + 1, e.z, 'hint');
@@ -409,6 +431,33 @@ export class World {
     }
   }
 
+  /**
+   * 원소가 액체 칸에 닿았다: 얼음 = 얼려서 다리 / 불 = 물은 증발시켜 얕은 바닥, 용암 위 얼음은 녹인다 / 대지 = 징검돌.
+   * 반환: 건널 수 있게 바뀌었는지
+   */
+  liquidHit(cx: number, cz: number, element: Element | 'heavy') {
+    const g = this.grid, T = CONFIG.terrain;
+    if (!g.isLiquid(cx, cz)) return false;
+    const i = g.idx(cx, cz);
+    if (element === 'ice') return g.freeze(cx, cz);
+    if (element === 'earth') {
+      const fresh = g.freeze(cx, cz, T.stoneTime, Bridge.STONE);
+      if (fresh) this.particles.burst(cx, 0, cz, 0x9a8060, 6, 2, 0.14, 0.5, 3);
+      return fresh;
+    }
+    if (element !== 'fire') return false;
+    if (g.isWater(cx, cz)) {
+      if (g.frozen[i] > 0 && g.bridge[i] === Bridge.LOG) return false;
+      const fresh = g.frozen[i] <= 0 || g.bridge[i] !== Bridge.DRY;
+      g.frozen[i] = Math.max(g.frozen[i], T.dryTime);
+      g.bridge[i] = Bridge.DRY;
+      if (fresh) { this.particles.burst(cx, 0.2, cz, 0xf4f8ff, 6, 2, 0.2, 0.7, 3); sfx('evaporate', 0.5); }
+      return fresh;
+    }
+    if (g.melt(cx, cz)) this.particles.burst(cx, 0.2, cz, 0xf0f8ff, 5, 2, 0.15, 0.5, 2);
+    return false;
+  }
+
   /** 범위 공격: 적 피해 + 지형 반응 (불: 얼음 녹이기·횃불 점화 / 얼음: 액체 얼리기) */
   explode(x: number, z: number, r: number, dmg: number, element: Element, by: Player | undefined, o: { burn?: number; chill?: number; shock?: number; press?: number; gust?: number; stun?: number; knock?: number; kind: string; quiet?: boolean }) {
     if (element === 'fire') {
@@ -425,16 +474,13 @@ export class World {
     for (let cz = Math.round(z - r); cz <= Math.round(z + r); cz++)
       for (let cx = Math.round(x - r); cx <= Math.round(x + r); cx++) {
         if (Math.hypot(cx - x, cz - z) > r + 0.3) continue;
-        if (element === 'fire') {
-          if (g.melt(cx, cz)) this.particles.burst(cx, 0.2, cz, 0xf0f8ff, 5, 2, 0.15, 0.5, 2);
-          if (g.get(cx, cz) === Tile.ICE) this.dungeon.damageIce(cx, cz, dmg, this);
-        } else if (element === 'ice') g.freeze(cx, cz);
+        this.liquidHit(cx, cz, element);
+        if ((by || element === 'fire') && g.get(cx, cz) === Tile.ICE) this.dungeon.damageIce(cx, cz, dmg, this, element);
       }
     this.dungeon.features.hitCratesIn(x, z, r, dmg, this);
     if (by) this.dungeon.hazards.hitElement(x, z, r, element, this, by);
-    if (element === 'fire') {
-      this.iceWalls.meltRadius(x, z, r, this);
-      this.dungeon.tryIgnite(x, z, this, r);
-    }
+    if (element === 'fire') this.iceWalls.meltRadius(x, z, r, this);
+    // 횃불: 불·번개가 붙인다
+    if (by && (element === 'fire' || element === 'lightning')) this.dungeon.tryIgnite(x, z, this, r);
   }
 }

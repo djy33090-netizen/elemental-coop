@@ -44,13 +44,16 @@ export const blink: SkillDef = {
     const S2 = Math.SQRT1_2;
     const mx = (c.moveX - c.moveY) * S2, mz = (-c.moveX - c.moveY) * S2;
     const a = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : p.aimAngle;
-    // 벽을 뚫지 않게 조금씩 가 보며 갈 수 있는 가장 먼 곳
+    // 벽을 뚫지 않게 조금씩 가 보며 갈 수 있는 가장 먼 곳. 액체·구멍은 cross.tiles칸까지 건너뛴다 (도착은 땅 위)
     const cur = p.groundTop(w.grid);
-    let tx = p.x, tz = p.z;
+    const cross = p.crossRule('blink');
+    let tx = p.x, tz = p.z, gap = 0;
     for (let d = 0.25; d <= N.blink.distance * (p.mods.areaMul > 1 ? 1.15 : 1); d += 0.25) {
       const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
-      if (!canOccupy(w.grid, x, z, p.radius, cur, CONFIG.world.stepUp, false)) break;
-      tx = x; tz = z;
+      if (canOccupy(w.grid, x, z, p.radius, cur, CONFIG.world.stepUp, false)) { tx = x; tz = z; gap = 0; continue; }
+      if (!cross || !canOccupy(w.grid, x, z, p.radius, cur, CONFIG.world.stepUp, true)) break;
+      gap += 0.25;
+      if (gap > cross.tiles + 0.5) break;
     }
     shockBurst(p.x, p.z, p, w);
     w.bolt(p.x, 0.9, p.z, tx, 0.9, tz, 0xfff080);

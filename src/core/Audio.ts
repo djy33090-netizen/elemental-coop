@@ -16,7 +16,8 @@ export type Sfx =
   | 'fireBolt' | 'iceShot' | 'fireball' | 'freeze' | 'shatter' | 'steam' | 'meteor' | 'blizzard' | 'fusion'
   | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
   | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale'
-  | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade';
+  | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade'
+  | 'timber' | 'iceResonance' | 'evaporate' | 'frostBreak';
 
 export type Track = 'none' | 'explore' | 'battle' | 'boss' | 'final' | 'title' | 'camp' | 'victory' | 'defeat';
 /** 코드로 합성하는 대체 음악이 있는 곡 */
@@ -367,6 +368,14 @@ export class AudioSys {
       case 'spark': this.tone(1800, 0.06, { type: 'square', vol: 0.06 * v, slide: 0.4 }); this.hiss(0.08, { vol: 0.12 * v, freq: 6000, type: 'highpass' }); break;
       case 'thunder': this.hiss(0.5, { vol: 0.4 * v, freq: 1200, slide: 0.3 }); this.tone(60, 0.5, { type: 'sawtooth', vol: 0.15 * v, slide: 0.5 }); this.tone(2400, 0.05, { type: 'square', vol: 0.08 * v }); break;
       // 🪨 돌: 둔탁한 쿵 / 지진: 길게 울리는 저음
+      // 통나무가 삐걱이다 쿵 쓰러진다
+      case 'timber': [180, 150, 120].forEach((f, i) => this.tone(f * r, 0.12, { type: 'sawtooth', vol: 0.08 * v, delay: i * 0.09, slide: 0.8 })); this.tone(55, 0.5, { type: 'sine', vol: 0.5 * v, delay: 0.38, slide: 0.5 }); this.hiss(0.35, { vol: 0.3 * v, freq: 500, delay: 0.38, slide: 0.5 }); break;
+      // 두 원소가 얼음 덩어리를 한꺼번에 깬다: 맑게 울리는 공명 + 와르르
+      case 'iceResonance': [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, 0.35, { type: 'sine', vol: 0.07 * v, delay: i * 0.05 })); this.hiss(0.6, { vol: 0.45 * v, freq: 4000, type: 'highpass', delay: 0.15 }); this.tone(80, 0.4, { type: 'sine', vol: 0.4 * v, delay: 0.15, slide: 0.4 }); break;
+      // 서리 깨기: 묵직한 강타 + 서리가 바스러지는 소리
+      case 'frostBreak': this.tone(95 * r, 0.25, { type: 'sine', vol: 0.45 * v, slide: 0.5 }); this.hiss(0.3, { vol: 0.35 * v, freq: 6000, type: 'highpass' }); [2093, 2794].forEach((f, i) => this.tone(f * r, 0.1, { type: 'triangle', vol: 0.06 * v, delay: 0.04 + i * 0.04 })); break;
+      // 물이 불에 증발한다: 짧은 치익
+      case 'evaporate': this.hiss(0.25, { vol: 0.25 * v, freq: 3000, type: 'bandpass', slide: 0.5, q: 0.8 }); break;
       case 'rock': this.tone(140, 0.12, { type: 'triangle', vol: 0.25 * v, slide: 0.5 }); this.hiss(0.1, { vol: 0.15 * v, freq: 600 }); break;
       case 'quake': this.tone(45, 0.8, { type: 'sine', vol: 0.5 * v, slide: 0.6 }); this.hiss(0.7, { vol: 0.35 * v, freq: 400, slide: 0.5 }); break;
       // 전투 시작: 불협화음 금관 + 심벌 → 문이 쾅 닫히며 경보

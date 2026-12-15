@@ -26,6 +26,6 @@ export const terra: CharacterDef = {
     skill: ({ td, near, ready }) => (near >= 2 && ready[1] ? [2, 2] : td < 7 && ready[0] ? [1, 1.5] : null),
   },
   unlock: { floor: 6, text: '6층 보스를 쓰러뜨리면 합류' },
-  abilities: ['smash'],
+  abilities: ['smash', 'bridge', 'windblock'],
   ui: { cursor: 0xd0a060, light: 5, lightColor: 0xe0b070 },
 };

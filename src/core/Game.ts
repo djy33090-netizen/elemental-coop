@@ -156,7 +156,7 @@ export class Game {
   private snapT = 0;
   private inT = 0;
   private gridT = 0;
-  private gridSent: { tiles: Uint8Array; open: Uint8Array; fr: Float32Array } | null = null;
+  private gridSent: { tiles: Uint8Array; open: Uint8Array; fr: Float32Array; br: Uint8Array } | null = null;
   private netInfo: HTMLElement;
   private netInfoT = 0;
 
@@ -271,7 +271,7 @@ export class Game {
     this.world.particles.relay = (a) => { if (this.role === 'host' && this.net && this.visQueue.length < CONFIG.net.maxFx) this.visQueue.push(a); };
     this.hud.relay = (text, x, y, z, cls) => { if (this.role === 'host' && this.net && this.textQueue.length < CONFIG.net.maxTexts) this.textQueue.push([text, Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(z * 100) / 100, cls]); };
     this.world.onFinisher = (big) => { if (this.role === 'host') this.net?.send({ t: 'fin', big }); };
-    this.world.onStreak = (n) => { if (this.role === 'host') this.net?.send({ t: 'stk', n }); };
+    this.world.onStreak = (n, c) => { if (this.role === 'host') this.net?.send({ t: 'stk', n, c }); };
     // 원소 반응: 친구 화면에도 이름을 띄우고 도감에 기록
     this.world.onReaction = (id, x, y, z) => { if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
     // 층 보스 처치 → 캐릭터 해금 (기기마다 저장. 친구 기기에도 알린다)
@@ -342,7 +342,7 @@ export class Game {
       quit: () => { this.closePause(); this.quitToTitle(); },
       apply: () => this.applySettings(),
       tutorial: () => { Tutorial.reset(); this.startTutorial(); this.closePause(); },
-    }, () => !!this.role);
+    }, () => !!this.role, () => this.kinds);
     this.pauseBtn = document.createElement('button');
     this.pauseBtn.className = 'pausebtn';
     this.pauseBtn.textContent = '⏸ 메뉴';
@@ -588,7 +588,7 @@ export class Game {
     if (this.role === 'host') {
       // 친구 폰은 같은 시드로 같은 던전을 만든다
       const g = w.grid;
-      this.gridSent = { tiles: g.tiles.slice(), open: g.open.slice(), fr: g.frozen.slice() };
+      this.gridSent = { tiles: g.tiles.slice(), open: g.open.slice(), fr: g.frozen.slice(), br: g.bridge.slice() };
       this.snapT = 0;
       this.net?.send({ t: 'floor', seed: this.seed, rs: getRunSeed(), floor: w.floor, kinds: this.kinds, staffs: this.staffs, fresh: w.floor === 1 });
     }
@@ -1357,6 +1357,7 @@ export class Game {
       w.dungeon.hazards.update(dt, w, false);
       w.dungeon.mesh.update();
       w.dungeon.liquids.update(dt);
+      w.dungeon.features.updateLogs(dt);
       w.dungeon.markExplored(w);
     }
   }
@@ -1387,9 +1388,9 @@ export class Game {
       const fr = g.frozen[i];
       // 새로 얼었거나 다시 얼려 시간이 늘었거나 녹았을 때만
       const frChanged = (fr > 0) !== (last.fr[i] > 0) || fr > last.fr[i] + 0.5;
-      if (g.tiles[i] !== last.tiles[i] || g.open[i] !== last.open[i] || frChanged) {
-        last.tiles[i] = g.tiles[i]; last.open[i] = g.open[i]; last.fr[i] = fr;
-        ch.push(i, g.tiles[i], g.open[i], Math.round(fr * 10) / 10);
+      if (g.tiles[i] !== last.tiles[i] || g.open[i] !== last.open[i] || frChanged || g.bridge[i] !== last.br[i]) {
+        last.tiles[i] = g.tiles[i]; last.open[i] = g.open[i]; last.fr[i] = fr; last.br[i] = g.bridge[i];
+        ch.push(i, g.tiles[i], g.open[i], Math.round(fr * 10) / 10, g.bridge[i]);
       }
     }
     if (ch.length) this.net?.send({ t: 'grid', c: ch });
@@ -1408,7 +1409,7 @@ export class Game {
       case 'grid': {
         if (this.role !== 'guest' || !w.grid) break;
         const c = m.c as number[], g = w.grid;
-        for (let k = 0; k < c.length; k += 4) { const i = c[k]; g.tiles[i] = c[k + 1]; g.open[i] = c[k + 2]; g.frozen[i] = c[k + 3]; }
+        for (let k = 0; k < c.length; k += 5) { const i = c[k]; g.tiles[i] = c[k + 1]; g.open[i] = c[k + 2]; g.frozen[i] = c[k + 3]; g.bridge[i] = c[k + 4]; }
         g.version++;
         break;
       }
@@ -1433,7 +1434,7 @@ export class Game {
       case 'tg': if (this.role === 'guest') for (const a of m.l as number[][]) w.telegraphs.replay(a); break;
       case 'hz': if (this.role === 'guest' && w.dungeon) for (const a of m.l as number[][]) w.dungeon.hazards.replay(a, w); break;
       case 'fin': if (this.role === 'guest') { this.rig.punch = m.big ? 1.5 : 1; w.shake(m.big ? 1.2 : 0.6); } break;
-      case 'stk': if (this.role === 'guest') this.hud.streak(Math.max(0, (m.n as number) >= CONFIG.feel.streak.show ? m.n as number : 0)); break;
+      case 'stk': if (this.role === 'guest') this.hud.streak(Math.max(0, (m.n as number) >= CONFIG.feel.streak.show ? m.n as number : 0), (m.c as number) ?? 0); break;
       case 'camp': if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
       case 'campEnd': if (this.role === 'guest') this.closeCamp(); break;
       case 'cs': if (this.role === 'guest') this.showCutscene(m.play as ScenePlay, false); break;

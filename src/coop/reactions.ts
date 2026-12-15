@@ -23,6 +23,9 @@ export function trigger(id: ReactionId, x: number, y: number, z: number, w: Worl
   if (id !== 'fusion') w.onBark(id === 'shatter' ? 'shatter' : 'reaction');
   w.shake(R.shake);
   w.hitstop(R.hitstop);
+  // 반응: 이름을 크게 + 짧은 슬로모션 + 연계 횟수
+  w.slowT = Math.max(w.slowT, CONFIG.feel.reactionSlow);
+  w.countChain();
   if (gauge > 0) w.addCoopGauge(gauge);
   if (w.coop.reactionHeal > 0) for (const p of w.players) p.heal(w.coop.reactionHeal, w);
 }
@@ -39,6 +42,21 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     shatter(e, w, by);
     if (e.boss) return { mult: C.bossMult * w.coop.shatterMult, consumed: true };
     return { mult: 1, consumed: true, flat: e.elite ? Math.ceil(e.maxHp * C.eliteRatio * w.coop.shatterMult) : e.hp + 1 };
+  },
+  // ❄️ 냉기 + 곰돌 강타 = 서리 깨기: 냉기만큼 세게 + 서리 파편이 주변에 냉기
+  frostbreak: (e, _el, w, by) => {
+    const s = e.status, C = CONFIG.reactions.frostbreak;
+    const k = s.chill / CONFIG.chill.max;
+    s.chill = 0;
+    w.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0xe8f8ff, 30, 5, 0.16, 0.7, 3);
+    w.particles.ring(e.x, 0.15, e.z, 0xbff0ff, C.radius, 26);
+    for (const o of near(e, w, C.radius)) {
+      if (o === e) continue;
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'frostbreak', noReact: true, knock: 3, fromX: e.x, fromZ: e.z });
+      if (!o.dead) applyChill(o, w, null, C.chill);
+    }
+    trigger('frostbreak', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: C.minMult + (C.maxMult - C.minMult) * k, consumed: true };
   },
   // 화염 분쇄: 폭발하며 주변에 화상이 번진다
   crush: (e, _el, w, by) => {
@@ -207,6 +225,9 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     return { mult: 1.5, consumed: true };
   },
 };
+
+/** 검사용: 반응표 규칙에 효과 함수가 있는가 */
+export const reactionHasEffect = (id: ReactionId) => !!EFFECTS[id];
 
 /** 반경 안의 살아 있는 적 (가운데 적 포함) */
 function near(e: Enemy, w: World, r: number) {

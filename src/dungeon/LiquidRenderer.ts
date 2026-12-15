@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
-import { Liquid, Tile, type Grid } from './Grid';
+import { Bridge, Liquid, Tile, type Grid } from './Grid';
 import { lavaMaterial, waterMaterial } from '../render/LavaMaterial';
 import type { LightSource } from '../render/LightPool';
 
@@ -64,12 +64,16 @@ export class LiquidRenderer {
       const x = i % g.w, z = Math.floor(i / g.w);
       const lava = g.liquid[i] === Liquid.LAVA;
       // 얼음: 녹기 직전에는 깜빡인다
-      const f = g.frozen[i];
-      const show = f > 0 && !(f < W && Math.floor(f * 8) % 2 === 0);
-      this.m.makeScale(show ? 1 : 0.001, show ? 1 : 0.001, show ? 1 : 0.001);
-      this.m.setPosition(x, -0.1, z);
+      const f = g.frozen[i], kind = g.bridge[i] as Bridge;
+      // 통나무 다리는 통나무 모형이 보이므로 판을 그리지 않는다
+      const show = f > 0 && kind !== Bridge.LOG && !(f < W && Math.floor(f * 8) % 2 === 0);
+      this.m.makeScale(show ? 1 : 0.001, show ? (kind === Bridge.DRY ? 0.5 : 1) : 0.001, show ? 1 : 0.001);
+      this.m.setPosition(x, kind === Bridge.DRY ? -0.16 : -0.1, z);
       this.ice!.setMatrixAt(k, this.m);
-      if (lava) this.c.setRGB(0.42, 0.36, 0.44); else this.c.setRGB(0.75, 0.92, 1);
+      // 얼음(용암 위는 검은 굳은 얼음) · 증발한 얕은 바닥(젖은 흙) · 징검돌(돌)
+      if (kind === Bridge.DRY) this.c.setRGB(0.5, 0.4, 0.3);
+      else if (kind === Bridge.STONE) this.c.setRGB(0.55, 0.5, 0.45);
+      else if (lava) this.c.setRGB(0.42, 0.36, 0.44); else this.c.setRGB(0.75, 0.92, 1);
       if (f > 0 && f < W) this.c.multiplyScalar(0.8);
       this.ice!.setColorAt(k, this.c);
       if (f > 0) { g.frozen[i] = Math.max(0, f - dt); }

@@ -251,6 +251,26 @@ export function statusFx(e: Enemy, dt: number, w: World) {
   P.relay = relay;
 }
 
+/**
+ * 반응 창: 아직 짝이 터뜨릴 수 있는 상태이상마다 작은 원소 아이콘 + 줄어드는 테두리.
+ * 테두리가 다 사라지기 전에 짝이 다른 원소로 맞히면 반응이 터진다. 반환: HTML (없으면 빈 문자열)
+ */
+export function reactionChips(e: Enemy) {
+  const s = e.status, S = CONFIG.status;
+  const q = (v: number) => Math.max(0, Math.min(1, Math.round(v * 10) / 10));
+  const chips: string[] = [];
+  const chip = (k: string, icon: string, frac: number) => chips.push(`<i class="rw rw-${k}" style="--p:${q(frac)}">${icon}</i>`);
+  // 냉기·빙결은 따로 있는 냉기 게이지 막대가 반응 창 역할을 한다
+  if (s.burn > 0) chip('fire', '🔥', s.burn / S.burnTime);
+  if (s.shock > 0) chip('lightning', '⚡', s.shock / S.shockTime);
+  if (s.press > 0) chip('earth', '🪨', s.press / S.pressTime);
+  if (s.gust > 0) chip('wind', '🌀', s.gust / S.gustTime);
+  let t = chips.join('');
+  if (s.blind > 0) t += '<i class="rx-plain">💨</i>';
+  if (e.stun > 0 && s.frozen <= 0) t += '<i class="rx-plain">💫</i>';
+  return t;
+}
+
 /** 적 머리 위 아이콘 문자열 */
 export function statusIcons(e: Enemy) {
   const s = e.status;

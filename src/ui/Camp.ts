@@ -1,3 +1,4 @@
+import { pairCardHtml } from './PairCard';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { createPlayer, charDef, type CharacterId } from '../content/characters';
@@ -71,7 +72,7 @@ export class Camp {
         <div class="camp-rel">${a.name} & ${b.name} · 관계 <b>${REL_NAME[lv]}</b> <span class="hearts">${hearts}</span></div>
         <div class="camp-sub">${josa(a.name, '과/와')} ${b.name}, 모닥불 곁에서 숨을 고른다 · 체력 회복</div>
       </div>
-      <div class="camp-bot">${control ? `<button class="camp-go">출발 ▶ <small>${touch ? '' : 'Space'}</small></button>` : '<div class="camp-wait">방장이 출발하면 함께 간다</div>'}</div>`;
+      <div class="camp-bot">${pairCardHtml(kinds)}${control ? `<button class="camp-go">출발 ▶ <small>${touch ? '' : 'Space'}</small></button>` : '<div class="camp-wait">방장이 출발하면 함께 간다</div>'}</div>`;
     this.bubbles = kinds.map(() => { const d = document.createElement('div'); d.className = 'camp-bubble'; this.el.append(d); return d; });
     if (control) this.el.querySelector('.camp-go')!.addEventListener('click', (e) => { e.stopPropagation(); this.leave(); });
     parent.appendChild(this.el);

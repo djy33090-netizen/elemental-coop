@@ -163,8 +163,11 @@ export class Projectiles {
         const ci = g.inside(cx, cz) ? g.idx(cx, cz) : -1;
         const newCell = ci !== p.lastCell;
         p.lastCell = ci;
-        // 얼음 화살은 지나가는 액체를 얼린다 → 다리
-        if (p.type === 'iceArrow' && newCell && g.freeze(cx, cz)) { w.particles.burst(cx, 0.05, cz, 0xd8f8ff, 6, 1.5, 0.12, 0.4, 1); sfx('freeze', 0.25); }
+        // 지나가는 액체: 얼음 화살은 얼리고(다리), 불은 물을 증발시키고, 바위는 징검돌을 놓는다
+        if (p.owner === 'player' && newCell && g.isLiquid(cx, cz)) {
+          if (p.type === 'iceArrow' && g.freeze(cx, cz)) { w.particles.burst(cx, 0.05, cz, 0xd8f8ff, 6, 1.5, 0.12, 0.4, 1); sfx('freeze', 0.25); }
+          else if (p.element === 'fire' || p.element === 'earth') w.liquidHit(cx, cz, p.element);
+        }
         // 얼음벽 (스킬)
         if (g.getObj(cx, cz) === Obj.ICEWALL) {
           if (p.owner === 'enemy' || p.element === 'fire' || p.element === 'earth') {
@@ -177,7 +180,8 @@ export class Projectiles {
         // 불 투사체: 횃불 점화, 얼음 타일 녹이기
         if (p.owner === 'player' && p.element === 'fire' && w.dungeon.tryIgnite(p.x, p.z, w)) { alive = this.hitStop(p, w); continue; }
         if (g.get(cx, cz) === Tile.ICE) {
-          if (p.owner === 'player' && (p.element === 'fire' || p.element === 'earth')) w.dungeon.damageIce(cx, cz, p.type === 'fireball' ? 999 : p.dmg * 1.5, w);
+          // 원소마다 깨는 속도가 다르다 (불은 녹이고, 번개는 금을 내고, 바람은 깎고, 얼음은 공명시킨다)
+          if (p.owner === 'player') w.dungeon.damageIce(cx, cz, p.type === 'fireball' ? 999 : p.dmg * 1.5, w, p.element);
           else w.particles.burst(p.x, p.y, p.z, 0xbff0ff, 4, 2, 0.08, 0.3, 1);
           alive = this.hitStop(p, w);
           continue;

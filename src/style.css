@@ -98,6 +98,7 @@ canvas { display: block; }
 .overlay .ctl .ice { border: 2px solid #4ab8ff; }
 .overlay .rr.r-steam td:first-child { color: #ffd0b0; }
 .overlay .rr.r-shatter td:first-child { color: #b8f0ff; }
+.overlay .rr.r-frostbreak td:first-child { color: #d8f4ff; }
 .overlay .rr.r-vapor td:first-child { color: #d0d8e8; }
 .overlay .rr.r-fusion td:first-child { color: #e0b0ff; }
 .overlay .tips { margin-top: 18px; color: #ffe0a0; font-size: 14px; }
@@ -233,7 +234,12 @@ canvas { display: block; }
 @media (max-height: 500px) { .touch .mute { right: calc(104px + env(safe-area-inset-right)); } }
 @media (max-width: 600px) and (orientation: portrait) { .touch .mute { top: calc(60px + env(safe-area-inset-top)); right: calc(110px + env(safe-area-inset-right)); } }
 .wlabel { position: absolute; left: 0; top: 0; font-size: 15px; white-space: nowrap; pointer-events: none; }
-.wlabel.status { background: none; border: none; padding: 0; text-shadow: 0 1px 3px #000; letter-spacing: -2px; }
+.wlabel.status { background: none; border: none; padding: 0; text-shadow: 0 1px 3px #000; display: flex; gap: 3px; align-items: center; }
+/* 반응 창: 원소 아이콘 + 남은 시간만큼 줄어드는 테두리 (짝이 이 안에 다른 원소로 맞히면 반응) */
+.rw { --p: 1; --c: #fff; position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; font-style: normal; font-size: 12px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(10,14,24,0.85) 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 360deg), rgba(255,255,255,0.12) 0); text-shadow: none; }
+.rw-fire { --c: #ff8a30; } .rw-ice { --c: #8ae0ff; } .rw-lightning { --c: #ffe860; } .rw-earth { --c: #d0a070; } .rw-wind { --c: #9ef0c0; }
+.rx-plain { font-style: normal; font-size: 13px; }
 .touch .wlabel { font-size: 12px; }
 
 /* 화면 가장자리를 어둡게 — 던전 분위기 */
@@ -263,6 +269,7 @@ canvas { display: block; }
 .float.reaction span { font-size: 14px; color: #fff; }
 .r-steam b { color: #fff0e0; -webkit-text-stroke: 1.5px #c84a10; text-shadow: 0 0 14px #ff8a40; }
 .r-shatter b { color: #e8fbff; -webkit-text-stroke: 1.5px #2a7ad6; text-shadow: 0 0 14px #8ae8ff; }
+.r-frostbreak b { color: #f4fcff; -webkit-text-stroke: 1.5px #4a8ab6; text-shadow: 0 0 14px #c8f0ff; }
 .r-vapor b { color: #e8ecf4; -webkit-text-stroke: 1.5px #606a80; text-shadow: 0 0 14px #c0c8d8; }
 .r-fusion b { font-size: 46px; color: #fff; -webkit-text-stroke: 2px #7a30c0; text-shadow: 0 0 20px #ff8040, 0 0 30px #40c0ff; }
 .floor .rs { color: #ffc8a0; } .floor .rc { color: #b8f0ff; }
@@ -513,6 +520,8 @@ canvas { display: block; }
 .streak { position: absolute; right: 18px; top: 42%; font-weight: 800; font-size: 16px; color: #ffe08a; text-shadow: 0 2px 6px #000, 0 0 12px rgba(255, 160, 40, 0.5); opacity: 0; transition: opacity 0.4s; text-align: right; }
 .streak b { font-size: 38px; display: block; line-height: 1; }
 .streak.on { opacity: 1; }
+.streak .chain { display: block; font-style: normal; color: #9ae8ff; font-size: 15px; margin-top: 4px; text-shadow: 0 2px 6px #000, 0 0 12px rgba(120, 200, 255, 0.6); }
+.streak .chain b { display: inline; font-size: 26px; }
 .streak.hot { color: #ff8a4a; }
 .streak.pop b { animation: streak-pop 0.25s ease-out; }
 @keyframes streak-pop { 0% { transform: scale(1.6); } 100% { transform: scale(1); } }
@@ -672,3 +681,16 @@ canvas { display: block; }
 .ppass { position: absolute; top: 6px; right: 8px; font-size: 11px; color: rgba(255,255,255,0.5); padding: 1px 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); transition: all .2s; }
 .ppass.on { color: #fff4c0; border-color: #ffd860; background: rgba(255,200,60,0.2); box-shadow: 0 0 8px rgba(255,210,80,0.5); }
 @media (max-height: 430px) { .ppass { font-size: 9px; top: 3px; right: 4px; padding: 0 4px; } .cpass { font-size: 10px; } }
+
+/* 짝 반응 안내 카드 (일시정지·야영) */
+.paircard { text-align: left; padding: 10px 12px; border-radius: 10px; background: rgba(8, 10, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 13px; color: #e8e8f4; }
+.pc-title { font-weight: 800; font-size: 14px; margin-bottom: 6px; color: #ffe08a; }
+.pc-row { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; border-top: 1px dashed rgba(255, 255, 255, 0.08); }
+.pc-row:first-of-type { border-top: none; }
+.pc-name { flex: 0 0 auto; min-width: 74px; font-weight: 800; text-shadow: 0 1px 2px #000; }
+.pc-how small { opacity: 0.6; }
+.pc-foot { margin-top: 6px; font-size: 11px; opacity: 0.6; }
+.pause-pair { margin-top: 6px; }
+.camp-bot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.camp-bot .paircard { max-width: min(520px, 92vw); }
+.touch .paircard { font-size: 11px; padding: 7px 9px; } .touch .pc-title { font-size: 12px; }
