@@ -570,6 +570,9 @@ canvas { display: block; }
 .boss.storm .boss-name { color: #d8b8ff; } .boss.storm .boss-bar { border-color: #a070ff; } .boss.storm .boss-fill { background: linear-gradient(#e0c8ff, #7040d0); }
 .wlabel.elite.split { border-color: #d070ff; color: #ecc0ff; }
 .wlabel.elite.healer { border-color: #6aff7a; color: #c0ffc8; }
+.wlabel.elite.absorb { border-color: #ffb0f0; color: #ffd8f8; }
+.wlabel.elite.ghost { border-color: #b0b8ff; color: #dce0ff; }
+.wlabel.elite.blast { border-color: #ff9020; color: #ffd0a0; }
 /* 강화 등급·세트 */
 .card.rare { background: linear-gradient(135deg, #1c2340, #23305a); box-shadow: inset 0 0 0 1px #5a8cff55; }
 .card.legend { background: linear-gradient(135deg, #2e2410, #4a3410); box-shadow: inset 0 0 0 1px #ffc84a77, 0 0 14px #ffb02a44; }

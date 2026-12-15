@@ -1,3 +1,6 @@
+import { spawnPack } from '../entities/foes';
+import { makeElite } from '../entities/Elite';
+import type { EnemySpawn } from './World';
 import { audio, sfx, type Sfx, type Track } from './Audio';
 import { tickPassives, PASSIVES } from '../content/passives';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, type TreeFlag } from '../content/skilltree';
@@ -397,6 +400,13 @@ export class Game {
         addXp: () => { const w = this.world; if (this.role !== 'guest') w.gainXp(Math.max(1, w.xpNeed() - w.team.xp)); },
         callAllies: () => { const w = this.world, p = w.players[0]; if (this.role !== 'guest' && p) w.allies.runIn(w.players.map((q) => q.kind), w.team.level, p.x, p.z); },
         raidNow: () => { if (this.role !== 'guest') this.world.war.raid(); },
+        spawnFoe: (kind: string, elite: boolean) => {
+          if (this.role === 'guest') return;
+          const w = this.world, p = w.players[0];
+          const s = w.findSolidNear(p.x + Math.sin(p.facing) * 4, p.z + Math.cos(p.facing) * 4);
+          const room = w.grid.room(Math.round(p.x), Math.round(p.z));
+          for (const e of spawnPack(w, kind as EnemySpawn, s.x, s.z, room)) if (elite) makeElite(e, w);
+        },
         testTriple: () => {
           const w = this.world, p = w.players[0];
           const e = w.enemies.filter((q) => !q.dead).sort((a, b) => p.dist(a) - p.dist(b))[0];

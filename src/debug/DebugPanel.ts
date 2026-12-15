@@ -1,3 +1,4 @@
+import { FOES } from '../content/foes';
 import { clearRun, loadRun } from '../progression/RunSave';
 import { unlocks } from '../progression/Unlocks';
 import GUI from 'lil-gui';
@@ -18,6 +19,8 @@ export interface DebugHost {
   testTriple(): void;
   /** ⚔️ 습격 바로 */
   raidNow(): void;
+  /** 👾 마물 하나(또는 한 무리) 앞에 소환 */
+  spawnFoe(kind: string, elite: boolean): void;
 }
 
 /**
@@ -48,6 +51,12 @@ export class DebugPanel {
     prog.add({ go: () => this.host?.callAllies() }, 'go').name('🤝 동료 넷 부르기');
     prog.add({ go: () => this.host?.testTriple() }, 'go').name('✨ 공명 시험 (무작위)');
     prog.add({ go: () => this.host?.raidNow() }, 'go').name('⚔️ 마물 습격 지금');
+    const foe = this.gui.addFolder('👾 마물 소환');
+    const pick = { kind: 'warded', elite: false };
+    foe.add(pick, 'kind', Object.fromEntries(Object.entries(FOES).map(([k, f]) => [`${f.icon} ${f.name}`, k]))).name('종류');
+    foe.add(pick, 'elite').name('정예로');
+    foe.add({ go: () => this.host?.spawnFoe(pick.kind, pick.elite) }, 'go').name('앞에 소환');
+    foe.close();
     prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');
     if (host) {

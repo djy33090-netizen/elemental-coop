@@ -20,6 +20,7 @@ import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
 import { makeFloorBoss, BOSS_TEXT, type BossBar } from '../entities/Bosses';
 import type { World, EnemySpawn } from '../core/World';
+import { spawnPack } from '../entities/foes';
 import type { Enemy } from '../entities/Enemy';
 
 interface PlateRt { f: Feature; mesh: THREE.Mesh; pressed: boolean }
@@ -360,7 +361,7 @@ export class Dungeon {
     r.state = 'cleared';
     this.hold.delete(r.id);
     this.setRoomDoors(r, true);
-    const left = w.enemies.some((e) => !e.dead && e.room === r.id);
+    const left = w.enemies.some((e) => !e.dead && !e.optional && e.room === r.id);
     w.ui.banner(left ? '퍼즐 해결! 문이 열렸다 — 남은 적을 조심' : '퍼즐 해결! 문이 열렸다', 2.5);
     sfx('solve');
     w.onRoomCleared(r);
@@ -374,7 +375,7 @@ export class Dungeon {
   /** 퍼즐방 적: 퍼즐을 푸는 동안 몇 초마다 몰려온다 */
   private spawnPuzzleWave(r: Room, w: World, n: number) {
     const P = CONFIG.puzzle.enemies;
-    const alive = w.enemies.filter((e) => !e.dead && e.room === r.id).length;
+    const alive = w.enemies.filter((e) => !e.dead && !e.optional && e.room === r.id).length;
     n = Math.min(n, P.max - alive);
     if (n <= 0) return;
     const lvl = r.tier + (w.floor - 1) * 4;
@@ -415,13 +416,9 @@ export class Dungeon {
     const waves = w0 + Math.floor(Math.random() * (w1 - w0 + 1));
     const totalN = Math.round(n * (1 + 0.3 * (waves - 1)));
     const lvl = r.tier + (w.floor - 1) * 4; // 뒤쪽 방 / 높은 층일수록 다양한 적
-    const table: [EnemySpawn, number][] = [
-      ['slime', 4], ['archer', 3],
-      ['spirit', lvl >= 1 ? 2.4 : 0],
-      ['golem', lvl >= 2 ? 1.8 : 0],
-      ['bomber', lvl >= 1 ? D.newEnemyWeight.bomber : 0],
-      ['shaman', lvl >= 3 ? D.newEnemyWeight.shaman : 0],
-    ];
+    // 🗺️ 지역 등장표 (config.foes). 첫 방은 앞쪽 몇 종만
+    const full = (CONFIG.foes.table[regionOf(w.floor).id] ?? CONFIG.foes.table.rabbit) as [EnemySpawn, number][];
+    const table = r.tier === 0 && w.floor === 1 ? full.slice(0, CONFIG.foes.easy) : full;
     const kinds: EnemySpawn[] = [];
     const total = table.reduce((a, [, wt]) => a + wt, 0);
     for (let i = 0; i < totalN; i++) {
@@ -429,8 +426,10 @@ export class Dungeon {
       for (const [k, wt] of table) { x -= wt; if (x <= 0) { kinds.push(k); break; } }
     }
     // 원소 면역 적은 일찍 보여 준다 (역할 분담을 배우게)
-    if (lvl >= 1 && !kinds.includes('spirit')) kinds[0] = 'spirit';
-    if (lvl >= 2 && !kinds.includes('golem')) kinds[1] = 'golem';
+    if (lvl >= 1 && !kinds.includes('spirit') && table.some(([k]) => k === 'spirit')) kinds[0] = 'spirit';
+    if (lvl >= 2 && !kinds.includes('golem') && table.some(([k]) => k === 'golem')) kinds[1] = 'golem';
+    // 🦝 가끔 짐을 멘 너구리 상인이 섞인다
+    if (Math.random() < CONFIG.enemies.raccoon.chance) kinds.push('raccoon');
     // 방향: 소환 구역(없으면 사분면)을 섞어서 무리마다 다른 쪽
     const zones = r.spawn?.length ? [...r.spawn] : [
       { x0: r.x0 + 1, x1: r.cx - 2, z0: r.z0 + 1, z1: r.cz - 2 }, { x0: r.cx + 2, x1: r.x1 - 1, z0: r.z0 + 1, z1: r.cz - 2 },
@@ -466,8 +465,8 @@ export class Dungeon {
         if (!this.grid.solid(x, z) || this.grid.rail[this.grid.idx(x, z)] || this.grid.obj[this.grid.idx(x, z)] || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z) || this.buildings.inside(x, z)) continue;
         if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
         if (w.enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) continue;
-        const e = w.spawnEnemy(k, x, z, r.id);
-        if (elites > 0) { makeElite(e, w); elites--; }
+        const pack = spawnPack(w, k, x, z, r.id);
+        if (elites > 0 && k !== 'raccoon') { for (const e of pack) makeElite(e, w); elites--; }
         break;
       }
     }
@@ -582,14 +581,14 @@ export class Dungeon {
       }
       // 다음 무리: 남은 적이 적어지면 다른 방향에서 몰려온다
       const wv = this.waves.get(r.id);
-      if (r.state === 'active' && wv?.list.length && w.enemies.filter((e) => !e.dead && e.room === r.id).length <= CONFIG.dungeon.waveNext) {
+      if (r.state === 'active' && wv?.list.length && w.enemies.filter((e) => !e.dead && !e.optional && e.room === r.id).length <= CONFIG.dungeon.waveNext) {
         const g = wv.list.shift()!;
         this.spawnGroup(r, w, g.kinds, g.zone, g.elites);
         w.ui.banner(`적 무리가 몰려온다! (${wv.total - wv.list.length}/${wv.total})`, 2);
         sfx('roar', 0.4);
         w.shake(0.2);
       }
-      if (r.state === 'active' && r.type === 'combat' && !wv?.list.length && !w.war.holds(r.id) && !w.enemies.some((e) => !e.dead && e.room === r.id)) {
+      if (r.state === 'active' && r.type === 'combat' && !wv?.list.length && !w.war.holds(r.id) && !w.enemies.some((e) => !e.dead && !e.optional && e.room === r.id)) {
         r.state = 'cleared';
         this.setRoomDoors(r, true);
         w.ui.banner('방 클리어!', 2);
@@ -736,7 +735,7 @@ export class Dungeon {
     if (r.type === 'boss') return e.boss && this.bosses.every((b) => b.dead);
     if ((r.type !== 'combat' && r.special !== 'challenge') || r.state !== 'active') return false;
     if (this.waves.get(r.id)?.list.length || w.war.holds(r.id)) return false;
-    return !w.enemies.some((o) => !o.dead && o.room === r.id);
+    return !e.optional && !w.enemies.some((o) => !o.dead && !o.optional && o.room === r.id);
   }
 
   onEnemyKilled(e: Enemy, w: World) {

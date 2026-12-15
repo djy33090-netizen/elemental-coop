@@ -32,7 +32,11 @@ export class Slime extends Enemy {
     if (this.state === 'chase') {
       this.faceTo(t.x, t.z);
       this.moveToward(t.x, t.z, this.speed, dt, w);
-      if (d < this.C.attackRange + 0.4 && this.cd <= 0) this.setState('windup', 0.35);
+      if (d < this.C.attackRange + 0.4 && this.cd <= 0) {
+        const warn = CONFIG.enemies.slimeWarn;
+        this.setState('windup', warn);
+        w.telegraphs.sector(this.x, this.y, this.z, this.C.attackRange + 0.6, this.facing, 1.2, warn, 0xff5040, () => ({ x: this.x, z: this.z, angle: this.facing }));
+      }
     } else if (this.state === 'windup') {
       this.faceTo(t.x, t.z);
       if (this.stateT <= 0) { this.setState('attack', 0.18); this.knock(t.x - this.x, t.z - this.z, 9); }

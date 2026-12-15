@@ -17,7 +17,8 @@ export type Sfx =
   | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
   | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale'
   | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade'
-  | 'timber' | 'iceResonance' | 'evaporate' | 'frostBreak' | 'levelUp' | 'reroll' | 'triple' | 'quad' | 'allyJoin' | 'allyDown' | 'bell' | 'boom' | 'shout' | 'crumble';
+  | 'timber' | 'iceResonance' | 'evaporate' | 'frostBreak' | 'levelUp' | 'reroll' | 'triple' | 'quad' | 'allyJoin' | 'allyDown' | 'bell' | 'boom' | 'shout' | 'crumble'
+  | 'wardBreak' | 'beam' | 'dash' | 'summon' | 'block' | 'bite' | 'burrow' | 'reflect' | 'raccoon' | 'revive';
 
 /** 곡: 상황 이름(explore·battle·boss…) 또는 음악 파일 이름(boss_thorn, lament…) */
 export type Track = 'none' | 'explore' | 'battle' | 'battle2' | 'boss' | 'final' | 'title' | 'camp' | 'town' | 'victory' | 'defeat'
@@ -360,6 +361,16 @@ export class AudioSys {
       case 'boom': this.hiss(1.2, { vol: 0.12 * v, freq: 180, type: 'lowpass' }); this.tone(48, 1.0, { type: 'sine', vol: 0.12 * v }); break;
       case 'shout': for (let i = 0; i < 3; i++) this.hiss(0.5, { vol: 0.035 * v, freq: 500 + i * 220, type: 'bandpass', delay: i * 0.12 }); break;
       case 'crumble': for (let i = 0; i < 6; i++) this.hiss(0.12, { vol: 0.07 * v, freq: 300 + Math.random() * 400, type: 'lowpass', delay: i * 0.09 }); break;
+      case 'wardBreak': this.hiss(0.35, { vol: 0.16 * v, freq: 3200, type: 'highpass' }); [1320, 990, 660].forEach((f, i) => this.tone(f, 0.25, { type: 'triangle', vol: 0.08 * v, delay: i * 0.04 })); break;
+      case 'beam': this.tone(220, 0.4, { type: 'sawtooth', vol: 0.03 * v, slide: 1.04 }); this.tone(440, 0.4, { type: 'sine', vol: 0.03 * v }); break;
+      case 'dash': this.hiss(0.4, { vol: 0.12 * v, freq: 260, type: 'lowpass', slide: 0.5 }); this.tone(90, 0.35, { type: 'square', vol: 0.05 * v, slide: 0.6 }); break;
+      case 'summon': [392, 523, 784].forEach((f, i) => this.tone(f, 0.3, { type: 'sine', vol: 0.06 * v, delay: i * 0.08 })); this.hiss(0.5, { vol: 0.05 * v, freq: 1200, type: 'bandpass' }); break;
+      case 'block': this.tone(700, 0.08, { type: 'square', vol: 0.06 * v, slide: 0.7 }); this.hiss(0.06, { vol: 0.1 * v, freq: 2500, type: 'bandpass' }); break;
+      case 'bite': this.hiss(0.05, { vol: 0.1 * v, freq: 1800, type: 'bandpass' }); this.tone(1400, 0.06, { type: 'triangle', vol: 0.04 * v, slide: 0.6 }); break;
+      case 'burrow': this.hiss(0.5, { vol: 0.12 * v, freq: 200, type: 'lowpass' }); this.tone(60, 0.4, { type: 'sine', vol: 0.12 * v }); break;
+      case 'reflect': this.tone(1760, 0.18, { type: 'sine', vol: 0.07 * v, slide: 1.3 }); this.tone(2640, 0.14, { type: 'sine', vol: 0.04 * v, delay: 0.03 }); break;
+      case 'raccoon': [660, 880, 990, 1320].forEach((f, i) => this.tone(f, 0.12, { type: 'square', vol: 0.035 * v, delay: i * 0.07 })); break;
+      case 'revive': this.tone(330, 0.6, { type: 'sine', vol: 0.08 * v, slide: 1.6 }); this.hiss(0.6, { vol: 0.05 * v, freq: 900, type: 'bandpass' }); break;
       case 'reroll': for (let i = 0; i < 4; i++) this.hiss(0.05, { vol: 0.08 * v, freq: 3000 + i * 600, type: 'highpass', delay: i * 0.05 }); this.tone(700, 0.12, { type: 'square', vol: 0.05 * v, delay: 0.2 }); break;
       case 'ui': this.tone(880, 0.05, { type: 'square', vol: 0.05 * v }); break;
       case 'arrow': this.hiss(0.12, { vol: 0.15 * v, freq: 3500, type: 'highpass' }); this.tone(1200, 0.06, { type: 'triangle', vol: 0.05 * v, slide: 0.6 }); break;

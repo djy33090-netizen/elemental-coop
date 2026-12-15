@@ -1,4 +1,7 @@
 import { AFFIXES, eliteLook } from '../entities/Elite';
+import { makeFoe } from '../entities/foes';
+import { worldSave } from '../progression/RunSave';
+import { NATIVE_KINDS, FOES } from '../content/foes';
 import type { PlayerCommand, InputSource } from '../core/Input';
 import type { World } from '../core/World';
 import type { Enemy, EnemyKind } from '../entities/Enemy';
@@ -19,7 +22,8 @@ export const SNAP_HZ = 20;
 export const INPUT_HZ = 30;
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king', 'rubble', 'pillar'];
+const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king', 'rubble', 'pillar',
+  'warded', 'twin', 'linker', 'boar', 'summoner', 'shielder', 'bat', 'raccoon', ...NATIVE_KINDS];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow'] as const;
@@ -97,7 +101,8 @@ function makeEnemy(kind: EnemyKind, el: number): Enemy {
     case 'shaman': return new Shaman();
     case 'rubble': return new Rubble();
     case 'pillar': return new Pillar();
-    default: return new Guardian(el & 1 ? 'ice' : 'fire');
+    case 'guardian': return new Guardian(el & 1 ? 'ice' : 'fire');
+    default: return makeFoe(kind);
   }
 }
 
@@ -141,6 +146,7 @@ export class SnapshotView {
         let o = this.byId.get(id);
         if (!o) {
           const e = makeEnemy(ENEMY_KINDS[a[1]], a[14]);
+          if (e.kind in FOES && !worldSave.has('foes', e.kind)) worldSave.add('foes', e.kind);
           e.x = a[2]; e.y = a[3]; e.z = a[4];
           w.scene.add(e.group);
           w.enemies.push(e);

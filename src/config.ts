@@ -254,6 +254,48 @@ export const CONFIG = {
     bomber: { hp: 22, speed: 3.6, damage: 20, triggerRange: 1.8, fuse: 0.9, fuseSlow: 0.35, radius: 2.2, chainDamage: 30 },
     /** 고블린 주술사: castEvery초마다 가까운 동료 castTargets명에게 barrier만큼 보호막 */
     shaman: { hp: 34, speed: 2.2, damage: 9, keepDistance: 7, cooldown: 2.6, shotSpeed: 6, castEvery: 6, castTime: 0.8, castRange: 7, castTargets: 3, barrier: 30 },
+    /** 공격 예고 시간 (슬라임 몸통 박치기) */
+    slimeWarn: 0.45,
+    /** 원소 보호막병: 원소 반응이 일어나야만 보호막이 깨진다. 깨지면 broken초 동안 받는 피해 brokenMul배 */
+    warded: { hp: 46, speed: 2.2, damage: 11, attackRange: 1.2, cooldown: 1.6, warn: 0.55, broken: 6, brokenMul: 1.4, regrow: 9 },
+    /** 쌍둥이 망령: 하나가 쓰러져도 window초 안에 다른 하나를 못 잡으면 revive 비율로 되살아난다 */
+    twin: { hp: 30, speed: 2.6, damage: 9, keepDistance: 5, cooldown: 2.4, shotSpeed: 6.5, window: 3, revive: 0.6 },
+    /** 연결 수호병: 둘 사이 광선 (닿으면 beamDamage/초). 이어진 동안 받는 피해 linkedMul배. 빙결·감전되면 끊긴다 */
+    linker: { hp: 52, speed: 1.4, damage: 10, beamDamage: 16, linkRange: 9, linkedMul: 0.2, cutTime: 4, attackRange: 1.3, cooldown: 2 },
+    /** 돌격 멧돼지: warn초 예고 뒤 dashSpeed로 돌진. 벽에 박으면 stunTime초 기절 + 받는 피해 stunMul배 */
+    boar: { hp: 58, speed: 2.2, damage: 18, triggerRange: 8, warn: 0.85, dashSpeed: 12, dashTime: 0.9, stunTime: 2.2, stunMul: 1.5, cooldown: 2.6, knock: 9 },
+    /** 소환사: every초마다 count마리 소환 (방 안 최대 max) */
+    summoner: { hp: 40, speed: 2.0, keepDistance: 8, every: 7, castTime: 1.0, count: 2, max: 3 },
+    /** 방패병: 정면 frontArc 안에서 온 피해 frontMul배 (뒤·옆은 그대로) */
+    shielder: { hp: 64, speed: 1.9, damage: 14, attackRange: 1.4, cooldown: 1.8, warn: 0.6, frontArc: 1.9, frontMul: 0, turn: 2.2 },
+    /** 흡혈 박쥐 떼: swarm마리가 함께 온다. 물면 피해의 leech 비율만큼 회복 */
+    bat: { hp: 12, speed: 4.2, damage: 5, attackRange: 0.8, cooldown: 1.2, warn: 0.3, swarm: 3, leech: 1.5 },
+    /** 짐을 멘 너구리 상인: life초 동안 도망치다 사라진다. 잡으면 coins 동전 + 하트 + xp */
+    raccoon: { hp: 70, speed: 3.6, life: 14, coins: 25, xp: 3, chance: 0.18 },
+    /** 지역 전용 마물 (행동 4가지) */
+    burrow: { hp: 40, speed: 3.2, damage: 15, hideTime: 2.2, warn: 0.75, radius: 1.5, surfaceTime: 2.4 },
+    mirror: { hp: 44, speed: 1.6, damage: 10, reflectCd: 0.8, shotSpeed: 7, keepDistance: 6, cooldown: 3, spin: 6 },
+    stalker: { hp: 36, speed: 3.4, damage: 14, revealRange: 3.2, lungeWarn: 0.45, lungeSpeed: 10, lungeTime: 0.35, cooldown: 2.2, hidden: 0.12 },
+    rod: { hp: 48, speed: 1.8, damage: 14, every: 4, warn: 1.1, radius: 1.4, strikes: 2, keepDistance: 6, absorbHeal: 0.5 },
+  },
+  /**
+   * 🗺️ 지역별 마물 등장표 [종류, 가중치]. 짝(쌍둥이·연결)은 둘씩, 박쥐는 떼로 나온다.
+   * 처음 방(tier 0)에서는 앞쪽 easy개만 나온다.
+   */
+  foes: {
+    easy: 3,
+    table: {
+      rabbit: [['slime', 4], ['archer', 3], ['mole', 2], ['bat', 0.6], ['boar', 1], ['bomber', 1]],
+      icehouse: [['slime', 3], ['archer', 3], ['icemirror', 2], ['golem', 1.8], ['shielder', 1.2], ['warded', 1], ['spirit', 1.4]],
+      forge: [['slime', 3], ['spirit', 2.4], ['cinder', 2], ['golem', 1.6], ['boar', 1.4], ['bomber', 1.4], ['summoner', 0.6]],
+      temple: [['archer', 3], ['slime', 3], ['tidemirror', 2], ['twin', 1.4], ['shielder', 1.2], ['shaman', 1], ['linker', 1]],
+      crane: [['archer', 3], ['slime', 3], ['rod', 2], ['bat', 0.8], ['linker', 1.2], ['warded', 1.2], ['shaman', 1]],
+      oasis: [['slime', 3], ['archer', 2.6], ['lurker', 2.2], ['boar', 1.6], ['summoner', 0.6], ['bomber', 1.2], ['twin', 1]],
+      crystal: [['archer', 3], ['golem', 1.6], ['mirror', 2.2], ['warded', 1.4], ['linker', 1.2], ['spirit', 1.4], ['shielder', 1]],
+      crow: [['slime', 3], ['bat', 1], ['stalker', 2.2], ['twin', 1.4], ['summoner', 0.6], ['archer', 2], ['shaman', 1]],
+      school: [['slime', 2.4], ['archer', 2.4], ['chalk', 2], ['warded', 1.4], ['shielder', 1.4], ['boar', 1.2], ['linker', 1], ['summoner', 0.6]],
+      gate: [['slime', 2], ['archer', 2], ['voidrod', 2], ['twin', 1.2], ['linker', 1.2], ['warded', 1.2], ['boar', 1], ['spirit', 1.2], ['golem', 1.2]],
+    } as Record<string, [string, number][]>,
   },
   boss: {
     hp: 700,
@@ -525,6 +567,12 @@ export const CONFIG = {
     splitCount: 2, splitHp: 0.3, splitSize: 0.8,
     /** 치유사: healRange 안 동료를 초당 최대 체력 healRate 비율만큼 회복 */
     healRange: 5.5, healRate: 0.05,
+    /** 원소 흡수: absorbEvery초마다 흡수하는 원소가 바뀐다. 그 원소에 맞으면 피해의 absorbHeal 비율만큼 회복 */
+    absorbEvery: 5, absorbHeal: 0.6,
+    /** 유령: every초마다 phase초 동안 투명해져 맞지 않는다 */
+    ghostEvery: 5, ghostPhase: 1.4,
+    /** 폭발: 쓰러지면 fuse초 뒤 radius 폭발 (플레이어 damage) */
+    blastFuse: 1.1, blastRadius: 2.4, blastDamage: 22,
   },
   scaling: {
     /** 적 전체 체력·피해 배율 (조금 쉽게: 체력 90%, 피해 80%) */

@@ -4,6 +4,7 @@ import { JOURNAL } from '../content/story/scenes';
 import { REGIONS, type RegionId } from '../content/regions';
 import { worldSave } from '../progression/RunSave';
 import { NOTES } from '../content/buildings';
+import { FOES, FOE_IDS } from '../content/foes';
 import { TRIPLES, RES_EL_COLOR, RES_EL_NAME } from '../content/resonance';
 
 /** 🔎 토리의 관찰 일지: 단서 8개 · 구한 주민 · 주민별 사연 (판을 넘어 쌓인다) */
@@ -36,6 +37,18 @@ function resonanceHtml() {
   return `<div class="sub">서로 다른 셋(동료 포함)의 원소 셋이 한 적에게 겹치면 터진다. 발견 ${TRIPLES.filter((t) => seen.includes(t.id)).length} / ${TRIPLES.length}</div><div class="cgrid">${cards}</div>`;
 }
 
+/** 👾 마물 도감: 만나 본 마물만 보인다 (지역 전용은 지역 이름도) */
+function foesHtml() {
+  const seen = worldSave.data.foes;
+  const cards = FOE_IDS.map((id) => {
+    const f = FOES[id];
+    if (!seen.includes(id)) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">${f.group}</div><div class="cdesc">아직 만나지 못한 마물</div></div>`;
+    const where = f.region ? ` · ${REGIONS.find((r) => r.id === f.region)?.name ?? ''}` : '';
+    return `<div class="ccard"><div class="cname">${f.icon} ${f.name}</div><div class="ccombo">${f.group}${where}</div><div class="cdesc">${f.desc}</div></div>`;
+  }).join('');
+  return `<div class="sub">모두 마물이 된 주민들 — 쓰러뜨리면 원래 모습으로 돌아온다. 만난 마물 ${FOE_IDS.filter((i) => seen.includes(i)).length} / ${FOE_IDS.length}</div><div class="cgrid">${cards}</div>`;
+}
+
 /** 📖 반응 도감: 일으켜 본 반응만 이름·설명이 보이고, 나머지는 ??? */
 export function codexScreen(parent: HTMLElement, onClose: () => void) {
   const el = document.createElement('div');
@@ -44,10 +57,11 @@ export function codexScreen(parent: HTMLElement, onClose: () => void) {
     if (!codex.has(d.id)) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">? + ?</div><div class="cdesc">아직 일으킨 적 없는 반응</div></div>`;
     return `<div class="ccard" style="--c:${hex(d.color)}"><div class="cname">${d.kr} <small>${d.name}</small></div><div class="ccombo">${d.combo}</div><div class="cdesc">${d.desc}</div></div>`;
   }).join('');
-  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
+  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="fo">👾 마물 <small>${FOE_IDS.filter((i) => worldSave.data.foes.includes(i)).length} / ${FOE_IDS.length}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
     <div class="cpage" data-p="rx"><div class="sub">서로 다른 두 캐릭터의 원소가 만나면 반응이 일어난다. 혼자서는 일으킬 수 없다</div>
     <div class="cgrid">${cards}</div></div>
     <div class="cpage" data-p="rs" style="display:none">${resonanceHtml()}</div>
+ <div class="cpage" data-p="fo" style="display:none">${foesHtml()}</div>
     <div class="cpage" data-p="jr" style="display:none">${journalHtml()}</div>
     <button class="mode cclose">닫기</button>`;
   el.querySelectorAll<HTMLElement>('.ctab').forEach((b) => b.addEventListener('click', () => {

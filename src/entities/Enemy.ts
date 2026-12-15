@@ -6,9 +6,13 @@ import { voxelMaterial } from '../core/Voxel';
 import { Status, updateStatus, statusFx, type Element } from '../status/Status';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
-import { eliteTick, type Affix } from './Elite';
+import { eliteTick, eliteGuard, type Affix } from './Elite';
+import { part } from '../core/Voxel';
 
-export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb' | 'king' | 'rubble' | 'pillar';
+import type { NativeKind } from '../content/foes';
+
+export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb' | 'king' | 'rubble' | 'pillar'
+  | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | NativeKind;
 
 let NEXT_ID = 1;
 
@@ -24,6 +28,15 @@ export abstract class Enemy extends Actor {
   boss = false;
   /** 부술 수 있는 물건 (잔해·기둥): 경험치·동전·치유 연출 없음 */
   prop = false;
+  /** 방을 깨는 데 꼭 잡지 않아도 되는 적 (너구리 상인) */
+  optional = false;
+  /** 정예 '원소 흡수': 지금 흡수하는 원소 */
+  absorbEl: Element = 'fire';
+  /** 정예 '유령': 다음 투명해질 때까지 / 투명한 남은 시간 */
+  ghostT = 3;
+  ghostOn = 0;
+  /** 마물 표시 (뿔·검은 무늬)를 붙였는가 */
+  private marked = false;
   /** 엘리트: 빙결이 짧고 산산조각이 즉사 대신 최대 체력 비율 피해 */
   elite = false;
   /** 정예 특성 */
@@ -86,9 +99,44 @@ export abstract class Enemy extends Actor {
 
   onDeath(_w: World) {}
 
+  /** 쓰러지기 직전: true를 돌려주면 쓰러지지 않는다 (쌍둥이 망령) */
+  beforeDeath(_w: World): boolean { return false; }
+
+  /**
+   * 받는 피해 배율 (0이면 막힘). reacted: 이번 공격이 원소 반응·공명을 일으켰는가, fx/fz: 공격이 온 곳.
+   * 정예 특성(흡수·유령)도 여기서.
+   */
+  guard(w: World, el: Element, amount: number, _reacted: boolean, _fx: number, _fz: number): number {
+    return this.elite ? eliteGuard(this, w, el, amount) : 1;
+  }
+
+  /** '마물이 된 주민': 머리에 검은 뿔 둘, 몸에 검은 무늬 (보스·물건 제외) */
+  private markCorrupt() {
+    this.marked = true;
+    if (this.boss || this.prop || this.kind === 'orb' || this.kind === 'guardian') return;
+    const h = this.height, r = this.radius, horn = 0x24102e, ink = 0x140a1a;
+    this.body.add(part([
+      [-r * 0.5, h * 0.96, 0, 0.09, 0.2, 0.09, horn], [r * 0.5, h * 0.96, 0, 0.09, 0.2, 0.09, horn],
+      [-r * 0.58, h * 1.08, -0.02, 0.06, 0.1, 0.06, horn], [r * 0.58, h * 1.08, -0.02, 0.06, 0.1, 0.06, horn],
+      [-r * 0.35, h * 0.5, r * 0.96, 0.08, 0.22, 0.02, ink], [r * 0.3, h * 0.6, r * 0.96, 0.06, 0.16, 0.02, ink],
+    ], this.mat));
+  }
+
   /** 온라인: 친구 화면에 보낼 모양 정보 (보스 상태 등) */
-  netFlag(): number { return this.barrier > 0 ? 16 : 0; }
-  setNetFlag(n: number) { this.barrier = n & 16 ? 1 : 0; }
+  netFlag(): number { return (this.barrier > 0 ? 16 : 0) | (this.ghostOn > 0 ? 1024 : 0); }
+  setNetFlag(n: number) {
+    this.barrier = n & 16 ? 1 : 0;
+    const g = n & 1024 ? 1 : 0;
+    if (g !== (this.ghostOn > 0 ? 1 : 0)) this.ghostLook(g > 0);
+    this.ghostOn = g;
+  }
+
+  /** 투명해 보이게 (유령 정예·그림자 추적자) */
+  ghostLook(on: boolean, opacity = 0.25) {
+    this.mat.transparent = on;
+    this.mat.opacity = on ? opacity : 1;
+    this.mat.depthWrite = !on;
+  }
 
   /** 보호막 거품 (있을 때만 만든다) */
   showBarrier() {
@@ -196,6 +244,7 @@ export abstract class Enemy extends Actor {
   }
 
   update(dt: number, w: World) {
+    if (!this.marked) this.markCorrupt();
     this.animT += dt;
     this.immuneT -= dt;
     if (this.spawnT > 0) {
@@ -274,6 +323,7 @@ export abstract class Enemy extends Actor {
 
   /** 온라인 친구 화면: 방장이 보낸 위치·상태로 모습만 움직인다 */
   puppet(dt: number, w?: World) {
+    if (!this.marked) this.markCorrupt();
     this.animT += dt;
     this.group.position.set(this.x, this.y, this.z);
     this.group.rotation.y = this.facing;

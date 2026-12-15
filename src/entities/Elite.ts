@@ -3,20 +3,51 @@ import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
 import type { World } from '../core/World';
 import type { Enemy } from './Enemy';
+import type { Element } from '../status/Status';
 import type { EnemySpawn } from '../core/World';
 
-const SPLITTABLE: EnemySpawn[] = ['slime', 'archer', 'spirit', 'golem', 'bomber', 'shaman'];
+const SPLITTABLE: EnemySpawn[] = ['slime', 'archer', 'spirit', 'golem', 'bomber', 'shaman', 'boar', 'shielder', 'warded'];
+const ABSORB: Element[] = ['fire', 'ice', 'lightning', 'earth', 'wind'];
+const EL_COLOR: Record<Element, number> = { fire: 0xff6020, ice: 0x80d8ff, lightning: 0xfff060, earth: 0xc09050, wind: 0x80ffc0, none: 0xffffff };
+const EL_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '땅', wind: '바람', none: '' };
 
 /** 정예 적의 특성 (데이터만 추가하면 새 특성을 만들 수 있게) */
-export type Affix = 'swift' | 'armored' | 'frenzy' | 'split' | 'healer';
-export const AFFIXES: Affix[] = ['swift', 'armored', 'frenzy', 'split', 'healer'];
+export type Affix = 'swift' | 'armored' | 'frenzy' | 'split' | 'healer' | 'absorb' | 'ghost' | 'blast';
+export const AFFIXES: Affix[] = ['swift', 'armored', 'frenzy', 'split', 'healer', 'absorb', 'ghost', 'blast'];
 export const AFFIX_INFO: Record<Affix, { name: string; color: number; css: string }> = {
   swift: { name: '질풍', color: 0x7affc8, css: 'swift' },
   armored: { name: '강철', color: 0xc8d0e0, css: 'armored' },
   frenzy: { name: '광폭', color: 0xff5a3a, css: 'frenzy' },
   split: { name: '분열', color: 0xd070ff, css: 'split' },
   healer: { name: '치유사', color: 0x6aff7a, css: 'healer' },
+  absorb: { name: '원소 흡수', color: 0xffb0f0, css: 'absorb' },
+  ghost: { name: '유령', color: 0xb0b8ff, css: 'ghost' },
+  blast: { name: '폭발', color: 0xff9020, css: 'blast' },
 };
+
+/** 원소 흡수·유령: 받는 피해 배율 (Enemy.guard에서) */
+export function eliteGuard(e: Enemy, w: World, el: Element, amount: number): number {
+  if (e.affix === 'absorb' && el === e.absorbEl) {
+    e.hp = Math.min(e.maxHp, e.hp + amount * CONFIG.elite.absorbHeal);
+    if (e.showImmune(w)) { w.ui.floatText(`${EL_NAME[el]} 흡수!`, e.x, e.y + e.height + 0.5, e.z, 'fail'); sfx('immune', 0.5); }
+    w.particles.burst(e.x, e.y + e.height * 0.6, e.z, EL_COLOR[el], 4, 1.5, 0.1, 0.4, -1);
+    return 0;
+  }
+  return 1;
+}
+
+/** 폭발: 쓰러진 자리에 예고 원 → 터짐 (플레이어만 다친다) */
+export function eliteBlast(e: Enemy, w: World) {
+  const C = CONFIG.elite, x = e.x, z = e.z, dmg = C.blastDamage * e.dmgMul;
+  w.telegraphs.circle(x, e.y, z, C.blastRadius, C.blastFuse, 0xff7020);
+  w.later(C.blastFuse, () => {
+    w.particles.burst(x, 0.5, z, 0xff8a30, 40, 6, 0.2, 0.7, 5);
+    w.particles.ring(x, 0.1, z, 0xffc060, C.blastRadius, 22);
+    sfx('explode', 0.9);
+    w.shake(0.4);
+    for (const p of w.players) if (p.alive() && Math.hypot(p.x - x, p.z - z) < C.blastRadius + p.radius) w.damagePlayer(p, dmg, x, z);
+  });
+}
 
 /** 발밑에 빛나는 고리 (정예 표시) */
 function ring(color: number) {
@@ -55,6 +86,29 @@ export function makeElite(e: Enemy, w: World, affix: Affix = AFFIXES[Math.floor(
 
 /** 매 프레임: 광폭은 체력이 절반 아래로 내려가면 폭주하고, 치유사는 주변 동료를 회복시킨다 */
 export function eliteTick(e: Enemy, w: World, dt: number) {
+  const C0 = CONFIG.elite;
+  if (e.affix === 'absorb') {
+    e.ghostT -= dt; // 흡수 원소가 바뀔 때까지 (유령 시간 칸을 같이 쓴다)
+    if (e.ghostT <= 0) {
+      e.ghostT = C0.absorbEvery;
+      e.absorbEl = ABSORB[(ABSORB.indexOf(e.absorbEl) + 1 + Math.floor(Math.random() * 4)) % ABSORB.length];
+      w.ui.floatText(`${EL_NAME[e.absorbEl]} 흡수`, e.x, e.y + e.height + 0.7, e.z, 'small');
+    }
+    if (Math.random() < dt * 6) w.particles.burst(e.x, e.y + e.height * 0.5, e.z, EL_COLOR[e.absorbEl], 1, 1, 0.1, 0.5, -1);
+  }
+  if (e.affix === 'ghost') {
+    if (e.ghostOn > 0) {
+      e.ghostOn -= dt;
+      if (e.ghostOn <= 0) { e.ghostOn = 0; e.dmgTaken = 1; e.ghostLook(false); }
+    } else if ((e.ghostT -= dt) <= 0) {
+      e.ghostT = C0.ghostEvery;
+      e.ghostOn = C0.ghostPhase;
+      e.dmgTaken = 0;
+      e.ghostLook(true);
+      w.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0xb0b8ff, 10, 2, 0.12, 0.5, -1);
+      sfx('magic', 0.3);
+    }
+  }
   if (e.affix === 'healer') {
     const C = CONFIG.elite;
     for (const o of w.enemies) {
@@ -93,9 +147,10 @@ export function eliteSplit(e: Enemy, w: World) {
   sfx('pick', 0.6);
 }
 
-/** 정예 처치 보상 */
+/** 정예 처치 보상 (폭발 특성은 쓰러진 자리가 터진다) */
 export function eliteReward(e: Enemy, w: World) {
   const C = CONFIG.elite;
+  if (e.affix === 'blast') eliteBlast(e, w);
   w.pickups.heart(e.x, e.y, e.z);
   w.addCoopGauge(C.gauge);
   w.ui.floatText(`정예 처치! 협동 게이지 +${C.gauge}`, e.x, e.y + e.height + 1.2, e.z, 'hint');

@@ -18,6 +18,9 @@ import type { Player } from '../players/Player';
 import type { Enemy } from '../entities/Enemy';
 import { Slime, Archer, FlameSpirit, FrostGolem } from '../entities/enemies';
 import { Bomber, Shaman } from '../entities/enemies2';
+import { makeFoe } from '../entities/foes';
+import type { NativeKind } from '../content/foes';
+import { worldSave } from '../progression/RunSave';
 import { Projectiles } from '../entities/Projectiles';
 import { Zones } from '../entities/Zones';
 import { Pickups } from '../entities/Pickups';
@@ -32,7 +35,7 @@ import { REACTION_IDS } from '../content/reactions';
 import { applyBurn, applyChill, applyShock, applyPress, applyGust, ELEMENT_COLOR, type Element } from '../status/Status';
 import type { Hud } from '../ui/Hud';
 
-export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman';
+export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | NativeKind;
 
 export interface Stats {
   floor: number;
@@ -264,8 +267,9 @@ export class World {
   }
 
   spawnEnemy(kind: EnemySpawn, x: number, z: number, room: number) {
-    const e = kind === 'slime' ? new Slime() : kind === 'archer' ? new Archer() : kind === 'spirit' ? new FlameSpirit() : kind === 'bomber' ? new Bomber() : kind === 'shaman' ? new Shaman() : new FrostGolem();
+    const e = kind === 'slime' ? new Slime() : kind === 'archer' ? new Archer() : kind === 'spirit' ? new FlameSpirit() : kind === 'bomber' ? new Bomber() : kind === 'shaman' ? new Shaman() : kind === 'golem' ? new FrostGolem() : makeFoe(kind);
     this.addEnemy(e, x, z, room);
+    if (!worldSave.has('foes', kind)) worldSave.add('foes', kind);
     this.particles.burst(x, 0.2, z, kind === 'spirit' ? 0xff7a20 : kind === 'golem' ? 0x8ae8ff : 0x9050ff, 14, 2, 0.12, 0.6, 3);
     return e;
   }
@@ -300,9 +304,17 @@ export class World {
       this.particles.burst(e.x, e.y + e.height * 0.6, e.z, ELEMENT_COLOR[el], 2, 1.5, 0.08, 0.25, 1);
       return 0;
     }
-    const res = e.resist[el] * e.dmgTaken;
-    let dmg = flat ?? Math.max(1, Math.round(amount * mult * res));
     const fx = o.fromX ?? o.by?.x ?? e.x, fz = o.fromZ ?? o.by?.z ?? e.z;
+    // 👾 마물마다 막는 방식 (보호막병·방패병·연결 수호병·정예 흡수 등)
+    const g = e.guard(this, el, amount * mult, resonated || consumed || flat !== undefined, fx, fz);
+    if (g <= 0) {
+      e.flash = CONFIG.feel.flashTime * 0.4;
+      // 음수: 피해는 막혔지만 원소는 묻는다 (보호막병: 다음 원소로 반응을 일으키게)
+      if (g < 0 && !consumed) this.applyHitStatus(e, o);
+      return 0;
+    }
+    const res = e.resist[el] * e.dmgTaken * g;
+    let dmg = flat !== undefined ? Math.max(1, Math.round(flat * Math.min(1, g))) : Math.max(1, Math.round(amount * mult * res));
     if (e.barrier > 0) {
       // 보호막이 먼저 받아 낸다
       const a = Math.min(e.barrier, dmg);
@@ -333,15 +345,19 @@ export class World {
     if (e.hp <= 0) { this.killEnemy(e, o.by); return dmg; }
     if (o.stun && !e.dead) e.stun = Math.max(e.stun, e.boss ? o.stun * 0.25 : o.stun);
     if (!consumed) {
-      if (o.burn) applyBurn(e, this, o.by ?? null, o.burn);
-      if (o.chill) applyChill(e, this, o.by ?? null, o.chill);
-      if (o.shock) applyShock(e, this, o.by ?? null, o.shock);
-      if (o.press) applyPress(e, this, o.by ?? null, o.press);
-      if (o.gust) applyGust(e, this, o.by ?? null, o.gust);
+      this.applyHitStatus(e, o);
       // 감전된 적이 번개를 또 맞으면 옆 적 하나에게 튄다
       if (el === 'lightning' && wasShocked && o.kind !== 'chain' && !o.noReact) this.chainLightning(e, dmg * CONFIG.status.shockChain.ratio, o.by);
     }
     return dmg;
+  }
+
+  private applyHitStatus(e: Enemy, o: DamageOpts) {
+    if (o.burn) applyBurn(e, this, o.by ?? null, o.burn);
+    if (o.chill) applyChill(e, this, o.by ?? null, o.chill);
+    if (o.shock) applyShock(e, this, o.by ?? null, o.shock);
+    if (o.press) applyPress(e, this, o.by ?? null, o.press);
+    if (o.gust) applyGust(e, this, o.by ?? null, o.gust);
   }
 
   /** 번개 한 줄기가 from에서 가장 가까운 다른 적에게 튄다 */
@@ -376,6 +392,7 @@ export class World {
 
   killEnemy(e: Enemy, _by?: Player) {
     if (e.dead) return;
+    if (e.beforeDeath(this)) return;
     e.dead = true;
     // 부술 수 있는 물건 (잔해·기둥): 부서지는 연출만
     if (e.prop) {
