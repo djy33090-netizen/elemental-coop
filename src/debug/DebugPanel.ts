@@ -1,7 +1,8 @@
 import { FOES } from '../content/foes';
 import { ARTIFACTS, ARTIFACT_IDS } from '../content/artifacts';
 import { REGIONS } from '../content/regions';
-import { clearRun, loadRun } from '../progression/RunSave';
+import { clearRun, loadRun, worldSave } from '../progression/RunSave';
+import { meta } from '../progression/Meta';
 import { unlocks } from '../progression/Unlocks';
 import GUI from 'lil-gui';
 import { CONFIG } from '../config';
@@ -73,6 +74,11 @@ export class DebugPanel {
     art.add({ go: () => { for (const k of ARTIFACT_IDS) this.host?.giveArtifact(k); } }, 'go').name('모두 얻기');
     art.add(CONFIG.artifacts, 'perLv', 0, 0.5, 0.01).name('레벨당 위력');
     art.close();
+    // 🏫 학교 마을: 공명 조각·주민 구출 시험
+    const town = this.gui.addFolder('🏫 학교 마을');
+    town.add({ go: () => meta.add(100) }, 'go').name('🔮 공명 조각 +100');
+    town.add({ go: () => { for (const r of REGIONS) worldSave.add('rescued', r.id); } }, 'go').name('주민 모두 구출 (마을 다시 들어가면 반영)');
+    town.close();
     prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');
     if (host) {

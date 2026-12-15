@@ -402,6 +402,16 @@ export const CONFIG = {
       burst: { radius: 3.2, damage: 22 }, pool: { n: 7, radius: 1.4, damage: 16 }, beam: { length: 12, width: 1.2, damage: 18 }, pull: 6,
     },
   },
+  /** 🏫 학교 마을 (판 사이 거점). 값은 모두 공명 조각 */
+  town: {
+    walkSpeed: 5.2, talkRange: 2.4,
+    /** 대장간: 지금 레벨 → 다음 레벨 비용 (Lv1→2, 2→3, 3→4, 4→5) */
+    forge: [15, 25, 40, 60],
+    /** 해바라기 상점: 등급별 값, 진열 수 */
+    shopPrice: { common: 15, rare: 30, epic: 50 }, shopCount: 3,
+    /** 꽁꽁 빙수: 값·최대 보관·체력이 at 아래로 떨어지면 자동으로 먹고 heal 비율 회복 */
+    ice: { cost: 8, max: 3, at: 0.25, heal: 0.5 },
+  },
   /** 🌞 밝기 설정 '대낮'일 때 섞는 햇빛 (밝게 = 절반). dark = 어둠 방 어둠 배율 */
   daylight: {
     mix: { base: 0, bright: 0.5, day: 1 },

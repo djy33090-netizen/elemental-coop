@@ -35,6 +35,7 @@ import { elementalHit, type ReactionId } from '../coop/reactions';
 import { REACTION_IDS } from '../content/reactions';
 import { applyBurn, applyChill, applyShock, applyPress, applyGust, ELEMENT_COLOR, type Element } from '../status/Status';
 import type { Hud } from '../ui/Hud';
+import { townSave } from '../progression/TownSave';
 
 export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | NativeKind;
 
@@ -512,6 +513,15 @@ export class World {
     }
     const before = p.hp;
     p.hp -= Math.round(amount);
+    // 🍧 꽁꽁 빙수: 위험할 때 저절로 한 그릇 (학교 마을에서 산 것)
+    const IC = CONFIG.town.ice;
+    if (p.hp > 0 && p.hp < p.maxHp * IC.at && townSave.data.ice > 0) {
+      townSave.data.ice--;
+      townSave.save();
+      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * IC.heal);
+      sfx('heal');
+      this.ui.floatText('🍧 빙수!', p.x, p.y + 2.2, p.z, 'hint');
+    }
     if (p.hp > 0 && before > p.maxHp * CONFIG.story.lowHp && p.hp <= p.maxHp * CONFIG.story.lowHp) this.onBark('lowHp', p);
     sfx('hurt');
     p.flash = CONFIG.feel.flashTime * 1.5;

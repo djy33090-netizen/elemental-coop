@@ -25,6 +25,7 @@ import { CORE_VOICES, JOURNAL } from '../content/story/scenes';
 import type { RegionId } from '../content/regions';
 import { Cutscene } from '../ui/Cutscene';
 import { portraits } from '../ui/Portraits';
+import { Town } from '../ui/Town';
 import { Camp } from '../ui/Camp';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -75,7 +76,7 @@ import { settings } from '../ui/Settings';
 import { armory } from '../progression/Armory';
 import { ARTIFACTS, RARITY_NAME, artPower, type ArtifactId } from '../content/artifacts';
 
-type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result' | 'story' | 'camp';
+type State = 'title' | 'lobby' | 'select' | 'play' | 'upgrade' | 'result' | 'story' | 'camp' | 'town';
 
 
 export class Game {
@@ -103,6 +104,7 @@ export class Game {
   private csSent = -1;
   /** 층 사이 야영 장면 (떠 있는 동안 던전 대신 이것을 그린다) */
   private camp: Camp | null = null;
+  private town: Town | null = null;
   kinds: Kind[] = ['fire', 'ice'];
   /** 고른 지팡이 (캐릭터 순서대로, '' = 기본) */
   staffs: string[] = ['', ''];
@@ -363,6 +365,7 @@ export class Game {
       this.resizeFx();
       this.rig.resize();
       this.camp?.resize();
+      this.town?.resize();
     };
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
@@ -552,7 +555,7 @@ export class Game {
   /** 새로하기: 저장된 판이 있으면 덮어써도 되는지 먼저 묻는다 */
   private titlePick(m: Mode | 'online', fromTap = false) {
     if (this.confirmEl) return;
-    const go = () => { if (m === 'online') this.openLobby(); else this.start(m, fromTap); };
+    const go = () => { if (m === 'online') this.openLobby(); else this.openTown(m, fromTap); };
     if (!loadRun()) { go(); return; }
     sfx('ui');
     this.confirmEl = confirmBox(this.container, '저장된 판이 있어요.<br>새로 시작하면 <b>저장된 판이 지워져요</b>. 새로 할까요?', '새로 하기', () => { this.confirmEl = null; clearRun(); go(); }, () => { this.confirmEl = null; });
@@ -678,6 +681,30 @@ export class Game {
     });
   }
 
+  /** 🏫 학교 마을: 제목 화면과 출발 사이의 거점 (혼자·둘이서. 온라인은 대기실로 바로) */
+  private openTown(mode: Mode, fromTap = false) {
+    audio.unlock();
+    sfx('ui');
+    this.overlay?.remove();
+    this.overlay = null;
+    this.mode = mode;
+    this.setupInputs();
+    this.touchPads.forEach((t) => t.show(false));
+    this.closeTown();
+    const t = new Town(this.container, this.kinds[0] ?? 'warrior', this.renderer.domElement, this.touch);
+    this.town = t;
+    t.onBack = () => { sfx('ui'); this.closeTown(); this.backToTitle(); };
+    t.onFountain = () => {
+      this.codexUi = metaScreen(this.container, () => { this.codexUi = null; this.town?.refresh(); });
+    };
+    t.onDepart = () => { this.closeTown(); this.start(mode, fromTap); };
+    this.state = 'town';
+  }
+  private closeTown() {
+    this.town?.dispose();
+    this.town = null;
+  }
+
   private start(mode: Mode, fromTap = false) {
     if (fromTap && this.touch) {
       const de = document.documentElement;
@@ -778,7 +805,7 @@ export class Game {
     this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
       : `P1 ${w.players[0].displayName} · P2 ${w.players[1].displayName} — 함께 돌파하라!`, 4);
-    if (w.hard) setTimeout(() => { if (this.state === 'play') this.hud.banner('😈 어려움 모드 — 적이 더 단단하고 아프다 · 별조각 ×' + CONFIG.hard.starMul, 4); }, 4200);
+    if (w.hard) setTimeout(() => { if (this.state === 'play') this.hud.banner('😈 어려움 모드 — 적이 더 단단하고 아프다 · 공명 조각 ×' + CONFIG.hard.starMul, 4); }, 4200);
   }
 
   /** seed를 주면 그 시드로 (개발 패널의 맵 다시 생성) */
@@ -1122,6 +1149,15 @@ export class Game {
     } else if (this.state === 'title' && this.codexUi) {
       // 도감이 열려 있으면 닫기만
       if (this.kb.wasPressed('Escape', 'Enter', 'Space') || this.pad.read().confirm) this.codexUi.close();
+    } else if (this.state === 'town') {
+      const { raw } = this.readCommands();
+      if (this.codexUi) { if (this.kb.wasPressed('Escape')) this.codexUi.close(); }
+      else if (this.town) {
+        const c = raw[0], c2 = raw[1];
+        if (c2 && Math.hypot(c.moveX, c.moveY) < 0.1) { c.moveX = c2.moveX; c.moveY = c2.moveY; }
+        c.confirm = raw.some((r) => r.confirm); c.interact = raw.some((r) => r.interact);
+        this.town.update(dt, c);
+      }
     } else if (this.state === 'title') {
       if (this.confirmEl) { /* 확인 창이 열려 있으면 그 창이 키를 받는다 */ }
       else if (this.kb.wasPressed('KeyC') && loadRun()) this.continueRun();
@@ -1205,6 +1241,7 @@ export class Game {
   private musicFor(): Track {
     const w = this.world;
     if (this.state === 'result') return w.stats.cleared ? 'ending' : 'defeat';
+    if (this.state === 'town') return 'town';
     if (this.state === 'title' || this.state === 'lobby' || this.state === 'select' || !w.dungeon) return 'title';
     if (this.state === 'camp' || this.camp) return 'camp';
     // 이야기 장면: 장면이 정한 곡 (프롤로그·슬픈 장면·치유 뒤)
@@ -1458,6 +1495,10 @@ export class Game {
   private render(dt: number) {
     const w = this.world;
     w.healed.update(dt);
+    if (this.town) {
+      this.renderer.render(this.town.scene, this.town.camera);
+      return;
+    }
     if (this.camp) {
       this.camp.update(dt);
       this.renderer.render(this.camp.scene, this.camp.camera);
@@ -2034,6 +2075,7 @@ export class Game {
     this.hud.root.style.display = 'none';
     this.closeCutscene();
     this.closeCamp();
+    this.closeTown();
     this.state = 'title';
     this.showTitle();
   }

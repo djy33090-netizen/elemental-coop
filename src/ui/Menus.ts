@@ -1,3 +1,6 @@
+import { pairCardHtml } from './PairCard';
+import { skillTreeHtml } from './SkillTreeScreen';
+import { createPlayer } from '../content/characters';
 import { regionOf } from '../dungeon/Generator';
 import { PASSIVES } from '../content/passives';
 import { defaultStaff, staffById, staffsFor } from '../content/staffs';
@@ -215,10 +218,38 @@ export class CharSelect {
       return { el: col, cards, status };
     });
     this.el.append(row);
+    // 출발 전: 둘의 반응 카드 + 스킬트리 미리보기
+    const pre = h('div', 'predepart');
+    pre.innerHTML = `<div class="pd-card"></div><button class="pbtn pd-tree">🌳 스킬트리 미리보기</button><div class="pd-treebox" hidden></div>`;
+    this.pairEl = pre.querySelector('.pd-card')!;
+    this.treeEl = pre.querySelector('.pd-treebox')!;
+    pre.querySelector('.pd-tree')!.addEventListener('click', (e) => { e.stopPropagation(); sfx('ui'); this.treeEl.hidden = !this.treeEl.hidden; this.renderPre(); });
+    this.el.append(pre);
     parent.appendChild(this.el);
     // 지난번 고른 캐릭터가 없거나 잠겨 있으면 열린 캐릭터로
     [0, 1].forEach((i) => { if (this.sel[i] < 0 || this.locked(i, this.sel[i]) || (i === 1 && this.sel[1] === this.sel[0])) this.sel[i] = this.nextFree(i, -1, 1, this.sel[1 - i]); });
     this.render();
+  }
+
+  private pairEl!: HTMLElement;
+  private treeEl!: HTMLElement;
+  private preKey = '';
+  private static treePlayers = new Map<string, Player>();
+  /** 지금 가리킨 두 캐릭터의 반응 카드·스킬트리 (바뀔 때만 다시 그림) */
+  private renderPre() {
+    const kinds = this.sel.map((k) => CHARACTERS[k]?.id).filter(Boolean) as Kind[];
+    const key = kinds.join('+') + (this.treeEl.hidden ? '' : '+t');
+    if (key === this.preKey) return;
+    this.preKey = key;
+    this.pairEl.innerHTML = kinds.length === 2 && kinds[0] !== kinds[1] ? pairCardHtml(kinds) : '';
+    if (!this.treeEl.hidden) {
+      const ps = kinds.map((k, i) => {
+        let p = CharSelect.treePlayers.get(k);
+        if (!p) { p = createPlayer(k, i); CharSelect.treePlayers.set(k, p); }
+        return p;
+      });
+      this.treeEl.innerHTML = skillTreeHtml(ps, 1);
+    }
   }
 
   private taken(i: number, k: number) { return this.done[1 - i] && this.sel[1 - i] === k; }
@@ -296,6 +327,7 @@ export class CharSelect {
         d.textContent = `${cur.title} — ${cur.desc}`;
       }
     });
+    this.renderPre();
   }
 }
 
@@ -367,7 +399,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
       <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>
       <button class="mode online">온라인 같이하기<small>각자 자기 폰으로</small></button>
     </div>
-    <div class="extras"><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button><button class="xbtn metabtn">⭐ 영구 강화 <small>별조각 ${meta.stars}</small></button>${records.get().clears > 0 ? `<button class="xbtn hardbtn${meta.hard ? ' on' : ''}">😈 어려움 <small>${meta.hard ? '켜짐' : '꺼짐'}</small></button>` : ''}</div>
+    <div class="extras"><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button>${records.get().clears > 0 ? `<button class="xbtn hardbtn${meta.hard ? ' on' : ''}">😈 어려움 <small>${meta.hard ? '켜짐' : '꺼짐'}</small></button>` : ''}</div>
     ${recordLine()}
     ${ctl}
     <div class="tips">핵심 콤보: 얼음 고양이가 냉기 줄기로 <b>빙결</b>🧊 → 불꽃 강아지가 쏘면 <b>산산조각</b> (일반 적 즉사, 파편이 옆 적을 얼려 연쇄) · 반쯤 언 적에게 불 = <b>증기 폭발</b> · 화상 적에게 얼음 = 증기 폭발 · 화상 적에게 전사 강타 = <b>화염 분쇄</b><br>
@@ -379,7 +411,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
   el.querySelector('.duo')!.addEventListener('click', () => onStart('duo'));
   el.querySelector('.online')!.addEventListener('click', () => onStart('online'));
   el.querySelector('.codexbtn')!.addEventListener('click', () => onStart('codex'));
-  el.querySelector('.metabtn')!.addEventListener('click', () => onStart('meta'));
+  el.querySelector('.metabtn')?.addEventListener('click', () => onStart('meta'));
   el.querySelector('.hardbtn')?.addEventListener('click', () => onStart('hard'));
   parent.appendChild(el);
   return el;
@@ -407,7 +439,7 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
       <tr><td>최대 산산조각 연쇄</td><td>${s.maxChain ?? 0}연쇄${nb('maxChain')}</td></tr>
       <tr><td>플레이 시간</td><td>${Math.floor(t / 60)}분 ${t % 60}초</td></tr>
     </table>
-    <div class="stars">⭐ 별조각 +${stars} <small>(보유 ${meta.stars} · 제목 화면의 '영구 강화'에서 쓸 수 있다)</small></div>
+    <div class="stars">🔮 공명 조각 +${stars} <small>(보유 ${meta.stars} · 학교 마을의 공명의 샘과 가게에서 쓴다)</small></div>
     <div class="records">이 기기 최고 기록 · 지역 ${R.bestFloor}곳 · 처치 ${R.mostKills} · 연속 ${R.maxStreak} · 동전 ${R.mostCoins}${R.fastestFloor ? ` · 최단 지역 돌파 ${fmtTime(R.fastestFloor)}` : ''}</div>
     <div class="start">${touch ? '화면을 눌러 다시 시작' : 'Space / 패드 A 를 눌러 다시 시작'}</div>`;
   setTimeout(() => el.addEventListener('click', onRestart), 600);
@@ -415,7 +447,7 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
   return el;
 }
 
-/** ⭐ 영구 강화: 별조각으로 다음 판부터 계속 남는 능력을 산다 */
+/** 🔮 공명의 샘: 공명 조각으로 다음 판부터 계속 남는 능력을 산다 */
 export function metaScreen(parent: HTMLElement, onClose: () => void) {
   const el = h('div', 'overlay codex meta');
   const draw = () => {
@@ -427,10 +459,10 @@ export function metaScreen(parent: HTMLElement, onClose: () => void) {
       return `<div class="mcard${cost === null ? ' max' : ''}" data-id="${id}">
         <div class="micon">${it.icon}</div>
         <div class="mbody"><div class="cname">${it.name} <span class="pips">${pips}</span></div><div class="cdesc">${it.desc} · 지금 ${val}</div></div>
-        <button class="mbuy"${cost === null || cost > meta.stars ? ' disabled' : ''}>${cost === null ? '최대' : `⭐ ${cost}`}</button></div>`;
+        <button class="mbuy"${cost === null || cost > meta.stars ? ' disabled' : ''}>${cost === null ? '최대' : `🔮 ${cost}`}</button></div>`;
     }).join('');
-    el.innerHTML = `<h2>⭐ 영구 강화 <small>별조각 ${meta.stars}</small></h2>
-      <div class="sub">판이 끝날 때마다 별조각을 받는다 (지나온 지역 · 처치 · 동전 · 클리어). 산 능력은 다음 판부터 계속 남는다</div>
+    el.innerHTML = `<h2>⛲ 공명의 샘 <small>🔮 공명 조각 ${meta.stars}</small></h2>
+      <div class="sub">판이 끝날 때마다 공명 조각을 받는다 (지나온 지역 · 처치 · 동전 · 클리어). 샘에 바친 힘은 다음 판부터 계속 남는다. 조각은 마을 가게에서도 쓴다</div>
       <div class="mlist">${items}</div>
       <button class="mode cclose">닫기</button>`;
     el.querySelectorAll<HTMLElement>('.mcard').forEach((c) => c.querySelector('.mbuy')!.addEventListener('click', () => {

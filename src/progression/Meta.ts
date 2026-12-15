@@ -39,6 +39,8 @@ export const meta = {
     save(d);
     return true;
   },
+  /** 조각을 그냥 더하기 (디버그·보상) */
+  add(n: number) { const d = load(); d.stars += n; save(d); },
   /** 한 판의 별조각: 도달 층·처치·동전·클리어 (어려움 모드는 더 많이) */
   earn(s: Stats, hard: boolean) {
     const E = CONFIG.meta.earn;
@@ -48,6 +50,14 @@ export const meta = {
     d.stars += n;
     save(d);
     return n;
+  },
+  /** 마을 가게에서 쓰기 (모자라면 false) */
+  spend(n: number) {
+    const d = load();
+    if (d.stars < n) return false;
+    d.stars -= n;
+    save(d);
+    return true;
   },
   get hard() { return load().hard; },
   setHard(on: boolean) { const d = load(); d.hard = on; save(d); },
