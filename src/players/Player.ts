@@ -9,11 +9,12 @@ import { Actor, canOccupy } from '../entities/Actor';
 import { voxelMaterial } from '../core/Voxel';
 import type { PlayerCommand } from '../core/Input';
 import type { World } from '../core/World';
-import { slot, type SkillDef, type SkillSlot } from '../skills/Skill';
+import { slot, type SkillDef, type SkillSlot, type AimShape } from '../skills/Skill';
 import type { CharacterDef, CharacterId } from '../content/characters/types';
 import type { Element } from '../status/Status';
 import { TREES, type TreeFlag } from '../content/skilltree';
 import { treeAfterCast } from '../skills/treeFx';
+import { hasPath, pathLocked, isFull } from '../content/paths';
 
 export interface PlayerMods {
   damage: number;
@@ -42,7 +43,12 @@ export abstract class Player extends Actor {
   readonly kind: PlayerKind;
   readonly displayName: string;
   readonly element: Element;
-  readonly ultDef: SkillDef;
+  /** 궁극기 (길 캐릭터는 5레벨에 고른 것으로 바뀐다) */
+  ultDef: SkillDef;
+  /** 스킬 칸·궁극기가 바뀔 때마다 +1 (HUD가 다시 그린다) */
+  loadoutVer = 0;
+  /** 무적 남은 시간 (불사조의 날개) — 깜빡이지 않는다 */
+  invulnT = 0;
   readonly ultPerDamage: number;
   readonly color: number;
   slots: SkillSlot[] = []; // [기본 발사, 스킬1, 스킬2]
@@ -138,16 +144,25 @@ export abstract class Player extends Actor {
 
   alive() { return !this.downed && !this.dead; }
   ultReady() { return this.ult >= CONFIG.ult.max && this.has('ult'); }
+  /** 🛤️ 완전 각성 (길 완주 + 10레벨도 같은 길) */
+  get fullA() { return hasPath(this.kind) && isFull(this, 'a'); }
+  get fullB() { return hasPath(this.kind) && isFull(this, 'b'); }
   /** 스킬트리에서 이것을 배웠는가 */
   has(f: TreeFlag) { return this.tree.has(f); }
   /** 스킬 칸 번호 (1·2)가 트리의 스킬1·스킬2 중 무엇인가 */
   treeSlot(which: 's1' | 's2') { return TREES[this.kind].s1 === 1 ? (which === 's1' ? 1 : 2) : which === 's1' ? 2 : 1; }
   /** 아직 배우지 않아 못 쓰는 칸인가 (스킬2는 2레벨에) */
-  locked(i: number) { return i > 0 && i === this.treeSlot('s2') && !this.has('skill2'); }
+  locked(i: number) {
+    if (hasPath(this.kind)) return pathLocked(this, i);
+    return i > 0 && i === this.treeSlot('s2') && !this.has('skill2');
+  }
+  /** 잠긴 칸을 배우는 레벨 */
+  lockLv(i: number) { return hasPath(this.kind) && i === this.treeSlot('s1') ? 1 : 2; }
   lockHint = 0;
   /** 스킬트리: 덤 한 번 다시 채우기 + 예약한 한 번 더 쓰기 */
   private tickTree(dt: number, w: World) {
     this.lockHint = Math.max(0, this.lockHint - dt);
+    this.invulnT = Math.max(0, this.invulnT - dt);
     for (let i = 0; i < 3; i++) if (!this.extraReady[i] && (this.extraT[i] -= dt) <= 0) this.extraReady[i] = true;
     for (const e of this.echoes) {
       if (e.t <= 0 || (e.t -= dt) > 0) continue;
@@ -239,8 +254,8 @@ export abstract class Player extends Actor {
           h.free = true;
           h.x += (cmd.moveX - cmd.moveY) * S2 * A.moveSpeed * dt; h.z += (-cmd.moveX - cmd.moveY) * S2 * A.moveSpeed * dt;
         }
-        const d = Math.hypot(h.x - this.x, h.z - this.z);
-        if (d > A.range) { h.x = this.x + ((h.x - this.x) / d) * A.range; h.z = this.z + ((h.z - this.z) / d) * A.range; }
+        const d = Math.hypot(h.x - this.x, h.z - this.z), R = this.aimShape(h.k).range || A.range;
+        if (d > R) { h.x = this.x + ((h.x - this.x) / d) * R; h.z = this.z + ((h.z - this.z) / d) * R; }
       } else if (mode === 'wait') {
         this.showReticle(w);
         return 0;
@@ -278,29 +293,94 @@ export abstract class Player extends Actor {
   /** 조준 표시 거리 (스킬이 정한 곳까지 가는 대시·점멸용) */
   aimDistance() { return Math.hypot(this.aimPoint.x - this.x, this.aimPoint.z - this.z); }
 
-  /** 조준 표시: 떨어질 자리 고리 + 가운데 점 + 닿는 거리 원 (처음 쓸 때 한 번 만든다) */
+  /** 지금 꾹 누르고 있는 칸의 조준 모양 (스킬마다 다르다) */
+  aimShape(k: number): AimShape {
+    const d = k === 3 ? this.ultDef : this.slots[k]?.def;
+    return d?.aim ?? { kind: 'circle', range: CONFIG.aim.range, radius: CONFIG.aim.ring };
+  }
+
+  /**
+   * 🎯 조준 표시 (처음 쓸 때 한 번 만들고 돌려 쓴다). 스킬 모양대로:
+   * 원(떨어질 자리) · 줄(날아가는 길) · 화살표(이동) · 부채꼴 · 벽 · 내 주변 원 · 동료 표시 + 닿는 거리 원
+   */
   private showReticle(w: World) {
     const h = this.aimHold, on = !!h && h.t >= CONFIG.aim.hold && this.alive();
     if (!on && !this.reticle) return;
     if (!this.reticle) {
-      const mat = (o: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(this.color).multiplyScalar(1.6), transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const col = new THREE.Color(this.color).multiplyScalar(1.6);
+      const mat = (o: number) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const flat = (g: THREE.BufferGeometry, o: number, name: string) => { const m = new THREE.Mesh(g.rotateX(-Math.PI / 2), mat(o)); m.name = name; m.renderOrder = 5; return m; };
       const g = new THREE.Group();
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32), mat(0.95)); ring.rotation.x = -Math.PI / 2;
-      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.16, 12), mat(0.95)); dot.rotation.x = -Math.PI / 2;
-      const area = new THREE.Mesh(new THREE.RingGeometry(CONFIG.aim.range - 0.06, CONFIG.aim.range, 64), mat(0.35)); area.rotation.x = -Math.PI / 2; area.name = 'range';
-      g.add(ring, dot, area);
-      g.renderOrder = 5; ring.renderOrder = dot.renderOrder = area.renderOrder = 5;
+      g.add(
+        flat(new THREE.RingGeometry(0.9, 1, 48), 0.95, 'ring'), // 0 원 테두리 (반지름 1 → scale)
+        flat(new THREE.CircleGeometry(1, 40), 0.16, 'fill'), // 1 원 안쪽
+        flat(new THREE.CircleGeometry(0.16, 12), 0.95, 'dot'), // 2 가운데 점
+        flat(new THREE.RingGeometry(0.985, 1, 96), 0.3, 'range'), // 3 닿는 거리 원
+        flat(new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), 0.28, 'lane'), // 4 줄·화살표·벽 (길이 1 → scale)
+        flat(new THREE.CircleGeometry(1, 28, 0, 1), 0.25, 'cone'), // 5 부채꼴 (각도마다 다시 만든다)
+        Object.assign(new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.7, 3).rotateX(Math.PI / 2), mat(0.9)), { name: 'tip', renderOrder: 5 }), // 6 화살촉
+      );
+      g.renderOrder = 5;
       this.reticle = g;
     }
     const r = this.reticle;
     if (r.parent !== w.scene) w.scene.add(r);
     r.visible = on;
     if (!on || !h) return;
-    const y = (w.grid ? w.grid.levelAt(Math.round(h.x), Math.round(h.z)) : 0) + 0.08;
-    r.children[0].position.set(h.x, y, h.z);
-    r.children[1].position.set(h.x, y, h.z);
-    r.children[0].scale.setScalar(CONFIG.aim.ring * (0.92 + Math.sin(h.t * 10) * 0.08));
-    r.children[2].position.set(this.x, this.y + 0.06, this.z);
+    const S = this.aimShape(h.k);
+    const [ring, fill, dot, range, lane, cone, tip] = r.children as THREE.Mesh[];
+    for (const c of r.children) c.visible = false;
+    const lv = (x: number, z: number) => (w.grid ? w.grid.levelAt(Math.round(x), Math.round(z)) : 0) + 0.08;
+    const py = this.y + 0.07, pulse = 0.94 + Math.sin(h.t * 10) * 0.06;
+    const ang = Math.atan2(h.x - this.x, h.z - this.z), dist = Math.hypot(h.x - this.x, h.z - this.z);
+    const circle = (x: number, z: number, rad: number) => {
+      ring.visible = fill.visible = dot.visible = true;
+      const y = lv(x, z);
+      ring.position.set(x, y, z); fill.position.set(x, y - 0.01, z); dot.position.set(x, y, z);
+      ring.scale.setScalar(rad * pulse); fill.scale.setScalar(rad);
+    };
+    const laneTo = (len: number, width: number) => {
+      lane.visible = true;
+      lane.position.set(this.x, py, this.z);
+      lane.rotation.set(0, ang, 0);
+      lane.scale.set(width, 1, Math.max(0.01, len));
+    };
+    if (S.range > 0) { range.visible = true; range.position.set(this.x, py, this.z); range.scale.setScalar(S.range); }
+    switch (S.kind) {
+      case 'circle': circle(h.x, h.z, S.radius ?? 1); break;
+      case 'shot': laneTo(dist, 0.35); circle(h.x, h.z, S.radius ?? 1); break;
+      case 'line': laneTo(S.range, S.width ?? 1); dot.visible = true; dot.position.set(h.x, lv(h.x, h.z), h.z); break;
+      case 'dash': {
+        laneTo(dist, 0.55);
+        tip.visible = true; tip.position.set(h.x, lv(h.x, h.z) + 0.02, h.z); tip.rotation.set(0, ang, 0);
+        if (S.radius) circle(h.x, h.z, S.radius);
+        break;
+      }
+      case 'cone': {
+        const arc = S.arc ?? 0.6;
+        if (cone.userData.arc !== arc) { cone.geometry.dispose(); cone.geometry = new THREE.CircleGeometry(1, 28, -Math.PI / 2 - arc, arc * 2).rotateX(-Math.PI / 2); cone.userData.arc = arc; }
+        cone.visible = true; cone.position.set(this.x, py, this.z); cone.rotation.set(0, ang, 0); cone.scale.setScalar(S.range);
+        range.visible = false;
+        break;
+      }
+      case 'wall': {
+        lane.visible = dot.visible = true;
+        const y = lv(h.x, h.z), wd = S.width ?? 3;
+        lane.rotation.set(0, ang + Math.PI / 2, 0);
+        lane.position.set(h.x - Math.cos(ang) * wd / 2, y, h.z + Math.sin(ang) * wd / 2);
+        lane.scale.set(0.7, 1, wd);
+        dot.position.set(h.x, y, h.z);
+        break;
+      }
+      case 'self': circle(this.x, this.z, S.radius ?? 1); break;
+      case 'ally': {
+        let best: Player = this, bd = 1e9;
+        for (const o of w.players) { if (!o.alive() || this.dist(o) > S.range) continue; const d = Math.hypot(o.x - h.x, o.z - h.z); if (d < bd) { bd = d; best = o; } }
+        circle(best.x, best.z, 1.1);
+        dot.position.set(h.x, lv(h.x, h.z), h.z);
+        break;
+      }
+    }
   }
 
   /** 방향 cone 안의 가장 가까운 적 (보이는 적만) */
@@ -403,7 +483,7 @@ export abstract class Player extends Actor {
         for (let i = 0; i < this.slots.length; i++) {
           const s = this.slots[i];
           if (!want[i] || s.cd > 0) continue;
-          if (this.locked(i)) { if (i > 0 && !this.lockHint) { this.lockHint = 1; w.ui.floatText('Lv 2에 배워요', this.x, this.y + 1.8, this.z, 'fail'); } continue; }
+          if (this.locked(i)) { if (i > 0 && !this.lockHint) { this.lockHint = 1; w.ui.floatText(`Lv ${this.lockLv(i)}에 배워요`, this.x, this.y + 1.8, this.z, 'fail'); } continue; }
           this.castX = this.x; this.castZ = this.z;
           const aimedCmd = this.beginAimedCast(cmd);
           const ok = s.def.execute(this, w);
@@ -499,6 +579,11 @@ export abstract class Player extends Actor {
   /** 보호막 (토리의 대지 갑옷): 피해를 먼저 흡수한다 */
   shield = 0;
   shieldT = 0;
+  /** 보호막 모양: 바위(토리·곰돌) / 불꽃(불멍의 불씨 방패) */
+  shieldKind: 'rock' | 'ember' = 'rock';
+  shieldBy: Player | null = null;
+  /** 불씨 방패: 다음 화상 시각 */
+  emberT = 0;
   private shellFx: THREE.Mesh | null = null;
 
   /** 보호막 시간 진행 + 바위 껍질 표시 (방장·친구 화면 공통) */
@@ -512,6 +597,9 @@ export abstract class Player extends Actor {
     }
     if (this.shellFx) {
       this.shellFx.visible = on;
+      if (!on) { this.shieldKind = 'rock'; this.shieldBy = null; }
+      const m = this.shellFx.material as THREE.MeshLambertMaterial, ember = this.shieldKind === 'ember';
+      if (on && m.userData.ember !== ember) { m.userData.ember = ember; m.color.setHex(ember ? 0xff9040 : 0xb08850); m.emissive.setHex(ember ? 0x803000 : 0x302010); }
       this.shellFx.rotation.y += dt * 0.6;
     }
     void scene;

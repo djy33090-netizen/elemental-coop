@@ -42,6 +42,7 @@ function spikeMesh(w: World) {
 }
 export const fissure: SkillDef = {
   id: 'fissure', name: '땅 가르기', icon: '⛰️', cooldown: T.fissure.cooldown, lock: 0.2,
+  aim: { kind: 'line', range: T.fissure.count * T.fissure.gap, width: T.fissure.width },
   execute(p, w) {
     // 🌳 균열 2갈래
     const R = CONFIG.tree.terra;
@@ -98,6 +99,7 @@ function fissureLine(p: Player, w: World, a: number) {
 /** 스킬2 대지 갑옷: 토리와 가까이 있는 동료에게 피해를 막아 주는 바위 껍질 */
 export const earthArmor: SkillDef = {
   id: 'armor', name: '대지 갑옷', icon: '🛡️', cooldown: T.armor2.cooldown, lock: 0.2,
+  aim: { kind: 'self', range: 0, radius: T.armor2.range },
   execute(p, w) {
     const amt = T.armor2.shield * (p.mods.areaMul > 1 ? 1.2 : 1);
     // 🌳 함께 쓰는 갑옷: 동료도 같은 크기, 더 멀리
@@ -118,6 +120,7 @@ export const earthArmor: SkillDef = {
 /** 궁극기 대지 붕괴: 예고 뒤 넓은 땅이 무너지며 큰 피해 + 기절 + 압박 */
 export const collapse: SkillDef = {
   id: 'collapse', name: '대지 붕괴', icon: '🏔️', cooldown: 0,
+  aim: { kind: 'circle', range: T.collapse.range, radius: T.collapse.radius },
   execute(p, w) {
     const C = T.collapse;
     let { x, z } = p.aimPoint;

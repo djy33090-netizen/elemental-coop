@@ -285,7 +285,7 @@ export class Zones {
         w.particles.burst(m.x, 0.5, m.z, 0xff6a20, 70, 8, 0.3, 1.1, 6);
         w.particles.burst(m.x, 0.5, m.z, 0x4a3a30, 25, 5, 0.25, 1, 5);
         w.particles.ring(m.x, 0.1, m.z, 0xffb040, r, 40);
-        w.explode(m.x, m.z, r, C.damage, 'fire', m.by, { burn: CONFIG.status.burnTime, knock: 7, kind: 'meteor', quiet: true });
+        w.explode(m.x, m.z, r, C.damage * (m.by.has('L10a') ? CONFIG.paths.fire.ultPow : 1), 'fire', m.by, { burn: CONFIG.status.burnTime, knock: 7, kind: 'meteor', quiet: true });
         for (let i = 0; i < C.flames * 3; i++) {
           const a = Math.random() * Math.PI * 2, rr = Math.random() * r * 0.8;
           this.addFlame(m.x + Math.cos(a) * rr, m.z + Math.sin(a) * rr, 3, m.by, w);

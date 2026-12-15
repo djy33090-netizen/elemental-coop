@@ -9,7 +9,9 @@ import { CONFIG } from '../config';
 
 /** 트리에서 얻는 것 (Player.tree에 들어가는 표시) */
 export type TreeFlag = 'skill2' | 'up1' | 'passive' | 'ult' | 'up2' | 'v1a' | 'v1b' | 'v2a' | 'v2b' | 'coop' | 'ult+'
-  | 'ultq' | 'bond' | 'atk' | 'hp' | 'cdr' | 'spd' | 'elem' | 'area' | 'regen' | 'guard';
+  | 'ultq' | 'bond' | 'atk' | 'hp' | 'cdr' | 'spd' | 'elem' | 'area' | 'regen' | 'guard'
+  /** 🛤️ 두 갈래 길: 'L3a' = 3레벨에 A 길 (content/paths) */
+  | `L${number}${'a' | 'b'}`;
 
 /** 저절로 배우는 것 */
 export interface TreeStep { lv: number; kind: 'auto'; flag: TreeFlag }
@@ -193,6 +195,8 @@ export function stepText(kind: CharacterId, flag: TreeFlag, skillNames: { s1: st
 
 /** 갈래 고르기를 강화 카드 모양으로 (메뉴·온라인·저장이 강화와 같은 길을 쓴다). id = tree:캐릭터:표시 */
 export function treeCard(kind: CharacterId, flag: TreeFlag): UpgradeDef {
+  // 이번 레벨에 고를 것이 없는 쪽 (저절로 넘어간다)
+  if ((flag as string) === 'skip') return { id: `tree:${kind}:skip`, name: '✔ 이번엔 쉬어요', desc: '이번 레벨에 고를 것이 없어요', for: kind, apply: () => {} };
   const t = stepText(kind, flag, { s1: '', s2: '', ult: '', passive: '' });
   return {
     id: `tree:${kind}:${flag}`, name: /^\p{Extended_Pictographic}/u.test(t.name) ? t.name : `🌳 ${t.name}`, desc: t.desc, for: kind, once: true,

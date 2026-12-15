@@ -74,7 +74,7 @@ export function makeSnapshot(w: World) {
     p: w.players.map((p) => [
       r2(p.x), r2(p.y), r2(p.z), r2(p.facing), Math.round(p.hp), p.maxHp, Math.round(p.ult), p.downed ? 1 : 0,
       p.moving ? 1 : 0, r2(p.swing), r2(p.dodgeT), r2(p.iframes), r2(p.aimAngle),
-      ...p.slots.map((s) => r2(s.cd)), p.netExtra().map(r2), r2(p.shield),
+      ...p.slots.map((s) => r2(s.cd)), p.netExtra().map(r2), r2(p.shieldKind === 'ember' ? -p.shield : p.shield),
       p.arts.flatMap((a) => [a.id ? ARTIFACT_IDS.indexOf(a.id) : -1, a.lv, r2(a.cd)]),
     ]),
     e: w.enemies.filter((e) => !e.dead).map((e) => [
@@ -143,7 +143,7 @@ export class SnapshotView {
         p.dodgeT = a[10] as number; p.iframes = a[11] as number; p.aimAngle = a[12] as number;
         for (let j = 0; j < n; j++) p.slots[j].cd = a[13 + j] as number;
         p.setNetExtra((a[13 + n] as number[]) ?? []);
-        p.shield = (a[14 + n] as number) ?? 0;
+        { const sh = (a[14 + n] as number) ?? 0; p.shield = Math.abs(sh); if (sh < 0) p.shieldKind = 'ember'; }
         const ar = (a[15 + n] as number[]) ?? [];
         p.arts.forEach((s, j) => { const k = ar[j * 3] ?? -1; s.id = k >= 0 ? ARTIFACT_IDS[k] ?? null : null; s.lv = ar[j * 3 + 1] ?? 0; s.cd = ar[j * 3 + 2] ?? 0; });
         p.updateShield(0, w.scene);

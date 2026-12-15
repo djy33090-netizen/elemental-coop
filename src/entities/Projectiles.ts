@@ -45,6 +45,8 @@ export interface Proj {
   hit?: Set<Enemy>; // 튕김: 이미 맞힌 적
   tickT?: number; // 회오리: 같은 적을 다시 때리는 간격
   tick?: number;
+  /** 🛤️ 불멍 7b: 짝을 스치면 이만큼 회복 (한 번) */
+  healMate?: number;
 }
 
 // 온라인 동기화가 순서 번호를 쓰므로 새 종류는 끝에 추가
@@ -211,6 +213,13 @@ export class Projectiles {
             if (p.pierce) { p.pierce.add(e); continue; }
             alive = false;
             this.end(p, w);
+            break;
+          }
+          if (alive && p.healMate) for (const pl of w.players) {
+            if (pl === p.by || !pl.alive() || Math.hypot(pl.x - p.x, pl.z - p.z) > CONFIG.paths.fire.spark.radius) continue;
+            pl.heal(p.healMate, w);
+            w.particles.burst(pl.x, pl.y + 1, pl.z, 0xffc070, 4, 1.5, 0.1, 0.4, -1);
+            p.healMate = 0;
             break;
           }
         } else {

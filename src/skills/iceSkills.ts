@@ -113,6 +113,7 @@ export const frostStream: SkillDef = {
 /** 스킬1 고드름 창: 멀리 있는 적에게 냉기를 한 번에 (지나가는 액체도 얼린다) */
 export const iceSpear: SkillDef = {
   id: 'spear', name: '고드름 창', icon: '🗡️', cooldown: I.spear.cooldown, lock: 0.15,
+  aim: { kind: 'line', range: I.spear.range, width: 0.5 },
   execute(p, w) {
     const m = p.muzzle(), T = CONFIG.tree.ice;
     // 🌳 고드름 3갈래 · 관통 얼음창(멀리·세게) · 얼음 감옥(맞으면 바로 빙결)
@@ -132,6 +133,7 @@ export const iceSpear: SkillDef = {
 /** (예전 스킬) 서리 폭발: 주변 원형 냉기 + 밀쳐내기. 불길 위면 수증기 장막 */
 export const frostNova: SkillDef = {
   id: 'nova', name: '서리 폭발', icon: '💠', cooldown: I.nova.cooldown, lock: 0.25,
+  aim: { kind: 'self', range: 0, radius: I.nova.radius },
   execute(p, w) {
     const r = I.nova.radius * p.mods.areaMul;
     sfx('nova');
@@ -147,6 +149,7 @@ export const frostNova: SkillDef = {
 /** 스킬2 얼음벽: 앞쪽에 3칸짜리 벽 (불에 맞으면 녹음) */
 export const iceWall: SkillDef = {
   id: 'wall', name: '얼음벽', icon: '🧱', cooldown: I.wall.cooldown, lock: 0.2,
+  aim: { kind: 'wall', range: 7, width: I.wall.width },
   execute(p, w) {
     // 조준 방향을 8방향 중 하나로 맞추고, 그와 수직으로 3칸
     const a = Math.round(p.aimAngle / (Math.PI / 4)) * (Math.PI / 4);
@@ -183,6 +186,7 @@ export const iceWall: SkillDef = {
 /** 궁극기 블리자드: 넓은 범위에 5초간 눈보라 */
 export const blizzard: SkillDef = {
   id: 'blizzard', name: '블리자드', icon: '🌨️', cooldown: 0,
+  aim: { kind: 'circle', range: I.blizzard.range, radius: I.blizzard.radius },
   execute(p, w) {
     let { x, z } = p.aimPoint;
     const d = Math.hypot(x - p.x, z - p.z);

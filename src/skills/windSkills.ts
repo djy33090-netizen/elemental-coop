@@ -27,6 +27,7 @@ export const windBlade: SkillDef = {
 /** 스킬1 돌풍: 앞쪽 부채꼴의 적을 밀쳐 내고, 날아오는 적 투사체를 날려 버린다 */
 export const gale: SkillDef = {
   id: 'gale', name: '돌풍', icon: '💨', cooldown: W.gale.cooldown, lock: 0.2,
+  aim: { kind: 'cone', range: W.gale.range, arc: W.gale.arc },
   execute(p, w) {
     const C = W.gale, R = C.range * (p.mods.areaMul > 1 ? 1.15 : 1), TW = CONFIG.tree.wind;
     // 🌳 끌어당기는 돌풍 · 칼바람(피해 2배, 좁게)
@@ -67,6 +68,7 @@ export const gale: SkillDef = {
 /** 스킬2 회오리: 천천히 나아가며 주변 적을 끌어당기고 계속 피해 + 휩쓸림 */
 export const tornado: SkillDef = {
   id: 'tornado', name: '회오리', icon: '🌪️', cooldown: W.tornado.cooldown, lock: 0.2,
+  aim: { kind: 'line', range: W.tornado.range, width: W.tornado.pullRange },
   execute(p, w) {
     const C = W.tornado, m = p.muzzle(), TW = CONFIG.tree.wind;
     // 🌳 회오리 둘 · 회오리 길(멀리) · 날개 회오리(크고 세게)
@@ -85,6 +87,7 @@ export const tornado: SkillDef = {
 /** 궁극기 폭풍의 눈: 조준한 자리에 큰 소용돌이. 몇 초 동안 적을 끌어모으며 피해 */
 export const stormEye: SkillDef = {
   id: 'eye', name: '폭풍의 눈', icon: '🌀', cooldown: 0,
+  aim: { kind: 'circle', range: W.eye.range, radius: W.eye.radius },
   execute(p, w) {
     const C = W.eye;
     let { x, z } = p.aimPoint;

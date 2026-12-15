@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { fireAfterUlt } from '../skills/fireTree';
 import { treeFusion } from '../skills/treeFx';
 import { sfx } from '../core/Audio';
 import { trigger } from './reactions';
@@ -42,6 +43,7 @@ export class Fusion {
       p.swing = 1;
       p.lock = 0.3;
       w.ui.floatText(p.ultDef.name + '!', p.x, p.y + 2.1, p.z, `${p.kind} big`);
+      fireAfterUlt(p, w);
     }
   }
 

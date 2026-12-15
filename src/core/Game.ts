@@ -7,6 +7,8 @@ import { Guardian } from '../entities/Guardians';
 import { makeFloorBoss, type FloorBossKind } from '../entities/BossFactory';
 import { audio, sfx, type Sfx, type Track } from './Audio';
 import { tickPassives, PASSIVES } from '../content/passives';
+import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, pickOf } from '../content/paths';
+import { resetFireTree, updateFireTree } from '../skills/fireTree';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, type TreeFlag } from '../content/skilltree';
 import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
@@ -647,6 +649,8 @@ export class Game {
     w.coop = newCoop();
     w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
     w.players = s.kinds.map((k, i) => this.makePlayer(k, i, s.staffs[i]));
+    setPathRoster(w.players);
+    resetFireTree();
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
     // 영구 강화 → 고른 강화를 순서대로 다시 적용 (능력치는 저장하지 않는다)
     const B = meta.bonus();
@@ -661,6 +665,9 @@ export class Game {
     w.teamDirty = true;
     w.players.forEach((p, i) => { for (const f of s.lv[i]?.tree ?? autoFlags(w.team.level)) p.tree.add(f as TreeFlag); });
     this.treeQueue = (s.treeQ ?? []).map((q) => (typeof q === 'number' ? q : w.team.level));
+    for (const p of w.players) { refreshLoadout(p); for (let l = 2; l <= w.team.level; l++) this.grow(p); }
+    // 예전 저장: 아직 안 고른 길 레벨이 있으면 다시 고르게
+    if (!this.treeQueue.length && w.players.some((p) => nextPathLv(p, w.team.level))) this.treeQueue.push(w.team.level);
     this.cardUse = s.cardUse ? { ...s.cardUse } : { reroll: 0, ban: 0 };
     for (const id of s.bans ?? []) banCard(id);
     for (const [i, id, rarity] of s.ups) {
@@ -818,6 +825,8 @@ export class Game {
     this.cardUse = { reroll: 0, ban: 0 };
     w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
     w.players = this.kinds.map((k, i) => this.makePlayer(k, i, this.staffs[i]));
+    setPathRoster(w.players);
+    resetFireTree();
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
     // 영구 강화 · 어려움 모드
     const B = meta.bonus();
@@ -837,6 +846,8 @@ export class Game {
     this.closeCamp();
     this.buildFloor();
     this.state = 'play';
+    // 🛤️ 길 캐릭터는 첫 방에 들어가기 전에 1레벨 스킬을 고른다
+    if (w.players.some((p) => hasPath(p.kind))) { this.treeQueue.push(1); this.upgradeDelay = 0.4; }
     if (B.card) this.world.gainXp(CONFIG.tree.xp.startGift);
     this.startTutorial();
     this.saveNow();
@@ -1425,6 +1436,7 @@ export class Game {
     w.telegraphs.update(dt);
     w.dungeon.update(dt, w);
     w.updateTimers(dt);
+    updateFireTree(w, dt);
 
     if (this.treeQueue.length && !w.enemies.some((e) => !e.dead && !e.prop)) {
       this.upgradeDelay -= dt;
@@ -1439,15 +1451,35 @@ export class Game {
   private treeQueue: number[] = [];
   private openTreePick() {
     const lv = this.treeQueue.shift()!;
-    const ps = this.world.players, seed = getRunSeed();
-    const cards = ps.map((p) => {
-      const d = nextDuel(p, seed);
+    const w = this.world, ps = w.players, seed = getRunSeed();
+    setPathRoster(ps);
+    const pathLv = ps.map((p) => nextPathLv(p, w.team.level));
+    const cards = ps.map((p, i) => {
+      // 🛤️ 길 캐릭터: 아직 안 고른 가장 낮은 레벨의 A·B
+      if (hasPath(p.kind)) return pathLv[i] ? (['a', 'b'] as const).map((s) => ({ ...pathCard(p, pathLv[i], s), rarity: 'common' as Rarity, have: 0 })) : [];
+      const d = lv >= 2 ? nextDuel(p, seed) : null;
       return d ? [d.a, d.b].map((f) => ({ ...treeCard(p.kind, f), rarity: 'common' as Rarity, have: 0 })) : [];
     });
     if (cards.every((c) => !c.length)) return;
-    // 한쪽만 다 고른 경우(예전 저장): 빈 칸 대신 이미 배운 것 표시만
-    cards.forEach((c, i) => { if (!c.length) c.push({ ...treeCard(ps[i].kind, 'skill2'), name: '✔ 다 배웠어요', desc: '고를 갈래가 없어요', rarity: 'common' as Rarity, have: 0 }); });
-    this.openMenu(ps, cards, `Lv ${lv} — 둘 중 하나를 고르세요`);
+    // 고를 것이 없는 쪽: 빈 칸 대신 표시만 (저절로 넘어간다)
+    const skip = cards.map((c) => !c.length);
+    cards.forEach((c, i) => { if (!c.length) c.push({ ...treeCard(ps[i].kind, 'skip' as TreeFlag), rarity: 'common' as Rarity, have: 0 }); });
+    this.openMenu(ps, cards, `Lv ${Math.max(lv, ...pathLv)} — 둘 중 하나를 고르세요`);
+    // 1인 모드: 조작하지 않는 AI 짝은 스스로 고른다 (플레이어 길의 반대쪽 위주)
+    ps.forEach((p, i) => {
+      if (this.role === 'guest') return;
+      const ai = this.mode === 'solo' && i !== this.active && hasPath(p.kind) && pathLv[i];
+      if (!skip[i] && !ai) return;
+      if (ai) this.menu.sel[i] = aiSide(p, ps[this.active], pathLv[i]) === 'a' ? 0 : 1;
+      this.menu.confirm(i);
+    });
+  }
+
+  /** 📈 레벨업 자동 성장 (config.level): 최대 체력·피해가 조금씩 */
+  private grow(p: Player) {
+    const L = CONFIG.level, add = Math.round(p.maxHp * L.hp);
+    p.maxHp += add; p.hp += add;
+    p.mods.damage *= L.damage;
   }
 
   /** 레벨이 올랐다: 두 사람 모두 같은 단계를 배운다 (방장·혼자 하기에서만 불린다) */
@@ -1455,7 +1487,7 @@ export class Game {
     const w = this.world, st = stepAt(lv);
     const got: string[] = [];
     for (const p of w.players) {
-      if (st?.kind === 'auto') {
+      if (st?.kind === 'auto' && !hasPath(p.kind)) {
         p.tree.add(st.flag);
         const d = p.def;
         const t = stepText(p.kind, st.flag, { s1: d.skills[p.treeSlot('s1')].name, s2: d.skills[p.treeSlot('s2')].name, ult: d.ult.name, passive: PASSIVES[p.kind].name });
@@ -1466,7 +1498,8 @@ export class Game {
       for (let k = 0; k < 4; k++) w.particles.burst(p.x, p.y + 0.3 + k * 0.7, p.z, k % 2 ? 0xfff2a0 : 0xffffff, 10, 1.2, 0.14, 0.9, -3);
       w.particles.ring(p.x, p.y + 0.1, p.z, 0xffe070, 1.6, 24);
     }
-    if (w.players.some((p) => nextDuel(p, getRunSeed()))) { this.treeQueue.push(lv); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('⚔️ 갈래를 고를 수 있어요!'); }
+    for (const p of w.players) this.grow(p);
+    if (w.players.some((p) => (hasPath(p.kind) ? nextPathLv(p, lv) : nextDuel(p, getRunSeed())))) { this.treeQueue.push(lv); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('⚔️ 갈래를 고를 수 있어요!'); }
     w.slowT = Math.max(w.slowT, CONFIG.tree.slow);
     w.teamDirty = true;
     sfx('levelUp');
@@ -2090,7 +2123,7 @@ export class Game {
         if (this.role !== 'guest') break;
         const up = (m.l as number) > w.team.level;
         w.team = { level: m.l as number, xp: m.x as number };
-        (m.tr as string[][]).forEach((fl, i) => { const p = w.players[i]; if (p) { p.tree.clear(); for (const f of fl) p.tree.add(f as TreeFlag); } });
+        (m.tr as string[][]).forEach((fl, i) => { const p = w.players[i]; if (p) { p.tree.clear(); for (const f of fl) p.tree.add(f as TreeFlag); refreshLoadout(p); } });
         if (up) { sfx('levelUp'); for (const p of w.players) w.particles.ring(p.x, p.y + 0.1, p.z, 0xffe070, 1.6, 24); }
         break;
       }
@@ -2204,6 +2237,7 @@ export class Game {
       w.coop = newCoop();
       w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
       w.players = kinds.map((k, i) => this.makePlayer(k, i, staffs[i]));
+      setPathRoster(w.players);
       w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
       this.hud.buildPanels(w.players);
       // 💎 내 꾸미기를 호스트에게 알린다

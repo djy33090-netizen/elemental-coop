@@ -4,6 +4,7 @@ import { MAX_LEVEL } from '../content/skilltree';
 import type { BarkEvent } from '../content/story/types';
 import * as THREE from 'three';
 import { audio, sfx, sfxAt, type Sfx } from './Audio';
+import { warmMul, emberShieldHit } from '../skills/fireTree';
 import { passiveDamageMul, passiveOnHurt, passiveOnKill } from '../content/passives';
 
 /** 원소별로 기본 타격음 위에 겹치는 소리 */
@@ -308,8 +309,14 @@ export class World {
     const resonated = !!rel && this.resonance.hit(e, rel, o.src ?? o.by?.kind, this, o.by);
     if (resonated && e.dead) return 0;
     if (!o.noReact && !resonated && (el !== 'none' || o.heavy)) {
+      // 🛤️ 불멍 8a 시동: 내가 불을 건 적에게 짝이 반응을 일으키면 더 아프다
+      const burner = e.status.burn > 0 ? e.status.burnBy : null;
       const r = elementalHit(e, el, this, o.by, o.heavy);
       mult = r.mult; consumed = r.consumed; flat = r.flat;
+      if (burner && burner !== o.by && burner.has?.('L8a') && (consumed || flat !== undefined || mult > 1)) {
+        const k = CONFIG.paths.fire.starter;
+        mult *= k; if (flat !== undefined) flat *= k;
+      }
       if (e.dead) return 0;
     }
     // 짝이 원소 반응을 일으키면 뒤집힌 원소가 돌아온다
@@ -506,8 +513,8 @@ export class World {
   }
 
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
-    if (!p.alive() || (p.iframes > 0 && !ignoreIframes)) return;
-    amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this) * (p.has('guard') ? CONFIG.tree.duel.guard : 1);
+    if (!p.alive() || ((p.iframes > 0 || p.invulnT > 0) && !ignoreIframes)) return;
+    amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this) * (p.has('guard') ? CONFIG.tree.duel.guard : 1) * warmMul(p, this);
     // 보호막이 먼저 막는다
     if (p.shield > 0) {
       const absorb = Math.min(p.shield, amount);
@@ -515,6 +522,7 @@ export class World {
       amount -= absorb;
       this.particles.burst(p.x, p.y + 0.9, p.z, 0xb08850, 6, 2.5, 0.12, 0.4, 2);
       if (p.shield <= 0) { p.shieldT = 0; sfx('rock', 0.7); }
+      emberShieldHit(p, this, p.shield <= 0);
       if (amount <= 0) { sfx('blocked', 0.5); this.ui.floatText('막음', p.x, p.y + 1.6, p.z, 'block'); return; }
     }
     const before = p.hp;

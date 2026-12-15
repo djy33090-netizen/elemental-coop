@@ -41,6 +41,7 @@ function shockBurst(x: number, z: number, p: Player, w: World) {
 /** 스킬1 번개 점멸: 순간이동하며 떠난 자리와 도착한 자리에 감전 폭발 */
 export const blink: SkillDef = {
   id: 'blink', name: '번개 점멸', icon: '✨', cooldown: N.blink.cooldown,
+  aim: { kind: 'dash', range: N.blink.distance, radius: N.blink.radius },
   execute(p, w) {
     const c = p.cmd!;
     const S2 = Math.SQRT1_2;
@@ -73,6 +74,7 @@ export const blink: SkillDef = {
 /** 스킬2 낙뢰: 조준한 자리에 하늘에서 번개가 내리치고, 맞은 적에게서 옆 적들로 줄줄이 튄다 */
 export const lightningStrike: SkillDef = {
   id: 'strike', name: '낙뢰', icon: '🌩️', cooldown: N.strike.cooldown, lock: 0.15,
+  aim: { kind: 'circle', range: N.strike.range, radius: N.strike.radius },
   execute(p, w) {
     const C = N.strike;
     let { x, z } = p.aimPoint;
@@ -125,6 +127,7 @@ export const lightningStrike: SkillDef = {
 /** 궁극기 번개 폭풍: 몇 초 동안 정한 자리(꾹 눌러 조준, 아니면 찌릿이 선 곳) 둘레에 번개가 무작위로 쏟아진다 (적이 있으면 적 쪽으로 잘 떨어진다) */
 export const chainStorm: SkillDef = {
   id: 'storm', name: '번개 폭풍', icon: '⛈️', cooldown: 0,
+  aim: { kind: 'circle', range: 9, radius: N.storm.radius },
   execute(p, w) {
     const C = N.storm;
     const dur = C.duration * p.mods.ultTime;

@@ -1,5 +1,6 @@
 // 🤝 동료 NPC: 지역에 먼저 와서 싸우고 있는 새싹반 친구(캐릭터 그대로 + AI)와 마을 의용대(약한 근접).
 // 처음엔 방어선을 지키다가 플레이어가 가까이 오면 합류해 따라온다. 쓰러지면 짧게 부활시킬 수 있고, 지역이 끝나면 먼저 떠난다.
+import { hasPath, allyPathFlags, refreshLoadout } from '../content/paths';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
@@ -77,7 +78,9 @@ const actor = (a: Ally): Actor => (a.p ?? a.m)!;
 const hpOf = (a: Ally) => actor(a).hp;
 
 /** 레벨에 맞는 동료 스킬: 저절로 배우는 것(궁극기 빼고) + 레벨 수만큼 스킬 갈래 앞쪽 */
-function allyFlags(level: number): TreeFlag[] {
+function allyFlags(level: number, kind: CharacterId): TreeFlag[] {
+  // 🛤️ 길 캐릭터: 기본 길로
+  if (hasPath(kind)) return allyPathFlags(kind, level);
   const out: TreeFlag[] = TREE_STEPS.filter((s) => s.lv <= level && s.flag !== 'ult').map((s) => s.flag);
   const skills = DUELS.filter((d) => d.cat === 'skill' && d.minLv <= level);
   skills.slice(0, Math.max(0, Math.floor((level - 1) / 2))).forEach((d) => out.push(d.a));
@@ -140,7 +143,8 @@ export class Allies {
       const p = createPlayer(kind, 2 + this.list.length);
       p.maxHp = p.hp = Math.round(p.maxHp * A.mateHp);
       p.mods.damage *= A.mateDamage;
-      for (const f of allyFlags(level)) p.tree.add(f);
+      for (const f of allyFlags(level, p.kind)) p.tree.add(f);
+      refreshLoadout(p);
       p.setPosition(x, z, w);
       p.aimMarker.visible = false;
       al.p = p;
@@ -154,7 +158,7 @@ export class Allies {
 
   /** 팀 레벨이 오르면 새싹반 동료도 같이 배운다 */
   syncLevel(level: number) {
-    for (const a of this.list) if (a.p) for (const f of allyFlags(level)) a.p.tree.add(f);
+    for (const a of this.list) if (a.p) { for (const f of allyFlags(level, a.p.kind)) a.p.tree.add(f); refreshLoadout(a.p); }
   }
 
   /** 가장 가까운 살아 있는 플레이어 */

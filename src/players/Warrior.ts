@@ -21,16 +21,19 @@ export const cleave: SkillDef = {
 /** 스킬1 방패 돌진: 방패를 앞세워 돌격하며 부딪힌 적을 날리고 기절 */
 export const charge: SkillDef = {
   id: 'charge', name: '방패 돌진', icon: '🐗', cooldown: W.charge.cooldown,
+  aim: { kind: 'dash', range: W.charge.distance },
   execute: (p, w) => (p as Warrior).charge(w),
 };
 /** 스킬2 도발: 주변 적의 표적을 자기에게 + 받는 피해 감소 */
 export const taunt: SkillDef = {
   id: 'taunt', name: '도발', icon: '🛡️', cooldown: W.taunt.cooldown, lock: 0.25,
+  aim: { kind: 'self', range: 0, radius: W.taunt.radius },
   execute: (p, w) => (p as Warrior).doTaunt(w),
 };
 /** 궁극기 대지 가르기: 조준 방향으로 땅이 차례로 갈라지며 적을 띄우고 상태이상을 터뜨린다 */
 export const groundSplit: SkillDef = {
   id: 'split', name: '대지 가르기', icon: '⛰️', cooldown: 0,
+  aim: { kind: 'line', range: W.split.length, width: W.split.width },
   execute: (p, w) => (p as Warrior).groundSplit(w),
 };
 

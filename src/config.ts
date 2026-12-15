@@ -588,7 +588,7 @@ export const CONFIG = {
     logHp: 30,
     /** 강 건너기: 대시·회피·점멸이 액체 위를 지나갈 수 있는 최대 칸 수 */
     cross: {
-      fire: { mode: 'dash', tiles: 3 },
+      fire: { mode: 'dodge', tiles: 3 },
       warrior: { mode: 'dash', tiles: 2 },
       nova: { mode: 'blink', tiles: 4 },
       wind: { mode: 'dodge', tiles: 4 },
@@ -607,6 +607,9 @@ export const CONFIG = {
     victoryHold: 11,
     battle2From: 4,
     /** ⚔️ 지역마다 다른 전투 곡: [파일, 빠르기·음높이 배율]. 'battle_지역' 파일(예: battle_ice.mp3)을 넣으면 그 곡이 먼저 나온다 */
+    /** 싸울 때마다 돌아가며 트는 전투 곡 [파일, 빠르기]. 같은 곡도 빠르기가 다르면 다른 느낌 */
+    battlePool: [['battle', 1], ['battle2', 1], ['defense', 1], ['resonance', 0.96], ['battle', 1.12], ['boss_twins', 0.94], ['battle2', 0.9], ['defense', 1.1], ['boss_storm', 0.92]] as [string, number][],
+    /** 지역 색깔: 전투 곡 빠르기를 조금 바꾼다 (반만 반영) */
     battleMix: {
       forest: ['battle', 1], ice: ['battle2', 0.92], lava: ['defense', 1], storm: ['battle', 1.1], desert: ['battle2', 1.06], crystal: ['battle', 0.9],
       dark: ['battle2', 0.86], temple: ['defense', 0.93], school: ['battle', 1.05], gate: ['battle2', 1.12], ancient: ['defense', 1.08], king: ['battle2', 1],
@@ -844,7 +847,7 @@ export const CONFIG = {
     chargeGap: 0.4,
     /** 같은 스킬을 한 번 더 (화염구 2연발·낙뢰 2줄기·돌풍 2연타): 늦게 나가는 시간, 두 번째의 각도 차이 */
     echoDelay: 0.22, echoAngle: 0.12,
-    fire: { trailMul: 2, splitCount: 6, splitDamage: 9, pitRadius: 2, pitTime: 4, igniteDamage: 14, phoenixRadius: 2.6, phoenixDamage: 34, rainCount: 6, rainDamage: 26, rainRadius: 3.5 },
+    fire: { trailMul: 2, splitCount: 6, splitDamage: 9, pitRadius: 2, pitTime: 3, igniteDamage: 14, phoenixRadius: 2.6, phoenixDamage: 34, rainCount: 6, rainDamage: 26, rainRadius: 3.5 },
     ice: { spread: 0.22, wallExtra: 2, wallHpMul: 2, longRange: 1.6, longDamage: 1.5, prisonChill: 200, spikeDamage: 10, spikeChill: 40, spikeEvery: 0.6 },
     warrior: { tauntGuard: 0.4, chainCut: 0.6, bashRadius: 2.6, bashKnock: 12, bashDamage: 18, shoutStun: 1.2, roarShield: 30, splitAngle: 0.45 },
     nova: { trapTicks: 4, trapEvery: 0.7, rainCount: 5, rainDamage: 12, rainRadius: 3, pillarTicks: 6, pillarEvery: 0.5, pillarDamage: 10, tailDamage: 14, ultBolts: 2 },
@@ -852,6 +855,33 @@ export const CONFIG = {
     wind: { twinAngle: 0.28, pull: -6, bladeDamage: 2, bladeArc: 0.7, pathRange: 1.8, wingRadius: 1.5, wingPull: 1.6, eyeMul: 2 },
     /** 합심 숙련: 합체 궁극기 때 가운데에 한 번 더 터지는 힘 */
     coop: { damage: 40, radius: 4.5 },
+  },
+  /** 📈 레벨업 자동 성장 (모든 캐릭터): 레벨이 오를 때마다 최대 체력 +hp(비율), 주는 피해 ×damage */
+  level: { hp: 0.05, damage: 1.04 },
+  /** 🛤️ 두 갈래 길 스킬트리 (content/paths). fullNeed: Lv1~9에서 같은 길을 이만큼 고르면 Lv10이 '완전 각성' */
+  paths: {
+    fullNeed: 6,
+    /** 1인 모드 AI 짝: 플레이어가 고른 길의 반대쪽을 고를 확률 (나머지는 같은 쪽) */
+    aiOpposite: 0.8,
+    fire: {
+      /** 불씨 방패: 짝(없으면 나)에게 보호막. 막을 때 주변 적 화상 · 3b 깨질 때 폭발 */
+      shield: { cooldown: 7, amount: 30, time: 6, range: 10, burnRadius: 2.4, burnEvery: 0.5, burnDamage: 6, breakRadius: 3, breakDamage: 40 },
+      /** 모닥불: 놓은 자리에서 둘 다 회복, 들어온 적 화상 · 6a 두 개까지 · 6b 다가오는 적을 밀어냄 */
+      bonfire: { cooldown: 10, time: 8, radius: 2.6, range: 9, heal: 3, every: 0.5, burnDamage: 4, push: 6 },
+      /** 불사조의 날개: 둘 다 time초 무적 + 지나간 길에 불길 (완전 각성 A: 불길 trailMul배) */
+      phoenix: { time: 5, trail: 3, every: 0.12, trailMul: 2 },
+      /** 4a 점화: 화상 입은 적을 쓰러뜨리면 폭발 / 4b 온기: 내 근처 짝이 받는 피해 배율 */
+      ignite: { radius: 2.4, damage: 22 },
+      warm: { range: 5, mul: 0.85 },
+      /** 7b 따뜻한 불티: 짝을 스치면 회복 */
+      spark: { heal: 2, radius: 0.9 },
+      /** 8a 시동: 내가 불을 건 적에게 짝의 반응 피해 배율 / 8b 기폭: 반응 범위 배율 */
+      starter: 1.3, detonator: 1.5,
+      /** 9 합심: 삼중 공명 때 끌어모으는 힘 / 피해 배율 */
+      resonance: { pull: 7, damage: 1.4 },
+      /** 10a 궁극기 위력 / 10b 짝의 궁극기 게이지를 채우는 비율 / 완전 각성 B 부활 체력 */
+      ultPow: 1.5, ultGift: 0.5, reviveHp: 0.5,
+    },
   },
   /** 🎯 꾹 눌러 조준: hold초 넘게 누르면 조준 표시, 떼는 곳에 쓴다. range: 최대 거리, moveSpeed: 조준 장치가 없을 때(키보드 P2·패드 왼스틱) 표시 이동 속도
    *  touchDrag: 폰 버튼 반지름의 몇 배를 끌면 최대 거리, touchDead: 이보다 덜 끌면 조준 안 함 */

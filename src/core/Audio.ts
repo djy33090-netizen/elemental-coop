@@ -268,7 +268,12 @@ export class AudioSys {
   forceTrack: { t: Track; flavor: string } | null = null;
   music(t: Track, flavor = 'forest') {
     if (this.forceTrack) { t = this.forceTrack.t; flavor = this.forceTrack.flavor; }
+    // ⚔️ 새 싸움이 시작될 때마다 다음 전투 곡으로
+    const isB = (x: Track) => x === 'battle' || x === 'battle2';
+    if (isB(t) && !isB(this.want)) this.battleN++;
     this.want = t; this.fileFlavor = flavor; this.wantFlavor = FLAVORS[flavor] ? flavor : 'forest'; }
+  /** 지금까지 시작한 싸움 수 (전투 곡 돌리기) */
+  private battleN = 0;
   /** 파일 곡 고르기용 색깔 (학교·악마의 문처럼 합성 음악에는 없는 지역도) */
   private fileFlavor = 'forest';
 
@@ -571,8 +576,16 @@ export class AudioSys {
     // ⚔️ 전투 곡: 그 지역 전용 파일 → 지역별 섞기(다른 곡 + 빠르기·음높이)
     if (t === 'battle' || t === 'battle2') {
       if (ok('battle_' + flavor)) return 'battle_' + flavor;
-      const mix = CONFIG.audio.battleMix[flavor];
-      if (mix && ok(mix[0])) { this.fileRate = mix[1]; return mix[0]; }
+      // 싸울 때마다 곡 목록(battlePool)을 돌아가며: 지역마다 시작점이 달라 같은 지역에서도 매번 다르다
+      const pool = CONFIG.audio.battlePool.filter(([k]) => ok(k));
+      if (pool.length) {
+        const mix = CONFIG.audio.battleMix[flavor];
+        const off = Math.max(0, Object.keys(CONFIG.audio.battleMix).indexOf(flavor)) * 3;
+        const n = this.battleN + (t === this.want ? 0 : 1);
+        const [k, rate] = pool[(off + n) % pool.length];
+        this.fileRate = rate * (mix ? 1 + (mix[1] - 1) * 0.5 : 1);
+        return k;
+      }
     }
     let key: string | undefined = t;
     // 보스 전용 곡 → 다른 대체 곡 → 일반 보스 곡 순서

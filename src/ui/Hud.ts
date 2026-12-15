@@ -6,6 +6,7 @@ import { AFFIX_INFO } from '../entities/Elite';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { PASSIVES, passiveActive } from '../content/passives';
+import { PATHS, hasPath, pickOf } from '../content/paths';
 import type { CharacterId } from '../content/characters/types';
 import type { Player } from '../players/Player';
 import type { Enemy } from '../entities/Enemy';
@@ -34,7 +35,7 @@ const h = (tag: string, cls = '', html = '') => {
 /** HTML 오버레이 HUD */
 export class Hud {
   root = h('div', 'hud');
-  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement; lock: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement; arts: { el: HTMLElement; icon: HTMLElement; cd: HTMLElement; key: HTMLElement; lv: HTMLElement; id: string }[] }[] = [];
+  private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement; lock: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement; ver: number; arts: { el: HTMLElement; icon: HTMLElement; cd: HTMLElement; key: HTMLElement; lv: HTMLElement; id: string }[] }[] = [];
   private floats: Floating[] = [];
   private bannerEl = h('div', 'banner');
   private bannerT = 0;
@@ -130,7 +131,9 @@ export class Hud {
         row.append(s);
         return { el: s, cd, key, lock };
       });
-      const pd = PASSIVES[p.kind as CharacterId];
+      // 🛤️ 길 캐릭터: 4레벨에 고른 패시브
+      const p4 = hasPath(p.kind) ? pickOf(p, 4) : null;
+      const pd = hasPath(p.kind) ? (p4 ? PATHS[p.kind]!.opt(4, p4, p) : { icon: '✨', name: '패시브 Lv 4', desc: '4레벨에 고른다' }) : PASSIVES[p.kind as CharacterId];
       const pass = h('div', 'ppass', pd ? `${pd.icon} ${pd.name}` : '');
       if (pd) pass.title = pd.desc;
       // 🎒 아티팩트 두 칸
@@ -143,7 +146,7 @@ export class Hud {
       });
       el.append(name, pass, bar, row);
       this.root.append(el);
-      this.panels.push({ el, hp, hpText, skills, name, ultFill, pass, arts });
+      this.panels.push({ el, hp, hpText, skills, name, ultFill, pass, ver: p.loadoutVer, arts });
     }
   }
 
@@ -282,6 +285,8 @@ export class Hud {
 
   update(dt: number, w: World) {
     if (!this.camera) return;
+    // 🛤️ 길을 고르면 스킬 칸·궁극기가 바뀐다: 다시 그린다
+    if (w.players.some((p, i) => this.panels[i] && this.panels[i].ver !== p.loadoutVer)) this.buildPanels(w.players);
     w.players.forEach((p, i) => {
       const P = this.panels[i];
       if (!P) return;
@@ -294,11 +299,11 @@ export class Hud {
       P.el.classList.toggle('downed', p.downed);
       P.pass.classList.toggle('on', passiveActive(p, w));
       // 🌳 아직 배우지 않은 것: 어둡게 + 배우는 레벨
-      P.pass.classList.toggle('locked', !p.has('passive'));
+      P.pass.classList.toggle('locked', hasPath(p.kind) ? !pickOf(p, 4) : !p.has('passive'));
       p.slots.forEach((s, k) => {
         const lk = p.locked(k);
         P.skills[k].el.classList.toggle('locked', lk);
-        if (lk) P.skills[k].lock.textContent = 'Lv 2';
+        if (lk) P.skills[k].lock.textContent = `Lv ${p.lockLv(k)}`;
         const tot = p.cooldownOf(k);
         // 냉기 줄기: 기본 공격 칸이 자원 게이지 (과열이면 빨강)
         const res = k === 0 && s.def.id === 'stream' ? 1 - p.frost.v / CONFIG.ice.stream.resource : 0;

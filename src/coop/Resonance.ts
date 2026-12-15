@@ -52,9 +52,12 @@ export class Resonance {
   fire(def: TripleDef, e: Enemy, w: World, by?: Player) {
     const C = CONFIG.resonance, x = e.x, z = e.z;
     const has = (k: ResEl) => def.els.includes(k);
-    const mul = (by?.mods.damage ?? 1) * (def.detonate ? C.detonateMul : 1);
+    // 🛤️ 불멍 9 합심: 중심(끌어모음) / 마무리(피해)
+    const R9 = CONFIG.paths.fire.resonance, pull9 = w.players.some((p) => p.alive() && p.has('L9a')), fin9 = w.players.some((p) => p.alive() && p.has('L9b'));
+    const mul = (by?.mods.damage ?? 1) * (def.detonate ? C.detonateMul : 1) * (fin9 ? R9.damage : 1);
     const near = w.enemies.filter((o) => !o.dead && Math.hypot(o.x - x, o.z - z) <= C.radius + o.radius);
-    if (def.pull) for (const o of near) if (o !== e && !o.heavy) o.knock(x - o.x, z - o.z, C.pull);
+    if (def.pull || pull9) for (const o of near) if (o !== e && !o.heavy) o.knock(x - o.x, z - o.z, def.pull ? C.pull : R9.pull);
+    if (pull9) w.particles.burst(x, 0.5, z, 0xff7a20, 30, 3, 0.2, 0.8, -5);
     for (const o of near) {
       w.damageEnemy(o, C.damage * mul, {
         by, element: 'none', kind: 'triple', noReact: true, big: o === e,

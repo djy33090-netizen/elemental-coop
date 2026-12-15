@@ -12,7 +12,8 @@ export const fireBolt: SkillDef = {
     const n = 1 + p.mods.multiShot;
     for (let i = 0; i < n; i++) {
       const a = p.aimAngle + (i - (n - 1) / 2) * 0.16 + (Math.random() - 0.5) * 0.05;
-      w.projectiles.spawn('bolt', m.x, m.z, a, F.bolt.speed, F.bolt.range, F.bolt.damage * p.mods.damage, 'player', { by: p, element: 'fire' });
+      // 🛤️ 7a 관통 화염탄 / 7b 따뜻한 불티(짝을 스치면 회복)
+      w.projectiles.spawn('bolt', m.x, m.z, a, F.bolt.speed, F.bolt.range, F.bolt.damage * p.mods.damage, 'player', { by: p, element: 'fire', pierce: p.has('L7a') ? new Set() : undefined, healMate: p.has('L7b') ? CONFIG.paths.fire.spark.heal : 0 });
     }
     sfx('fireBolt', 0.5);
     return true;
@@ -22,6 +23,7 @@ export const fireBolt: SkillDef = {
 /** 스킬1 화염구: 느리게 날아가 폭발 */
 export const fireball: SkillDef = {
   id: 'fireball', name: '화염구', icon: '☄️', cooldown: F.fireball.cooldown, lock: 0.2,
+  aim: { kind: 'shot', range: F.fireball.range, radius: F.fireball.radius },
   execute(p, w) {
     const m = p.muzzle();
     w.projectiles.spawn('fireball', m.x, m.z, p.aimAngle, F.fireball.speed, F.fireball.range, F.fireball.damage * p.mods.damage, 'player', { by: p, element: 'fire' });
@@ -33,6 +35,7 @@ export const fireball: SkillDef = {
 /** 스킬2 불길 대시: 지나간 자리에 3초간 불길 */
 export const flameDash: SkillDef = {
   id: 'dash', name: '불길 대시', icon: '💨', cooldown: F.dash.cooldown,
+  aim: { kind: 'dash', range: F.dash.distance },
   execute(p, w) {
     // 이동 입력이 있으면 그 방향, 없으면 조준 방향
     const c = p.cmd!;
@@ -66,6 +69,7 @@ export const flameDash: SkillDef = {
 /** 궁극기 메테오: 예고 원 1초 뒤 운석 낙하 */
 export const meteor: SkillDef = {
   id: 'meteor', name: '메테오', icon: '🌋', cooldown: 0,
+  aim: { kind: 'circle', range: F.meteor.range, radius: F.meteor.radius },
   execute(p, w) {
     let { x, z } = p.aimPoint;
     const d = Math.hypot(x - p.x, z - p.z);

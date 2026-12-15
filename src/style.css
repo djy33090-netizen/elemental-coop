@@ -910,3 +910,14 @@ canvas { display: block; }
 .ach-list.dim { color: #8a8498; }
 .pd-bond { font-size: 13px; color: #ffd8f0; text-align: center; }
 .pd-bond .off { opacity: 0.45; }
+/* 🛤️ 두 갈래 길: 길 이름 띠 · 고른 수 · 완전 각성 */
+.pband { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin: 2px 0 5px; }
+.pband span { font-weight: 600; opacity: 0.85; }
+.pband kbd { font-family: inherit; font-size: 10px; padding: 0 4px; border-radius: 3px; background: rgba(255,255,255,0.2); }
+.pband.a { background: rgba(255,90,40,0.28); color: #ffc0a0; }
+.pband.b { background: rgba(255,200,90,0.22); color: #ffe6a8; }
+.st-sub .pband { display: inline-flex; }
+.pcount { margin-top: 5px; font-size: 11px; color: #99a; }
+.pfull { margin-top: 4px; font-size: 12px; font-weight: 800; color: #ffe070; }
+.st-node.path-a.got { border-color: #ff8a50; background: rgba(255,110,50,0.18); }
+.st-lv small { font-size: 9px; color: #99a; }

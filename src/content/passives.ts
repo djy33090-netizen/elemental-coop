@@ -2,6 +2,7 @@
 // 효과는 아래 훅 함수들이 World·Player의 정해진 자리에서 불린다.
 import { CONFIG } from '../config';
 import { applyBurn, applyChill } from '../status/Status';
+import { igniteOnKill } from '../skills/fireTree';
 import type { CharacterId } from './characters/types';
 import type { Player } from '../players/Player';
 import type { World } from '../core/World';
@@ -70,6 +71,7 @@ export function passiveOnHurt(p: Player, w: World) {
 /** 적이 쓰러질 때 (불멍: 화상 번짐 / 찌릿: 쿨타임 감소) */
 export function passiveOnKill(e: Enemy, w: World) {
   const burning = e.status.burn > 0, shocked = e.status.shock > 0;
+  igniteOnKill(e.x, e.z, burning, w);
   for (const p of w.players) {
     if (!p.alive() || !p.has('passive')) continue;
     if (p.kind === 'fire' && burning) {

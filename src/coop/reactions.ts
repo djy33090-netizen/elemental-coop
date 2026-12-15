@@ -230,7 +230,10 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
 export const reactionHasEffect = (id: ReactionId) => !!EFFECTS[id];
 
 /** 반경 안의 살아 있는 적 (가운데 적 포함) */
+/** 🛤️ 불멍 8b 기폭: 이번 반응의 범위 배율 (elementalHit이 잠깐 켠다) */
+let rScale = 1;
 function near(e: Enemy, w: World, r: number) {
+  r *= rScale;
   return w.enemies.filter((o) => !o.dead && (o === e || Math.hypot(o.x - e.x, o.z - e.z) <= r + o.radius));
 }
 
@@ -256,14 +259,17 @@ export function elementalHit(e: Enemy, element: Element, w: World, by?: Player, 
     const fx = EFFECTS[r.id];
     if (!fx || !r.when(h)) continue;
     s.lock = CONFIG.reactions.lockout;
-    return fx(e, element, w, by);
+    // 짝이 건 상태이상 위에 기폭 불멍의 불이 닿았다
+    const mateStatus = (s.chill > 0 || s.shock > 0 || s.press > 0 || s.gust > 0 || s.frozen > 0);
+    rScale = by?.has?.('L8b') && element === 'fire' && mateStatus ? CONFIG.paths.fire.detonator : 1;
+    try { return fx(e, element, w, by); } finally { rScale = 1; }
   }
   return { mult: 1, consumed: false };
 }
 
 export function steamBurst(x: number, z: number, w: World, by?: Player, center?: Enemy, scale = 1) {
   const C = CONFIG.reactions.steam;
-  const r = C.radius * w.coop.steamRadius * scale;
+  const r = C.radius * w.coop.steamRadius * scale * rScale;
   for (let i = 0; i < 3; i++) w.particles.ring(x, 0.2 + i * 0.4, z, i === 1 ? 0xffb070 : 0xf0f4ff, r * 0.9, 26);
   w.particles.burst(x, 0.8, z, 0xf4f8ff, 40, 4, 0.3, 0.9, 3);
   w.particles.burst(x, 0.8, z, 0xffa060, 12, 3, 0.18, 0.5, 2);
