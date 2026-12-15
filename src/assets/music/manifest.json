@@ -5,7 +5,7 @@
  },
  "victory": {
   "loop": false,
-  "len": 9.20689
+  "len": 11.73077
  },
  "defeat": {
   "loop": false,
@@ -53,6 +53,94 @@
  },
  "final": {
   "loop": true,
+  "len": 66.97673
+ },
+ "battle2": {
+  "loop": true,
+  "len": 58.53658
+ },
+ "boss_principal": {
+  "loop": true,
+  "len": 66.66667
+ },
+ "lament": {
+  "loop": true,
+  "len": 58.18181
+ },
+ "healed": {
+  "loop": true,
+  "len": 53.33333
+ },
+ "prologue": {
+  "loop": false,
+  "len": 50.66667
+ },
+ "town": {
+  "loop": true,
   "len": 68.57143
+ },
+ "explore_school": {
+  "loop": true,
+  "len": 61.71429
+ },
+ "explore_gate": {
+  "loop": true,
+  "len": 64.0
+ },
+ "defense": {
+  "loop": true,
+  "len": 55.81395
+ },
+ "resonance": {
+  "loop": true,
+  "len": 76.19048
+ },
+ "blackfire": {
+  "loop": false,
+  "len": 36.72728
+ },
+ "sky_cracks": {
+  "loop": false,
+  "len": 25.0
+ },
+ "ending": {
+  "loop": false,
+  "len": 113.36841
+ },
+ "postcredits": {
+  "loop": false,
+  "len": 20.0
+ },
+ "boss_thorn": {
+  "loop": true,
+  "len": 64.0
+ },
+ "boss_frost": {
+  "loop": true,
+  "len": 66.66667
+ },
+ "boss_magma": {
+  "loop": true,
+  "len": 61.53846
+ },
+ "boss_twins": {
+  "loop": true,
+  "len": 63.15789
+ },
+ "boss_storm": {
+  "loop": true,
+  "len": 58.53658
+ },
+ "boss_sand": {
+  "loop": true,
+  "len": 64.86488
+ },
+ "boss_crystal": {
+  "loop": true,
+  "len": 68.57143
+ },
+ "boss_shadow": {
+  "loop": true,
+  "len": 60.7595
  }
 }

@@ -280,6 +280,55 @@ def d_boom(f, dur, v):  # 멀리서 울리는 낮은 쿵 (얼음·어둠)
     fr = 38 + 25 * np.exp(-t / 0.1)
     return np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-t / 0.9) * np.clip(t / 0.01, 0, 1) * v * 0.6
 
+
+def i_piano(f, dur, v):
+    """피아노 비슷한 소리: 해머 소리 + 높은 배음일수록 빨리 사라지는 현"""
+    n = N(min(dur + 1.6, 6.0))
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    K = int(min(10, SR * 0.45 / f))
+    B = 0.0004
+    for k in range(1, K + 1):
+        fk = f * k * np.sqrt(1 + B * k * k)
+        dk = 0.55 + 0.35 * k + f / 900
+        out += (1 / k ** 1.25) * np.sin(2 * np.pi * fk * t + RNG.random() * 6) * (np.exp(-t * dk) * 0.8 + 0.2 * np.exp(-t * dk * 0.25))
+    out += hp(noise(n), 2500) * np.exp(-t / 0.004) * 0.15
+    off = t > dur
+    out[off] *= np.exp(-(t[off] - dur) * 7)
+    out = lp(out, 4500) * np.clip(t / 0.002, 0, 1)
+    return np.stack([out, np.roll(out, 18)]) * v * 0.3
+
+def i_riser(f, dur, v):
+    """쉬익 차오르는 소리 (전투 구간 전환 전)"""
+    n = N(dur)
+    x = np.linspace(0, 1, n)
+    w = lp(noise(n), 1200) * (1 - x) + hp(noise(n), 2500) * x
+    return w * x ** 2.2 * v * 0.35
+
+def d_impact(f, dur, v):
+    """쾅: 깊은 타격 + 금속성 잔향 (전환점·보스 패턴)"""
+    n = N(2.5); t = np.arange(n) / SR
+    fr = 40 + 70 * np.exp(-t / 0.06)
+    w = np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.exp(-t / 0.5) + lp(noise(n), 900) * np.exp(-t / 0.12) * 0.5
+    w += bp(noise(n), 2000, 6000) * np.exp(-t / 0.5) * 0.15
+    return w * v * 0.7
+
+
+def d_tick(f, dur, v):
+    """시계 째깍"""
+    n = N(0.05); t = np.arange(n) / SR
+    return (np.sin(2 * np.pi * 2900 * t) * np.exp(-t / 0.006) + hp(noise(n), 5000) * np.exp(-t / 0.004) * 0.5) * v * 0.3
+
+def d_anvil(f, dur, v):
+    """모루 두드리는 쇳소리"""
+    n = N(0.8); t = np.arange(n) / SR
+    w = sum(g * np.sin(2 * np.pi * 820 * m * t) * np.exp(-t * (3 + m)) for m, g in ((1, 1), (2.76, 0.6), (5.4, 0.35), (8.93, 0.2)))
+    return w * np.clip(t / 0.001, 0, 1) * v * 0.25
+
+def i_cbell(f, dur, v):
+    """금 간 종: 두 음이 살짝 어긋나 맥놀이가 생긴다"""
+    return i_bell(f, dur, v * 0.7) + i_bell(f * 2 ** (38 / 1200), dur, v * 0.5)
+
 INST = {
     'pad': i_pad, 'glass': i_glass, 'strings': i_strings, 'stac': lambda f, d, v: i_strings(f, d, v, True),
     'trem': i_tremolo, 'harp': i_pluck, 'guitar': lambda f, d, v: i_pluck(f, d, v, bright=0.7, decay=0.8),
@@ -287,7 +336,7 @@ INST = {
     'choir': i_choir, 'ooh': lambda f, d, v: i_choir(f, d, v, 'oo'), 'organ': i_organ, 'bass': i_bass, 'sub': i_sub,
     'drone': i_drone, 'pulse': i_pulse,
     'kick': d_kick, 'snare': d_snare, 'hat': d_hat, 'ohat': d_ohat, 'crash': d_crash, 'taiko': d_taiko, 'tom': d_tom,
-    'doum': d_doum, 'tek': d_tek, 'shaker': d_shaker, 'timp': d_timp, 'boom': d_boom,
+    'doum': d_doum, 'tek': d_tek, 'shaker': d_shaker, 'timp': d_timp, 'boom': d_boom, 'piano': i_piano, 'riser': i_riser, 'impact': d_impact, 'tick': d_tick, 'anvil': d_anvil, 'cbell': i_cbell,
 }
 # 섞는 비율: (음량, 좌우 -1..1, 잔향 보내기)
 MIX = {
@@ -297,7 +346,7 @@ MIX = {
     'organ': (0.7, 0, 0.55), 'bass': (0.55, 0, 0.05), 'sub': (0.45, 0, 0.05), 'drone': (0.5, 0, 0.3), 'pulse': (0.9, 0.35, 0.2),
     'kick': (0.55, 0, 0.05), 'snare': (0.8, 0.05, 0.25), 'hat': (0.6, 0.35, 0.1), 'ohat': (0.6, 0.35, 0.15), 'crash': (0.7, -0.2, 0.3),
     'taiko': (0.45, -0.1, 0.3), 'tom': (0.55, 0.2, 0.3), 'doum': (0.6, -0.1, 0.2), 'tek': (0.8, 0.3, 0.2), 'shaker': (0.6, -0.4, 0.15),
-    'timp': (0.5, 0.1, 0.4), 'boom': (0.5, 0, 0.5),
+    'timp': (0.5, 0.1, 0.4), 'boom': (0.5, 0, 0.5), 'piano': (1.2, 0.05, 0.45), 'riser': (0.8, 0.2, 0.4), 'impact': (0.6, 0, 0.5), 'tick': (0.5, 0.3, 0.1), 'anvil': (0.5, -0.25, 0.3), 'cbell': (1.0, 0.2, 0.6),
 }
 
 # ---------------------------------------------------------------- 곡 만들기
@@ -480,7 +529,7 @@ if __name__ == '__main__':
     for name, make in SONGS.items():
         if only and name not in only: continue
         song, extras = make()
-        audio = song.render(extras)
+        audio = song.render(extras, getattr(song, 'rms_db', -21.0))  # 조용해야 하는 곡은 rms_db를 낮게
         path = os.path.join(outdir, name + '.mp3')
         p = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', 'pipe:',
                             '-c:a', 'libmp3lame', '-b:a', '80k', path], input=audio.T.tobytes(), capture_output=True)
