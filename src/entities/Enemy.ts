@@ -8,7 +8,7 @@ import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import { eliteTick, type Affix } from './Elite';
 
-export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb' | 'king';
+export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb' | 'king' | 'rubble' | 'pillar';
 
 let NEXT_ID = 1;
 
@@ -22,6 +22,8 @@ export abstract class Enemy extends Actor {
   heavy = false; // 밀쳐내기 불가
   floats = false; // 구멍/액체 위로도 이동
   boss = false;
+  /** 부술 수 있는 물건 (잔해·기둥): 경험치·동전·치유 연출 없음 */
+  prop = false;
   /** 엘리트: 빙결이 짧고 산산조각이 즉사 대신 최대 체력 비율 피해 */
   elite = false;
   /** 정예 특성 */

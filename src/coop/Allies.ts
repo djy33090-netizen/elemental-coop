@@ -18,7 +18,7 @@ export type AllyState = 'guard' | 'follow' | 'down' | 'leave' | 'gone';
 const STATES: AllyState[] = ['guard', 'follow', 'down', 'leave', 'gone'];
 
 /** 의용대: 원소 없는 주민. 붙어서 때린다 */
-class Militia extends Actor {
+export class Militia extends Actor {
   cd = 0;
   animT = 0;
   moving = false;

@@ -321,6 +321,11 @@ export class Game {
       if (this.role === 'host') this.net?.send({ t: 'rs', id, x, z });
     };
     this.world.onQuad = (name) => { this.hud.edgeGlow([0xffffff, 0xffe070, 0x9ef0c0]); if (this.role === 'host') this.net?.send({ t: 'qd', name }); };
+    // 무전: 깨어 있는 동료가 외친다 (없으면 위쪽 배너)
+    this.world.war.onRadio = (text) => {
+      const w = this.world, i = w.allies.list.findIndex((a) => a.state === 'follow' || a.state === 'guard');
+      if (i >= 0) { w.allies.say(i, `📻 ${text}`); if (this.role === 'host') this.net?.send({ t: 'asay', i, text: `📻 ${text}` }); }
+    };
     this.world.allies.onSay = (i, text) => { if (this.role === 'host') this.net?.send({ t: 'asay', i, text }); };
     this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
     this.world.onStory = () => this.storyBossIntro();
@@ -390,6 +395,7 @@ export class Game {
         rebuildFloor: (seed) => { if (this.state === 'play') this.buildFloor(seed); },
         addXp: () => { const w = this.world; if (this.role !== 'guest') w.gainXp(Math.max(1, w.xpNeed() - w.team.xp)); },
         callAllies: () => { const w = this.world, p = w.players[0]; if (this.role !== 'guest' && p) w.allies.runIn(w.players.map((q) => q.kind), w.team.level, p.x, p.z); },
+        raidNow: () => { if (this.role !== 'guest') this.world.war.raid(); },
         testTriple: () => {
           const w = this.world, p = w.players[0];
           const e = w.enemies.filter((q) => !q.dead).sort((a, b) => p.dist(a) - p.dist(b))[0];
@@ -752,7 +758,7 @@ export class Game {
     w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));
     this.rig.snap(w.players);
     // 🤝 이 지역에 먼저 와서 싸우고 있는 동료들
-    if (this.role !== 'guest') w.allies.spawn(regionOf(w.floor).id, w.players.map((p) => p.kind), w.team.level);
+    if (this.role !== 'guest') { w.allies.spawn(regionOf(w.floor).id, w.players.map((p) => p.kind), w.team.level); w.war.start(regionOf(w.floor).id); }
     if (this.role === 'host') {
       // 친구 폰은 같은 시드로 같은 던전을 만든다
       const g = w.grid;
@@ -772,6 +778,7 @@ export class Game {
     w.iceWalls.clear();
     w.healed.clear();
     w.allies.clear();
+    if (this.role === 'guest') w.war.resetGuest(); else w.war.clear();
     w.resonance.clear();
     w.sixReady = false;
     w.telegraphs.clear();
@@ -816,7 +823,7 @@ export class Game {
   private storyBossClear() {
     const id = regionOf(this.world.floor).id;
     // 지역이 끝나면 동료는 다음 지역으로 먼저 떠난다
-    if (this.role !== 'guest') this.world.allies.leave();
+    if (this.role !== 'guest') { this.world.allies.leave(); this.world.war.stabilize(); }
     this.playStory(id === 'school' ? ['principalDefeat'] : id === 'gate' ? ['demonDefeat', 'ending', 'postCredits'] : this.world.floor === 6 ? ['regionBossClear', 'afterSixth'] : ['regionBossClear']);
   }
   /** 교장·녹타르 싸움 중 체력에 따라 나오는 장면과 핵이 깨질 때의 목소리 */
@@ -1218,6 +1225,7 @@ export class Game {
     if (this.victoryT > 0 && !this.cutscene) { this.victoryT -= dt; if (this.victoryT <= 0) { this.gameOver(true); return; } }
     w.fusion.update(dt, w);
     w.allies.update(dt);
+    w.war.update(dt);
     w.resonance.update(dt, w);
     // 먼 적은 덜 자주 생각한다 (성능)
     const P = CONFIG.perf;
@@ -1237,7 +1245,7 @@ export class Game {
     w.dungeon.update(dt, w);
     w.updateTimers(dt);
 
-    if (this.treeQueue.length && !w.enemies.some((e) => !e.dead)) {
+    if (this.treeQueue.length && !w.enemies.some((e) => !e.dead && !e.prop)) {
       this.upgradeDelay -= dt;
       if (this.upgradeDelay <= 0) this.openTreePick();
     } else if (this.pendingUpgrades > 0 && !w.enemies.some((e) => !e.dead && e.boss)) {

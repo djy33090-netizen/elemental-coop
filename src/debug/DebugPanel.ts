@@ -16,6 +16,8 @@ export interface DebugHost {
   callAllies(): void;
   /** ✨ 가까운 적에게 삼중 공명을 하나 터뜨린다 */
   testTriple(): void;
+  /** ⚔️ 습격 바로 */
+  raidNow(): void;
 }
 
 /**
@@ -45,6 +47,7 @@ export class DebugPanel {
     prog.add({ go: () => this.host?.addXp(1) }, 'go').name('🌳 다음 레벨로');
     prog.add({ go: () => this.host?.callAllies() }, 'go').name('🤝 동료 넷 부르기');
     prog.add({ go: () => this.host?.testTriple() }, 'go').name('✨ 공명 시험 (무작위)');
+    prog.add({ go: () => this.host?.raidNow() }, 'go').name('⚔️ 마물 습격 지금');
     prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');
     if (host) {

@@ -25,6 +25,7 @@ import { Particles } from './Particles';
 import { Telegraphs } from './Telegraphs';
 import { Resonance, resElOf } from '../coop/Resonance';
 import { Allies } from '../coop/Allies';
+import { War } from '../war/War';
 import { Fusion } from '../coop/Fusion';
 import { elementalHit, type ReactionId } from '../coop/reactions';
 import { REACTION_IDS } from '../content/reactions';
@@ -110,6 +111,8 @@ export class World {
   resonance = new Resonance();
   /** 🤝 동료 NPC */
   allies: Allies;
+  /** ⚔️ 전황·지역 이벤트·습격 */
+  war: War;
   /** 🌈 최종전: 다음 합체 궁극기가 여섯 공명이 된다 */
   sixReady = false;
   /** 사중 합심기·여섯 공명 (친구 화면 연출) */
@@ -189,6 +192,7 @@ export class World {
     this.pickups = new Pickups(scene);
     this.healed = new Healed(scene, this.particles);
     this.allies = new Allies(this);
+    this.war = new War(this);
   }
   /** 💚 치유 연출 */
   healed: Healed;
@@ -373,6 +377,16 @@ export class World {
   killEnemy(e: Enemy, _by?: Player) {
     if (e.dead) return;
     e.dead = true;
+    // 부술 수 있는 물건 (잔해·기둥): 부서지는 연출만
+    if (e.prop) {
+      this.scene.remove(e.group);
+      e.status.clearVisual(e);
+      sfx('crumble', 1);
+      this.particles.burst(e.x, e.y + e.height * 0.5, e.z, e.color, 30, 4, 0.18, 0.8, 4);
+      this.shake(0.3);
+      e.onDeath(this);
+      return;
+    }
     this.stats.kills++;
     this.scene.remove(e.group);
     const big = e.boss;

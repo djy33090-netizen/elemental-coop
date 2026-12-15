@@ -5,11 +5,13 @@ export interface SettingsData {
   music: number; // 0~1
   quality: Quality;
   shake: boolean;
+  /** 화면 가장자리 연기·재 파티클 */
+  ash: boolean;
 }
 
 const KEY = 'ef-settings';
 const touch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, quality: touch ? 'mid' : 'high', shake: true };
+const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, quality: touch ? 'mid' : 'high', shake: true, ash: true };
 
 function load(): SettingsData {
   try {

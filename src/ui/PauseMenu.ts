@@ -103,6 +103,12 @@ export class PauseMenu {
       s.classList.add('prow');
       s.innerHTML = `<span>화면 흔들림</span><b>${settings.shake ? '켜짐' : '꺼짐'}</b>`;
       (s as HTMLElement & { nudge?: (d: number) => void }).nudge = () => setS();
+      const a = btn('', () => setA());
+      const aTxt = () => `<span>연기·재 날림</span><b>${settings.ash ? '켜짐' : '꺼짐'}</b>`;
+      const setA = () => { settings.ash = !settings.ash; a.innerHTML = aTxt(); saveSettings(); this.cb.apply(); };
+      a.classList.add('prow');
+      a.innerHTML = aTxt();
+      (a as HTMLElement & { nudge?: (d: number) => void }).nudge = () => setA();
       btn('키 설정 보기', () => this.render('keys'));
       btn('처음 안내 다시 보기', () => this.cb.tutorial());
       btn('뒤로', () => this.render('main'));

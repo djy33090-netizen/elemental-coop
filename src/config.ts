@@ -579,6 +579,30 @@ export const CONFIG = {
     near: 7, // 합심기에 '가까이 있다'고 보는 거리
     finalRunIn: 1.4, // 최종전: 동료 넷이 달려오는 시간
   },
+  /** ⚔️ 전쟁 중: 전황·지역 이벤트·습격 */
+  war: {
+    raidFirst: 150, // 지역에 들어와 첫 습격까지 (초)
+    raidEvery: 120, // 그 뒤 습격 간격
+    raidCount: 5, // 습격 마물 수 (지역이 깊어질수록 +perFloor)
+    raidPerFloor: 0.6,
+    raidDist: 7,
+    defenseTime: 120, // 방어전: 버텨야 하는 시간 (2분)
+    defenseWave: 14, // 방어전 웨이브 간격
+    defenseCount: 3,
+    barricadeHp: 400,
+    barricadeDps: 6, // 바리케이드에 붙은 마물 하나가 초당 깎는 양
+    rubbleHp: 60,
+    rubbleCount: 3,
+    pillarHp: 260,
+    pillarTime: 45, // 역공명 기둥이 다 차는 시간
+    pillarBlast: 25, // 터질 때 플레이어 피해
+    pillarWave: 4,
+    escortSpeed: 2.8,
+    escortSafe: 2.2, // 안전한 곳 도착 거리
+    reward: { coins: 8, xp: 6 },
+    ambient: [7, 16], // 환경음 간격 (초)
+    smokeEvery: 0.5,
+  },
   /** ✨ 공명: 서로 다른 셋이 다른 원소 셋을 짧은 시간 안에 한 적에게 */
   resonance: {
     window: 3.5, // 세 원소가 이 시간 안에 겹쳐야 한다

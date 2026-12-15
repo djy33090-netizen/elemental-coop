@@ -7,6 +7,7 @@ import { Guardian } from '../entities/Guardians';
 import { Bomber, Shaman } from '../entities/enemies2';
 import { makeFloorBoss, WardOrb, type BossBar } from '../entities/Bosses';
 import { PROJ_TYPES } from '../entities/Projectiles';
+import { Rubble, Pillar } from '../war/props';
 
 /**
  * 온라인 협동 = 방장 권한 방식.
@@ -18,7 +19,7 @@ export const SNAP_HZ = 20;
 export const INPUT_HZ = 30;
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king'];
+const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king', 'rubble', 'pillar'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow'] as const;
@@ -79,6 +80,7 @@ export function makeSnapshot(w: World) {
     cu: w.curse,
     ch: (() => { const c = w.dungeon?.challengeLeft(); return c ? [r2(c.t), c.x, c.z] : null; })(),
     al: w.allies.net(),
+    wr: w.war.net(),
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
@@ -93,6 +95,8 @@ function makeEnemy(kind: EnemyKind, el: number): Enemy {
     case 'orb': return new WardOrb(null, 0);
     case 'bomber': return new Bomber();
     case 'shaman': return new Shaman();
+    case 'rubble': return new Rubble();
+    case 'pillar': return new Pillar();
     default: return new Guardian(el & 1 ? 'ice' : 'fire');
   }
 }
@@ -114,6 +118,7 @@ export class SnapshotView {
     const k = Math.min(1, dt * 14);
     // 🤝 동료 NPC: 받은 상태가 있으면 맞추고, 없으면 목표로 부드럽게
     if (s && s.al) w.allies.applyNet(s.al, dt); else w.allies.tick(dt);
+    w.war.applyNet(s?.wr, dt);
     if (s) {
       this.target = null;
       s.p.forEach((a, i) => {
@@ -159,7 +164,7 @@ export class SnapshotView {
         if (seen.has(id)) continue;
         o.e.dead = true;
         // 💚 친구 화면에도 치유 연출 (층이 바뀌어 사라진 것은 아래 floor 메시지가 먼저 지운다)
-        w.healed.spawn(o.e.x, o.e.y, o.e.z, o.e.color, o.e.boss);
+        if (!o.e.prop) w.healed.spawn(o.e.x, o.e.y, o.e.z, o.e.color, o.e.boss);
         o.e.status.clearVisual(o.e);
         w.scene.remove(o.e.group);
         this.byId.delete(id);

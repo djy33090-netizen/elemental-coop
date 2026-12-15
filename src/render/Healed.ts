@@ -34,7 +34,7 @@ export class Healed {
   }
 
   /** 쓰러진 자리에서 치유: color = 원래 동물 색, big = 보스(주민으로 돌아옴) */
-  spawn(x: number, y: number, z: number, color: number, big = false) {
+  spawn(x: number, y: number, z: number, color: number, big = false, angle?: number) {
     const C = CONFIG.healed;
     const c = this.list[this.next++ % this.list.length];
     if (!c.g.parent) this.scene.add(c.g);
@@ -43,7 +43,7 @@ export class Healed {
     c.mat.opacity = 1;
     c.t = 0; c.big = big; c.y0 = y;
     c.life = big ? C.bossTime : C.crouch + C.run;
-    const a = Math.random() * Math.PI * 2;
+    const a = angle ?? Math.random() * Math.PI * 2;
     c.vx = Math.sin(a) * C.speed; c.vz = Math.cos(a) * C.speed;
     c.g.position.set(x, y, z);
     c.g.rotation.set(0, a, 0);

@@ -585,7 +585,7 @@ export class Dungeon {
         sfx('roar', 0.4);
         w.shake(0.2);
       }
-      if (r.state === 'active' && r.type === 'combat' && !wv?.list.length && !w.enemies.some((e) => !e.dead && e.room === r.id)) {
+      if (r.state === 'active' && r.type === 'combat' && !wv?.list.length && !w.war.holds(r.id) && !w.enemies.some((e) => !e.dead && e.room === r.id)) {
         r.state = 'cleared';
         this.setRoomDoors(r, true);
         w.ui.banner('방 클리어!', 2);
@@ -730,7 +730,7 @@ export class Dungeon {
     if (!r) return false;
     if (r.type === 'boss') return e.boss && this.bosses.every((b) => b.dead);
     if ((r.type !== 'combat' && r.special !== 'challenge') || r.state !== 'active') return false;
-    if (this.waves.get(r.id)?.list.length) return false;
+    if (this.waves.get(r.id)?.list.length || w.war.holds(r.id)) return false;
     return !w.enemies.some((o) => !o.dead && o.room === r.id);
   }
 

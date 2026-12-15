@@ -1,3 +1,4 @@
+import { settings } from './Settings';
 import { regionOf } from '../dungeon/Generator';
 import { MAX_LEVEL } from '../content/skilltree';
 import { AFFIX_INFO } from '../entities/Elite';
@@ -56,6 +57,10 @@ export class Hud {
   private resEl = h('div', 'res-name');
   private glowEl = h('div', 'res-glow');
   private resT = 0;
+  /** ⚔️ 전황 한 줄 · 가장자리 연기와 재 */
+  private warEl = h('div', 'warbar');
+  private ashEl = h('div', 'ashfx', '<i></i><i></i><i></i>');
+  private warKey = '';
   private allyKey = '';
   private lvShown = -1;
   minimap = new Minimap();
@@ -68,7 +73,8 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     parent.appendChild(this.root);
-    this.root.append(this.darkEl, this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas, this.glowEl, this.resEl);
+    this.root.append(this.darkEl, this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas, this.glowEl, this.resEl, this.warEl);
+    this.root.prepend(this.ashEl);
     for (let i = 0; i < 2; i++) {
       const a = h('div', `ally-arrow p${i}`, '▲');
       a.style.display = 'none';
@@ -325,6 +331,9 @@ export class Hud {
     this.coopEl.classList.toggle('quad', quad || (w.sixReady && full));
     const ak = total ? `🤝 동료 ${near}/${total}${quad ? ' · 합심 가능' : ''}` : '';
     if (ak !== this.allyKey) { this.allyKey = ak; (this.coopEl.querySelector('.ally-n') as HTMLElement).textContent = ak; }
+    const wt = w.war.hudText();
+    if (wt !== this.warKey) { this.warKey = wt; this.warEl.textContent = wt; this.warEl.style.display = wt ? '' : 'none'; this.warEl.classList.toggle('stable', w.war.front === 'stable'); }
+    this.ashEl.style.display = settings.ash && wt && w.war.front !== 'stable' ? '' : 'none';
     if (this.resT > 0 && (this.resT -= dt) <= 0) { this.resEl.classList.remove('show'); this.glowEl.classList.remove('show'); }
     // 보스 바
     for (const b of this.bosses) {
