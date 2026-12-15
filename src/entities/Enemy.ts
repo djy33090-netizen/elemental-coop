@@ -4,7 +4,7 @@ import { CONFIG } from '../config';
 import { Actor, canOccupy } from './Actor';
 import { voxelMaterial } from '../core/Voxel';
 import { Status, updateStatus, statusFx, type Element } from '../status/Status';
-import type { World } from '../core/World';
+import type { World, DamageOpts } from '../core/World';
 import type { Player } from '../players/Player';
 import { eliteTick, eliteGuard, type Affix } from './Elite';
 import { part } from '../core/Voxel';
@@ -12,7 +12,11 @@ import { part } from '../core/Voxel';
 import type { NativeKind } from '../content/foes';
 
 export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb' | 'king' | 'rubble' | 'pillar'
-  | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | NativeKind;
+  | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | NativeKind
+  | 'lrod' | 'nest' | 'bmirror' | 'thorn' | 'sandqueen' | 'mirrorlord' | 'shade' | 'principal';
+
+/** AI 동료가 할 일: (x,z)로 가서(near 안까지), aim이 있으면 그것을 공격 */
+export interface AiDuty { x: number; z: number; near?: number; aim?: Enemy | null; why?: string }
 
 let NEXT_ID = 1;
 
@@ -99,6 +103,9 @@ export abstract class Enemy extends Actor {
 
   onDeath(_w: World) {}
 
+  /** 1인 모드 AI 동료가 맡을 일 (보스 협동 기믹). 없으면 null */
+  aiDuty(_me: Player, _lead: Player, _w: World): AiDuty | null { return null; }
+
   /** 쓰러지기 직전: true를 돌려주면 쓰러지지 않는다 (쌍둥이 망령) */
   beforeDeath(_w: World): boolean { return false; }
 
@@ -106,7 +113,7 @@ export abstract class Enemy extends Actor {
    * 받는 피해 배율 (0이면 막힘). reacted: 이번 공격이 원소 반응·공명을 일으켰는가, fx/fz: 공격이 온 곳.
    * 정예 특성(흡수·유령)도 여기서.
    */
-  guard(w: World, el: Element, amount: number, _reacted: boolean, _fx: number, _fz: number): number {
+  guard(w: World, el: Element, amount: number, _reacted: boolean, _fx: number, _fz: number, _o?: DamageOpts): number {
     return this.elite ? eliteGuard(this, w, el, amount) : 1;
   }
 

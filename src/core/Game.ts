@@ -1,6 +1,10 @@
 import { spawnPack } from '../entities/foes';
 import { makeElite } from '../entities/Elite';
 import type { EnemySpawn } from './World';
+import type { Enemy } from '../entities/Enemy';
+import type { BossBar } from '../entities/Bosses';
+import { Guardian } from '../entities/Guardians';
+import { makeFloorBoss, type FloorBossKind } from '../entities/BossFactory';
 import { audio, sfx, type Sfx, type Track } from './Audio';
 import { tickPassives, PASSIVES } from '../content/passives';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, type TreeFlag } from '../content/skilltree';
@@ -406,6 +410,19 @@ export class Game {
           const s = w.findSolidNear(p.x + Math.sin(p.facing) * 4, p.z + Math.cos(p.facing) * 4);
           const room = w.grid.room(Math.round(p.x), Math.round(p.z));
           for (const e of spawnPack(w, kind as EnemySpawn, s.x, s.z, room)) if (elite) makeElite(e, w);
+        },
+        spawnBoss: (kind: string) => {
+          if (this.role === 'guest') return;
+          const w = this.world, p = w.players[0];
+          const s = w.findSolidNear(p.x + Math.sin(p.facing) * 6, p.z + Math.cos(p.facing) * 6);
+          const room = w.grid.room(Math.round(p.x), Math.round(p.z));
+          let list: Enemy[];
+          if (kind === 'twins') {
+            const a = new Guardian('fire'), b = new Guardian('ice');
+            w.addEnemy(a, s.x - 2, s.z, room); w.addEnemy(b, s.x + 2, s.z, room);
+            a.partner = b; b.partner = a; list = [a, b];
+          } else { const b = makeFloorBoss(kind as FloorBossKind); w.addEnemy(b, s.x, s.z, room); list = [b]; }
+          w.ui.setBosses(list as unknown as BossBar[]);
         },
         testTriple: () => {
           const w = this.world, p = w.players[0];

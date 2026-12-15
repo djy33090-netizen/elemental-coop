@@ -1,4 +1,5 @@
 import { FOES } from '../content/foes';
+import { REGIONS } from '../content/regions';
 import { clearRun, loadRun } from '../progression/RunSave';
 import { unlocks } from '../progression/Unlocks';
 import GUI from 'lil-gui';
@@ -21,6 +22,7 @@ export interface DebugHost {
   raidNow(): void;
   /** 👾 마물 하나(또는 한 무리) 앞에 소환 */
   spawnFoe(kind: string, elite: boolean): void;
+  spawnBoss(kind: string): void;
 }
 
 /**
@@ -56,6 +58,10 @@ export class DebugPanel {
     foe.add(pick, 'kind', Object.fromEntries(Object.entries(FOES).map(([k, f]) => [`${f.icon} ${f.name}`, k]))).name('종류');
     foe.add(pick, 'elite').name('정예로');
     foe.add({ go: () => this.host?.spawnFoe(pick.kind, pick.elite) }, 'go').name('앞에 소환');
+    // 👑 보스 소환: 지역 보스를 바로 앞에 (협동 기믹 시험용)
+    const boss = { kind: 'thorn' };
+    foe.add(boss, 'kind', Object.fromEntries(REGIONS.map((r) => [`👑 ${r.bossName}`, r.boss]))).name('보스');
+    foe.add({ go: () => this.host?.spawnBoss(boss.kind) }, 'go').name('보스 앞에 소환');
     foe.close();
     prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');

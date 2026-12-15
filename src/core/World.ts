@@ -19,7 +19,7 @@ import type { Enemy } from '../entities/Enemy';
 import { Slime, Archer, FlameSpirit, FrostGolem } from '../entities/enemies';
 import { Bomber, Shaman } from '../entities/enemies2';
 import { makeFoe } from '../entities/foes';
-import type { NativeKind } from '../content/foes';
+import { bossSeenKey, type NativeKind } from '../content/foes';
 import { worldSave } from '../progression/RunSave';
 import { Projectiles } from '../entities/Projectiles';
 import { Zones } from '../entities/Zones';
@@ -278,11 +278,17 @@ export class World {
     e.setup(x, z, this, room);
     this.enemies.push(e);
     this.scene.add(e.group);
+    if (e.boss) { const k = bossSeenKey(e.kind); if (!worldSave.has('foes', k)) worldSave.add('foes', k); }
   }
 
   /** 모든 피해는 여기를 지난다: 원소 반응 → 면역/저항 → 피해 → 상태이상 → 궁극기 충전 */
   damageEnemy(e: Enemy, amount: number, o: DamageOpts): number {
     if (e.dead || e.spawnT > 0 || e.dmgTaken <= 0) return 0;
+    // 😈 원소가 뒤집힌 사람의 공격은 통하지 않는다
+    if (o.by && o.by.invertT > 0) {
+      if (this.hitSfxT <= 0) { this.ui.floatText('뒤집힘!', e.x, e.y + e.height + 0.3, e.z, 'fail'); this.hitSfxT = 0.25; }
+      return 0;
+    }
     const el = o.element;
     let mult = 1, consumed = false, flat: number | undefined;
     // ✨ 삼중 공명: 서로 다른 셋의 원소 셋이 겹치면 보통 반응 대신 터진다
@@ -293,6 +299,12 @@ export class World {
       const r = elementalHit(e, el, this, o.by, o.heavy);
       mult = r.mult; consumed = r.consumed; flat = r.flat;
       if (e.dead) return 0;
+    }
+    // 짝이 원소 반응을 일으키면 뒤집힌 원소가 돌아온다
+    if (o.by && (resonated || consumed || flat !== undefined)) for (const p of this.players) if (p !== o.by && p.invertT > 0) {
+      p.invertT = 0;
+      this.ui.floatText('원소가 돌아왔다!', p.x, p.y + 2, p.z, 'hint');
+      this.particles.burst(p.x, p.y + 1, p.z, 0xffffff, 20, 3, 0.12, 0.6, -1);
     }
     // 보스의 얼어붙은 약점: 불 피해 증가
     if (el === 'fire' && e.status.weak > 0) mult *= CONFIG.chill.bossWeakFireMult;
@@ -306,7 +318,7 @@ export class World {
     }
     const fx = o.fromX ?? o.by?.x ?? e.x, fz = o.fromZ ?? o.by?.z ?? e.z;
     // 👾 마물마다 막는 방식 (보호막병·방패병·연결 수호병·정예 흡수 등)
-    const g = e.guard(this, el, amount * mult, resonated || consumed || flat !== undefined, fx, fz);
+    const g = e.guard(this, el, amount * mult, resonated || consumed || flat !== undefined, fx, fz, o);
     if (g <= 0) {
       e.flash = CONFIG.feel.flashTime * 0.4;
       // 음수: 피해는 막혔지만 원소는 묻는다 (보호막병: 다음 원소로 반응을 일으키게)

@@ -4,7 +4,8 @@ import { JOURNAL } from '../content/story/scenes';
 import { REGIONS, type RegionId } from '../content/regions';
 import { worldSave } from '../progression/RunSave';
 import { NOTES } from '../content/buildings';
-import { FOES, FOE_IDS } from '../content/foes';
+import { FOES, FOE_IDS, bossSeenKey } from '../content/foes';
+import { BOSS_TEXT } from '../entities/BossFactory';
 import { TRIPLES, RES_EL_COLOR, RES_EL_NAME } from '../content/resonance';
 
 /** 🔎 토리의 관찰 일지: 단서 8개 · 구한 주민 · 주민별 사연 (판을 넘어 쌓인다) */
@@ -46,7 +47,15 @@ function foesHtml() {
     const where = f.region ? ` · ${REGIONS.find((r) => r.id === f.region)?.name ?? ''}` : '';
     return `<div class="ccard"><div class="cname">${f.icon} ${f.name}</div><div class="ccombo">${f.group}${where}</div><div class="cdesc">${f.desc}</div></div>`;
   }).join('');
-  return `<div class="sub">모두 마물이 된 주민들 — 쓰러뜨리면 원래 모습으로 돌아온다. 만난 마물 ${FOE_IDS.filter((i) => seen.includes(i)).length} / ${FOE_IDS.length}</div><div class="cgrid">${cards}</div>`;
+  // 👑 지역 보스: 만나 본 보스만, 원래 주민과 협동 기믹을 보여 준다
+  const bosses = REGIONS.map((r) => {
+    if (!seen.includes(bossSeenKey(r.boss))) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">👑 ${r.name}의 보스</div><div class="cdesc">아직 만나지 못한 보스</div></div>`;
+    const how = r.boss === 'twins' ? '🤝 불 쪽은 얼음으로, 얼음 쪽은 불로 — 서로 바꿔 맡기' : BOSS_TEXT[r.boss].intro.slice(BOSS_TEXT[r.boss].intro.indexOf('—') + 1).trim();
+    const who = r.resident ? `원래 주민: ${r.resident.icon} ${r.resident.name} (${r.resident.who})` : r.name;
+    return `<div class="ccard"><div class="cname">👑 ${r.bossName}</div><div class="ccombo">${who}</div><div class="cdesc">${how}</div></div>`;
+  }).join('');
+  const bossSeen = REGIONS.filter((r) => seen.includes(bossSeenKey(r.boss))).length;
+  return `<div class="sub">👑 보스 ${bossSeen} / ${REGIONS.length}</div><div class="cgrid">${bosses}</div><div class="sub">모두 마물이 된 주민들 — 쓰러뜨리면 원래 모습으로 돌아온다. 만난 마물 ${FOE_IDS.filter((i) => seen.includes(i)).length} / ${FOE_IDS.length}</div><div class="cgrid">${cards}</div>`;
 }
 
 /** 📖 반응 도감: 일으켜 본 반응만 이름·설명이 보이고, 나머지는 ??? */

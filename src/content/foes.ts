@@ -50,3 +50,6 @@ export const FOES: Record<string, FoeInfo> = {
   voidrod: { name: '공허 피뢰침', icon: '🟣', group: '지역', region: 'gate', desc: '문 앞의 피뢰침. 보랏빛 번개를 연달아 떨어뜨린다' },
 };
 export const FOE_IDS = Object.keys(FOES);
+
+/** 👑 보스 도감에 남는 이름 (쌍둥이 수호자는 몸이 둘이라 'guardian') */
+export function bossSeenKey(kind: string) { return 'boss:' + (kind === 'guardian' ? 'twins' : kind); }

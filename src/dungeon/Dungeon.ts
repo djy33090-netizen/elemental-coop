@@ -18,7 +18,8 @@ import { Features } from './Features';
 import { worldFx } from '../render/WorldFx';
 import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
-import { makeFloorBoss, BOSS_TEXT, type BossBar } from '../entities/Bosses';
+import { type BossBar } from '../entities/Bosses';
+import { makeFloorBoss, BOSS_TEXT } from '../entities/BossFactory';
 import type { World, EnemySpawn } from '../core/World';
 import { spawnPack } from '../entities/foes';
 import type { Enemy } from '../entities/Enemy';
@@ -496,7 +497,9 @@ export class Dungeon {
       b.name = region.bossName;
       intro = `${region.bossName} — ${how(BOSS_TEXT[kind].intro)}`;
     }
-    this.clearText = kind === 'king' ? `${josa(region.bossName, '이/가')} 쓰러졌다!` : `${josa(region.bossName, '을/를')} 치유했다!`;
+    this.clearText = kind === 'king' ? `${josa(region.bossName, '이/가')} 쓰러졌다!`
+      : kind === 'principal' ? BOSS_TEXT.principal.clear
+      : `${josa(region.bossName, '을/를')} 치유했다!` + (region.resident ? ` ${region.resident.icon} ${josa(region.resident.name, '이/가')} 돌아왔다` : '');
     // 다섯 번째 지역부터는 더 오래 물든 모습: 더 일찍 격노하고 더 아프다
     if (kind !== 'king' && w.floor >= CONFIG.dungeon.ancientFrom) {
       const B = CONFIG.bosses;
@@ -740,9 +743,13 @@ export class Dungeon {
   }
 
   onEnemyKilled(e: Enemy, w: World) {
-    if (!e.boss) return;
+    // 보스방의 보스만 (디버그로 아무 데나 불러낸 보스는 방을 깨지 않는다)
+    if (!e.boss || !this.bosses.includes(e as BossBar) || !this.rooms[e.room]) return;
     if (this.bosses.every((b) => b.dead)) {
       const r = this.rooms[e.room];
+      // 🏡 원래 주민으로 돌아오는 연출: 쓰러진 자리에 주민 이름이 떠오른다
+      const res = regionOf(w.floor).resident;
+      if (res) w.ui.floatText(`${res.icon} ${res.name} — ${res.who}`, e.x, e.y + e.height + 0.8, e.z, 'r-resident');
       r.state = 'cleared';
       this.setRoomDoors(r, true);
       w.ui.setBosses([]);
