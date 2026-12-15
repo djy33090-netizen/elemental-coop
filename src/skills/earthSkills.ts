@@ -113,7 +113,6 @@ export const earthArmor: SkillDef = {
       q.shield = Math.max(q.shield, q === p || share ? amt : amt * T.armor2.allyRatio);
       q.shieldT = T.armor2.duration;
       w.particles.burst(q.x, 0.8, q.z, 0xb08850, 24, 3, 0.16, 0.5, 2);
-      w.ui.floatText(q === p ? '대지 갑옷' : `대지 갑옷 → ${q.displayName}`, q.x, q.y + 2, q.z, 'earth');
       if (q !== p) w.bolt(p.x, p.y + 1, p.z, q.x, q.y + 1, q.z, 0xd0a060);
     }
     sfx('rock', 0.9);

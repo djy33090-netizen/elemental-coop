@@ -121,7 +121,6 @@ export function fireAfterUlt(p: Player, w: World) {
   if (p.has('L10b')) for (const q of w.players) if (q !== p && q.alive() && q.has('ult')) {
     q.ult = Math.min(CONFIG.ult.max, q.ult + CONFIG.ult.max * F().ultGift);
     w.bolt(p.x, p.y + 1.2, p.z, q.x, q.y + 1.2, q.z, 0xffc060);
-    w.ui.floatText('데우는 마음', q.x, q.y + 2, q.z, 'fire');
   }
   if (p.fullB) reviveMates(p, w);
 }

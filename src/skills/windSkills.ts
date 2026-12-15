@@ -49,11 +49,9 @@ export const gale: SkillDef = {
     for (let cz = Math.round(p.z - R); cz <= Math.round(p.z + R); cz++)
       for (let cx = Math.round(p.x - R); cx <= Math.round(p.x + R); cx++)
         if (w.grid.get(cx, cz) === Tile.ICE && inCone(cx, cz)) w.dungeon.damageIce(cx, cz, C.damage, w, 'wind');
-    if (w.dungeon.igniteWhere((x, z) => inCone(x, z), w)) w.ui.floatText('불씨를 날랐다!', p.x, p.y + 2, p.z, 'wind');
+    w.dungeon.igniteWhere((x, z) => inCone(x, z), w);
     // 적 투사체 날려 버리기
-    let blown = 0;
-    for (const q of w.projectiles.list) if (q.owner === 'enemy' && q.life > 0 && inCone(q.x, q.z)) { q.life = 0; blown++; }
-    if (blown) w.ui.floatText(`막아 냄 ×${blown}`, p.x, p.y + 2, p.z, 'wind');
+    for (const q of w.projectiles.list) if (q.owner === 'enemy' && q.life > 0 && inCone(q.x, q.z)) { q.life = 0; w.particles.burst(q.x, q.y, q.z, 0xc8ffe0, 4, 2, 0.08, 0.3, 0); }
     // 모양: 부채꼴로 퍼지는 바람 줄기
     for (let i = 0; i < 26; i++) {
       const a = p.aimAngle + (Math.random() * 2 - 1) * arc, d = 0.8 + Math.random() * R;

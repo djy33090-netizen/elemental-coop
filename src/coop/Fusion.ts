@@ -43,7 +43,6 @@ export class Fusion {
       p.ult = 0;
       p.swing = 1;
       p.lock = 0.3;
-      w.ui.floatText(p.ultDef.name + '!', p.x, p.y + 2.1, p.z, `${p.kind} big`);
       pathAfterUlt(p, w);
     }
   }

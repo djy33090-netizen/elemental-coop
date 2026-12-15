@@ -3,7 +3,7 @@
 // 길 효과는 World·Projectiles·reactions·Resonance·Fusion의 정해진 자리에서 아래 path* 함수로 불린다 (방장·혼자만).
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
-import { applyChill, applyShock, applyPress, freeze } from '../status/Status';
+import { ELEMENT_COLOR, applyChill, applyShock, applyPress, freeze } from '../status/Status';
 import { stillTime } from '../content/passives';
 import { iceSpear } from './iceSkills';
 import { fireAfterUlt } from './fireTree';
@@ -121,7 +121,6 @@ export const icePrison: SkillDef = {
       j.e = e; j.t = P.time; j.by = p;
       w.telegraphs.circle(e.x, e.y, e.z, e.radius + 0.6, P.time, 0x9ae0ff);
       w.particles.burst(e.x, e.y + 0.8, e.z, 0xd8f8ff, 18, 2.5, 0.14, 0.6, 2);
-      w.ui.floatText('얼음 감옥!', e.x, e.y + e.height + 0.6, e.z, 'ice');
     }
     sfx('freeze', 0.8);
     return true;
@@ -158,7 +157,6 @@ export const shieldUp: SkillDef = {
     st(p).guard = C().warrior.guard.time;
     p.facing = p.aimAngle;
     w.particles.ring(p.x, 0.5, p.z, 0xffd070, 1.2, 18);
-    w.ui.floatText('방패!', p.x, p.y + 2, p.z, 'warrior');
     sfx('blocked', 0.7);
     return true;
   },
@@ -635,7 +633,7 @@ export function updatePathFx(w: World, dt: number) {
       if (q.spend && now >= q.spend) { q.spend = 0; q.charged = false; q.run = 0; }
       if (!q.charged) {
         q.run += Math.hypot(p.x - q.lx, p.z - q.lz);
-        if (q.run >= O.dist) { q.charged = true; w.ui.floatText('과충전!', p.x, p.y + 2, p.z, 'nova'); w.particles.burst(p.x, p.y + 1, p.z, 0xfff080, 12, 2, 0.1, 0.4, 0); }
+        if (q.run >= O.dist) { q.charged = true; w.particles.ring(p.x, p.y + 0.2, p.z, 0xfff080, 0.9, 14); w.particles.burst(p.x, p.y + 1, p.z, 0xfff080, 12, 2, 0.1, 0.4, 0); }
       }
       q.lx = p.x; q.lz = p.z;
     }
@@ -653,7 +651,6 @@ export function updatePathFx(w: World, dt: number) {
       if (!q.iceGuard) for (const m of w.players) if (m !== p && m.alive() && m.hp < m.maxHp * G.at) {
         m.shield = Math.max(m.shield, G.shield); m.shieldT = G.time; q.iceGuard = G.cooldown;
         w.particles.burst(m.x, m.y + 1, m.z, 0xbff0ff, 24, 3, 0.14, 0.6, 0);
-        w.ui.floatText('얼음 보호막!', m.x, m.y + 2, m.z, 'ice');
         sfx('iceWall', 0.6);
         break;
       }
@@ -804,7 +801,7 @@ export function updatePathFx(w: World, dt: number) {
       else if (s.chill > 0 || s.frozen > 0) { pr.element = 'ice'; pr.chill = CONFIG.chill.perHit; }
       else if (s.shock > 0) { pr.element = 'lightning'; pr.shock = CONFIG.status.shockTime; }
       else if (s.press > 0) { pr.element = 'earth'; pr.press = CONFIG.status.pressTime; }
-      if (pr.element !== 'wind') { w.ui.floatText('원소를 빨아들였다!', pr.x, 2, pr.z, pr.element); break; }
+      if (pr.element !== 'wind') { w.particles.burst(pr.x, 1, pr.z, ELEMENT_COLOR[pr.element], 18, 3, 0.14, 0.5, -1); break; }
     }
   }
 }

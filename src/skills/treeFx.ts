@@ -61,7 +61,6 @@ export function treeAfterCast(p: Player, w: World, i: number) {
       q.shield = Math.max(q.shield, W.roarShield);
       q.shieldT = CONFIG.warrior.taunt.duration;
       w.bolt(p.x, p.y + 1, p.z, q.x, q.y + 1, q.z, 0xffd070);
-      w.ui.floatText('수호의 포효', q.x, q.y + 2, q.z, 'warrior');
     }
   } else if (k === 'terra') {
     const E = T.terra;

@@ -9,7 +9,7 @@ import type { CharacterDef } from '../content/characters/types';
 import { Obj, Tile } from '../dungeon/Grid';
 import type { World } from '../core/World';
 import type { PlayerCommand } from '../core/Input';
-import { ELEMENT_COLOR, ELEMENT_NAME, type Element } from '../status/Status';
+import { ELEMENT_COLOR, type Element } from '../status/Status';
 
 const W = CONFIG.warrior;
 
@@ -38,7 +38,6 @@ export const groundSplit: SkillDef = {
 };
 
 const IMBUE_COLOR = ELEMENT_COLOR;
-const IMBUE_NAME = ELEMENT_NAME;
 const EL_CODE: Element[] = ['none', 'fire', 'ice', 'lightning', 'earth', 'wind'];
 
 interface Slash { mesh: THREE.Mesh; t: number; life: number }
@@ -105,7 +104,6 @@ export class Warrior extends Player {
       if (el && el !== 'none') {
         if (this.imbue !== el || this.imbueT <= 0) {
           sfx('charge', 0.5);
-          w.ui.floatText(`원소 입히기: ${IMBUE_NAME[el] ?? ''}!`, this.x, this.y + 2.1, this.z, el);
           w.particles.burst(this.x, this.y + 1, this.z, IMBUE_COLOR[el] ?? 0xffffff, 16, 3, 0.12, 0.5, 2);
         }
         this.imbue = el;
@@ -273,11 +271,10 @@ export class Warrior extends Player {
       if (e.dead || this.dist(e) > r) continue;
       e.target = this;
       n++;
-      w.ui.floatText('!', e.x, e.y + e.height + 0.4, e.z, 'taunt');
+      w.particles.burst(e.x, e.y + e.height + 0.4, e.z, 0xffd070, 5, 1.2, 0.1, 0.4, 1);
     }
     w.particles.ring(this.x, 0.2, this.z, 0xffd070, r, 40);
     w.particles.ring(this.x, 0.6, this.z, 0xffa040, r * 0.6, 24);
-    w.ui.floatText(n ? `도발! (${n})` : '도발!', this.x, this.y + 2.1, this.z, 'warrior big');
     sfx('slam', 0.7);
     sfx('charge', 0.6);
     w.shake(0.3);

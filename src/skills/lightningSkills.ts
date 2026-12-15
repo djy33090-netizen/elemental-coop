@@ -143,7 +143,6 @@ export const chainStorm: SkillDef = {
     w.telegraphs.circle(at.x, w.grid.levelAt(Math.round(at.x), Math.round(at.z)), at.z, C.radius * p.mods.areaMul, dur, 0xb890ff);
     for (let i = 0; i < n; i++) w.later(i * C.every, () => { for (let k = 0; k < per; k++) stormBolt(p, w, at); });
     sfx('thunder');
-    w.ui.floatText('⛈️ 번개 폭풍!', p.x, p.y + 2.3, p.z, 'hint');
     w.particles.burst(p.x, p.y + 1, p.z, 0xfff080, 30, 5, 0.18, 0.5, 0);
     w.shake(0.35);
     return true;
