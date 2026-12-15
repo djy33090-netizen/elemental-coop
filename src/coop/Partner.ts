@@ -18,7 +18,10 @@ export class PartnerAI implements InputSource {
   private skillT = 0;
   private strafe = 1;
 
-  constructor(private w: World, private idx: () => number) {}
+  /** me/lead를 주면 동료 NPC용 (w.players 밖의 캐릭터가 가장 가까운 플레이어를 따른다) */
+  constructor(private w: World, private idx: () => number, private meFn?: () => Player | undefined, private leadFn?: () => Player | undefined) {}
+  private getMe() { return this.meFn ? this.meFn() : this.w.players[this.idx()]; }
+  private getLead() { return this.leadFn ? this.leadFn() : this.w.players[1 - this.idx()]; }
 
   private toScreen(wx: number, wz: number, c: PlayerCommand) {
     const l = Math.hypot(wx, wz);
@@ -31,8 +34,8 @@ export class PartnerAI implements InputSource {
   read(): PlayerCommand {
     const c = emptyCommand();
     const w = this.w;
-    const me = w.players[this.idx()];
-    const lead = w.players[1 - this.idx()];
+    const me = this.getMe();
+    const lead = this.getLead();
     if (!me || !lead || !me.alive() || !w.grid) return c;
     this.skillT -= 1 / 60;
 
@@ -155,7 +158,7 @@ export class PartnerAI implements InputSource {
 
   /** 구멍/녹은 액체로 걸어 들어가지 않게 피해서 이동 */
   private go(wx: number, wz: number, c: PlayerCommand) {
-    const me = this.w.players[this.idx()];
+    const me = this.getMe()!;
     const a0 = Math.atan2(wx, wz);
     for (const off of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
       const a = a0 + off;

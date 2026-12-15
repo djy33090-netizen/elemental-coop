@@ -23,6 +23,8 @@ import { Zones } from '../entities/Zones';
 import { Pickups } from '../entities/Pickups';
 import { Particles } from './Particles';
 import { Telegraphs } from './Telegraphs';
+import { Resonance, resElOf } from '../coop/Resonance';
+import { Allies } from '../coop/Allies';
 import { Fusion } from '../coop/Fusion';
 import { elementalHit, type ReactionId } from '../coop/reactions';
 import { REACTION_IDS } from '../content/reactions';
@@ -37,6 +39,8 @@ export interface Stats {
   revives: [number, number]; // [P1이 부활시킨 횟수, P2가 부활시킨 횟수]
   time: number;
   reactions: Record<ReactionId, number>;
+  /** ✨ 삼중 공명 횟수 */
+  triples: number;
   maxChain: number; // 가장 길게 이어진 산산조각 연쇄
   /** 둘이 함께 쓰는 동전 */
   coins: number;
@@ -65,6 +69,8 @@ export interface CoopMods {
 
 export interface DamageOpts {
   by?: Player;
+  /** 공명에서 누구의 원소인가 (없으면 by의 캐릭터) */
+  src?: string;
   element: Element;
   kind: string;
   knock?: number;
@@ -82,7 +88,7 @@ export interface DamageOpts {
   stun?: number; // 기절 시간
 }
 
-export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: Object.fromEntries(REACTION_IDS.map((id) => [id, 0])) as Record<ReactionId, number>, maxChain: 0, coins: 0, maxStreak: 0, coinsEarned: 0, floorT0: 0, bestFloorTime: 0 });
+export const newStats = (): Stats => ({ floor: 1, kills: 0, revives: [0, 0], time: 0, reactions: Object.fromEntries(REACTION_IDS.map((id) => [id, 0])) as Record<ReactionId, number>, maxChain: 0, triples: 0, coins: 0, maxStreak: 0, coinsEarned: 0, floorT0: 0, bestFloorTime: 0 });
 export const newCoop = (): CoopMods => ({ reviveSpeed: 1, statusTime: 1, steamRadius: 1, shatterMult: 1, shardMult: 1, gaugeMult: 1, fusionMult: 1, reactionHeal: 0 });
 
 /** 게임 한 판의 모든 상태를 묶는 컨텍스트. 시스템들은 이것만 받아서 일한다. */
@@ -100,6 +106,14 @@ export class World {
   iceWalls: IceWalls;
   pickups: Pickups;
   fusion = new Fusion();
+  /** ✨ 삼중 공명 */
+  resonance = new Resonance();
+  /** 🤝 동료 NPC */
+  allies: Allies;
+  /** 🌈 최종전: 다음 합체 궁극기가 여섯 공명이 된다 */
+  sixReady = false;
+  /** 사중 합심기·여섯 공명 (친구 화면 연출) */
+  onQuad: (name: string, x: number, z: number) => void = () => {};
   ui!: Hud;
   floor = 1;
   stats = newStats();
@@ -174,6 +188,7 @@ export class World {
     this.iceWalls = new IceWalls(scene);
     this.pickups = new Pickups(scene);
     this.healed = new Healed(scene, this.particles);
+    this.allies = new Allies(this);
   }
   /** 💚 치유 연출 */
   healed: Healed;
@@ -262,7 +277,11 @@ export class World {
     if (e.dead || e.spawnT > 0 || e.dmgTaken <= 0) return 0;
     const el = o.element;
     let mult = 1, consumed = false, flat: number | undefined;
-    if (!o.noReact && (el !== 'none' || o.heavy)) {
+    // ✨ 삼중 공명: 서로 다른 셋의 원소 셋이 겹치면 보통 반응 대신 터진다
+    const rel = o.noReact ? null : resElOf(el, o);
+    const resonated = !!rel && this.resonance.hit(e, rel, o.src ?? o.by?.kind, this, o.by);
+    if (resonated && e.dead) return 0;
+    if (!o.noReact && !resonated && (el !== 'none' || o.heavy)) {
       const r = elementalHit(e, el, this, o.by, o.heavy);
       mult = r.mult; consumed = r.consumed; flat = r.flat;
       if (e.dead) return 0;

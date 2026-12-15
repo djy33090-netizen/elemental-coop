@@ -3,6 +3,7 @@ import { codex } from '../progression/Codex';
 import { JOURNAL } from '../content/story/scenes';
 import { REGIONS, type RegionId } from '../content/regions';
 import { worldSave } from '../progression/RunSave';
+import { TRIPLES, RES_EL_COLOR, RES_EL_NAME } from '../content/resonance';
 
 /** 🔎 토리의 관찰 일지: 단서 8개 · 구한 주민 · 주민별 사연 (판을 넘어 쌓인다) */
 function journalHtml() {
@@ -22,6 +23,15 @@ function journalHtml() {
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
+/** ✨ 공명 목록: 발견한 삼중 공명만 이름·설명이 보인다 (사중 합심기는 짝마다 이름) */
+function resonanceHtml() {
+  const seen = worldSave.data.res;
+  const cards = TRIPLES.map((t) => seen.includes(t.id)
+    ? `<div class="ccard" style="--c:${hex(RES_EL_COLOR[t.els[0]])}"><div class="cname">✨ ${t.name}</div><div class="ccombo">${t.els.map((k) => RES_EL_NAME[k]).join(' + ')}</div><div class="cdesc">${t.desc}</div></div>`
+    : `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">? + ? + ?</div><div class="cdesc">아직 일으킨 적 없는 공명</div></div>`).join('');
+  return `<div class="sub">서로 다른 셋(동료 포함)의 원소 셋이 한 적에게 겹치면 터진다. 발견 ${TRIPLES.filter((t) => seen.includes(t.id)).length} / ${TRIPLES.length}</div><div class="cgrid">${cards}</div>`;
+}
+
 /** 📖 반응 도감: 일으켜 본 반응만 이름·설명이 보이고, 나머지는 ??? */
 export function codexScreen(parent: HTMLElement, onClose: () => void) {
   const el = document.createElement('div');
@@ -30,9 +40,10 @@ export function codexScreen(parent: HTMLElement, onClose: () => void) {
     if (!codex.has(d.id)) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">? + ?</div><div class="cdesc">아직 일으킨 적 없는 반응</div></div>`;
     return `<div class="ccard" style="--c:${hex(d.color)}"><div class="cname">${d.kr} <small>${d.name}</small></div><div class="ccombo">${d.combo}</div><div class="cdesc">${d.desc}</div></div>`;
   }).join('');
-  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
+  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
     <div class="cpage" data-p="rx"><div class="sub">서로 다른 두 캐릭터의 원소가 만나면 반응이 일어난다. 혼자서는 일으킬 수 없다</div>
     <div class="cgrid">${cards}</div></div>
+    <div class="cpage" data-p="rs" style="display:none">${resonanceHtml()}</div>
     <div class="cpage" data-p="jr" style="display:none">${journalHtml()}</div>
     <button class="mode cclose">닫기</button>`;
   el.querySelectorAll<HTMLElement>('.ctab').forEach((b) => b.addEventListener('click', () => {

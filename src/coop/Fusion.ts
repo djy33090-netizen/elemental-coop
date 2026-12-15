@@ -3,6 +3,7 @@ import { treeFusion } from '../skills/treeFx';
 import { sfx } from '../core/Audio';
 import { trigger } from './reactions';
 import { fusionFor } from '../content/fusions';
+import { quadFor, RES_EL_COLOR } from '../content/resonance';
 import { ELEMENT_COLOR } from '../status/Status';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
@@ -50,6 +51,11 @@ export class Fusion {
     w.coopGauge = 0;
     for (const p of w.players) { p.iframes = Math.max(p.iframes, 1.2); p.swing = 1; }
     const f = fusionFor(a.kind, b.kind);
+    // 🌈 최종전 마지막 일격: 여섯 공명
+    if (w.sixReady) { w.sixReady = false; six(x, z, a, b, w); return; }
+    // 🌟 동료 둘 이상이 곁에 있으면 사중 합심기
+    const mates = w.allies.near(x, z);
+    if (mates.length >= 2) { quad(x, z, a, b, mates.slice(0, 2).map((m) => ({ el: m.p?.element ?? 'none', by: m.p ?? a, pos: w.allies.pos(m) })), w); return; }
     if (f.unique === 'vortex') w.zones.startVortex(x, z);
     else unison(x, z, a, b, w);
     trigger(f.reaction, x, 2.4, z, w);
@@ -91,4 +97,64 @@ function unison(x: number, z: number, a: Player, b: Player, w: World) {
       w.shake(0.7);
     });
   }
+}
+
+type Part = { el: import('../status/Status').Element; by: Player; pos: { x: number; z: number } };
+
+/** 사중 합심기: 넷이 원을 그리고, 참여한 원소가 차례로 크게 터진다 */
+function quad(x: number, z: number, a: Player, b: Player, mates: Part[], w: World) {
+  const C = CONFIG.reactions.unison, R = CONFIG.resonance;
+  const q = quadFor(a.kind, b.kind);
+  const parts: Part[] = [{ el: a.element, by: a, pos: a }, { el: b.element, by: b, pos: b }, ...mates];
+  sfx('quad');
+  w.ui.banner(`🌟 사중 합심기 — ${q.name}!`, 3);
+  w.onBond('fusion');
+  w.onQuad(q.name, x, z);
+  // 넷을 잇는 원
+  parts.forEach((p, i) => {
+    const n = parts[(i + 1) % parts.length];
+    for (let k = 0; k <= 8; k++) w.particles.burst(p.pos.x + (n.pos.x - p.pos.x) * (k / 8), 1, p.pos.z + (n.pos.z - p.pos.z) * (k / 8), 0xffffff, 1, 0.3, 0.14, 0.7, -1);
+  });
+  for (let i = 0; i < R.quadPulses; i++) {
+    const p = parts[i % parts.length];
+    w.later(0.2 + i * C.every, () => {
+      const el = p.el, col = el === 'none' ? RES_EL_COLOR.strike : RES_EL_COLOR[el];
+      w.particles.ring(x, 0.2, z, col, R.quadRadius, 48);
+      w.particles.burst(x, 1, z, col, 50, R.quadRadius * 1.4, 0.24, 0.9, 4);
+      w.explode(x, z, R.quadRadius, C.damage * w.coop.fusionMult * R.quadMul, el, p.by, {
+        kind: 'quad', knock: 4,
+        burn: el === 'fire' ? CONFIG.status.burnTime : undefined,
+        chill: el === 'ice' ? CONFIG.chill.perHit * 2 : undefined,
+        shock: el === 'lightning' ? CONFIG.status.shockTime : undefined,
+        press: el === 'earth' ? CONFIG.status.pressTime : undefined,
+        gust: el === 'wind' ? CONFIG.status.gustTime : undefined,
+        stun: el === 'none' ? 1 : undefined,
+      });
+      sfx('explode', 1);
+      w.shake(0.9);
+    });
+  }
+}
+
+/** 여섯 공명: 여섯 명의 원소가 한 번에 — 최종전을 끝내는 일격 */
+function six(x: number, z: number, a: Player, b: Player, w: World) {
+  sfx('quad');
+  sfx('finale', 1);
+  w.ui.banner('🌈 여섯 공명 — 우리 여섯이 함께!', 4);
+  w.onQuad('여섯 공명', x, z);
+  const cols = Object.values(RES_EL_COLOR);
+  cols.forEach((c, i) => w.later(i * 0.15, () => {
+    w.particles.ring(x, 0.3 + i * 0.4, z, c, 4 + i * 1.5, 48);
+    w.particles.burst(x, 2 + i * 0.5, z, c, 60, 8, 0.25, 1.2, -2);
+    w.shake(1);
+  }));
+  w.later(1.0, () => {
+    for (const e of [...w.enemies]) {
+      if (e.dead) continue;
+      if (e.boss) e.spawnT = 0;
+      w.damageEnemy(e, e.boss ? CONFIG.resonance.six : CONFIG.reactions.unison.damage * 3, { by: a, element: 'none', kind: 'six', noReact: true, big: true, knock: 6, fromX: x, fromZ: z });
+    }
+    w.hitstop(0.3);
+  });
+  void b;
 }

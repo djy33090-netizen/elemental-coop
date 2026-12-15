@@ -3,6 +3,7 @@ import { tickPassives, PASSIVES } from '../content/passives';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, type TreeFlag } from '../content/skilltree';
 import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
+import { tripleById, TRIPLES, RES_EL_NAME, RES_EL_COLOR } from '../content/resonance';
 import { codexScreen } from '../ui/CodexScreen';
 import { REACTIONS, type ReactionId } from '../content/reactions';
 import { codex } from '../progression/Codex';
@@ -313,7 +314,14 @@ export class Game {
     this.world.onVictory = () => { this.victoryT = CONFIG.feel.victoryDelay; };
     this.world.onReward = (r) => { this.rewardQueue.push(r); this.pendingUpgrades++; this.upgradeDelay = 1.2; };
     this.world.onAltar = (i) => { if (this.role === 'host') this.net?.send({ t: 'alt', i }); };
-    this.world.onLevelUp = (lv) => this.levelUp(lv);
+    this.world.onLevelUp = (lv) => { this.levelUp(lv); this.world.allies.syncLevel(lv); };
+    // ✨ 삼중 공명: 큰 이름 배너 + 화면 테두리 빛 + 도감
+    this.world.resonance.onFire = (id, x, z) => {
+      this.showResonance(id);
+      if (this.role === 'host') this.net?.send({ t: 'rs', id, x, z });
+    };
+    this.world.onQuad = (name) => { this.hud.edgeGlow([0xffffff, 0xffe070, 0x9ef0c0]); if (this.role === 'host') this.net?.send({ t: 'qd', name }); };
+    this.world.allies.onSay = (i, text) => { if (this.role === 'host') this.net?.send({ t: 'asay', i, text }); };
     this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
     this.world.onStory = () => this.storyBossIntro();
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
@@ -381,6 +389,12 @@ export class Game {
         dungeonData: () => this.world.dungeon?.data ?? null,
         rebuildFloor: (seed) => { if (this.state === 'play') this.buildFloor(seed); },
         addXp: () => { const w = this.world; if (this.role !== 'guest') w.gainXp(Math.max(1, w.xpNeed() - w.team.xp)); },
+        callAllies: () => { const w = this.world, p = w.players[0]; if (this.role !== 'guest' && p) w.allies.runIn(w.players.map((q) => q.kind), w.team.level, p.x, p.z); },
+        testTriple: () => {
+          const w = this.world, p = w.players[0];
+          const e = w.enemies.filter((q) => !q.dead).sort((a, b) => p.dist(a) - p.dist(b))[0];
+          if (e && this.role !== 'guest') w.resonance.fire(TRIPLES[Math.floor(Math.random() * TRIPLES.length)], e, w, p);
+        },
       });
     });
     requestAnimationFrame(this.loop);
@@ -737,6 +751,8 @@ export class Game {
     const starts = w.dungeon.startPositions();
     w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));
     this.rig.snap(w.players);
+    // 🤝 이 지역에 먼저 와서 싸우고 있는 동료들
+    if (this.role !== 'guest') w.allies.spawn(regionOf(w.floor).id, w.players.map((p) => p.kind), w.team.level);
     if (this.role === 'host') {
       // 친구 폰은 같은 시드로 같은 던전을 만든다
       const g = w.grid;
@@ -755,6 +771,9 @@ export class Game {
     w.zones.clear();
     w.iceWalls.clear();
     w.healed.clear();
+    w.allies.clear();
+    w.resonance.clear();
+    w.sixReady = false;
     w.telegraphs.clear();
     w.particles.clear();
     w.pickups.clear();
@@ -784,8 +803,20 @@ export class Game {
     const id = regionOf(this.world.floor).id;
     this.playStory([id === 'school' ? 'principalIntro' : id === 'gate' ? 'demonIntro' : 'regionBossIntro']);
   }
+  /** ✨ 삼중 공명 연출 (방장·친구 공통) */
+  private showResonance(id: string) {
+    const def = tripleById(id);
+    if (!def) return;
+    this.hud.resonance(def.name, def.els.map((k) => RES_EL_NAME[k]).join(' + '));
+    this.hud.edgeGlow(def.els.map((k) => RES_EL_COLOR[k]));
+    if (this.role === 'guest') sfx('triple');
+    if (!worldSave.has('res', id)) { worldSave.add('res', id); this.hud.banner(`✨ 새 공명 발견 — ${def.name}`, 2.5); }
+    this.world.onBark('triple');
+  }
   private storyBossClear() {
     const id = regionOf(this.world.floor).id;
+    // 지역이 끝나면 동료는 다음 지역으로 먼저 떠난다
+    if (this.role !== 'guest') this.world.allies.leave();
     this.playStory(id === 'school' ? ['principalDefeat'] : id === 'gate' ? ['demonDefeat', 'ending', 'postCredits'] : this.world.floor === 6 ? ['regionBossClear', 'afterSixth'] : ['regionBossClear']);
   }
   /** 교장·녹타르 싸움 중 체력에 따라 나오는 장면과 핵이 깨질 때의 목소리 */
@@ -797,7 +828,18 @@ export class Game {
     const k = b.hp / b.maxHp;
     if (id === 'school') { if (k < CONFIG.story.phaseAt.principal2) this.playStory(['principalPhase2']); return; }
     const P = CONFIG.story.phaseAt;
-    if (k < P.demonFinal) this.playStory(['demonFinal']);
+    if (k < P.demonFinal) {
+      // 🌈 남은 새싹반 넷이 문 안으로 달려와 합류 → 다음 합체 궁극기가 여섯 공명
+      if (!this.storyOnce.has('six')) {
+        this.storyOnce.add('six');
+        w.allies.runIn(w.players.map((p) => p.kind), w.team.level, b.x, b.z);
+        w.sixReady = true;
+        w.coopGauge = CONFIG.fusion.gaugeMax;
+        for (const p of w.players) { p.tree.add('ult'); p.ult = CONFIG.ult.max; }
+        setTimeout(() => { if (this.state === 'play') this.hud.banner('🌈 둘이 동시에 궁극기 — 여섯 공명!', 5); }, 600);
+      }
+      this.playStory(['demonFinal']);
+    }
     else if (k < P.demon3) this.playStory(['demonPhase3']);
     else if (k < P.demon2) this.playStory(['demonPhase2']);
     // 핵이 깨질 때: 이번 판에 구한 주민의 목소리가 하나씩
@@ -1175,6 +1217,8 @@ export class Game {
     this.storyBossPhases();
     if (this.victoryT > 0 && !this.cutscene) { this.victoryT -= dt; if (this.victoryT <= 0) { this.gameOver(true); return; } }
     w.fusion.update(dt, w);
+    w.allies.update(dt);
+    w.resonance.update(dt, w);
     // 먼 적은 덜 자주 생각한다 (성능)
     const P = CONFIG.perf;
     for (const e of w.enemies) {
@@ -1774,6 +1818,9 @@ export class Game {
       case 'csi': if (this.role === 'guest') this.cutscene?.goto(m.i as number); break;
       case 'cse': if (this.role === 'guest') this.closeCutscene(); break;
       case 'bark': if (this.role === 'guest') this.hud.bark(m.i as number, m.text as string); break;
+      case 'rs': if (this.role === 'guest') this.showResonance(m.id as string); break;
+      case 'qd': if (this.role === 'guest') { this.hud.edgeGlow([0xffffff, 0xffe070, 0x9ef0c0]); sfx('quad'); } break;
+      case 'asay': if (this.role === 'guest') w.allies.say(m.i as number, m.text as string); break;
       case 'unl': if (this.role === 'guest') { this.markRescued(m.floor as number); this.bossClearAt = this.world.stats.time; this.unlockAfterBoss(m.floor as number, (t, d) => this.hud.banner(t, d)); } break;
       case 'rx': {
         const R = REACTIONS[m.id as ReactionId];

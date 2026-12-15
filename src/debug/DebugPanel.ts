@@ -12,6 +12,10 @@ export interface DebugHost {
   rebuildFloor(seed: number): void;
   /** 🌳 팀 경험치 더하기 (레벨업 시험) */
   addXp(n: number): void;
+  /** 🤝 남은 새싹반 친구를 모두 부른다 (합심기 시험) */
+  callAllies(): void;
+  /** ✨ 가까운 적에게 삼중 공명을 하나 터뜨린다 */
+  testTriple(): void;
 }
 
 /**
@@ -39,6 +43,8 @@ export class DebugPanel {
     prog.add(unlocks, 'all').name('캐릭터 모두 해금 (다음 선택 화면부터)').onChange((v: boolean) => unlocks.setAll(v));
     prog.add({ go: () => { clearRun(); } }, 'go').name('저장한 판 지우기');
     prog.add({ go: () => this.host?.addXp(1) }, 'go').name('🌳 다음 레벨로');
+    prog.add({ go: () => this.host?.callAllies() }, 'go').name('🤝 동료 넷 부르기');
+    prog.add({ go: () => this.host?.testTriple() }, 'go').name('✨ 공명 시험 (무작위)');
     prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');
     if (host) {

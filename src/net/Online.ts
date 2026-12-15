@@ -78,6 +78,7 @@ export function makeSnapshot(w: World) {
     c: w.stats.coins,
     cu: w.curse,
     ch: (() => { const c = w.dungeon?.challengeLeft(); return c ? [r2(c.t), c.x, c.z] : null; })(),
+    al: w.allies.net(),
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
@@ -111,6 +112,8 @@ export class SnapshotView {
   apply(w: World, dt: number) {
     const s = this.target;
     const k = Math.min(1, dt * 14);
+    // 🤝 동료 NPC: 받은 상태가 있으면 맞추고, 없으면 목표로 부드럽게
+    if (s && s.al) w.allies.applyNet(s.al, dt); else w.allies.tick(dt);
     if (s) {
       this.target = null;
       s.p.forEach((a, i) => {

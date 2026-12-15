@@ -51,7 +51,12 @@ export class Hud {
   private darkKey = '';
   private streakEl = h('div', 'streak');
   private devEl = h('div', 'dev');
-  private coopEl = h('div', 'coopbar', '<div class="team-lv"><b class="tl-n">Lv 1</b><div class="tl-bar"><div class="tl-fill"></div></div></div><div class="coop-label">협동 게이지</div><div class="coop-bar"><div class="coop-fill"></div></div>');
+  private coopEl = h('div', 'coopbar', '<div class="team-lv"><b class="tl-n">Lv 1</b><div class="tl-bar"><div class="tl-fill"></div></div></div><div class="coop-label">협동 게이지</div><div class="coop-bar"><div class="coop-fill"></div></div><div class="ally-n"></div>');
+  /** ✨ 공명 이름 (화면 가운데 큰 글씨) · 화면 테두리 빛 */
+  private resEl = h('div', 'res-name');
+  private glowEl = h('div', 'res-glow');
+  private resT = 0;
+  private allyKey = '';
   private lvShown = -1;
   minimap = new Minimap();
   private camera: THREE.Camera | null = null;
@@ -63,7 +68,7 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     parent.appendChild(this.root);
-    this.root.append(this.darkEl, this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas);
+    this.root.append(this.darkEl, this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas, this.glowEl, this.resEl);
     for (let i = 0; i < 2; i++) {
       const a = h('div', `ally-arrow p${i}`, '▲');
       a.style.display = 'none';
@@ -187,6 +192,20 @@ export class Hud {
     if (this.floats.length > 90) { const f = this.floats.shift()!; f.el.remove(); }
   }
 
+  /** ✨ 삼중 공명 이름 (반응보다 크게) */
+  resonance(name: string, els: string) {
+    this.resEl.innerHTML = `<b>✨ ${name}</b><span>${els}</span>`;
+    this.resEl.classList.remove('show'); void this.resEl.offsetWidth; this.resEl.classList.add('show');
+    this.resT = Math.max(this.resT, 2);
+  }
+  /** 화면 테두리 빛 (원소 색) */
+  edgeGlow(colors: number[]) {
+    const c = colors.map((x) => '#' + x.toString(16).padStart(6, '0'));
+    this.glowEl.style.boxShadow = c.map((col, i) => `inset 0 0 ${40 + i * 30}px ${col}`).join(',');
+    this.glowEl.classList.remove('show'); void this.glowEl.offsetWidth; this.glowEl.classList.add('show');
+    this.resT = Math.max(this.resT, 1.6);
+  }
+
   /** 원소 반응 이름 (큰 글씨) */
   reaction(name: string, kr: string, x: number, y: number, z: number, cls: string) {
     this.addFloat(`<b>${name}</b><span>${kr}</span>`, x, y, z, `reaction ${cls}`); // 친구 화면에는 'rx'로 따로 간다
@@ -296,8 +315,17 @@ export class Hud {
     (this.coopEl.querySelector('.coop-fill') as HTMLElement).style.width = `${(w.coopGauge / CONFIG.fusion.gaugeMax) * 100}%`;
     this.coopEl.classList.toggle('full', full);
     const lab = this.coopEl.querySelector('.coop-label') as HTMLElement;
-    const t = full ? (this.touch ? '합체 궁극기 가능! 붙어서 둘 다 궁극기' : '합체 궁극기 가능! 붙어서 동시에 궁극기') : '협동 게이지 — 원소 반응으로 충전';
+    // 🤝 근처 동료 수와 사중 합심기 가능 여부
+    const [a, b] = w.players;
+    const cx = a && b ? (a.x + b.x) / 2 : a?.x ?? 0, cz = a && b ? (a.z + b.z) / 2 : a?.z ?? 0;
+    const near = w.allies.nearCount(cx, cz), total = w.allies.list.filter((q) => q.state !== 'gone' && q.state !== 'leave').length;
+    const quad = full && near >= 2;
+    const t = w.sixReady && full ? '🌈 여섯 공명! 둘이 동시에 궁극기' : quad ? '🌟 사중 합심기 가능! 붙어서 동시에 궁극기' : full ? (this.touch ? '합체 궁극기 가능! 붙어서 둘 다 궁극기' : '합체 궁극기 가능! 붙어서 동시에 궁극기') : '협동 게이지 — 원소 반응으로 충전';
     if (lab.textContent !== t) lab.textContent = t;
+    this.coopEl.classList.toggle('quad', quad || (w.sixReady && full));
+    const ak = total ? `🤝 동료 ${near}/${total}${quad ? ' · 합심 가능' : ''}` : '';
+    if (ak !== this.allyKey) { this.allyKey = ak; (this.coopEl.querySelector('.ally-n') as HTMLElement).textContent = ak; }
+    if (this.resT > 0 && (this.resT -= dt) <= 0) { this.resEl.classList.remove('show'); this.glowEl.classList.remove('show'); }
     // 보스 바
     for (const b of this.bosses) {
       b.fill.style.width = `${Math.max(0, b.e.hp / b.e.maxHp) * 100}%`;

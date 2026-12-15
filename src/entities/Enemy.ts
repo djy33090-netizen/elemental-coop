@@ -15,6 +15,9 @@ let NEXT_ID = 1;
 export abstract class Enemy extends Actor {
   abstract readonly kind: EnemyKind;
   readonly id = NEXT_ID++;
+  /** ✨ 공명: 최근에 원소를 건 시전자 셋 (미리 만든 칸) */
+  marks = [{ el: '', src: '', t: -99 }, { el: '', src: '', t: -99 }, { el: '', src: '', t: -99 }];
+  resLock = 0;
   height = 1;
   heavy = false; // 밀쳐내기 불가
   floats = false; // 구멍/액체 위로도 이동

@@ -801,3 +801,17 @@ canvas { display: block; }
 .jnum { font-size: 11px; color: #c8a860; font-weight: 800; }
 .jclue { font-size: 13px; color: #ffe9a8; margin: 4px 0; }
 .jcard .cdesc.after { color: #9aa8c8; font-style: italic; margin-top: 3px; }
+
+/* ✨ 공명 · 🤝 동료 */
+.res-name { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; text-align: center; transition: opacity 0.25s, transform 0.25s; z-index: 6; }
+.res-name.show { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: res-pop 2s ease-out forwards; }
+.res-name b { display: block; font-size: clamp(26px, 5vw, 46px); color: #fff; text-shadow: 0 0 12px #ffe070, 0 0 28px #9ef0c0, 0 3px 0 #2a1a40; letter-spacing: 1px; }
+.res-name span { display: block; font-size: 15px; color: #fff4c0; text-shadow: 0 2px 0 #2a1a40; margin-top: 4px; }
+@keyframes res-pop { 0% { transform: translate(-50%, -50%) scale(1.4); } 15% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+.res-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 5; }
+.res-glow.show { animation: res-glow 1.6s ease-out forwards; }
+@keyframes res-glow { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+.coopbar .ally-n { font-size: 11px; color: #c8ffd8; margin-top: 2px; text-shadow: 0 1px 0 #000; min-height: 0; }
+.coopbar.quad .coop-fill { background: linear-gradient(90deg, #ff8a30, #ffe860, #9ef0c0, #bff0ff); animation: quad-glow 0.8s ease-in-out infinite alternate; }
+@keyframes quad-glow { from { filter: brightness(1); } to { filter: brightness(1.5); } }
+.float.ally-say { color: #d8ffe0; font-size: 13px; background: rgba(20, 40, 30, 0.7); padding: 2px 6px; border-radius: 8px; white-space: nowrap; }

@@ -561,6 +561,43 @@ export const CONFIG = {
   unlockAll: true,
   /** 💚 치유 연출 (src/render/Healed.ts): 동물 수, 웅크림·도망 시간, 보스가 주민으로 서 있는 시간 */
   healed: { pool: 14, crouch: 0.45, run: 1.3, speed: 3.2, bossTime: 6, bossScale: 2.4 },
+  /** 🤝 동료 NPC: 새싹반 친구(캐릭터 그대로 + AI) · 의용대(약한 근접) */
+  allies: {
+    joinDist: 5, // 플레이어가 이만큼 가까이 오면 합류
+    guardRoom: 1, // 처음 방어선이 있는 방 (출발 방 다음)
+    mateHp: 0.8, // 새싹반 친구 체력 배율 (캐릭터 기본 체력 기준)
+    mateDamage: 0.7, // 새싹반 친구 피해 배율
+    militiaHp: 60,
+    militiaDamage: 6,
+    militiaCd: 0.9,
+    militiaSpeed: 3.4,
+    militiaMin: 2, militiaMax: 4,
+    contactDps: 8, // 마물에게 붙어 있으면 초당 받는 피해
+    reviveTime: 1.2, // 부활 시간 (플레이어보다 짧게)
+    reviveHp: 0.5,
+    leaveTime: 2.2, // 지역이 끝나면 먼저 떠나는 시간
+    near: 7, // 합심기에 '가까이 있다'고 보는 거리
+    finalRunIn: 1.4, // 최종전: 동료 넷이 달려오는 시간
+  },
+  /** ✨ 공명: 서로 다른 셋이 다른 원소 셋을 짧은 시간 안에 한 적에게 */
+  resonance: {
+    window: 3.5, // 세 원소가 이 시간 안에 겹쳐야 한다
+    lockout: 2.5, // 같은 적에게 다시 터질 때까지
+    radius: 4,
+    damage: 60,
+    fieldTick: 0.4, fieldDamage: 10, fieldRadius: 3.2,
+    pull: 5,
+    freezeTime: 2.2,
+    chainDamage: 22,
+    scatterFlame: 3,
+    detonateMul: 1.6,
+    quakeKnock: 6, quakeStun: 1.2,
+    gauge: 25, // 협동 게이지 보너스
+    quadMul: 1.8, // 사중 합심기: 합체 궁극기 피해 배율
+    quadRadius: 8.5,
+    quadPulses: 4,
+    six: 99999, // 여섯 공명: 마지막 일격 (보스를 끝낸다)
+  },
   /** 🃏 짝꿍·전설 카드와 카드 다시 뽑기/빼기 (src/content/cards2.ts) */
   cards: {
     duo: { dmg: 1.1, big: 1.4, hp: 20, rate: 1.15, area: 1.15, speed: 1.08, cd: 0.88, regen: 1, armor: 0.9, heal: 2 },
