@@ -7,7 +7,8 @@ import { Guardian } from '../entities/Guardians';
 import { makeFloorBoss, type FloorBossKind } from '../entities/BossFactory';
 import { audio, sfx, type Sfx, type Track } from './Audio';
 import { tickPassives, PASSIVES } from '../content/passives';
-import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, pickOf, lastPathLv, flagOf, pathName } from '../content/paths';
+import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, pickOf, lastPathLv, flagOf, pathName, isFull } from '../content/paths';
+import { pathLog } from '../progression/PathLog';
 import { resetFireTree, updateFireTree } from '../skills/fireTree';
 import { resetPathFx, updatePathFx } from '../skills/pathSkills';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, type TreeFlag } from '../content/skilltree';
@@ -669,6 +670,8 @@ export class Game {
     this.treeQueue = (s.treeQ ?? []).map((q) => (typeof q === 'number' ? q : w.team.level));
     w.undoLeft = s.undo ?? CONFIG.specialRooms.undo;
     w.curseBoth = !!s.curseBoth;
+    this.pathNoted.clear();
+    this.notePaths(false); // 이미 Lv10을 고른 저장이면 다시 세지 않는다
     for (const p of w.players) { refreshLoadout(p); for (let l = 2; l <= w.team.level; l++) this.grow(p); }
     // 예전 저장: 아직 안 고른 길 레벨이 있으면 다시 고르게
     if (!this.treeQueue.length && w.players.some((p) => nextPathLv(p, w.team.level))) this.treeQueue.push(w.team.level);
@@ -828,6 +831,7 @@ export class Game {
     this.treeQueue = [];
     w.undoLeft = CONFIG.specialRooms.undo;
     w.curseBoth = false;
+    this.pathNoted.clear();
     this.cardUse = { reroll: 0, ban: 0 };
     w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
     w.players = this.kinds.map((k, i) => this.makePlayer(k, i, this.staffs[i]));
@@ -1150,6 +1154,26 @@ export class Game {
       this.state = 'play';
       this.goNextFloor();
     };
+  }
+
+  /** 🛤️ Lv10 갈래를 고르면 길 기록 + 처음 완전 각성한 길의 꾸미기 (내 화면에서 조작하는 캐릭터만) */
+  private pathNoted = new Set<number>();
+  private notePaths(count = true) {
+    const w = this.world;
+    const mine = this.role === 'host' ? [0] : this.role === 'guest' ? [1] : this.mode === 'solo' ? [this.active] : [0, 1];
+    for (const i of mine) {
+      const p = w.players[i];
+      if (!p || this.pathNoted.has(i) || !hasPath(p.kind)) continue;
+      const side = p.tree.has('L10a' as TreeFlag) ? 'a' : p.tree.has('L10b' as TreeFlag) ? 'b' : null;
+      if (!side) continue;
+      this.pathNoted.add(i);
+      if (!count) continue;
+      const sk = pathLog.note(p.kind, side, isFull(p, side));
+      if (sk) {
+        this.hud.banner(`✨ ${p.displayName} ${pathName(p, side)} 완주! 새 꾸미기 ${sk.icon} ${sk.name} (마을 꾸미기 가게)`, 4.5);
+        sfx('learn');
+      }
+    }
   }
 
   /** ↩️ 야영 되돌리기 단추: 직접 조작하는 사람마다 (온라인은 내 캐릭터만, 친구 화면은 방장에게 부탁) */
@@ -1480,6 +1504,7 @@ export class Game {
     w.updateTimers(dt);
     updateFireTree(w, dt);
     updatePathFx(w, dt);
+    this.notePaths();
 
     if (this.treeQueue.length && !w.enemies.some((e) => !e.dead && !e.prop)) {
       this.upgradeDelay -= dt;
@@ -2180,6 +2205,7 @@ export class Game {
         w.team = { level: m.l as number, xp: m.x as number };
         (m.tr as string[][]).forEach((fl, i) => { const p = w.players[i]; if (p) { p.tree.clear(); for (const f of fl) p.tree.add(f as TreeFlag); refreshLoadout(p); } });
         if (up) { sfx('levelUp'); for (const p of w.players) w.particles.ring(p.x, p.y + 0.1, p.z, 0xffe070, 1.6, 24); }
+        this.notePaths();
         break;
       }
       case 's': if (this.role === 'guest') this.view.receive(m as unknown as Snapshot); break;
@@ -2303,6 +2329,7 @@ export class Game {
     } else if (w.players[0] && w.players[0].skin !== this.remoteSkin) skinPlayer(w.players[0], this.remoteSkin);
     w.floor = m.floor as number;
     w.stats.floor = w.floor;
+    if (w.floor === 1) this.pathNoted.clear(); // 새 판
     if (typeof m.rs === 'number') setRunSeed(m.rs);
     this.clearFloor();
     w.dungeon = new Dungeon(this.scene, m.seed as number, kinds, w.floor);

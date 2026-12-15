@@ -1,7 +1,10 @@
+import { CONFIG } from '../config';
 import { achievements } from '../progression/Achievements';
 import { ACHIEVEMENTS } from '../content/achievements';
 import { cosmetics } from '../progression/Cosmetics';
-import { SKINS, PETS } from '../content/cosmetics';
+import { SKINS, PETS, PATH_SKINS } from '../content/cosmetics';
+import { PATHS } from '../content/paths';
+import { pathLog } from '../progression/PathLog';
 import { CHARACTERS } from '../content/characters';
 import { relations } from '../progression/Relations';
 import { pairBond } from '../content/pairs';
@@ -84,7 +87,7 @@ function achHtml() {
   const cards = ACHIEVEMENTS.map((a) => got.includes(a.id)
     ? `<div class="ccard"><div class="cname">${a.icon} ${a.name}</div><div class="ccombo">🔮 ${a.reward}</div><div class="cdesc">${a.desc}</div></div>`
     : `<div class="ccard unseen"><div class="cname">${a.icon} ???</div><div class="ccombo">🔮 ${a.reward}</div><div class="cdesc">${a.desc}</div></div>`).join('');
-  const skins = CHARACTERS.map((c) => `${c.icon} ${SKINS[c.id].map((s) => cosmetics.data.skins.includes(s.id) ? `${s.icon} ${s.name}` : '❔').join(' · ')}`).join('<br>');
+  const skins = CHARACTERS.map((c) => `${c.icon} ${[...SKINS[c.id], ...PATH_SKINS[c.id]].map((s) => cosmetics.data.skins.includes(s.id) ? `${s.icon} ${s.name}` : '❔').join(' · ')}`).join('<br>');
   const pets = PETS.map((p) => cosmetics.data.pets.includes(p.id) ? `${p.icon} <b>${p.name}</b> — ${p.desc}` : '❔ ???').join('<br>');
   const ids = CHARACTERS.map((c) => c.id), bonds: string[] = [];
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
@@ -92,9 +95,24 @@ function achHtml() {
     bonds.push(`${CHARACTERS[i].icon}${CHARACTERS[j].icon} ${lv >= 3 ? `<b>${pb.name}</b> — ${pb.desc}` : `관계 ${lv}단계 (단짝이 되면 열림)`}`);
   }
   return `<div class="sub">까옥 우체통에서 보상을 받는다. 얻은 업적 ${got.length} / ${ACHIEVEMENTS.length}</div><div class="cgrid">${cards}</div>
-    <div class="sub">💎 꾸미기 ${cosmetics.data.skins.length} / ${CHARACTERS.length * 3}</div><div class="cdesc">${skins}</div>
+    <div class="sub">💎 꾸미기 ${cosmetics.data.skins.length} / ${CHARACTERS.length * 5}</div><div class="cdesc">${skins}</div>
     <div class="sub">🐾 펫 ${cosmetics.data.pets.length} / ${PETS.length}</div><div class="cdesc">${pets}</div>
     <div class="sub">💞 짝 전용 패시브</div><div class="cdesc">${bonds.join('<br>')}</div>`;
+}
+
+/** 🛤️ 길 기록: 캐릭터마다 두 길을 Lv10까지 몇 번 걸었는지, 완전 각성과 그 꾸미기 */
+function pathsHtml() {
+  const cards = CHARACTERS.map((c) => {
+    const P = PATHS[c.id];
+    if (!P) return '';
+    const t = pathLog.data.took[c.id] ?? [0, 0];
+    const side = (k: 0 | 1) => {
+      const full = pathLog.isFull(c.id, k ? 'b' : 'a'), sk = PATH_SKINS[c.id][k];
+      return `<div class="cdesc">${P.icons[k]} <b>${P.names[k]}</b> — 끝까지 ${t[k]}번${full ? ` · ✨ 완주 · ${sk.icon} ${sk.name}` : ` · 완주 보상 🔒 ${sk.icon}`}</div>`;
+    };
+    return `<div class="ccard${t[0] + t[1] ? '' : ' unseen'}"><div class="cname">${c.icon} ${c.name}</div>${side(0)}${side(1)}</div>`;
+  }).join('');
+  return `<div class="sub">레벨 10까지 걸은 길. 한 길로 완전 각성(같은 쪽 ${CONFIG.paths.fullNeed}번 이상 + Lv10)하면 그 길의 꾸미기를 받는다 · 완주 ${pathLog.data.full.length} / ${CHARACTERS.length * 2}</div><div class="cgrid">${cards}</div>`;
 }
 
 /** 📖 반응 도감: 일으켜 본 반응만 이름·설명이 보이고, 나머지는 ??? */
@@ -105,13 +123,14 @@ export function codexScreen(parent: HTMLElement, onClose: () => void) {
     if (!codex.has(d.id)) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">? + ?</div><div class="cdesc">아직 일으킨 적 없는 반응</div></div>`;
     return `<div class="ccard" style="--c:${hex(d.color)}"><div class="cname">${d.kr} <small>${d.name}</small></div><div class="ccombo">${d.combo}</div><div class="cdesc">${d.desc}</div></div>`;
   }).join('');
-  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="fo">👾 마물 <small>${FOE_IDS.filter((i) => worldSave.data.foes.includes(i)).length} / ${FOE_IDS.length}</small></button><button class="ctab" data-t="ar">🎒 아티팩트 <small>${armory.owned().length} / ${ARTIFACT_IDS.length}</small></button><button class="ctab" data-t="ac">📜 업적 <small>${achievements.data.got.length} / ${ACHIEVEMENTS.length}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
+  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="fo">👾 마물 <small>${FOE_IDS.filter((i) => worldSave.data.foes.includes(i)).length} / ${FOE_IDS.length}</small></button><button class="ctab" data-t="ar">🎒 아티팩트 <small>${armory.owned().length} / ${ARTIFACT_IDS.length}</small></button><button class="ctab" data-t="ac">📜 업적 <small>${achievements.data.got.length} / ${ACHIEVEMENTS.length}</small></button><button class="ctab" data-t="pa">🛤️ 길 <small>${pathLog.data.full.length} / ${CHARACTERS.length * 2}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
     <div class="cpage" data-p="rx"><div class="sub">서로 다른 두 캐릭터의 원소가 만나면 반응이 일어난다. 혼자서는 일으킬 수 없다</div>
     <div class="cgrid">${cards}</div></div>
     <div class="cpage" data-p="rs" style="display:none">${resonanceHtml()}</div>
  <div class="cpage" data-p="fo" style="display:none">${foesHtml()}</div>
     <div class="cpage" data-p="ar" style="display:none">${artsHtml()}</div>
     <div class="cpage" data-p="ac" style="display:none">${achHtml()}</div>
+    <div class="cpage" data-p="pa" style="display:none">${pathsHtml()}</div>
     <div class="cpage" data-p="jr" style="display:none">${journalHtml()}</div>
     <button class="mode cclose">닫기</button>`;
   el.querySelectorAll<HTMLElement>('.ctab').forEach((b) => b.addEventListener('click', () => {

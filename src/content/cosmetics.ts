@@ -4,7 +4,7 @@ import type { CharacterId } from './characters';
 // 💎 찬란의 꾸미기 (캐릭터마다 3벌) · 🐾 보름 정원의 펫 5마리
 
 /** 색 바꾸기: 진한 색(눈·검정·흰색 제외)의 색상을 돌리고 채도·밝기를 곱한다 */
-export interface SkinDef { id: string; name: string; icon: string; hue: number; sat: number; light: number; price: number }
+export interface SkinDef { id: string; name: string; icon: string; hue: number; sat: number; light: number; price: number; path?: boolean }
 
 const S = (id: string, name: string, icon: string, hue: number, sat: number, light: number, tier: number): SkinDef =>
   ({ id, name, icon, hue, sat, light, price: CONFIG.cosmetics.skinPrice[tier] });
@@ -17,7 +17,17 @@ export const SKINS: Record<CharacterId, SkinDef[]> = {
   terra: [S('terra-moss', '이끼 다람쥐', '🍀', 50, 1.1, 1, 0), S('terra-clay', '찰흙 다람쥐', '🏺', -30, 1, 1.1, 1), S('terra-gem', '보석 다람쥐', '💎', 180, 1.2, 1, 2)],
   wind: [S('wind-sky', '하늘 토끼', '☁️', 120, 0.9, 1.15, 0), S('wind-peach', '복숭아 토끼', '🍑', -90, 1, 1.15, 1), S('wind-night', '밤바람 토끼', '🌙', 160, 0.7, 0.75, 2)],
 };
-export const skinById = (id: string) => Object.values(SKINS).flat().find((s) => s.id === id);
+/** 🛤️ 길 완주 꾸미기: 그 길로 완전 각성하면 처음 한 번 받는다 (살 수 없다) [A 길, B 길] */
+const PS = (id: string, name: string, icon: string, hue: number, sat: number, light: number): SkinDef => ({ id, name, icon, hue, sat, light, price: 0, path: true });
+export const PATH_SKINS: Record<CharacterId, [SkinDef, SkinDef]> = {
+  fire: [PS('fire-blaze', '화염 강아지', '☄️', -15, 1.4, 0.85), PS('fire-camp', '모닥불 강아지', '🏕️', 20, 1.1, 1.2)],
+  ice: [PS('ice-blade', '서리칼 고양이', '🗡️', 30, 1.3, 0.8), PS('ice-guard', '빙벽 고양이', '🛡️', -20, 0.5, 1.3)],
+  warrior: [PS('warrior-charge', '돌격 곰', '🐗', -25, 1.4, 0.9), PS('warrior-guard', '수호 곰', '🏰', 200, 0.6, 1.15)],
+  nova: [PS('nova-flash', '섬광 여우', '⚡', 40, 1.4, 1.2), PS('nova-trap', '함정 여우', '🪤', 240, 1.1, 0.8)],
+  terra: [PS('terra-quake', '지진 다람쥐', '🌋', -40, 1.3, 0.8), PS('terra-root', '뿌리 다람쥐', '🌱', 80, 1.2, 1.05)],
+  wind: [PS('wind-gale', '칼바람 토끼', '🌪️', 190, 1.2, 0.75), PS('wind-breeze', '순풍 토끼', '🍃', 60, 1.1, 1.15)],
+};
+export const skinById = (id: string) => [...Object.values(SKINS), ...Object.values(PATH_SKINS)].flat().find((s) => s.id === id);
 
 export type PetId = 'chick' | 'turtle' | 'bee' | 'butterfly' | 'hedgehog';
 export interface PetDef { id: PetId; name: string; icon: string; color: number; desc: string; price: number }

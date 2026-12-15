@@ -13,7 +13,8 @@ import { townSave } from '../progression/TownSave';
 import { records } from '../progression/Records';
 import { josa } from './josa';
 import { CHARACTERS } from '../content/characters';
-import { SKINS, PETS } from '../content/cosmetics';
+import { PATH_SKINS, SKINS, PETS } from '../content/cosmetics';
+import { PATHS } from '../content/paths';
 import { cosmetics } from '../progression/Cosmetics';
 import { achievements } from '../progression/Achievements';
 import { ACHIEVEMENTS } from '../content/achievements';
@@ -378,6 +379,14 @@ export class Town {
           });
           row.append(b);
         }
+        // 🛤️ 길 완주 꾸미기: 완전 각성해야 받는다 (살 수 없다)
+        PATH_SKINS[c.id].forEach((sk, k) => {
+          const own = cosmetics.data.skins.includes(sk.id);
+          const b = h('button', `pbtn skin-chip${cur === sk.id ? ' on' : ''}${own ? '' : ' lock'}`, own ? `${sk.icon} ${sk.name}` : `🔒 ${PATHS[c.id]?.names[k] ?? ''} 완주`) as HTMLButtonElement;
+          if (!own) b.disabled = true;
+          b.addEventListener('click', () => { if (own) { this.wearSkin(c.id, sk.id); redraw(); } });
+          row.append(b);
+        });
         body.append(row);
       }
     } else if (s.kind === 'garden') {
