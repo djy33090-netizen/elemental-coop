@@ -842,7 +842,11 @@ export class Game {
     this.saveNow();
     this.showRegion();
     this.storyRegionStart();
-    this.hud.banner(mode === 'solo'
+    // 조작 안내는 처음 한 번만 (혼자·둘이 따로)
+    const hintKey = `ef-hint-${mode}`;
+    let seen = false;
+    try { seen = !!localStorage.getItem(hintKey); localStorage.setItem(hintKey, '1'); } catch { /* 저장 못 하면 매번 보여 준다 */ }
+    if (!seen) this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
       : `P1 ${w.players[0].displayName} · P2 ${w.players[1].displayName} — 함께 돌파하라!`, 4);
     if (well.mode) setTimeout(() => { if (this.state === 'play') this.hud.banner(`${WELL_ICON[well.mode as WellMode]} ${WELL_NAME[well.mode as WellMode]} · 위협 ${well.threat}단계 — 공명 조각 ×${wellReward().toFixed(1)}`, 4); }, 4200);
