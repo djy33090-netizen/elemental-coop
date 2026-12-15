@@ -84,7 +84,7 @@ class PostPair {
       this.exposedT = this.exposed;
       this.openT = 0;
       w.ui.floatText(`${label} 모두 부서졌다 — 지금!`, owner.x, owner.y + owner.height + 0.9, owner.z, 'weak');
-      sfx('shatter', 1);
+      sfx('hornBreak', 1);
       w.shake(0.6);
       return true;
     }

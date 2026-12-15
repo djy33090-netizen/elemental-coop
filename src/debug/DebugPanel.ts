@@ -1,3 +1,5 @@
+import { audio, SFX_LIST, type Sfx, type Track } from '../core/Audio';
+import { MUSIC_INFO } from '../assets/music';
 import { FOES } from '../content/foes';
 import { ARTIFACTS, ARTIFACT_IDS } from '../content/artifacts';
 import { REGIONS } from '../content/regions';
@@ -69,6 +71,20 @@ export class DebugPanel {
     foe.add(boss, 'kind', Object.fromEntries(REGIONS.map((r) => [`👑 ${r.bossName}`, r.boss]))).name('보스');
     foe.add({ go: () => this.host?.spawnBoss(boss.kind) }, 'go').name('보스 앞에 소환');
     foe.close();
+    // 🔊 소리 시험: 효과음 하나씩 · 곡 고정해서 듣기
+    const snd = this.gui.addFolder('🔊 소리 시험');
+    const sp = { name: 'learn' as Sfx, pan: 0, track: 'town', flavor: 'forest' };
+    snd.add(sp, 'name', [...SFX_LIST]).name('효과음');
+    snd.add(sp, 'pan', -1, 1, 0.5).name('좌우');
+    snd.add({ go: () => audio.play(sp.name, 1, sp.pan) }, 'go').name('▶ 효과음 듣기');
+    snd.add({ go: () => { let i = 0; const next = () => { if (i >= SFX_LIST.length) return; console.info('[소리]', SFX_LIST[i]); audio.play(SFX_LIST[i++]); setTimeout(next, 700); }; next(); } }, 'go').name('▶ 효과음 모두 차례로');
+    const tracks = [...new Set(['explore', 'battle', 'battle2', 'boss', 'final', 'title', 'camp', 'town', 'defense', 'resonance', 'victory', 'defeat', ...Object.keys(MUSIC_INFO).filter((k) => !k.startsWith('explore_'))])];
+    snd.add(sp, 'track', tracks).name('곡');
+    snd.add(sp, 'flavor', ['forest', 'ice', 'lava', 'storm', 'desert', 'crystal', 'dark', 'temple', 'school', 'gate', 'ancient', 'king']).name('탐험곡 지역');
+    snd.add({ go: () => { audio.forceTrack = { t: sp.track as Track, flavor: sp.flavor }; } }, 'go').name('▶ 곡 고정해서 듣기');
+    snd.add({ go: () => { audio.forceTrack = null; } }, 'go').name('■ 곡 고정 풀기');
+    snd.add({ go: () => audio.duck() }, 'go').name('🔉 음악 줄이기(덕킹) 시험');
+    snd.close();
     // 🎒 아티팩트 얻기 (같은 것을 또 얻으면 레벨 업)
     const art = this.gui.addFolder('🎒 아티팩트');
     const ap = { id: 'spirit' };

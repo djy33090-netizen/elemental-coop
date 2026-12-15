@@ -3,6 +3,8 @@ export type Quality = 'low' | 'mid' | 'high';
 export interface SettingsData {
   sfx: number; // 0~1
   music: number; // 0~1
+  /** 메뉴 소리 0~1 */
+  ui: number;
   quality: Quality;
   shake: boolean;
   /** 화면 가장자리 연기·재 파티클 */
@@ -14,7 +16,7 @@ export type Light = 'base' | 'bright' | 'day';
 
 const KEY = 'ef-settings';
 const touch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, quality: touch ? 'mid' : 'high', shake: true, ash: true, light: 'day' };
+const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, ui: 0.8, quality: touch ? 'mid' : 'high', shake: true, ash: true, light: 'day' };
 
 function load(): SettingsData {
   try {

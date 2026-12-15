@@ -3,7 +3,7 @@ import { Healed } from '../render/Healed';
 import { MAX_LEVEL } from '../content/skilltree';
 import type { BarkEvent } from '../content/story/types';
 import * as THREE from 'three';
-import { audio, sfx, type Sfx } from './Audio';
+import { audio, sfx, sfxAt, type Sfx } from './Audio';
 import { passiveDamageMul, passiveOnHurt, passiveOnKill } from '../content/passives';
 
 /** 원소별로 기본 타격음 위에 겹치는 소리 */
@@ -352,9 +352,9 @@ export class World {
     e.flash = CONFIG.feel.flashTime;
     if (o.knock && !e.heavy) e.knock(e.x - fx, e.z - fz, o.knock);
     if (this.hitSfxT <= 0) {
-      sfx(o.big ? 'heavyHit' : 'hit', o.quiet ? 0.3 : 0.55);
+      sfxAt(o.big ? 'heavyHit' : 'hit', e.x, e.z, o.quiet ? 0.3 : 0.55);
       const layer = HIT_LAYER[el];
-      if (layer) sfx(layer, o.quiet ? 0.5 : o.big ? 1 : 0.75);
+      if (layer) sfxAt(layer, e.x, e.z, o.quiet ? 0.5 : o.big ? 1 : 0.75);
       this.hitSfxT = 0.05;
     }
     if (!o.quiet) { this.hitstop(o.big ? CONFIG.feel.hitstop * 2 : CONFIG.feel.hitstop * 0.5); this.shake(o.big ? 0.3 : 0.05); }
@@ -437,8 +437,8 @@ export class World {
     this.gainXp((big ? X.boss : e.elite ? X.elite : X.normal) + (this.chain.t > 0 && this.chain.n > 0 ? X.reaction : 0));
     passiveOnKill(e, this);
     e.status.clearVisual(e);
-    sfx(big ? 'explode' : frozen ? 'shatter' : 'enemyDie', frozen ? 0.5 : 1);
-    if (!big) { sfx('thump', e.heavy ? 1 : 0.6); this.hitstop(CONFIG.feel.killStop); }
+    sfxAt(big ? 'explode' : frozen ? 'shatter' : 'enemyDie', e.x, e.z, frozen ? 0.5 : 1);
+    if (!big) { sfxAt('thump', e.x, e.z, e.heavy ? 1 : 0.6); this.hitstop(CONFIG.feel.killStop); }
     // 빙결 상태에서 죽으면 얼음 조각으로 깨진다
     this.particles.burst(e.x, e.y + e.height * 0.5, e.z, frozen ? 0xd8f8ff : e.color, big ? 120 : 26, big ? 7 : 4, big ? 0.3 : 0.16, big ? 1.5 : 0.8, 4);
     if (frozen) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0x8ad8ff, 14, 5, 0.2, 0.7, 3);

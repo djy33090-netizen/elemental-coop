@@ -66,6 +66,8 @@ export class Dungeon {
   altars: AltarRt[] = [];
   /** 진행 중인 도전 (방 번호 → 남은 시간) */
   private challenges = new Map<number, { t: number; warned: boolean }>();
+  /** 도전방 시간 제한 싸움 중 (음악) */
+  get challengeOn() { return this.challenges.size > 0; }
   portal: { x: number; z: number; mesh: THREE.Group } | null = null;
   bosses: BossBar[] = [];
   private clearText = '쌍둥이 수호자 격파!';
@@ -754,7 +756,7 @@ export class Dungeon {
       // 🏡 원래 주민으로 돌아오는 연출: 쓰러진 자리에 주민 이름이 떠오른다
       const res = regionOf(w.floor).resident;
       w.onArtifact(e.x, e.y, e.z);
-      if (res) w.ui.floatText(`${res.icon} ${res.name} — ${res.who}`, e.x, e.y + e.height + 0.8, e.z, 'r-resident');
+      if (res) { w.ui.floatText(`${res.icon} ${res.name} — ${res.who}`, e.x, e.y + e.height + 0.8, e.z, 'r-resident'); sfx('rescue'); }
       r.state = 'cleared';
       this.setRoomDoors(r, true);
       w.ui.setBosses([]);
@@ -767,6 +769,7 @@ export class Dungeon {
         return;
       }
       w.ui.banner(`${this.clearText} 💠 맑은 원소핵을 얻었다\n가운데 포탈에 둘이 함께 서면 다음 지역으로`, 5);
+      setTimeout(() => sfx('core'), 900);
       this.spawnPortal(r.cx, r.cz);
       sfx('portal');
       w.onRoomCleared(r);

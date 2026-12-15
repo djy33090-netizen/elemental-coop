@@ -83,7 +83,7 @@ export class PauseMenu {
       if (card) box.appendChild(h('div', 'pause-pair', card));
     } else if (page === 'settings') {
       box.appendChild(h('div', 'pause-title', '설정'));
-      const slider = (label: string, key: 'sfx' | 'music') => {
+      const slider = (label: string, key: 'sfx' | 'music' | 'ui') => {
         const row = h('div', 'pbtn prow');
         row.innerHTML = `<span>${label}</span><input type="range" min="0" max="100" step="5" value="${Math.round(settings[key] * 100)}"><em>${Math.round(settings[key] * 100)}</em>`;
         const input = row.querySelector('input')!, out = row.querySelector('em')!;
@@ -95,6 +95,7 @@ export class PauseMenu {
       };
       slider('효과음', 'sfx');
       slider('배경음', 'music');
+      slider('메뉴 소리', 'ui');
       const qs: Quality[] = ['low', 'mid', 'high'];
       const qName = { low: '낮음', mid: '중간', high: '높음' };
       const q = btn('', () => setQ(1));

@@ -9,16 +9,10 @@ for (const [path, url] of Object.entries(import.meta.glob('../assets/music/*.mp3
   MUSIC_URLS[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
 }
 
-export type Sfx =
-  | 'shard' | 'swing' | 'hit' | 'heavyHit' | 'blocked' | 'place' | 'wall' | 'pull' | 'slam' | 'dash' | 'launch'
-  | 'explode' | 'enemyDie' | 'hurt' | 'down' | 'revive' | 'combo' | 'door' | 'solve' | 'chest' | 'pick'
-  | 'arrow' | 'roar' | 'bossSlam' | 'gem' | 'heal' | 'buy' | 'spike' | 'fuse' | 'magic' | 'fall' | 'ui' | 'portal' | 'dodge'
-  | 'fireBolt' | 'iceShot' | 'fireball' | 'freeze' | 'shatter' | 'steam' | 'meteor' | 'blizzard' | 'fusion'
-  | 'melt' | 'ignite' | 'nova' | 'immune' | 'iceWall' | 'charge'
-  | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale'
-  | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade'
-  | 'timber' | 'iceResonance' | 'evaporate' | 'frostBreak' | 'levelUp' | 'reroll' | 'triple' | 'quad' | 'allyJoin' | 'allyDown' | 'bell' | 'boom' | 'shout' | 'crumble'
-  | 'wardBreak' | 'beam' | 'dash' | 'summon' | 'block' | 'bite' | 'burrow' | 'reflect' | 'raccoon' | 'revive' | 'artifact' | 'artGet';
+export const SFX_LIST = [
+  'shard', 'swing', 'hit', 'heavyHit', 'blocked', 'place', 'wall', 'pull', 'slam', 'dash', 'launch', 'explode', 'enemyDie', 'hurt', 'down', 'revive', 'combo', 'door', 'solve', 'chest', 'pick', 'arrow', 'roar', 'bossSlam', 'gem', 'heal', 'buy', 'spike', 'fuse', 'magic', 'fall', 'ui', 'portal', 'dodge', 'fireBolt', 'iceShot', 'fireball', 'freeze', 'shatter', 'steam', 'meteor', 'blizzard', 'fusion', 'melt', 'ignite', 'nova', 'immune', 'iceWall', 'charge', 'spark', 'thunder', 'rock', 'quake', 'alarm', 'finale', 'hitFire', 'hitIce', 'hitBolt', 'hitEarth', 'hitWind', 'thump', 'gust', 'whirl', 'blade', 'timber', 'iceResonance', 'evaporate', 'frostBreak', 'levelUp', 'reroll', 'triple', 'quad', 'allyJoin', 'allyDown', 'bell', 'boom', 'shout', 'crumble', 'wardBreak', 'beam', 'dash', 'summon', 'block', 'bite', 'burrow', 'reflect', 'raccoon', 'revive', 'artifact', 'artGet', 'learn', 'search', 'rescue', 'core', 'hornBreak',
+] as const;
+export type Sfx = typeof SFX_LIST[number];
 
 /** 곡: 상황 이름(explore·battle·boss…) 또는 음악 파일 이름(boss_thorn, lament…) */
 export type Track = 'none' | 'explore' | 'battle' | 'battle2' | 'boss' | 'final' | 'title' | 'camp' | 'town' | 'victory' | 'defeat'
@@ -131,10 +125,26 @@ const SONGS: Record<Exclude<SynthTrack, 'none'>, Song> = {
 
 function rep<T>(a: T[], n: number): T[] { let o: T[] = []; for (let i = 0; i < n; i++) o = o.concat(a); return o; }
 
+/** 메뉴 소리 (UI 볼륨) */
+const UI_SFX = new Set<Sfx>(['ui', 'buy', 'reroll', 'pick', 'learn']);
+/** 이 소리가 나면 음악을 잠깐 낮춘다 */
+const DUCK_SFX = new Set<Sfx>(['triple', 'quad', 'fusion', 'meteor', 'hornBreak', 'core', 'rescue', 'levelUp']);
+
 export class AudioSys {
   ctx: AudioContext | null = null;
   private master!: GainNode;
   private sfxBus!: GainNode;
+  /** 메뉴 소리 (따로 볼륨) */
+  private uiBus!: GainNode;
+  /** 좌우 소리: 미리 만든 5개 위치 (-1, -0.5, 0, 0.5, 1) — 매번 새로 만들지 않는다 */
+  private pans: AudioNode[] = [];
+  /** 큰 반응 때 음악을 잠깐 줄이는 마디 */
+  private duckGain!: GainNode;
+  /** 이번 play 호출이 소리를 보낼 곳 */
+  private out!: AudioNode;
+  /** 소리 위치 계산용: 화면 가운데(두 사람 사이)의 월드 좌표 */
+  private lx = 0;
+  private lz = 0;
   private musicBus!: GainNode;
   /** 합성 음악 / 파일 음악은 각자 버스를 거쳐 musicBus로 (볼륨·먹먹함은 musicBus에서) */
   private synthBus!: GainNode;
@@ -183,9 +193,19 @@ export class AudioSys {
       comp.threshold.value = -14; comp.ratio.value = 4;
       this.master.connect(comp).connect(c.destination);
       this.sfxBus = c.createGain(); this.sfxBus.gain.value = settings.sfx; this.sfxBus.connect(this.master);
+      this.uiBus = c.createGain(); this.uiBus.gain.value = settings.ui; this.uiBus.connect(this.master);
+      this.out = this.sfxBus;
+      for (const pv of [-1, -0.5, 0, 0.5, 1]) {
+        if (!pv || !c.createStereoPanner) { this.pans.push(this.sfxBus); continue; }
+        const pn = c.createStereoPanner();
+        pn.pan.value = pv * CONFIG.audio.panWidth;
+        pn.connect(this.sfxBus);
+        this.pans.push(pn);
+      }
       this.musicFilter = c.createBiquadFilter();
       this.musicFilter.type = 'lowpass'; this.musicFilter.frequency.value = 18000; this.musicFilter.Q.value = 0.7;
-      this.musicFilter.connect(this.master);
+      this.duckGain = c.createGain();
+      this.musicFilter.connect(this.duckGain).connect(this.master);
       this.musicBus = c.createGain(); this.musicBus.gain.value = this.musicLevel(); this.musicBus.connect(this.musicFilter);
       // 울림: 만든 잔향(소음이 점점 줄어드는 2초)으로 동굴·얼음 테마를 넓게 들리게
       this.reverb = c.createConvolver();
@@ -244,7 +264,11 @@ export class AudioSys {
   }
 
   /** 곡과 색깔(테마 또는 보스 종류)을 고른다. 색깔만 바뀌면 다음 마디에서 자연스럽게 바뀐다 */
-  music(t: Track, flavor = 'forest') { this.want = t; this.fileFlavor = flavor; this.wantFlavor = FLAVORS[flavor] ? flavor : 'forest'; }
+  /** 개발 패널 소리 시험: 정해 두면 게임이 바꾸려 해도 이 곡만 */
+  forceTrack: { t: Track; flavor: string } | null = null;
+  music(t: Track, flavor = 'forest') {
+    if (this.forceTrack) { t = this.forceTrack.t; flavor = this.forceTrack.flavor; }
+    this.want = t; this.fileFlavor = flavor; this.wantFlavor = FLAVORS[flavor] ? flavor : 'forest'; }
   /** 파일 곡 고르기용 색깔 (학교·악마의 문처럼 합성 음악에는 없는 지역도) */
   private fileFlavor = 'forest';
 
@@ -270,6 +294,7 @@ export class AudioSys {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.sfxBus.gain.setTargetAtTime(Math.max(0.0001, settings.sfx), t, 0.05);
+    this.uiBus.gain.setTargetAtTime(Math.max(0.0001, settings.ui), t, 0.05);
     this.musicBus.gain.cancelScheduledValues(t);
     this.musicBus.gain.setTargetAtTime(this.musicLevel(), t, 0.05);
   }
@@ -298,7 +323,7 @@ export class AudioSys {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(v, t0 + (opt.attack ?? 0.005));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    o.connect(g).connect(opt.bus ?? this.sfxBus);
+    o.connect(g).connect(opt.bus ?? this.out);
     o.start(t0); o.stop(t0 + dur + 0.02);
   }
 
@@ -315,16 +340,36 @@ export class AudioSys {
     const g = c.createGain();
     g.gain.setValueAtTime(opt.vol ?? 0.3, t0);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(f).connect(g).connect(opt.bus ?? this.sfxBus);
+    s.connect(f).connect(g).connect(opt.bus ?? this.out);
     s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.02);
   }
 
-  play(name: Sfx, vol = 1) {
+  /** 매 프레임: 화면 가운데의 월드 위치 (좌우 소리 계산용) */
+  listen(x: number, z: number) { this.lx = x; this.lz = z; }
+  /** 이 월드 위치에서 난 소리: 화면 오른쪽이면 오른쪽 귀로 */
+  playAt(name: Sfx, x: number, z: number, vol = 1) {
+    // 쿼터뷰(45도)에서 화면 오른쪽 = 월드 (+x, -z) 방향
+    const sx = ((x - this.lx) - (z - this.lz)) * Math.SQRT1_2;
+    this.play(name, vol, Math.max(-1, Math.min(1, sx / CONFIG.audio.panRange)));
+  }
+  /** 🔉 큰 반응: 음악을 잠깐 낮춘다 */
+  duck(depth = CONFIG.audio.duck.depth, hold = CONFIG.audio.duck.hold) {
+    if (!this.ctx) return;
+    const g = this.duckGain.gain, t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.setTargetAtTime(depth, t, 0.03);
+    g.setTargetAtTime(1, t + hold, CONFIG.audio.duck.release);
+  }
+
+  play(name: Sfx, vol = 1, pan = 0) {
     if (name !== 'ui') this.relay?.('p', name, vol);
     if (!this.ctx || this.muted) return;
     const now = performance.now();
     if ((this.last.get(name) ?? 0) > now - 35) return; // 같은 소리 폭주 방지
     this.last.set(name, now);
+    this.out = UI_SFX.has(name) ? this.uiBus : this.pans[Math.round((pan + 1) * 2)] ?? this.sfxBus;
+    if (DUCK_SFX.has(name)) this.duck();
     const v = vol;
     const r = 1 + (Math.random() - 0.5) * 0.08;
     switch (name) {
@@ -371,6 +416,16 @@ export class AudioSys {
       case 'reflect': this.tone(1760, 0.18, { type: 'sine', vol: 0.07 * v, slide: 1.3 }); this.tone(2640, 0.14, { type: 'sine', vol: 0.04 * v, delay: 0.03 }); break;
       case 'raccoon': [660, 880, 990, 1320].forEach((f, i) => this.tone(f, 0.12, { type: 'square', vol: 0.035 * v, delay: i * 0.07 })); break;
       case 'artifact': this.tone(660, 0.12, { type: 'triangle', vol: 0.08 * v }); this.tone(990, 0.2, { type: 'sine', vol: 0.05 * v, delay: 0.05, slide: 1.3 }); this.hiss(0.25, { vol: 0.04 * v, freq: 2400, type: 'bandpass' }); break;
+      // 🌳 스킬을 배웠다: 맑은 종 두 번 + 위로 미끄러지는 소리
+      case 'learn': this.tone(784, 0.4, { type: 'sine', vol: 0.1 * v }); this.tone(1175, 0.5, { type: 'sine', vol: 0.08 * v, delay: 0.1 }); this.tone(392, 0.3, { type: 'triangle', vol: 0.08 * v, slide: 2 }); break;
+      // 🔍 상자·서랍 뒤지기: 바스락 + 딸깍
+      case 'search': this.hiss(0.18, { vol: 0.16 * v, freq: 2200, type: 'bandpass', q: 1.5 }); this.hiss(0.12, { vol: 0.12 * v, freq: 3500, type: 'bandpass', delay: 0.12 }); this.tone(880 * r, 0.06, { type: 'square', vol: 0.06 * v, delay: 0.24 }); break;
+      // 🏡 주민이 돌아왔다: 따뜻한 화음이 천천히 퍼진다
+      case 'rescue': [262, 330, 392, 523].forEach((f, i) => this.tone(f, 1.6, { type: 'triangle', vol: 0.08 * v, delay: i * 0.12, attack: 0.08 })); this.tone(1047, 1.2, { type: 'sine', vol: 0.04 * v, delay: 0.5, attack: 0.1 }); break;
+      // 💠 원소핵: 맑게 울리는 결정 소리
+      case 'core': [1319, 1568, 1976, 2637].forEach((f, i) => this.tone(f, 0.9, { type: 'sine', vol: 0.06 * v, delay: i * 0.05 })); this.tone(131, 1.0, { type: 'sine', vol: 0.15 * v, attack: 0.02 }); break;
+      // 💥 뿔·보호막이 부서졌다: 쩍 갈라지는 소리 + 낮은 충격
+      case 'hornBreak': this.hiss(0.4, { vol: 0.4 * v, freq: 4000, type: 'highpass', slide: 0.3 }); this.tone(220, 0.3, { type: 'square', vol: 0.16 * v, slide: 0.3 }); this.tone(55, 0.6, { type: 'sine', vol: 0.4 * v }); break;
       case 'artGet': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, { type: 'triangle', vol: 0.09 * v, delay: i * 0.08 })); this.tone(1568, 0.8, { type: 'sine', vol: 0.04 * v, delay: 0.34 }); break;
       case 'revive': this.tone(330, 0.6, { type: 'sine', vol: 0.08 * v, slide: 1.6 }); this.hiss(0.6, { vol: 0.05 * v, freq: 900, type: 'bandpass' }); break;
       case 'reroll': for (let i = 0; i < 4; i++) this.hiss(0.05, { vol: 0.08 * v, freq: 3000 + i * 600, type: 'highpass', delay: i * 0.05 }); this.tone(700, 0.12, { type: 'square', vol: 0.05 * v, delay: 0.2 }); break;
@@ -442,6 +497,7 @@ export class AudioSys {
       case 'thump': this.tone(75, 0.22, { type: 'sine', vol: 0.4 * v, slide: 0.45 }); break;
       case 'dodge': this.hiss(0.12, { vol: 0.12 * v, freq: 1500, type: 'bandpass', slide: 2 }); break;
     }
+    this.out = this.sfxBus;
   }
 
   // ---------- 배경음악 시퀀서 ----------
@@ -779,3 +835,5 @@ export class AudioSys {
 /** 어디서나 쓰는 전역 오디오 */
 export const audio = new AudioSys();
 export const sfx = (n: Sfx, v = 1) => audio.play(n, v);
+/** 위치가 있는 소리 (좌우로 들린다) */
+export const sfxAt = (n: Sfx, x: number, z: number, v = 1) => audio.playAt(n, x, z, v);

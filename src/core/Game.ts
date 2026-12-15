@@ -1274,6 +1274,8 @@ export class Game {
     if (regionOf(w.floor).id === 'gate') return 'gate';
     // 해달 신전도 전용 탐험곡 (음악팩 2)
     if (regionOf(w.floor).id === 'temple') return 'temple';
+    // 무너진 원소 학교도 전용 탐험곡
+    if (regionOf(w.floor).id === 'school') return 'school';
     return w.dungeon.rooms[this.darkRoom]?.theme ?? w.dungeon.rooms[0]?.theme ?? 'forest';
   }
 
@@ -1291,6 +1293,8 @@ export class Game {
     if (bossAlive) return region.music as Track;
     // 보스를 치유한 직후: 씁쓸한 승리 곡 한 번
     if (w.stats.time - this.bossClearAt < CONFIG.audio.victoryHold) return 'victory';
+    // ⏳ 시간 제한 싸움 (바리케이드 지키기·기둥 폭발·도전방): 긴박한 방어 곡
+    if (w.war.timed() || w.dungeon.challengeOn) return 'defense';
     const fight = this.role === 'guest' ? w.enemies.some((e) => !e.dead) : w.dungeon.rooms.some((r) => r.state === 'active');
     // 네 번째 지역부터는 더 무거운 전투 곡
     if (fight) return w.floor >= CONFIG.audio.battle2From ? 'battle2' : 'battle';
@@ -1430,6 +1434,7 @@ export class Game {
         const d = p.def;
         const t = stepText(p.kind, st.flag, { s1: d.skills[p.treeSlot('s1')].name, s2: d.skills[p.treeSlot('s2')].name, ult: d.ult.name, passive: PASSIVES[p.kind].name });
         got.push(`${p.displayName}: ${t.name}`);
+        setTimeout(() => sfx('learn'), 500);
       }
       // 레벨업 빛기둥
       for (let k = 0; k < 4; k++) w.particles.burst(p.x, p.y + 0.3 + k * 0.7, p.z, k % 2 ? 0xfff2a0 : 0xffffff, 10, 1.2, 0.14, 0.9, -3);
@@ -1583,6 +1588,10 @@ export class Game {
       return;
     }
     if (this.state !== 'title' && this.state !== 'lobby' && w.players.length) {
+      // 🔊 좌우 소리 기준점: 두 사람 사이
+      let lx = 0, lz = 0;
+      for (const p of w.players) { lx += p.x; lz += p.z; }
+      audio.listen(lx / w.players.length, lz / w.players.length);
       const halted = w.hitstopT > 0 || (this.pauseMenu.open && !this.role);
       w.particles.update(halted ? 0 : w.slowT > 0 && CONFIG.feel.slowMo ? dt * CONFIG.feel.finisher.scale : dt);
       if (w.punch > 0) { this.rig.punch = Math.max(this.rig.punch, w.punch); w.punch = 0; }

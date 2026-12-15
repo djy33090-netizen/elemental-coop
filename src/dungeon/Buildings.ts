@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { LightSource } from '../render/LightPool';
 import { CONFIG } from '../config';
-import { sfx } from '../core/Audio';
+import { sfx, sfxAt } from '../core/Audio';
 import { part, type Box } from '../core/Voxel';
 import type { World, EnemySpawn } from '../core/World';
 import type { Building, DungeonData } from './Generator';
@@ -142,6 +142,7 @@ export class Buildings {
     if (!bx || bx.opened) return null;
     bx.opened = true;
     bx.mark.visible = false;
+    sfxAt('search', bx.mark.position.x, bx.mark.position.z, 0.9);
     // 열린 표시: 살짝 어둡게 + 기울임
     bx.mesh.rotation.z = 0.08;
     bx.mesh.scale.y = 0.96;

@@ -342,6 +342,7 @@ export class FrostColossus extends FloorBoss {
     w.hitstop(0.12);
     w.particles.burst(this.x + Math.sin(this.chargeA), 1.4, this.z + Math.cos(this.chargeA), 0xe8f8ff, 40, 5, 0.2, 0.9, 6);
     w.ui.floatText('쾅! 약점 노출', this.x, this.y + this.height + 0.6, this.z, 'weak');
+    sfx('hornBreak', 0.9);
     this.exposedT = this.C.wallStun + 0.5;
     this.dmgTaken = this.C.exposedMult;
     this.act = 'stunned';
@@ -667,6 +668,7 @@ export class StormWarden extends FloorBoss {
 
   /** 두 피뢰침을 동시에 밟고 버티면 보호막이 무너진다 */
   private grounded(w: World) {
+    sfx('hornBreak', 0.9);
     this.exposedT = this.C.exposedTime;
     this.dmgTaken = this.C.exposedMult;
     this.shield.visible = false;

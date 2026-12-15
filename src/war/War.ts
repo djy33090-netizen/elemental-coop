@@ -98,6 +98,11 @@ export class War {
   }
 
   /** 이 방이 아직 끝나면 안 되는가 (방어전이 진행 중) */
+  /** 시간 제한이 걸린 일(바리케이드·기둥)이 진행 중인가 (친구 폰은 받은 상태로) */
+  timed() {
+    if (this.active) return this.events.some((e) => e.state === 'run' && (e.kind === 'defense' || e.kind === 'pillar'));
+    return this.netEv.some((a) => EV_STATES[a[1]] === 'run' && (KINDS[a[0]] === 'defense' || KINDS[a[0]] === 'pillar'));
+  }
   holds(roomId: number) { return this.events.some((e) => e.room.id === roomId && e.kind === 'defense' && e.state === 'run'); }
 
   /** 보스 치유 → 전황 안정, 주민이 돌아온다 */
