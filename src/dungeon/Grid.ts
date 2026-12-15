@@ -46,6 +46,8 @@ export class Grid {
   rail: Uint8Array;
   /** 계단·경사로 칸 (그림·지도용 표시) */
   stair: Uint8Array;
+  /** 🏠 건물: 1 뒷벽(높게) · 2 앞벽(낮게, 안이 보이게) · 3 실내 바닥 */
+  house: Uint8Array;
   version = 0; // 타일 렌더러가 다시 그려야 하는지 판단
 
   constructor(readonly w: number, readonly h: number) {
@@ -61,6 +63,7 @@ export class Grid {
     this.level = new Int8Array(n);
     this.rail = new Uint8Array(n);
     this.stair = new Uint8Array(n);
+    this.house = new Uint8Array(n);
   }
   /** 칸의 바닥 높이 (렌더·소품·장판 위치용. 구멍이어도 원래 바닥 높이) */
   levelAt(x: number, z: number) { return this.inside(x, z) ? this.level[this.idx(x, z)] : 0; }

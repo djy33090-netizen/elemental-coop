@@ -3,6 +3,7 @@ import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
 import { makeElite } from '../entities/Elite';
+import { Buildings } from './Buildings';
 import { Hazards } from './Hazards';
 import { josa } from '../ui/josa';
 import { generateDungeon, floorBoss, regionOf, type DungeonData, type Room, type Feature, type Altar } from './Generator';
@@ -57,6 +58,8 @@ export class Dungeon {
   /** 지역 규칙: 번개·모래 늪·수정·화로 */
   hazards!: Hazards;
   chests: ChestRt[] = [];
+  /** 🏠 마을 건물 */
+  buildings!: Buildings;
   altars: AltarRt[] = [];
   /** 진행 중인 도전 (방 번호 → 남은 시간) */
   private challenges = new Map<number, { t: number; warned: boolean }>();
@@ -89,6 +92,7 @@ export class Dungeon {
     this.liquids = new LiquidRenderer(scene, this.grid);
     this.decor = new Decor(scene, this.grid, this.rooms, (x, z) => this.mesh.themeAt(x, z), (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
     this.features = new Features(scene, this.grid, this.data, this.rooms);
+    this.buildings = new Buildings(this.root, this.data);
     this.hazards = new Hazards(scene, this.grid, this.rooms, (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
     this.staticLights = [...this.decor.lights, ...this.liquids.glows, ...this.mesh.glows, ...this.features.lights];
     scene.add(this.root);
@@ -459,7 +463,7 @@ export class Dungeon {
         const a = zone && tries < 40 ? zone : zs[Math.floor(Math.random() * zs.length)];
         const x = a.x0 + Math.floor(Math.random() * (a.x1 - a.x0 + 1));
         const z = a.z0 + Math.floor(Math.random() * (a.z1 - a.z0 + 1));
-        if (!this.grid.solid(x, z) || this.grid.rail[this.grid.idx(x, z)] || this.grid.obj[this.grid.idx(x, z)] || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z)) continue;
+        if (!this.grid.solid(x, z) || this.grid.rail[this.grid.idx(x, z)] || this.grid.obj[this.grid.idx(x, z)] || this.grid.get(x, z) !== Tile.FLOOR || this.isFeatureCell(x, z) || this.buildings.inside(x, z)) continue;
         if (w.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
         if (w.enemies.some((e) => Math.hypot(e.x - x, e.z - z) < 1)) continue;
         const e = w.spawnEnemy(k, x, z, r.id);
@@ -573,7 +577,7 @@ export class Dungeon {
         this.clearDoorway(r, w);
         this.setRoomDoors(r, false);
         w.shake(0.3);
-        if (r.type === 'combat') { this.spawnCombat(r, w); w.ui.banner('적을 모두 처치하라!', 2); sfx('alarm'); }
+        if (r.type === 'combat') { this.spawnCombat(r, w); this.buildings.breakIn(r.id, w); w.ui.banner('적을 모두 처치하라!', 2); sfx('alarm'); }
         else { this.spawnBoss(r, w); this.bossIntro = r; }
       }
       // 다음 무리: 남은 적이 적어지면 다른 방향에서 몰려온다
@@ -690,6 +694,7 @@ export class Dungeon {
     }
 
     this.updateAltars(dt, w);
+    this.buildings.update(dt, w, true);
 
     // 보물 상자
     for (const c of this.chests) {

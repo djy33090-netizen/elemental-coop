@@ -3,6 +3,7 @@ import { codex } from '../progression/Codex';
 import { JOURNAL } from '../content/story/scenes';
 import { REGIONS, type RegionId } from '../content/regions';
 import { worldSave } from '../progression/RunSave';
+import { NOTES } from '../content/buildings';
 import { TRIPLES, RES_EL_COLOR, RES_EL_NAME } from '../content/resonance';
 
 /** 🔎 토리의 관찰 일지: 단서 8개 · 구한 주민 · 주민별 사연 (판을 넘어 쌓인다) */
@@ -18,7 +19,10 @@ function journalHtml() {
       <div class="jclue">🔎 ${j.clue}</div>
       <div class="cdesc">${j.story}</div><div class="cdesc after">${j.after}</div></div>`;
   }).join('');
-  return `<div class="sub">토리가 적은 일지. 단서 ${clues} / ${list.length} · 구한 주민 ${saved} / ${list.length}</div><div class="cgrid jgrid">${items}</div>`;
+  const found = NOTES.filter((n) => W.notes.includes(n.id));
+  const notes = found.map((n) => `<div class="jcard note"><div class="jnum">📜 ${n.title}</div><div class="cdesc">${n.text}</div></div>`).join('');
+  return `<div class="sub">토리가 적은 일지. 단서 ${clues} / ${list.length} · 구한 주민 ${saved} / ${list.length}</div><div class="cgrid jgrid">${items}</div>
+    <div class="sub">📜 건물에서 찾은 쪽지 ${found.length} / ${NOTES.length}</div><div class="cgrid jgrid">${notes || '<div class="cdesc">아직 없다 — 마을 집 안의 서랍·상자·책장을 조사해 보자</div>'}</div>`;
 }
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');

@@ -3,6 +3,7 @@ import { tickPassives, PASSIVES } from '../content/passives';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, type TreeFlag } from '../content/skilltree';
 import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
+import { noteById } from '../content/buildings';
 import { tripleById, TRIPLES, RES_EL_NAME, RES_EL_COLOR } from '../content/resonance';
 import { codexScreen } from '../ui/CodexScreen';
 import { REACTIONS, type ReactionId } from '../content/reactions';
@@ -751,6 +752,7 @@ export class Game {
     this.clearFloor();
     this.seed = seed ?? (this.seed * 1103515245 + 12345) >>> 0;
     w.dungeon = new Dungeon(this.scene, this.seed, this.kinds, w.floor);
+    this.hookBuildings();
     w.stats.floorT0 = w.stats.time;
     w.grid = w.dungeon.grid;
     this.debug?.refreshMap();
@@ -810,6 +812,29 @@ export class Game {
     const id = regionOf(this.world.floor).id;
     this.playStory([id === 'school' ? 'principalIntro' : id === 'gate' ? 'demonIntro' : 'regionBossIntro']);
   }
+  /** 🏠 건물: 조사 보상(방장) · 창문 · 친구 화면에 알리기 */
+  private hookBuildings() {
+    const w = this.world, B = w.dungeon.buildings;
+    B.onOpen = (b, i) => {
+      const d = B.list[b]?.b.boxes[i];
+      if (!d) return;
+      if (d.loot === 'potion') { w.pickups.heart(d.x, 0.6, d.z); w.ui.floatText('회복약!', d.x, 1.8, d.z, 'heal'); }
+      else if (d.loot === 'coins') { const C = CONFIG.buildings.coins; w.addCoins(C[0] + Math.floor(Math.random() * (C[1] - C[0] + 1)), d.x, 1.2, d.z); }
+      else this.showNote(d.loot.slice(5));
+      if (this.role === 'host') this.net?.send({ t: 'bx', b, i });
+    };
+    B.onWindow = (b, k) => { if (this.role === 'host') this.net?.send({ t: 'bw', b, k }); };
+  }
+  /** 쪽지·일기·이야기 조각: 읽어 주고 관찰 일지에 남긴다 */
+  private showNote(id: string) {
+    const n = noteById(id);
+    if (!n) return;
+    const fresh = !worldSave.has('notes', id);
+    worldSave.add('notes', id);
+    this.hud.banner(`📜 ${n.title}${fresh ? ' (새로 찾음)' : ''}\n${n.text}`, 6);
+    sfx('pick', 0.8);
+  }
+
   /** ✨ 삼중 공명 연출 (방장·친구 공통) */
   private showResonance(id: string) {
     const def = tripleById(id);
@@ -1729,6 +1754,7 @@ export class Game {
       this.view.apply(w, dt);
       w.telegraphs.update(dt);
       w.dungeon.hazards.update(dt, w, false);
+      w.dungeon.buildings.update(dt, w, false);
       w.dungeon.mesh.update();
       w.dungeon.liquids.update(dt);
       w.dungeon.features.updateLogs(dt);
@@ -1827,6 +1853,8 @@ export class Game {
       case 'cse': if (this.role === 'guest') this.closeCutscene(); break;
       case 'bark': if (this.role === 'guest') this.hud.bark(m.i as number, m.text as string); break;
       case 'rs': if (this.role === 'guest') this.showResonance(m.id as string); break;
+      case 'bx': if (this.role === 'guest' && w.dungeon) { const d = w.dungeon.buildings.open(m.b as number, m.i as number, w); if (d && d.loot.startsWith('note:')) this.showNote(d.loot.slice(5)); } break;
+      case 'bw': if (this.role === 'guest' && w.dungeon) w.dungeon.buildings.breakWindow(m.b as number, m.k as number, w); break;
       case 'qd': if (this.role === 'guest') { this.hud.edgeGlow([0xffffff, 0xffe070, 0x9ef0c0]); sfx('quad'); } break;
       case 'asay': if (this.role === 'guest') w.allies.say(m.i as number, m.text as string); break;
       case 'unl': if (this.role === 'guest') { this.markRescued(m.floor as number); this.bossClearAt = this.world.stats.time; this.unlockAfterBoss(m.floor as number, (t, d) => this.hud.banner(t, d)); } break;
@@ -1904,6 +1932,7 @@ export class Game {
     if (typeof m.rs === 'number') setRunSeed(m.rs);
     this.clearFloor();
     w.dungeon = new Dungeon(this.scene, m.seed as number, kinds, w.floor);
+    this.hookBuildings();
     w.grid = w.dungeon.grid;
     const starts = w.dungeon.startPositions();
     w.players.forEach((p, i) => p.setPosition(starts[i].x, starts[i].z, w));

@@ -55,6 +55,8 @@ export interface Feature { x: number; z: number; room: number }
 /** 바람: dir 방향으로 분다 (월드 기준 단위 벡터) */
 export interface Wind { room: number; dir: [number, number] }
 
+import { BUILDINGS, HOUSE_NAMES, NOTES, type Furniture, type BoxKind, type Loot } from '../content/buildings';
+
 export interface DungeonData {
   seed: number;
   grid: Grid;
@@ -83,6 +85,17 @@ export interface DungeonData {
   landmarks: { x: number; z: number; room: number; theme: ThemeId }[];
   /** 이 층 스타일 이름 */
   styleName: string;
+  /** 🏠 마을 건물 */
+  buildings: Building[];
+}
+
+export interface Building {
+  id: number; room: number; name: string;
+  x0: number; z0: number; x1: number; z1: number;
+  door: [number, number];
+  items: { x: number; z: number; kind: Furniture }[];
+  boxes: { x: number; z: number; kind: BoxKind; loot: Loot }[];
+  windows: { x: number; z: number; ix: number; iz: number }[];
 }
 
 export function mulberry32(seed: number) {
@@ -503,7 +516,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
 
   const data: DungeonData = {
     seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], altars: [], corridors: [], shortcuts: [], logs: [],
-    props: [], crates: [], vents: [], rollers: [], landmarks: [], styleName: style.name,
+    props: [], crates: [], vents: [], rollers: [], landmarks: [], styleName: style.name, buildings: [],
   };
   const iceTile = (x: number, z: number) => { grid.set(x, z, Tile.ICE); grid.iceHp[grid.idx(x, z)] = CONFIG.puzzle.iceTileHp; };
 
@@ -734,5 +747,96 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
       }
     }
   }
+  placeBuildings(data, floor, rnd);
   return data;
+}
+
+/**
+ * 8) 🏠 마을 구역: 출발 방과 앞쪽 방들에 문 달린 건물 3~6채.
+ * 둘레 1칸은 꼭 바닥으로 남겨서 (돌아갈 길) 방을 막지 않는다. 앞쪽(카메라 쪽) 벽은 낮게 → 안이 보인다.
+ */
+function placeBuildings(data: DungeonData, floor: number, rnd: () => number) {
+  const region = regionOf(floor).id;
+  const named = BUILDINGS[region] ?? [];
+  if (region === 'gate') return;
+  const { grid, rooms } = data;
+  const ri = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
+  const want = Math.max(named.length, ri(3, 6));
+  const hosts = rooms.filter((r) => r.main && (r.type === 'start' || r.type === 'combat') && r.size !== 'small').sort((a, b) => a.order - b.order).slice(0, 6);
+  // 자리가 모자라면 뒤쪽 전투방·곁방(보물·상점 제외한 전투방)까지
+  hosts.push(...rooms.filter((r) => !hosts.includes(r) && r.type === 'combat'));
+  // 막으면 안 되는 칸: 장치·상자·제단·통나무·랜드마크 둘레
+  const busy = new Set<number>();
+  const mark = (x: number, z: number, r = 1) => { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) busy.add(grid.idx(x + dx, z + dz)); };
+  for (const f of [...data.plates, ...data.torches, ...data.chests, ...data.vents]) mark(f.x, f.z, 2);
+  for (const a of data.altars) mark(a.x, a.z, 2);
+  for (const l of data.landmarks) mark(l.x, l.z, 3);
+  for (const l of data.logs) { mark(l.x, l.z, 2); for (const c of l.cells) busy.add(c); }
+  const notes = NOTES.filter((n) => n.region === 'any').map((n) => n.id);
+  let made = 0, ni = 0;
+  for (let pass = 0; pass < 3 && made < want; pass++) for (const r of hosts) {
+    if (made >= want) break;
+    for (let tries = 0; tries < 90; tries++) {
+      const bw = ri(5, 6), bh = ri(5, 6);
+      const x0 = ri(r.x0 + 2, r.x1 - 2 - bw + 1), z0 = ri(r.z0 + 2, r.z1 - 2 - bh + 1);
+      const x1 = x0 + bw - 1, z1 = z0 + bh - 1;
+      if (x1 > r.x1 - 2 || z1 > r.z1 - 2) continue;
+      // 방 한가운데(보스·웨이브·출발 자리)는 비운다
+      if (r.cx >= x0 - 1 && r.cx <= x1 + 1 && r.cz >= z0 - 1 && r.cz <= z1 + 1) continue;
+      let ok = true;
+      const lv = grid.level[grid.idx(x0, z0)];
+      for (let z = z0 - 1; z <= z1 + 1 && ok; z++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+        const i = grid.idx(x, z);
+        if (grid.tiles[i] !== Tile.FLOOR || grid.obj[i] || grid.level[i] !== lv || grid.stair[i] || grid.rail[i] || grid.house[i] || grid.roomId[i] !== r.id || busy.has(i)) { ok = false; break; }
+      }
+      if (!ok) continue;
+      // 문은 방 가운데를 보는 쪽
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      const dx = r.cx - mx, dz = r.cz - mz;
+      const door: [number, number] = Math.abs(dx) > Math.abs(dz)
+        ? [dx > 0 ? x1 : x0, Math.round(mz)]
+        : [Math.round(mx), dz > 0 ? z1 : z0];
+      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+        const i = grid.idx(x, z);
+        const edge = x === x0 || x === x1 || z === z0 || z === z1;
+        if (edge && !(x === door[0] && z === door[1])) {
+          grid.tiles[i] = Tile.WALL;
+          grid.house[i] = x === x1 || z === z1 ? 2 : 1;
+        } else grid.house[i] = 3;
+      }
+      grid.version++;
+      const plan = named[made];
+      const b: Building = { id: data.buildings.length, room: r.id, name: plan?.name ?? HOUSE_NAMES[ri(0, HOUSE_NAMES.length - 1)], x0, z0, x1, z1, door, items: [], boxes: [], windows: [] };
+      // 벽에 붙은 실내 칸 (문 앞 줄은 비운다)
+      const spots: [number, number][] = [];
+      for (let z = z0 + 1; z <= z1 - 1; z++) for (let x = x0 + 1; x <= x1 - 1; x++) {
+        if (!(x === x0 + 1 || z === z0 + 1 || x === x1 - 1 || z === z1 - 1)) continue;
+        if (Math.abs(x - door[0]) + Math.abs(z - door[1]) <= 2) continue;
+        spots.push([x, z]);
+      }
+      for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+      const items: Furniture[] = plan ? [...plan.items] : [(['bed', 'table', 'shelf', 'hearth', 'barrel'] as Furniture[])[ri(0, 4)]];
+      // 가구는 모서리 쪽부터, 서랍·상자·책장은 나머지 (조사할 것 1~2개)
+      const nBox = plan ? 2 : ri(1, 2);
+      const used: [number, number][] = [];
+      const free = (x: number, z: number) => !used.some(([ux, uz]) => Math.abs(ux - x) + Math.abs(uz - z) < 1) ;
+      for (const k of items) { const s = spots.find(([x, z]) => free(x, z)); if (!s) break; used.push(s); b.items.push({ x: s[0], z: s[1], kind: k }); }
+      for (let i = 0; i < nBox; i++) {
+        const s = spots.find(([x, z]) => free(x, z)); if (!s) break; used.push(s);
+        const loot: Loot = i === 0 && plan?.note ? `note:${plan.note}` : rnd() < 0.35 ? `note:${notes[ni++ % notes.length]}` : rnd() < 0.5 ? 'potion' : 'coins';
+        b.boxes.push({ x: s[0], z: s[1], kind: (['drawer', 'chest', 'bookshelf'] as BoxKind[])[ri(0, 2)], loot });
+      }
+      for (const [x, z] of used) grid.obj[grid.idx(x, z)] = Obj.PROP;
+      // 창문: 뒷벽 가운데 하나 (마물이 깨고 들어온다)
+      const wx = Math.round(mx), wz = z0;
+      if (wx !== door[0] || wz !== door[1]) b.windows.push({ x: wx, z: wz, ix: wx, iz: wz + 1 });
+      const wz2 = Math.round(mz);
+      if (x0 !== door[0] || wz2 !== door[1]) b.windows.push({ x: x0, z: wz2, ix: x0 + 1, iz: wz2 });
+      // 실내 창문 앞 칸이 가구로 막혀 있으면 그 창문은 뺀다
+      b.windows = b.windows.filter((w) => !grid.obj[grid.idx(w.ix, w.iz)]);
+      data.buildings.push(b);
+      made++;
+      break;
+    }
+  }
 }

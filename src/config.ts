@@ -579,6 +579,14 @@ export const CONFIG = {
     near: 7, // 합심기에 '가까이 있다'고 보는 거리
     finalRunIn: 1.4, // 최종전: 동료 넷이 달려오는 시간
   },
+  /** 🏠 건물 조사 · 창문 · 실내 */
+  buildings: {
+    searchDist: 1.25, // 이만큼 가까이 서 있으면 조사
+    searchTime: 0.5, // 조사에 걸리는 시간
+    coins: [3, 7],
+    breakChance: 0.6, // 싸움이 시작되면 창문이 깨질 확률
+    light: 2.2,
+  },
   /** ⚔️ 전쟁 중: 전황·지역 이벤트·습격 */
   war: {
     raidFirst: 150, // 지역에 들어와 첫 습격까지 (초)

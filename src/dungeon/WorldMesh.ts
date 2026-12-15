@@ -32,6 +32,8 @@ interface Palette {
 }
 const BARK = block('bark'), LEAVES = block('leaves'), PLANK = block('plank'), PACKED = block('packedIce');
 const DLEAVES = block('darkLeaves'), AMETHYST = block('amethyst');
+/** 🏠 건물: 나무 기둥·판자 벽·벽돌 굴뚝 */
+const HWALL = block('plank'), HFRAME = block('bark'), HFLOOR = block('slab');
 const PALETTES: Record<ThemeId, Palette> = {
   forest: {
     floor: block('grassTop', 'grassSide', 'dirt'), floorAlt: block('dirt'), floorStone: block('cobble'),
@@ -198,6 +200,15 @@ export class WorldMesh {
       const boss = rid >= 0 && rooms[rid].type === 'boss';
       if (t === Tile.LIQUID) { column(x, z, -4, p); vol.set(x, -3, z, p.bed); continue; }
       const lv = L(x, z);
+      const hv = grid.house[grid.idx(x, z)];
+      if (t === Tile.WALL && hv) {
+        // 🏠 뒷벽은 높게(2칸 + 기둥 머리), 앞벽은 낮게 (안이 보이게)
+        column(x, z, -2, p);
+        const corner = (grid.house[grid.idx(x - 1, z)] !== 3 && grid.house[grid.idx(x + 1, z)] !== 3) || (grid.house[grid.idx(x, z - 1)] !== 3 && grid.house[grid.idx(x, z + 1)] !== 3);
+        if (hv === 1) { vol.fill(x, -1, z, x, 1, z, corner ? HFRAME : HWALL); vol.set(x, 2, z, HFRAME); }
+        else { vol.set(x, -1, z, HFRAME); vol.set(x, 0, z, corner ? HFRAME : HWALL); }
+        continue;
+      }
       if (t === Tile.WALL) {
         column(x, z, -2, p);
         const up = nearLevel(x, z);
@@ -214,7 +225,7 @@ export class WorldMesh {
       if (lv !== 0) vol.set(x, lv - 2, z, p.cliff);
       // 바닥: 얼룩 잡음으로 주 재질 / 보조 / 돌
       const n = blobNoise(x, z);
-      const f = boss ? (hash(x, z, 31) < 0.3 ? p.floorAlt : p.floor) : n > 0.5 ? p.floor : n > 0.3 ? p.floorAlt : p.floorStone;
+      const f = hv === 3 ? HFLOOR : boss ? (hash(x, z, 31) < 0.3 ? p.floorAlt : p.floor) : n > 0.5 ? p.floor : n > 0.3 ? p.floorAlt : p.floorStone;
       vol.set(x, lv - 1, z, f);
       // 난간: 기둥 + 가로대 (걸어서는 못 넘고 투사체는 지나간다)
       if (grid.rail[grid.idx(x, z)]) {
