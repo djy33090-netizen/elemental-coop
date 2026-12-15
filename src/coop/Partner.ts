@@ -71,6 +71,14 @@ export class PartnerAI implements InputSource {
     const onBridge = w.grid.isLiquid(Math.round(me.x), Math.round(me.z));
     if ((!tgt || dl > 7) && this.mode === 'follow' && (onBridge ? dl > 1.6 : dl > 3.5 && this.blocked(me.x, me.z, lead.x, lead.z)) && this.cross(me, lead, c)) return c;
     const hold = this.mode === 'wait' || !!w.dungeon?.onLivePlate(me.x, me.z);
+    // 🧱 동료가 벽(건물·방 모서리) 건너편이면 곧장 가지 말고 길을 따라간다. 그래도 오래 못 따라오면 곁으로 옮긴다
+    if (this.mode === 'follow' && !this.meFn && !hold) {
+      if (this.unstick(me, lead)) return c;
+      if (dl > 3.5 && !(tgt && td < 6 && dl < 8) && w.dungeon && !w.dungeon.paths.straight(me.x, me.z, lead.x, lead.z, me.stepUp, false) && this.followPath(me, lead, c)) {
+        if (tgt) { c.aimWorld = { x: tgt.x, z: tgt.z }; c.fire = !me.def.ai.melee || td < 2.4; }
+        return c;
+      }
+    }
     if (this.mode === 'follow') {
       if (dl > 5) { mx += (lead.x - me.x) / dl * 1.5; mz += (lead.z - me.z) / dl * 1.5; }
       else if (dl < 1.6) { mx -= (lead.x - me.x) / dl; mz -= (lead.z - me.z) / dl; }
@@ -153,6 +161,45 @@ export class PartnerAI implements InputSource {
     // 강가까지 다가가며 동료 쪽으로 쏜다 (얼음 화살·불·바위가 길을 만든다)
     c.fire = true;
     if (!near) return false;
+    return true;
+  }
+
+  /** 길찾기로 동료에게 간다 (건물 벽·방 모서리를 돌아서) */
+  private followPath(me: Player, lead: Player, c: PlayerCommand) {
+    const w = this.w, g = w.grid;
+    if (w.stats.time >= this.pathT && w.dungeon) {
+      const found = w.dungeon.paths.find(me.x, me.z, lead.x, lead.z, me.stepUp, false);
+      if (found) { this.path = found; this.pathT = w.stats.time + CONFIG.coop.aiRepath; }
+    }
+    while (this.path.length && Math.hypot((this.path[0] % g.w) - me.x, Math.floor(this.path[0] / g.w) - me.z) < 0.35) this.path.shift();
+    if (!this.path.length || this.path.length > 80) return false;
+    const nx = this.path[0] % g.w, nz = Math.floor(this.path[0] / g.w);
+    this.toScreen(nx - me.x, nz - me.z, c);
+    return true;
+  }
+
+  /** 멀리 떨어진 채 stuckTime초 동안 거의 못 움직이면 동료 곁으로 옮긴다 (벽에 끼임 방지) */
+  private stuckT = 0;
+  private farT = 0;
+  private lastX = 0;
+  private lastZ = 0;
+  private unstick(me: Player, lead: Player) {
+    const S = CONFIG.coop.unstick;
+    const moved = Math.hypot(me.x - this.lastX, me.z - this.lastZ);
+    this.lastX = me.x; this.lastZ = me.z;
+    const dl = me.dist(lead);
+    // 움직이고는 있어도 오래 멀리 떨어져 있으면 (같은 자리를 맴돔)
+    this.farT = dl > S.far ? this.farT + 1 / 60 : 0;
+    if (dl < S.dist || moved > S.move) this.stuckT = 0;
+    else this.stuckT += 1 / 60;
+    if (this.stuckT < S.time && this.farT < S.farTime) return false;
+    this.stuckT = 0; this.farT = 0;
+    const w = this.w;
+    const s = w.findSolidNear(lead.x - Math.sin(lead.facing) * 1.2, lead.z - Math.cos(lead.facing) * 1.2);
+    w.particles.burst(me.x, me.y + 0.8, me.z, 0xffffff, 16, 2, 0.12, 0.5, -1);
+    me.setPosition(s.x, s.z, w);
+    w.particles.burst(me.x, me.y + 0.8, me.z, 0xffffff, 16, 2, 0.12, 0.5, -1);
+    this.path = [];
     return true;
   }
 

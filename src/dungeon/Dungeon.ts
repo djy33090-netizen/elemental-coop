@@ -215,6 +215,7 @@ export class Dungeon {
     for (const l of this.staticLights) this.lightList.push(l);
     for (const t of this.torches) if (t.lit) this.lightList.push({ x: t.f.x, y: 1.6, z: t.f.z, color: 0xff8a3a, intensity: 14, distance: 9, mode: 'flicker' });
     for (const l of this.hazards.lights()) this.lightList.push(l);
+    this.buildings.lightSources(this.lightList);
     return this.lightList;
   }
 

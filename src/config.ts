@@ -48,6 +48,8 @@ export const CONFIG = {
     reviveRange: 1.7,
     reviveHpRatio: 0.4,
     aiRepath: 0.5, // AI 동료가 강 건널 길을 다시 찾는 간격(초)
+    /** AI 동료 끼임 풀기: dist보다 멀고 1/60초에 move보다 덜 움직이는 시간이 time초 넘거나, far보다 먼 채로 farTime초 지나면 곁으로 옮긴다 */
+    unstick: { dist: 6, move: 0.01, time: 2.5, far: 9, farTime: 4 },
   },
   feel: {
     /** 마지막 보스를 쓰러뜨린 뒤 승리 화면까지 (초, 엔딩 대화가 끝난 뒤부터) */
@@ -59,11 +61,11 @@ export const CONFIG = {
     /** 피해 숫자가 튀어나오는 크기 배율 (보통·큰 타격)과 시간 */
     numPop: [1.35, 1.8] as [number, number],
     numPopTime: 0.14,
-    /** 적을 쓰러뜨릴 때 짧은 멈춤(초) */
-    killStop: 0.035,
+    /** 적을 쓰러뜨릴 때 짧은 멈춤(초). 0 = 멈추지 않음 (흐름이 끊기지 않게) */
+    killStop: 0,
     shakeDecay: 6,
-    /** 방의 마지막 적·보스를 쓰러뜨리면 느린 화면: 시간(초, 실제 시간) · 느려지는 배율 · 화면 당김 */
-    finisher: { time: 0.7, bossTime: 1.4, scale: 0.25, punch: 0.16 },
+    /** 방의 마지막 적·보스를 쓰러뜨리면 느린 화면: 시간(초, 실제 시간. 보통 방은 0 = 느려지지 않음) · 느려지는 배율 · 화면 당김 */
+    finisher: { time: 0, bossTime: 1.4, scale: 0.25, punch: 0.16 },
     /** 연속 처치: window초 안에 다음 처치를 하면 이어진다. every마다 협동 게이지 보상 */
     streak: { window: 2.5, show: 3, every: 10, gauge: 15 },
     /** 원소 반응 연계: window초 안에 다음 반응이 터지면 이어진다 */
@@ -136,7 +138,7 @@ export const CONFIG = {
     cloud: { cooldown: 9, duration: 5, radius: 3.5, range: 8, every: 0.6, damage: 11 },
     /** 낙뢰: delay초 예고 뒤 radius 안 피해 + 감전, 가운데 적에서 jumps번 연쇄 (피해 chainRatio배) */
     strike: { cooldown: 6, range: 9, radius: 1.8, delay: 0.35, damage: 24, stun: 0.3, jumps: 4, chainRatio: 0.7 },
-    storm: { duration: 4, every: 0.35, damage: 14, jumps: 4, range: 9 },
+    storm: { duration: 4, every: 0.35, damage: 14, jumps: 4, range: 9, aura: 1.6 },
     ultPerDamage: 0.16,
   },
   /** 🪨 토리: 느리고 단단하다. 무거운 바위로 압박, 바위 기둥으로 길을 막는다 */
@@ -695,8 +697,8 @@ export const CONFIG = {
     /** 다음 레벨까지 필요한 경험치 (1→2, 2→3, …, 9→10) */
     need: [10, 16, 22, 28, 34, 40, 46, 52, 60],
     xp: { normal: 1, elite: 6, boss: 30, reaction: 1, room: 3 },
-    /** 레벨업 연출: 느린 화면 시간 */
-    slow: 0.5,
+    /** 레벨업 연출: 느린 화면 시간 (0 = 느려지지 않음) */
+    slow: 0,
     /** 두 번 쓰기(돌진 2회 충전·이중 점멸): 첫 번째 뒤 짧은 쿨타임 */
     chargeGap: 0.4,
     /** 같은 스킬을 한 번 더 (화염구 2연발·낙뢰 2줄기·돌풍 2연타): 늦게 나가는 시간, 두 번째의 각도 차이 */

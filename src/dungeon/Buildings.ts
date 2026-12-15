@@ -1,6 +1,7 @@
 // 🏠 건물 모습과 조사: 지붕(안에 들어가면 투명) · 가구 · 서랍/상자/책장 · 창문(마물이 깨고 들어온다) · 실내 불빛
 // 배치는 Generator가 시드로 정하므로 방장·친구 화면이 똑같다. 연 것·깨진 창문만 방장이 알려 준다.
 import * as THREE from 'three';
+import type { LightSource } from '../render/LightPool';
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
 import { part, type Box } from '../core/Voxel';
@@ -35,7 +36,6 @@ interface BRt { b: Building; roof: THREE.Group; roofMat: THREE.MeshLambertMateri
 
 export class Buildings {
   list: BRt[] = [];
-  private lights: THREE.PointLight[] = [];
   /** 조사했다 (방장: 친구 화면·쪽지) */
   onOpen: (b: number, i: number) => void = () => {};
   onWindow: (b: number, k: number) => void = () => {};
@@ -94,12 +94,11 @@ export class Buildings {
       });
       this.list.push({ b, roof, roofMat, boxes, wins, inside: false });
     }
-    // 실내 불빛 두 개 (플레이어가 있는 건물로 옮겨 다닌다)
-    for (let i = 0; i < 2; i++) {
-      const l = new THREE.PointLight(0xffb060, 0, 7, 1.6);
-      root.add(l);
-      this.lights.push(l);
-    }
+  }
+
+  /** 실내 불빛: 사람이 있는 건물만 (따로 PointLight를 만들지 않고 공용 빛 풀에 넘긴다 — 빛이 늘면 폰이 느려진다) */
+  lightSources(out: LightSource[]) {
+    for (const r of this.list) if (r.inside) out.push({ x: (r.b.x0 + r.b.x1) / 2, y: 2.2, z: (r.b.z0 + r.b.z1) / 2, color: 0xffb060, intensity: CONFIG.buildings.light * 6, distance: 7, mode: 'slow' });
   }
 
   /** 가구가 방 안쪽을 보게 */
@@ -135,12 +134,6 @@ export class Buildings {
         if (bx.hold >= CONFIG.buildings.searchTime) { this.open(r.b.id, i, w); this.onOpen(r.b.id, i); }
       });
     }
-    this.lights.forEach((l, i) => {
-      const r = ins[i];
-      const on = !!r;
-      if (r) l.position.set((r.b.x0 + r.b.x1) / 2, 2.2, (r.b.z0 + r.b.z1) / 2);
-      l.intensity += ((on ? CONFIG.buildings.light : 0) - l.intensity) * Math.min(1, dt * 5);
-    });
   }
 
   /** 서랍·상자·책장을 열었다 (양쪽 공통 모습 · 보상은 Game이) */

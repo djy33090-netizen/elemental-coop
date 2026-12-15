@@ -126,6 +126,8 @@ export const chainStorm: SkillDef = {
     const n = Math.round(C.duration * p.mods.ultTime / C.every);
     for (let i = 0; i < n; i++) w.later(i * C.every, () => stormStrike(p, w));
     sfx('thunder');
+    w.ui.floatText('⚡ 연쇄 폭풍!', p.x, p.y + 2.3, p.z, 'hint');
+    w.particles.burst(p.x, p.y + 1, p.z, 0xfff080, 30, 5, 0.18, 0.5, 0);
     return true;
   },
 };
@@ -133,6 +135,12 @@ export const chainStorm: SkillDef = {
 function stormStrike(p: Player, w: World) {
   const C = N.storm;
   if (!p.alive()) return;
+  // 몸 둘레 번개 고리: 적이 없어도 궁극기가 켜져 있는 게 보이게
+  w.particles.ring(p.x, p.y + 0.15, p.z, 0xfff080, C.aura, 14);
+  for (let k = 0; k < 2; k++) {
+    const a = Math.random() * Math.PI * 2;
+    w.bolt(p.x, p.y + 1.4, p.z, p.x + Math.sin(a) * C.aura, p.y + 0.2, p.z + Math.cos(a) * C.aura, 0xfff080);
+  }
   let first: Enemy | null = null, bd = C.range;
   for (const e of w.enemies) {
     if (e.dead || e.untargetable) continue;

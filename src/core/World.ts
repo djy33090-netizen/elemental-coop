@@ -386,7 +386,9 @@ export class World {
     const n = Math.max(3, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4));
     for (let i = 0; i <= n; i++) {
       const t = i / n, j = i === 0 || i === n ? 0 : 0.25;
-      this.particles.burst(x0 + (x1 - x0) * t + (Math.random() - 0.5) * j, y0 + (y1 - y0) * t + (Math.random() - 0.5) * j, z0 + (z1 - z0) * t + (Math.random() - 0.5) * j, color, 1, 0.2, 0.1, 0.18, 0);
+      // 번개 줄기: 굵고 조금 오래 남게 (작고 짧으면 화면에서 거의 안 보인다)
+      this.particles.burst(x0 + (x1 - x0) * t + (Math.random() - 0.5) * j, y0 + (y1 - y0) * t + (Math.random() - 0.5) * j, z0 + (z1 - z0) * t + (Math.random() - 0.5) * j, color, 1, 0.2, 0.17, 0.28, 0);
+      if (i % 2 === 0) this.particles.burst(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t, 0xffffff, 1, 0.1, 0.09, 0.2, 0);
     }
   }
 
