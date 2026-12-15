@@ -575,14 +575,15 @@ export class AudioSys {
     if (t === 'explore') { const k = 'explore_' + flavor; return ok(k) ? k : ok('explore_forest') ? 'explore_forest' : ''; }
     // ⚔️ 전투 곡: 그 지역 전용 파일 → 지역별 섞기(다른 곡 + 빠르기·음높이)
     if (t === 'battle' || t === 'battle2') {
-      if (ok('battle_' + flavor)) return 'battle_' + flavor;
+      const n = this.battleN + (t === this.want ? 0 : 1);
+      // 지역 전용 곡(battle_<지역>.mp3)과 섞기 곡을 번갈아: 같은 지역에서도 매번 다르게
+      if (ok('battle_' + flavor) && n % 2 === 0) return 'battle_' + flavor;
       // 싸울 때마다 곡 목록(battlePool)을 돌아가며: 지역마다 시작점이 달라 같은 지역에서도 매번 다르다
       const pool = CONFIG.audio.battlePool.filter(([k]) => ok(k));
       if (pool.length) {
         const mix = CONFIG.audio.battleMix[flavor];
         const off = Math.max(0, Object.keys(CONFIG.audio.battleMix).indexOf(flavor)) * 3;
-        const n = this.battleN + (t === this.want ? 0 : 1);
-        const [k, rate] = pool[(off + n) % pool.length];
+        const [k, rate] = pool[(off + (n >> 1)) % pool.length];
         this.fileRate = rate * (mix ? 1 + (mix[1] - 1) * 0.5 : 1);
         return k;
       }

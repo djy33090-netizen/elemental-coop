@@ -146,5 +146,53 @@
  "explore_temple": {
   "loop": true,
   "len": 63.15789
+ },
+ "battle_forest": {
+  "loop": true,
+  "len": 51.2
+ },
+ "battle_ice": {
+  "loop": true,
+  "len": 48.6076
+ },
+ "battle_lava": {
+  "loop": true,
+  "len": 46.26506
+ },
+ "battle_storm": {
+  "loop": true,
+  "len": 44.65116
+ },
+ "battle_desert": {
+  "loop": true,
+  "len": 51.89188
+ },
+ "battle_crystal": {
+  "loop": true,
+  "len": 49.87014
+ },
+ "battle_dark": {
+  "loop": true,
+  "len": 47.40741
+ },
+ "battle_temple": {
+  "loop": true,
+  "len": 54.85714
+ },
+ "battle_school": {
+  "loop": true,
+  "len": 48.0
+ },
+ "battle_gate": {
+  "loop": true,
+  "len": 44.13794
+ },
+ "battle_ancient": {
+  "loop": true,
+  "len": 52.60274
+ },
+ "battle_king": {
+  "loop": true,
+  "len": 43.14608
  }
 }

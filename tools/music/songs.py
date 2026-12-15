@@ -1253,3 +1253,69 @@ SONGS.update({
     'boss_thorn': boss_thorn, 'boss_frost': boss_frost, 'boss_magma': boss_magma, 'boss_twins': boss_twins,
     'boss_storm': boss_storm, 'boss_sand': boss_sand, 'boss_crystal': boss_crystal, 'boss_shadow': boss_shadow,
 })
+
+
+# ============================================================ ⚔️ 지역별 전투곡 (battle_지역): 탐험곡 선율을 전투 장르로
+# 32마디: 0~7 도입(반주+북) · 8~15 선율 A · 16~23 선율 B · 24~31 선율 A 크게 (합창·현악) → 처음으로
+BATTLE_REGIONS = {
+    # 이름: (빠르기, 선율, 화음 8개, 주 악기, 둘째 악기, 반주 악기, 북 장르, 높이 조정)
+    'forest': (150, 'forest', ['Am', 'F', 'C', 'G', 'Dm', 'Am', 'E', 'E'], 'fiddle', 'flute', 'guitar', 'folk', 0),
+    'ice': (158, 'ice', ['Em', 'C', 'Am', 'B', 'Em', 'C', 'Am', 'B'], 'celesta', 'strings', 'stac', 'march', 0),
+    'lava': (166, 'lava', ['Cm', 'Ab', 'Fm', 'G', 'Cm', 'Db', 'G', 'G'], 'brass', 'choir', 'stac', 'taiko', 0),
+    'storm': (172, 'storm', ['Bm', 'G', 'D', 'F#', 'Bm', 'G', 'Em', 'F#'], 'lead', 'strings', 'pulse', 'rock', 0),
+    'desert': (148, 'desert', ['D', 'Eb', 'Gm', 'D', 'Cm', 'Eb', 'D', 'D'], 'oud', 'reed', 'oud', 'doum', 0),
+    'crystal': (154, 'crystal', ['A', 'E', 'F#m', 'D', 'A', 'E', 'D', 'E'], 'bell', 'strings', 'gamelan', 'march', 0),
+    'dark': (162, 'dark', ['Gm', 'Eb', 'Cm', 'D', 'Gm', 'Eb', 'Cm', 'D'], 'strings', 'organ', 'stac', 'taiko', 0),
+    'temple': (140, 'desert', ['D', 'Eb', 'Gm', 'D', 'Cm', 'Eb', 'D', 'D'], 'brass', 'choir', 'gamelan', 'gong', 0),
+    'school': (160, 'bell', ['C', 'Am', 'F', 'G', 'C', 'Am', 'Dm', 'G'], 'piano', 'pizz', 'pizz', 'rock', 0),
+    'gate': (174, 'dark', ['Gm', 'Eb', 'Cm', 'D', 'Gm', 'Eb', 'Cm', 'D'], 'organ', 'brass', 'trem', 'taiko', 0),
+    'ancient': (146, 'crystal', ['A', 'E', 'F#m', 'D', 'A', 'E', 'D', 'E'], 'gamelan', 'flute', 'harp', 'gong', 0),
+    'king': (178, 'storm', ['Bm', 'G', 'D', 'F#', 'Bm', 'G', 'Em', 'F#'], 'brass', 'choir', 'stac', 'epic', 0),
+}
+
+DRUMS = {
+    'folk': dict(kick='X.....x.X.....x.', snare='....x.......x...', shaker='x.x.x.x.x.x.x.x.'),
+    'march': dict(kick='X.......X.......', snare=['....x.......x...'] * 3 + ['....x...xxx.xxxx'], hat='x.x.x.x.x.x.x.x.'),
+    'taiko': dict(kick='X..x..X.x.X..x..', taiko=['X.......X..x....'] * 3 + ['X.x.X.x.XxXxXXXX'], snare='....x.......x...'),
+    'rock': dict(kick='X..x..X.X..x..x.', snare='....x.......x...', hat='xoxoxoxoxoxoxoxo'),
+    'doum': dict(doum='X..x..X.....x...', tek='..x.x..x.xx..x.x', shaker='x.x.x.x.x.x.x.x.'),
+    'gong': dict(kick='X.......X..x....', taiko=['X.......x.......'] * 3 + ['X...X...X.x.x.x.'], tek='..x...x...x...x.'),
+    'epic': dict(kick='X..x..X.x.X..x..', snare=['....x.......x..x'] * 3 + ['....x...x.x.xxxx'], hat='xoxoxoxoxoxoxoxo', taiko='X.......X.......'),
+}
+
+def battle_region(name):
+    bpm, mel, prog8, lead, second, comp_i, drum, tr = BATTLE_REGIONS[name]
+    if mel == 'bell':
+        mA = BELL + ' | ' + BELL.replace('D5 12 r 4', 'C5 16')
+        mB = 'C6 4 B5 4 A5 4 G5 4 | F5 8 A5 8 | G5 4 E5 4 C5 4 E5 4 | D5 16 | E5 4 F5 4 G5 4 A5 4 | F5 8 D5 8 | E5 4 D5 4 C5 4 B4 4 | C5 16'
+    else:
+        mA, mB = MEL[mel]
+    s = Song(bpm, 32)
+    s.reverb_time = 1.9
+    prog = prog8 * 4
+    O = [0, 0, 12, 0, 7, 0, 12, 0, 0, 0, 12, 0, 3, 5, 7, 10]
+    if comp_i in ('stac', 'pulse', 'trem'):
+        ost(s, comp_i, 0, prog, O, 3, 0.45)
+    else:
+        s.arp(comp_i, 0, prog, octave=4, pat=(0, 1, 2, 1, 0, 2, 1, 3), rate=2, vel=0.45)
+    s.bass('bass', 0, prog, pat='x..x..x.x..x..o.', vel=0.62)
+    s.block('pad', 0, prog, octave=3, vel=0.28)
+    D = DRUMS[drum]
+    s.drums(0, 4, **{k: v for k, v in D.items() if k in ('kick', 'taiko', 'doum', 'shaker')})
+    s.drums(4, 28, **D)
+    s.add('riser', 6 * 16, 32, 0, 0.75)
+    for b in (8, 16, 24): s.hit('crash', b, 0, 0.75)
+    for b in (8, 24): s.hit('impact', b, 0, 0.55)
+    if drum in ('gong', 'epic'):
+        for b in (0, 8, 16, 24): s.hit('gong' if drum == 'gong' else 'timp', b, 0, 0.6, 36)
+    s.mel(lead, 8, mA, 0.85, tr=tr)
+    s.mel(second, 16, mB, 0.8, tr=tr)
+    s.mel(lead, 16, mB, 0.55, tr=tr - 12)
+    s.mel(lead, 24, mA, 0.9, tr=tr)
+    s.mel(second, 24, mA, 0.6, tr=tr - 12)
+    s.block('choir', 24, prog8, octave=4, vel=0.38)
+    s.block('trem', 16, prog8, octave=4, vel=0.3)
+    return s, None
+
+for _r in BATTLE_REGIONS:
+    SONGS['battle_' + _r] = (lambda r: (lambda: battle_region(r)))(_r)
