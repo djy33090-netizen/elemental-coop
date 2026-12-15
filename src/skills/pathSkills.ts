@@ -742,7 +742,7 @@ export function updatePathFx(w: World, dt: number) {
     if (!hit || !t.by) continue;
     t.on = false;
     const by = t.by;
-    if (by.has('L3b')) for (const e of w.enemies) if (live(e) && !e.heavy && Math.hypot(e.x - t.x, e.z - t.z) <= T.radius * 1.8) e.knock(t.x - e.x, t.z - e.z, T.pull);
+    if (by.has('L3b')) for (const e of w.enemies) if (live(e) && !e.heavy && Math.hypot(e.x - t.x, e.z - t.z) <= T.pullR) e.knock(t.x - e.x, t.z - e.z, T.pull);
     w.explode(t.x, t.z, T.radius, T.damage, 'lightning', by, { shock: CONFIG.status.shockTime, stun: 0.3, kind: 'trap' });
     w.bolt(t.x, 3, t.z, t.x, 0.1, t.z, 0xfff080);
     w.particles.ring(t.x, 0.3, t.z, 0xfff080, T.radius, 20);
