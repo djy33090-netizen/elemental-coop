@@ -11,7 +11,9 @@ import { unlocks } from '../progression/Unlocks';
 import { relations } from '../progression/Relations';
 import { StoryDirector } from '../story/Director';
 import type { ScenePlay } from '../story/Director';
-import type { StoryTrigger } from '../content/story/types';
+import type { StoryCtx, StoryTrigger } from '../content/story/types';
+import { CORE_VOICES, JOURNAL } from '../content/story/scenes';
+import type { RegionId } from '../content/regions';
 import { Cutscene } from '../ui/Cutscene';
 import { portraits } from '../ui/Portraits';
 import { Camp } from '../ui/Camp';
@@ -300,7 +302,7 @@ export class Game {
       this.bond(CONFIG.story.relPoints.boss);
       this.markRescued(floor);
       this.bossClearAt = this.world.stats.time;
-      this.playStory('bossClear');
+      this.storyBossClear();
       this.unlockAfterBoss(floor, banner);
     };
     this.netInfo = document.createElement('div');
@@ -313,7 +315,7 @@ export class Game {
     this.world.onAltar = (i) => { if (this.role === 'host') this.net?.send({ t: 'alt', i }); };
     this.world.onLevelUp = (lv) => this.levelUp(lv);
     this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
-    this.world.onStory = (t) => this.playStory(t);
+    this.world.onStory = () => this.storyBossIntro();
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
     // 전투 말풍선: 방장(또는 혼자)이 정해서 친구 화면에도 띄운다
     this.world.onBark = (ev, who, force) => {
@@ -596,7 +598,7 @@ export class Game {
     sfx('portal');
     this.hud.banner(`이어하기 — ${s.label}`, 3);
     this.showRegion();
-    this.playStory('floorStart');
+    this.storyRegionStart();
   }
 
   /** 영구 강화 상점 */
@@ -715,7 +717,7 @@ export class Game {
     this.startTutorial();
     this.saveNow();
     this.showRegion();
-    this.playStory('floorStart');
+    this.storyRegionStart();
     this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
       : `P1 ${w.players[0].displayName} · P2 ${w.players[1].displayName} — 함께 돌파하라!`, 4);
@@ -752,6 +754,7 @@ export class Game {
     w.projectiles.clear();
     w.zones.clear();
     w.iceWalls.clear();
+    w.healed.clear();
     w.telegraphs.clear();
     w.particles.clear();
     w.pickups.clear();
@@ -765,12 +768,56 @@ export class Game {
     this.view.reset(w);
   }
 
-  /** 이야기 장면: 처음 보는 장면이면 게임을 멈추고 대화창을 띄운다 */
-  private playStory(trigger: StoryTrigger) {
+  /** 이번 판에 이미 나온 장면 (같은 판에서 두 번 나오지 않게) */
+  private storyOnce = new Set<string>();
+  private storyCtx(): StoryCtx {
+    const w = this.world, pair = w.players.map((p) => p.kind);
+    return { pair, rel: relations.level(pair[0], pair[1]), floor: w.floor, region: regionOf(w.floor).id, clues: this.rescued.filter((id) => JOURNAL[id as RegionId]).length, rescued: this.rescued.slice() as RegionId[] };
+  }
+  /** 지역에 들어설 때: 프롤로그(첫 지역)·본줄기(2~6번째) + 지역 도착 */
+  private storyRegionStart() {
+    const id = regionOf(this.world.floor).id;
+    if (this.world.floor === 1) this.storyOnce.clear();
+    this.playStory(id === 'school' ? ['schoolEnter'] : id === 'gate' ? ['gateEnter'] : this.world.floor === 1 ? ['prologue', 'regionEnter'] : ['progress', 'regionEnter']);
+  }
+  private storyBossIntro() {
+    const id = regionOf(this.world.floor).id;
+    this.playStory([id === 'school' ? 'principalIntro' : id === 'gate' ? 'demonIntro' : 'regionBossIntro']);
+  }
+  private storyBossClear() {
+    const id = regionOf(this.world.floor).id;
+    this.playStory(id === 'school' ? ['principalDefeat'] : id === 'gate' ? ['demonDefeat', 'ending', 'postCredits'] : this.world.floor === 6 ? ['regionBossClear', 'afterSixth'] : ['regionBossClear']);
+  }
+  /** 교장·녹타르 싸움 중 체력에 따라 나오는 장면과 핵이 깨질 때의 목소리 */
+  private storyBossPhases() {
+    const w = this.world, id = regionOf(w.floor).id;
+    if ((id !== 'school' && id !== 'gate') || this.cutscene || this.role === 'guest') return;
+    const b = w.dungeon?.bosses.find((q) => !q.dead);
+    if (!b) return;
+    const k = b.hp / b.maxHp;
+    if (id === 'school') { if (k < CONFIG.story.phaseAt.principal2) this.playStory(['principalPhase2']); return; }
+    const P = CONFIG.story.phaseAt;
+    if (k < P.demonFinal) this.playStory(['demonFinal']);
+    else if (k < P.demon3) this.playStory(['demonPhase3']);
+    else if (k < P.demon2) this.playStory(['demonPhase2']);
+    // 핵이 깨질 때: 이번 판에 구한 주민의 목소리가 하나씩
+    const voices = this.rescued.filter((r) => CORE_VOICES[r as RegionId]);
+    voices.forEach((r, i) => {
+      const at = P.voiceFrom - (i / Math.max(1, voices.length)) * (P.voiceFrom - P.voiceTo);
+      if (k < at && !this.storyOnce.has('voice:' + r)) {
+        this.storyOnce.add('voice:' + r);
+        this.hud.banner(CORE_VOICES[r as RegionId]!, 3.5);
+        w.particles.burst(b.x, b.y + 3, b.z, 0xffffff, 30, 5, 0.2, 0.8, -1);
+        sfx('shatter', 0.8);
+      }
+    });
+  }
+
+  /** 이야기 장면: 게임을 멈추고 대화창을 띄운다 (전에 본 장면이면 건너뛰기가 바로 보인다) */
+  private playStory(triggers: StoryTrigger[]) {
     const w = this.world;
     if (this.role === 'guest' || w.players.length < 2 || this.cutscene) return;
-    const pair = w.players.map((p) => p.kind);
-    const play = this.story.scene(trigger, { pair, rel: relations.level(pair[0], pair[1]), floor: w.floor });
+    const play = this.story.scene(triggers, this.storyCtx(), this.storyOnce);
     if (!play) return;
     this.showCutscene(play, true);
     if (this.role === 'host') { this.net?.send({ t: 'cs', play }); this.csSent = 0; }
@@ -835,6 +882,7 @@ export class Game {
     if (!r.resident) return;
     if (!this.rescued.includes(r.id)) this.rescued.push(r.id);
     worldSave.add('rescued', r.id);
+    worldSave.add('clues', r.id);
   }
 
   /** 해금 안내는 기기마다 다르므로 친구 화면으로 넘기지 않는 배너(show)로 띄운다 */
@@ -902,7 +950,7 @@ export class Game {
     sfx('portal');
     this.showRegion();
     this.bond(CONFIG.story.relPoints.floor);
-    this.playStory('floorStart');
+    this.storyRegionStart();
   }
 
   private readCommands(): { cmds: PlayerCommand[]; raw: PlayerCommand[] } {
@@ -1047,7 +1095,7 @@ export class Game {
     if (this.state === 'title' || this.state === 'lobby' || this.state === 'select' || !w.dungeon) return 'title';
     if (this.state === 'camp' || this.camp) return 'camp';
     // 이야기 장면: 장면이 정한 곡 (프롤로그·슬픈 장면·치유 뒤)
-    const sm = this.cutscene?.play.music;
+    const sm = this.cutscene?.music;
     if (sm) return sm as Track;
     const region = regionOf(w.floor);
     const bossAlive = this.role === 'guest' ? w.enemies.some((e) => e.boss && !e.dead) : w.dungeon.bosses.some((b) => !b.dead);
@@ -1124,6 +1172,7 @@ export class Game {
     }
     if (this.revive.update(dt, w)) { this.gameOver(); return; }
     // 엔딩: 마지막 보스를 쓰러뜨리고 잠시 뒤 (대화가 끝나면) 승리 화면
+    this.storyBossPhases();
     if (this.victoryT > 0 && !this.cutscene) { this.victoryT -= dt; if (this.victoryT <= 0) { this.gameOver(true); return; } }
     w.fusion.update(dt, w);
     // 먼 적은 덜 자주 생각한다 (성능)
@@ -1291,6 +1340,7 @@ export class Game {
 
   private render(dt: number) {
     const w = this.world;
+    w.healed.update(dt);
     if (this.camp) {
       this.camp.update(dt);
       this.renderer.render(this.camp.scene, this.camp.camera);

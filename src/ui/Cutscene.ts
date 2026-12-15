@@ -1,6 +1,6 @@
 import { charDef } from '../content/characters';
-import type { Emotion, Line } from '../content/story/types';
-import type { ScenePlay } from '../story/Director';
+import type { Emotion } from '../content/story/types';
+import type { PlayLine, ScenePlay } from '../story/Director';
 import { portraits } from './Portraits';
 import { sfx } from '../core/Audio';
 
@@ -14,7 +14,7 @@ const CPS = 45;
  */
 export class Cutscene {
   readonly el = document.createElement('div');
-  private lines: Line[];
+  private lines: PlayLine[];
   private i = -1;
   private shown = 0;
   private box: HTMLElement;
@@ -23,15 +23,15 @@ export class Cutscene {
 
   /** control=false: 온라인 친구 화면 (방장이 넘긴다) */
   constructor(parent: HTMLElement, readonly play: ScenePlay, private control: boolean, touch: boolean) {
-    this.lines = 'lines' in play ? play.lines : [{ speaker: 'narrator', text: play.summary }];
-    const summary = !('lines' in play);
+    this.lines = play.lines;
+    const summary = false;
     this.el.className = `cutscene${summary ? ' summary' : ''}`;
     this.el.innerHTML = `
       <div class="cs-box">
         <div class="cs-por"></div>
         <div class="cs-body"><div class="cs-name"></div><div class="cs-text"></div></div>
       </div>
-      <div class="cs-hint">${control ? `${touch ? '화면을 눌러' : 'Space · 클릭으로'} 다음${summary ? '' : ' · '}` : '방장이 넘기는 중'}${control && !summary ? '<button class="cs-skip">건너뛰기 ▶▶</button>' : ''}</div>`;
+      <div class="cs-hint">${control ? `${touch ? '화면을 눌러' : 'Space · 클릭으로'} 다음${summary ? '' : ' · '}` : '방장이 넘기는 중'}${control && !summary ? `<button class="cs-skip${play.seen ? '' : ' later'}">건너뛰기 ▶▶</button>` : ''}</div>`;
     this.box = this.el.querySelector('.cs-box')!;
     parent.appendChild(this.el);
     if (control) {
@@ -40,6 +40,7 @@ export class Cutscene {
         this.next();
       });
     }
+    this.music = play.music ?? '';
     this.next();
   }
 
@@ -50,6 +51,9 @@ export class Cutscene {
     if (cur && this.shown < cur.text.length) { this.shown = cur.text.length; this.paint(); return; }
     this.i++;
     if (this.i >= this.lines.length) { this.end(); return; }
+    // 처음 보는 장면: 건너뛰기는 몇 줄 뒤에 보인다
+    if (this.i >= 3) this.el.querySelector('.cs-skip')?.classList.remove('later');
+    if (this.lines[this.i].music) this.music = this.lines[this.i].music!;
     this.shown = 0;
     this.setSpeaker(this.lines[this.i]);
     sfx('ui', 0.4);
@@ -63,6 +67,8 @@ export class Cutscene {
     this.next();
   }
   get index() { return this.i; }
+  /** 지금 나와야 할 곡 (줄마다 바뀔 수 있다) */
+  music = '';
 
   skip() { this.end(); }
 
@@ -81,18 +87,21 @@ export class Cutscene {
     this.paint();
   }
 
-  private setSpeaker(l: Line) {
+  private setSpeaker(l: PlayLine) {
     const por = this.el.querySelector('.cs-por') as HTMLElement;
     const name = this.el.querySelector('.cs-name') as HTMLElement;
     const badge = l.emotion ? BADGE[l.emotion] : '';
     this.box.className = `cs-box sp-${l.speaker} em-${l.emotion ?? 'normal'}`;
     if (l.speaker === 'narrator') { por.innerHTML = ''; name.textContent = ''; }
-    else if (l.speaker === 'king') { por.innerHTML = '<div class="cs-icon">👑</div>'; name.textContent = '원소의 왕'; }
-    else {
+    else if (l.speaker === 'principal' || l.speaker === 'demon' || l.speaker === 'resident') {
+      const who = l.speaker === 'principal' ? { n: '노을 교장', i: '🦉' } : l.speaker === 'demon' ? { n: '녹타르', i: '👁️' } : { n: l.name ?? '주민', i: l.icon ?? '🐾' };
+      por.innerHTML = `<div class="cs-icon np ${l.speaker}">${who.i}</div>`;
+      name.innerHTML = `${who.n}${badge ? ` <span class="cs-badge">${badge}</span>` : ''}`;
+    } else {
       const d = charDef(l.speaker);
       const img = portraits().get(l.speaker);
       por.innerHTML = img ? `<img src="${img}" alt="">` : `<div class="cs-icon">${d.icon}</div>`;
-      name.innerHTML = `${d.name}${badge ? ` <span class="cs-badge">${badge}</span>` : ''}`;
+      name.innerHTML = `${d.name}${l.ally ? ' <span class="cs-ally">동료</span>' : ''}${badge ? ` <span class="cs-badge">${badge}</span>` : ''}`;
     }
     this.paint();
   }

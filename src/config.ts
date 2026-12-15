@@ -458,6 +458,8 @@ export const CONFIG = {
   /** 강화 선택 빈도: 일반 방(전투·퍼즐)은 이 수만큼 깨야 한 번. 보물·보스는 바로 한 번 */
   upgrade: { roomsPerPick: 2, instant: ['treasure', 'boss'] as string[] },
   story: {
+    /** 보스 체력 비율이 이 아래로 내려가면 장면 (교장 2페이즈, 녹타르 2·3페이즈·여섯 공명), 핵 목소리는 voiceFrom~voiceTo 사이에 고르게 */
+    phaseAt: { principal2: 0.5, demon2: 0.7, demon3: 0.4, demonFinal: 0.15, voiceFrom: 0.92, voiceTo: 0.2 },
     /** 말풍선이 머리 위에 떠 있는 시간(초) */
     barkTime: 1.5,
     /** 같은 대사가 다시 나오기까지(초) */
@@ -465,7 +467,7 @@ export const CONFIG = {
     /** 한 캐릭터가 말풍선을 띄운 뒤 다음 말풍선까지 최소(초) */
     barkGap: 6,
     /** 상황별로 말할 확률 (쓰러짐·부활은 항상) */
-    barkChance: { reaction: 0.25, shatter: 0.35, partnerDown: 1, revived: 1, lowHp: 0.6, roomClear: 0.5, bossAppear: 1, puzzle: 0.8 } as Record<string, number>,
+    barkChance: { reaction: 0.25, shatter: 0.35, partnerDown: 1, revived: 1, lowHp: 0.6, roomClear: 0.5, bossAppear: 1, puzzle: 0.8, allyJoin: 1, defense: 0.7, rescue: 0.8, heal: 0.15, triple: 1, rage: 1 } as Record<string, number>,
     /** 관계 단계 0~3에 필요한 점수 */
     relLevels: [0, 4, 10, 20],
     /** 관계 점수: 부활시켜 줌 / 함께 층을 넘김 / 합체 궁극기 / 보스 처치 */
@@ -557,6 +559,8 @@ export const CONFIG = {
   hard: { hp: 1.4, damage: 1.35, eliteBonus: 0.15, starMul: 1.5 },
   /** 모든 캐릭터를 처음부터 고를 수 있게 (보스 처치 해금 없이) */
   unlockAll: true,
+  /** 💚 치유 연출 (src/render/Healed.ts): 동물 수, 웅크림·도망 시간, 보스가 주민으로 서 있는 시간 */
+  healed: { pool: 14, crouch: 0.45, run: 1.3, speed: 3.2, bossTime: 6, bossScale: 2.4 },
   /** 🃏 짝꿍·전설 카드와 카드 다시 뽑기/빼기 (src/content/cards2.ts) */
   cards: {
     duo: { dmg: 1.1, big: 1.4, hp: 20, rate: 1.15, area: 1.15, speed: 1.08, cd: 0.88, regen: 1, armor: 0.9, heal: 2 },

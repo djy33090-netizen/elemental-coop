@@ -743,13 +743,13 @@ export class Dungeon {
       w.ui.setBosses([]);
       if (w.floor >= CONFIG.dungeon.finalFloor) {
         // 마지막 층: 포탈 대신 엔딩
-        w.ui.banner(`${this.clearText} 탑에 노래가 돌아온다...`, 5);
+        w.ui.banner(`${this.clearText} 문이 닫힌다…`, 5);
         sfx('solve');
         w.onBossCleared(w.floor);
         w.onVictory();
         return;
       }
-      w.ui.banner(`${this.clearText} 가운데 포탈에 둘이 함께 서면 다음 지역으로`, 5);
+      w.ui.banner(`${this.clearText} 💠 맑은 원소핵을 얻었다\n가운데 포탈에 둘이 함께 서면 다음 지역으로`, 5);
       this.spawnPortal(r.cx, r.cz);
       sfx('portal');
       w.onRoomCleared(r);

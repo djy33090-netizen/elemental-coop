@@ -1,6 +1,7 @@
 import type { Rarity } from '../content/types';
+import { Healed } from '../render/Healed';
 import { MAX_LEVEL } from '../content/skilltree';
-import type { BarkEvent, StoryTrigger } from '../content/story/types';
+import type { BarkEvent } from '../content/story/types';
 import * as THREE from 'three';
 import { audio, sfx, type Sfx } from './Audio';
 import { passiveDamageMul, passiveOnHurt, passiveOnKill } from '../content/passives';
@@ -156,7 +157,8 @@ export class World {
   /** 층 보스를 쓰러뜨렸을 때 (캐릭터 해금) */
   onBossCleared: (floor: number) => void = () => {};
   /** 이야기 장면을 띄울 때 (보스 등장 등) */
-  onStory: (t: StoryTrigger) => void = () => {};
+  /** 보스가 나타났다 (이야기 장면) */
+  onStory: (t: 'bossIntro') => void = () => {};
   /** 전투 말풍선 (who: 말하는 캐릭터, 없으면 아무나) */
   onBark: (ev: BarkEvent, who?: Player, force?: boolean) => void = () => {};
   /** 관계 점수가 오르는 일 (부활·합체 등) */
@@ -171,7 +173,10 @@ export class World {
     this.zones = new Zones(scene);
     this.iceWalls = new IceWalls(scene);
     this.pickups = new Pickups(scene);
+    this.healed = new Healed(scene, this.particles);
   }
+  /** 💚 치유 연출 */
+  healed: Healed;
 
   hitstop(t: number) { this.hitstopT = Math.max(this.hitstopT, t); }
   shake(a: number) { this.shakeT = Math.min(1, Math.max(this.shakeT, a)); }
@@ -365,6 +370,7 @@ export class World {
     if (frozen) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0x8ad8ff, 14, 5, 0.2, 0.7, 3);
     if (big) this.shake(1);
     e.onDeath(this);
+    this.healed.spawn(e.x, e.y, e.z, e.color, big);
     if (e.elite) { eliteReward(e, this); if (e.affix === 'split') eliteSplit(e, this); }
     // 동전
     const C = CONFIG.coins;

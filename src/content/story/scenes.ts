@@ -1,152 +1,497 @@
-import type { Scene } from './types';
+import type { Line, Scene, StoryCtx } from './types';
+import type { CharacterId } from '../characters/types';
+import type { RegionId } from '../regions';
 
 /**
- * 큐비아 이야기: 사원소탑과 원소의 유적, 침묵한 원소의 왕.
- * 장면은 불멍·빙냥이 함께일 때 대화로, 다른 조합이면 summary 한 줄로 보여 준다.
- * 같은 장면은 처음 한 번만 (이 기기에 기억).
+ * 불과 얼음 이야기 (부록 A·B): 역공명, 마물이 된 이웃, 노을 교장의 계약, 공허의 악마 녹타르.
+ * {A} {B} = 이번 판 짝 이름, {R} = 화가 더 잘 나는 쪽 이름. 캐릭터 id가 말하는 줄은 그 친구가 짝이 아니면 '동료'로 나와서 말한다.
+ * 장면은 판마다 늘 나온다 (한 번 본 장면은 건너뛰기 버튼이 바로 보인다).
  */
-const LC = ['fire', 'ice'] as Scene['cast'];
+
+type O = Partial<Line>;
+const N = (text: string, o: O = {}): Line => ({ speaker: 'narrator', text, ...o });
+const R = (name: string, icon: string, text: string, o: O = {}): Line => ({ speaker: 'resident', name, icon, text, ...o });
+const S = (speaker: Line['speaker'], text: string, o: O = {}): Line => ({ speaker, text, ...o });
+const P = (text: string, o: O = {}): Line => ({ speaker: 'principal', text, ...o });
+const D = (text: string, o: O = {}): Line => ({ speaker: 'demon', text, ...o });
+/** 말투 변형 (부록 C) */
+type V = Partial<Record<CharacterId, string>>;
+const A = (text: string, v: V = {}, o: O = {}): Line => ({ speaker: 'A', text, v, ...o });
+const B = (text: string, v: V = {}, o: O = {}): Line => ({ speaker: 'B', text, v, ...o });
+const clue = (n: number) => (c: StoryCtx) => c.clues >= n;
+const has = (k: CharacterId) => (c: StoryCtx) => c.pair.includes(k);
 
 export const SCENES: Scene[] = [
+  // ── 프롤로그 · 원소 학교 ──
   {
-    id: 'f1_start', trigger: 'floorStart', floor: 1, cast: LC,
-    summary: '큐비아의 사원소탑이 깨어났다. 원소의 왕이 침묵한 이유를 찾아, 두 꼬마 동물 영웅이 원소의 유적으로 들어선다.',
+    id: 'prologue', trigger: 'prologue', music: 'prologue',
     lines: [
-      { speaker: 'narrator', text: '큐비아 — 모든 것이 네모난 블록으로 이루어진 세계.' },
-      { speaker: 'narrator', text: '세계 한가운데 선 사원소탑이 깨어나자, 불·얼음·번개·대지의 힘이 땅 위로 새어 나오기 시작했다.' },
-      { speaker: 'fire', emotion: 'happy', text: '드디어 원소의 유적 입구야! 빙냥, 떨려?' },
-      { speaker: 'ice', text: '떨리는 건 네 목소리야, 불멍.' },
-      { speaker: 'fire', emotion: 'angry', text: '아니거든! ...조금 신났을 뿐이야.' },
-      { speaker: 'ice', text: '탑 꼭대기의 원소의 왕이 침묵한 지 석 달. 수호자들이 날뛰는 이유를 알아내는 게 우리 일이야.' },
-      { speaker: 'fire', emotion: 'smug', text: '그리고 가는 길에 전부 태워 버리는 게 내 일이고.' },
-      { speaker: 'ice', emotion: 'tired', text: '...얼려 둘게. 네가 태울 수 있게.' },
-      { speaker: 'fire', emotion: 'happy', text: '역시 너랑 오길 잘했어.', condition: (c) => c.rel >= 2 },
-      { speaker: 'ice', text: '...알아.', condition: (c) => c.rel >= 2 },
+      N('역공명이 번진 지 사흘째. 학교 아래 마을에는 불이 켜진 집이 하나도 없다.'),
+      N('종이 울리고, 새싹반 여섯 명이 교장실 앞에 모였다.'),
+      P('선생님들은 돌아오지 않았다. 이제 너희밖에 없구나.', { emotion: 'sad' }),
+      S('fire', '걱정 마세요! 전부 치유해서 데려올게요!', { emotion: 'angry' }),
+      P('너희는 늘 둘씩 다니지. 둘이서라면 역공명도 너희를 물들이지 못한다.'),
+      P('마물을 치유하면 맑은 원소핵이 남을 거다. 하나도 빠짐없이 내게 보내거라.'),
+      S('ice', '…교장선생님은 같이 안 가세요?'),
+      P('나는 혼자다, 빙냥아. 혼자인 자는 물들기 쉽지.', { emotion: 'sad' }),
+      S('terra', '그, 그럼 넷은 먼저 다른 마을로 가서 방어선을 지킬게. {A}랑 {B}는 토끼굴 마을부터.'),
+      S('wind', '토끼굴 마을은… 우리 집이야. 엄마가 아직 거기 있어.', { emotion: 'sad' }),
+      N('교장은 웃었다. 그때는 그 웃음이 슬퍼 보였다.'),
+    ],
+  },
+
+  // ── 토끼굴 마을 · 이끼 숲길 ──
+  {
+    id: 'rabbit_enter', trigger: 'regionEnter', region: 'rabbit',
+    lines: [
+      N('토끼굴 마을. 굴 입구마다 가시덩굴이 뒤엉켜 있고, 마을 쪽에서 연기가 오른다.'),
+      R('의용대 다람쥐', '🐿️', '새싹반이다! 서쪽 굴이 뚫렸어, 아이들이 아직 안에 있어!'),
+      S('wind', '엄마 굴은 가장 깊은 곳이야. 덩굴이… 엄마 냄새가 나.', { emotion: 'sad' }),
+      A('길을 열자. 숨은 애들부터 꺼내고.', { fire: '내가 길 뚫을게! 숨은 애들부터 꺼내자!', ice: '…열자. 숨은 애들부터.', warrior: '내가 앞에 서도 될까? 숨은 애들부터 꺼내자.', nova: '에이, 이 정도 길쯤이야! 숨은 애들부터 꺼내자.', terra: '자, 잠깐만. 숨은 애들부터 꺼내자, 그게 먼저야.', wind: '바람 따라가자, 길이 열릴 거야. 숨은 애들부터.' }),
+      B('마물이 된 이웃들이야. 다치게 하지 말고 공명으로 치유하자.', { ice: '…마물이 된 이웃들이야. 공명으로 치유해.', nova: '저거 다 이웃들이야. 헤헤… 웃을 일은 아니지. 공명으로 치유하자.' }),
     ],
   },
   {
-    id: 'f1_boss', trigger: 'bossIntro', floor: 1, cast: LC,
-    summary: '탑의 문지기, 쌍둥이 원소 수호자가 길을 막는다. 불은 얼음으로, 얼음은 불로!',
+    id: 'rabbit_boss', trigger: 'regionBossIntro', region: 'rabbit',
     lines: [
-      { speaker: 'narrator', text: '탑의 문지기 — 쌍둥이 원소 수호자.' },
-      { speaker: 'ice', emotion: 'surprised', text: '불과 얼음이 한 몸처럼 움직여... 우리랑 닮았네.' },
-      { speaker: 'fire', emotion: 'smug', text: '그럼 우리가 더 잘 맞는다는 걸 보여 주면 되지!' },
-      { speaker: 'ice', text: '불 수호자는 내가, 얼음 수호자는 네가. 서로 바꿔서 맡아.' },
+      N('거대한 가시덩굴이 둥지를 감싸고 있다. 그 한가운데, 뿔이 돋은 하얀 토끼.'),
+      R('가시덩굴 어미', '🥀', '오지 마… 아무도 내 아이들한테 오지 마…!', { emotion: 'angry' }),
+      S('wind', '엄마! 나야, 산들이야!', { emotion: 'sad' }),
+      R('가시덩굴 어미', '🥀', '다가오면… 다쳐…'),
+      A('덩굴 둥지 두 개를 같이 끊자. 그래야 어머니가 보여.', { ice: '…둥지 두 개. 같이 끊어.', fire: '둥지 두 개, 같이 끊자! 그래야 어머니가 보여!' }),
     ],
   },
   {
-    id: 'f1_clear', trigger: 'bossClear', floor: 1, cast: LC,
-    summary: '수호자를 쓰러뜨리자, 십 년 전 이 탑에서 동료를 잃은 늙은 곰 전사 곰돌이 모습을 드러냈다.',
+    id: 'rabbit_clear', trigger: 'regionBossClear', region: 'rabbit',
     lines: [
-      { speaker: 'narrator', text: '수호자가 무너진 자리로, 낡은 방패를 든 커다란 곰이 걸어 나왔다.' },
-      { speaker: 'warrior', text: '...수호자를 쓰러뜨렸군. 꼬마들이.' },
-      { speaker: 'fire', emotion: 'angry', text: '꼬마라니! 곰 아저씨는 누군데?' },
-      { speaker: 'warrior', text: '곰돌. 십 년 전 이 탑을 오르다 멈춘 곰이다.' },
-      { speaker: 'ice', text: '왜 멈췄죠?' },
-      { speaker: 'warrior', emotion: 'sad', text: '동료를 잃었다. 혼자서는 원소를 섞을 수 없으니까.' },
-      { speaker: 'warrior', text: '너희라면 내 검에 원소를 입혀 줄 수 있겠지. 필요하면 불러라.' },
+      N('가시덩굴이 시들어 떨어지고, 그 안에 하얀 토끼가 웅크리고 있다.'),
+      R('보름', '🐰', '…산들이니?'),
+      S('wind', '엄마! 이제 괜찮아, 다 끝났어!', { emotion: 'happy' }),
+      R('보름', '🐰', '콩이는…? 콩이는 어디 있니?'),
+      S('wind', '…', { emotion: 'sad' }),
+      R('보름', '🐰', '내가… 내가 도망치게 했어. 발소리가 들렸는데, 멈출 수가 없었어.', { emotion: 'sad' }),
+      S('wind', '내가 찾을게. 바람에 이름을 실어 보낼게. 어디에 있든 듣게.'),
+      N('덩굴이 있던 자리에 맑은 초록빛 원소핵이 떠 있다.'),
+      B('…교장선생님께 보내자. 그러라고 하셨으니까.'),
+      N('핵을 보내자 곧 답장이 왔다. "잘했다. 다음 핵도 꼭 보내 다오."'),
+      N('굴 입구에 회색 깃털 하나가 떨어져 있었다. 토리가 일지에 적었다.'),
+    ],
+  },
+
+  // ── 얼음창고 포구 · 얼어붙은 동굴 ──
+  {
+    id: 'icehouse_enter', trigger: 'regionEnter', region: 'icehouse',
+    lines: [
+      N('얼음창고 포구. 배들이 얼음에 갇혀 있고, 창고마다 서리가 벽을 타고 오른다.'),
+      R('의용대 물개', '🦭', '창고지기 꽁꽁 아저씨가… 동굴 깊은 곳에서 안 나와. 동굴이 계속 얼어붙고 있어.'),
+      A('이러다 포구 전체가 얼겠어. 서두르자.', { fire: '이러다 포구 전체가 얼겠어! 서두르자!', ice: '…포구가 얼기 전에. 서둘러.', terra: '이, 이러다 포구 전체가 얼겠어. 서두르자.' }),
+      B('얼음 다리로는 못 건너는 곳이 있어. 각자 방법으로 건너.'),
     ],
   },
   {
-    id: 'f2_start', trigger: 'floorStart', floor: 2, cast: LC,
-    summary: "유적의 벽에서 오래된 문구를 찾았다 — '네 원소가 하나일 때, 왕은 노래한다.'",
+    id: 'icehouse_boss', trigger: 'regionBossIntro', region: 'icehouse',
     lines: [
-      { speaker: 'ice', text: "벽에 새겨진 글자... '네 원소가 하나일 때, 왕은 노래한다.'" },
-      { speaker: 'fire', emotion: 'surprised', text: '왕이 노래를 해? 그럼 지금은 왜 조용한 건데?' },
-      { speaker: 'ice', text: '누군가 원소를 떼어 놓은 거겠지. 노래하지 못하게.' },
-      { speaker: 'fire', emotion: 'angry', text: '누가 그런 짓을!' },
-      { speaker: 'ice', emotion: 'tired', text: '그걸 알아내러 온 거잖아.' },
+      N('거대한 서리 거인이 얼음 속의 무언가를 끌어안고 있다.'),
+      R('서리 거인', '🧊', '조금만… 조금만 더 기다려. 그분이 약속했어. 계약을 하면… 돌려준다고.'),
+      A('누구랑 계약을 했다는 거야?', { ice: '…계약? 누구랑.', warrior: '누구랑… 계약을 했다는 거예요?' }),
+      R('서리 거인', '🧊', '방해하지 마!', { emotion: 'angry' }),
     ],
   },
   {
-    id: 'f3_start', trigger: 'floorStart', floor: 3, cast: LC,
-    summary: '세 번째 지역. 공기가 점점 무거워진다.',
+    id: 'icehouse_clear', trigger: 'regionBossClear', region: 'icehouse',
     lines: [
-      { speaker: 'fire', emotion: 'tired', text: '빙냥... 너 손 차갑더라.' },
-      { speaker: 'ice', text: '얼음 고양이니까.' },
-      { speaker: 'fire', text: '아니 그게 아니라, 아까 쓰러졌을 때 일으켜 준 거. 고마워.' },
-      { speaker: 'ice', emotion: 'surprised', text: '...네가 고맙다는 말을 할 줄 알았구나.', condition: (c) => c.rel >= 1 },
-      { speaker: 'ice', text: '다음엔 쓰러지지 마. 무거워.', condition: (c) => c.rel < 1 },
-      { speaker: 'fire', emotion: 'happy', text: '헤헤.' },
+      R('꽁꽁', '🦭', '…여보는? 여보는 어디 있지?'),
+      B('얼음 속엔… 아무도 없었어요.', { ice: '…얼음 속엔 아무도 없었어요.' }),
+      R('꽁꽁', '🦭', '그 목소리가… 거짓말이었구나. 돌려주마, 계약을 하면 돌려주마… 그렇게 말했는데.', { emotion: 'sad' }),
+      A('그 목소리, 어떤 목소리였어요?'),
+      R('꽁꽁', '🦭', '여러 목소리가 겹친 것 같았어. 그리고… 저녁노을 색 눈을 한 누군가가 옆에 서 있었지.'),
+      N('토리의 일지: "계약. 누가 누구와?"'),
+    ],
+  },
+
+  // ── 대장간 마을 · 불타는 심층 ──
+  {
+    id: 'forge_enter', trigger: 'regionEnter', region: 'forge',
+    lines: [
+      N('대장간 마을이 불타고 있다. 쇠 녹는 냄새와 함께 땅이 울린다.'),
+      S('warrior', '아빠 대장간이야… 불이 왜 저렇게 검어?', { emotion: 'surprised' }),
+      R('의용대 두더지', '🦔', '고쇠 어르신이 심층으로 내려가셨다가 저렇게… 제자들이 다쳤어.'),
+      A('곰돌, 괜찮아?', { fire: '곰돌, 괜찮지? 괜찮은 거지?!', ice: '…곰돌. 괜찮아?', nova: '헤헤… 곰돌, 괜찮은 거 맞지?', terra: '고, 곰돌. 괜찮아? 확인해 볼게.', wind: '곰돌, 괜찮아. 바람이 아직 따뜻해.' }, { condition: (c) => c.pair[0] !== 'warrior' }),
+      B('곰돌, 괜찮아?', { fire: '곰돌, 괜찮지? 괜찮은 거지?!', ice: '…곰돌. 괜찮아?', nova: '헤헤… 곰돌, 괜찮은 거 맞지?', terra: '고, 곰돌. 괜찮아? 확인해 볼게.', wind: '곰돌, 괜찮아. 바람이 아직 따뜻해.' }, { condition: (c) => c.pair[0] === 'warrior' }),
+      S('warrior', '…응. 아빠한테 가야 돼.'),
     ],
   },
   {
-    id: 'f4_start', trigger: 'floorStart', floor: 4, cast: LC,
-    summary: "탑 깊은 곳에서 원소의 왕의 목소리가 울렸다 — '돌아가라.'",
+    id: 'forge_boss', trigger: 'regionBossIntro', region: 'forge',
     lines: [
-      { speaker: 'king', text: '……돌아…… 가라……' },
-      { speaker: 'fire', emotion: 'surprised', text: '방금 그거 들었어?!' },
-      { speaker: 'ice', emotion: 'surprised', text: '탑 전체가 말한 것 같았어.' },
-      { speaker: 'ice', text: '원소의 왕... 아직 살아 있어.' },
-      { speaker: 'fire', emotion: 'smug', text: '좋아, 그럼 직접 물어보면 되겠네!' },
+      R('마그마 군주', '🌋', '거의 다 됐다… 원소 없는 아이도 쥘 수 있는 검… 이거면 그 애도…'),
+      S('warrior', '아빠! 나 여기 있어!', { emotion: 'sad' }),
+      R('마그마 군주', '🌋', '물러서라! 아직 식지 않았어!', { emotion: 'angry' }),
+      B('한 명이 용암 심장을 식히고, 한 명이 때리는 거야!'),
     ],
   },
   {
-    id: 'f5_clear', trigger: 'bossClear', floor: 5, cast: LC,
-    summary: '다섯 번째 지역의 번개 우리에서 수다스러운 번개 여우 찌릿을 구했다.',
+    id: 'forge_clear', trigger: 'regionBossClear', region: 'forge',
     lines: [
-      { speaker: 'narrator', text: '번개 우리 안에서 누군가 발을 동동 구르고 있었다.' },
-      { speaker: 'nova', emotion: 'happy', text: '와! 드디어 누가 왔다! 나 여기 갇힌 지 사흘, 아니 나흘? 아무튼 엄청 오래됐어!' },
-      { speaker: 'fire', emotion: 'surprised', text: '누, 누구야?' },
-      { speaker: 'nova', emotion: 'happy', text: '찌릿! 번개 여우! 너희가 수호자 쓰러뜨렸지? 대단해! 나도 데려가! 빠르고, 시끄럽고, 쓸모 있어!' },
-      { speaker: 'ice', emotion: 'tired', text: '시끄러운 건 인정.' },
-      { speaker: 'nova', emotion: 'smug', text: '번개는 반응이 빠르거든. 둘 사이에 끼면 플라즈마가 펑! 보여 줄까?' },
+      R('고쇠', '🐻', '곰돌아… 그때 네가 울면서 왔잖아. 원소가 없다고 놀림받았다고.', { emotion: 'sad' }),
+      S('warrior', '아빠, 그런 건 이제 상관없어요.'),
+      R('고쇠', '🐻', '교장이 그랬지. 이 조합이면 원소 없는 아이도 쓸 수 있는 검을 만들 수 있다고. 나는… 너를 위해서…'),
+      S('warrior', '…'),
+      S('warrior', '저 이제 원소 없어도 친구들 지켜요. 그러니까… 울지 마세요.'),
+      N('녹아내린 작업대 아래, 교장의 필체로 쓴 조합법 종이가 남아 있었다.'),
+      S('terra', '이 글씨… 교장선생님 거야.', { condition: clue(2) }),
+    ],
+  },
+
+  // ── 해달 신전 · 무너진 신전 ──
+  {
+    id: 'temple_enter', trigger: 'regionEnter', region: 'temple',
+    lines: [
+      N('신전의 절반은 얼어붙었고, 절반은 불타고 있다. 가운데 금이 간 기둥이 겨우 서 있다.'),
+      S('fire', '신전지기 해랑 달이 서로 싸우고 있대. 쌍둥이 남매가!', { emotion: 'surprised' }),
+      S('ice', '…같은 원소를 나눠 받은 남매야. 서로 미워할 리 없어.'),
     ],
   },
   {
-    id: 'f6_clear', trigger: 'bossClear', floor: 6, cast: LC,
-    summary: '여섯 번째 지역의 정원에서 대지 다람쥐 토리를 만났다. 누군가 원소의 왕의 심장에서 원소 하나를 빼 갔다고 한다.',
+    id: 'temple_boss', trigger: 'regionBossIntro', region: 'temple',
     lines: [
-      { speaker: 'narrator', text: '무너진 정원 한가운데, 작은 돌기둥을 쌓던 다람쥐가 꼬리를 세우며 고개를 들었다.' },
-      { speaker: 'terra', text: '...여기까지 올라온 친구들은 오랜만이에요.' },
-      { speaker: 'terra', text: '토리예요. 유적의 정원을 지켜요. 왕께서 잠드신 뒤로 땅이 자꾸 울어서요.' },
-      { speaker: 'ice', emotion: 'surprised', text: '잠들었다고요? 침묵이 아니라?' },
-      { speaker: 'terra', emotion: 'sad', text: '누군가 왕의 심장에서 원소 하나를 빼 갔어요. 그래서 노래가 멈췄어요.' },
-      { speaker: 'fire', emotion: 'angry', text: '누가?!' },
-      { speaker: 'terra', text: '그건 더 올라가야 알 수 있어요. 저도 같이 갈게요. 싫다고 해도 갈 거예요.' },
+      R('쌍둥이 수호자(불)', '🔥', '저 얼음이 내 신전을 망쳤어!', { emotion: 'angry' }),
+      R('쌍둥이 수호자(얼음)', '❄️', '저 불이 내 동생을 태웠어!', { emotion: 'angry' }),
+      A('불은 얼음으로, 얼음은 불로. 서로 바꿔 맡자!', { ice: '…불은 얼음으로, 얼음은 불로. 바꿔 맡아.' }),
     ],
   },
   {
-    id: 'f7_start', trigger: 'floorStart', floor: 7, cast: LC,
-    summary: '왕의 목소리가 다시 들렸다. 왕의 심장까지, 이제 한 곳.',
+    id: 'temple_clear', trigger: 'regionBossClear', region: 'temple',
     lines: [
-      { speaker: 'king', text: '……어째서…… 다시 오는가……' },
-      { speaker: 'ice', text: '우리가 여기 온 이유는 하나예요.' },
-      { speaker: 'fire', emotion: 'happy', text: '당신 노래, 다시 듣고 싶거든!' },
-      { speaker: 'narrator', text: '왕의 심장까지, 이제 한 곳.' },
+      R('해', '🦝', '달아… 내가 너한테 무슨 짓을…', { emotion: 'sad' }),
+      R('달', '🦝', '…보지 마. 지금은 보지 마, 오빠.', { emotion: 'sad' }),
+      N('남매는 한동안 서로를 마주보지 못했다.'),
+      N('무너진 벽 안쪽에 오래된 벽화가 드러났다. "문은 여섯 개의 맑은 핵으로만 열린다."'),
+      B('문? 무슨 문?', { ice: '…문?', nova: '문? 에이, 무슨 문?' }),
+      S('ice', '…핵을 모아서 열리는 문이라니.'),
+    ],
+  },
+
+  // ── 두루미 기상탑 · 폭풍 탑 ──
+  {
+    id: 'crane_enter', trigger: 'regionEnter', region: 'crane',
+    lines: [
+      N('기상탑 꼭대기에 번개가 멈추지 않고 떨어진다. 탑 아래 마을은 비에 잠겼다.'),
+      S('terra', '두루 할아버지가 여기 계셔. 내 스승님이야. 역공명을 조사하러 가신다고 하고 안 돌아오셨어.', { emotion: 'sad' }),
+      A('꼭 모시고 내려가자.', { fire: '꼭 모시고 내려가자!', ice: '…꼭 모시고 내려가.', warrior: '꼭 같이 모시고 내려가자. 내가 업을게.' }, { condition: (c) => c.pair[0] !== 'terra' }),
     ],
   },
   {
-    id: 'f8_start', trigger: 'floorStart', floor: 8, cast: LC,
-    summary: '탑 꼭대기, 왕의 심장. 공기가 네 가지 색으로 일렁인다.',
+    id: 'crane_boss', trigger: 'regionBossIntro', region: 'crane',
     lines: [
-      { speaker: 'narrator', text: '탑 꼭대기 — 왕의 심장. 공기가 네 가지 색으로 일렁인다.' },
-      { speaker: 'ice', emotion: 'surprised', text: '불, 얼음, 번개, 대지... 그런데 하나가 자꾸 끊겨.' },
-      { speaker: 'fire', text: '빼앗긴 원소 때문이지? 그래서 노래가 멈춘 거고.' },
-      { speaker: 'ice', text: '왕이 원소를 붙잡지 못하고 있어. 이대로면 폭주할 거야.' },
-      { speaker: 'fire', emotion: 'smug', text: '그럼 우리가 붙잡아 주면 되지. 둘이서.' },
+      R('폭풍 감시자', '🌩️', '바람이… 거꾸로 분다… 학교 쪽에서… 노을, 자네가 정말…'),
+      S('terra', '할아버지!', { emotion: 'sad' }),
+      R('폭풍 감시자', '🌩️', '오지 마라, 토리야! 피뢰침을… 피뢰침을 접지해!'),
     ],
   },
   {
-    id: 'f8_boss', trigger: 'bossIntro', floor: 8, cast: LC,
-    summary: '원소의 왕이 깨어났다. 왕관의 원소가 바뀔 때마다 반대 원소로 맞서야 한다!',
+    id: 'crane_clear', trigger: 'regionBossClear', region: 'crane',
     lines: [
-      { speaker: 'king', text: '……누구도…… 내 노래에 다가오지 마라……' },
-      { speaker: 'ice', text: '왕관 색을 봐. 지금 쓰고 있는 원소는 안 통해.' },
-      { speaker: 'fire', text: '불이면 네가, 얼음이면 내가! 번개랑 대지도 서로 반대야!' },
-      { speaker: 'ice', emotion: 'happy', text: '...우리가 늘 하던 대로네.' },
+      R('두루', '🕊️', '토리야… 기록을… 내 기록을 봐라…'),
+      S('terra', '할아버지, 말하지 마세요. 쉬세요.', { emotion: 'sad' }),
+      R('두루', '🕊️', '역공명은… 모든 지역에서… 같은 곳에서 흘러나왔다…'),
+      N('두루는 그대로 깊은 잠에 들었다. 숨은 고르지만 깨어나지 않는다.'),
+      N('관측실 기록: 역공명의 흐름 화살표가 모두 한 곳을 가리킨다. 원소 학교.'),
+      S('terra', '…말도 안 돼.', { emotion: 'surprised' }),
+    ],
+  },
+
+  // ── 오아시스 대상촌 · 모래 유적 ──
+  {
+    id: 'oasis_enter', trigger: 'regionEnter', region: 'oasis',
+    lines: [
+      N('오아시스가 모래에 덮였다. 대상단의 천막 위로 모래 기둥이 솟는다.'),
+      R('미어캣 꼬마', '🐾', '대장님이 모래 속에 다 가뒀어. 우리 지킨다고… 근데 숨을 못 쉬겠어!'),
+      A('모래 속에 갇힌 사람부터 꺼내자. 시간이 없어.', { fire: '갇힌 사람부터 꺼내자! 시간 없어!', ice: '…갇힌 사람부터. 시간 없어.', terra: '자, 잠깐만. 갇힌 사람부터 꺼내자. 숨이 먼저야.' }),
     ],
   },
   {
-    id: 'f8_clear', trigger: 'bossClear', floor: 8, cast: LC,
-    summary: '원소의 왕이 깨어나 다시 노래했다. 탑에 네 원소가 돌아왔다.',
+    id: 'oasis_boss', trigger: 'regionBossIntro', region: 'oasis',
     lines: [
-      { speaker: 'narrator', text: '왕관이 조용히 빛을 되찾았다. 그리고 — 아주 오래된 노래가 시작됐다.' },
-      { speaker: 'king', text: '……두 개의 원소가 하나처럼 움직이는 것을, 오랜만에 보았다.' },
-      { speaker: 'king', text: '빼앗긴 원소는 너희가 채워 주었다. 고맙다, 작은 친구들.' },
-      { speaker: 'fire', emotion: 'happy', text: '들었어? 노래한다! 진짜로!' },
-      { speaker: 'ice', emotion: 'happy', text: '응. ...같이 와서 다행이야.' },
-      { speaker: 'fire', emotion: 'smug', text: '당연하지. 우리 둘이니까.' },
+      R('모래 벌레 여왕', '🪱', '다시는… 다시는 아무도 잃지 않아. 다 내 안에 있어. 여기가 제일 안전해.'),
+      B('그건 지키는 게 아니야! 다들 숨 막혀 하고 있어!', { ice: '…그건 지키는 게 아니야. 다들 숨 막혀 해.' }),
+    ],
+  },
+  {
+    id: 'oasis_clear', trigger: 'regionBossClear', region: 'oasis',
+    lines: [
+      R('해바라기', '🌻', '다들… 무사하니?'),
+      R('미어캣 꼬마', '🐾', '(뒷걸음질 친다)'),
+      R('해바라기', '🌻', '…무서워하는구나. 당연하지. 내가 그랬으니까.', { emotion: 'sad' }),
+      N('대장의 짐 속에 주문 장부가 있었다. 큰손 손님 한 명이 여섯 원소 각각을 담는 그릇을 사 갔다.'),
+      A('그릇 여섯 개… 핵도 여섯 개.'),
+    ],
+  },
+
+  // ── 수정 세공 골목 · 수정 동굴 ──
+  {
+    id: 'crystal_enter', trigger: 'regionEnter', region: 'crystal',
+    lines: [
+      N('골목의 모든 유리창이 거울처럼 번쩍인다. 비친 모습이 조금씩 늦게 움직인다.'),
+      A('거울에 비친 우리… 웃고 있지 않아.'),
+      B('보지 마. 계속 걸어.', { wind: '보지 마. 바람만 따라 걸어.', nova: '에이, 보지 마. 계속 걸어.' }),
+    ],
+  },
+  {
+    id: 'crystal_boss', trigger: 'regionBossIntro', region: 'crystal',
+    lines: [
+      R('수정 거울 군주', '🪞', '아름답지? 내 최고의 작품이야. 여섯 핵을 담는 열쇠… 그런데 왜… 왜 열쇠에 그게 비쳤지…'),
+      A('거울 두 개를 동시에 깨자!', { ice: '…거울 두 개. 동시에.' }),
+    ],
+  },
+  {
+    id: 'crystal_clear', trigger: 'regionBossClear', region: 'crystal',
+    lines: [
+      R('찬란', '🦚', '내가 만들었어. 그분이 주문했고, 내가 만들었어. 세상에서 가장 아름다운 열쇠를.', { emotion: 'sad' }),
+      B('그분이 누군데요?'),
+      R('찬란', '🦚', '(주문서를 내민다)'),
+      N('주문자 이름 칸에 단정한 글씨로 \'노을\'이라고 적혀 있다.'),
+      S('ice', '…그럴 리 없어. 분명 이유가 있을 거야.'),
+    ],
+  },
+
+  // ── 까마귀 우체국 숲 · 어둠의 숲 ──
+  {
+    id: 'crow_enter', trigger: 'regionEnter', region: 'crow',
+    lines: [
+      N('숲에 빛이 들지 않는다. 우체국 앞에는 배달되지 못한 편지가 산처럼 쌓여 있다.'),
+      S('nova', '까옥 형 우체국이야. 에이, 형이 편지를 이렇게 쌓아 둘 리가 없는데.'),
+      S('nova', '…없는데.', { emotion: 'sad' }),
+    ],
+  },
+  {
+    id: 'crow_boss', trigger: 'regionBossIntro', region: 'crow',
+    lines: [
+      R('그림자 사냥꾼', '🦅', '보지 마… 아무것도 못 봤어… 아무것도…'),
+      S('nova', '형! 나야, 찌릿!', { emotion: 'sad' }),
+      A('빛 안에서만 보여. 한 명이 비추고, 한 명이 공격해!', {}, { condition: (c) => c.pair[0] !== 'nova' }),
+      B('빛 안에서만 보여. 한 명이 비추고, 한 명이 공격해!', {}, { condition: (c) => c.pair[0] === 'nova' }),
+    ],
+  },
+  {
+    id: 'crow_clear', trigger: 'regionBossClear', region: 'crow',
+    lines: [
+      R('까옥', '🐦', '찌릿이냐… 날개가… 날개가 안 펴진다.', { emotion: 'sad' }),
+      S('nova', '괜찮아, 형. 괜찮아. 내가 대신 날아다니면 되지.'),
+      R('까옥', '🐦', '노을의 편지를 나르다… 봤어. 계약서. 악마랑 맺은.'),
+      R('까옥', '🐦', '노을을 믿지 마.'),
+      S('nova', '(처음으로 농담 없이 운다)', { emotion: 'sad' }),
+      N('편지 더미 맨 아래에 계약서 사본이 있었다. 마지막 줄: "문이 열리면 계약자는 그릇이 된다."'),
+    ],
+  },
+
+  // ── 본줄기: 이번 판 N번째 지역에 들어설 때 (지역 도착 장면 앞) ──
+  {
+    id: 'progress2', trigger: 'progress', n: 2,
+    lines: [
+      N('치유된 주민들은 아이들을 보면 뒷걸음질 쳤다. 마물이었던 기억 때문이다.'),
+      A('이겼는데… 아무것도 돌아오지 않은 것 같아.', { fire: '이겼는데… 왜 하나도 안 기쁘지.', ice: '…이겼는데, 돌아온 게 없어.', nova: '에이, 이겼으면 좀… 기뻐야 하는데.', wind: '이겼는데… 바람이 아직 차가워.' }),
+      B('그래도 가야 돼. 다음 마을에도 누가 기다리고 있어.', { ice: '…그래도 가. 다음 마을에도 누가 기다려.', warrior: '그래도… 가야겠지? 다음 마을에도 누가 기다리고 있어.' }),
+    ],
+  },
+  {
+    id: 'progress3', trigger: 'progress', n: 3,
+    lines: [
+      N('두 번째 회색 깃털. 토리가 일지에 적었다. "왜 매번 같은 깃털이지?"'),
+      A('회색 깃털이라… 부엉이 깃털 같은데.', {}, { condition: clue(2) }),
+    ],
+  },
+  {
+    id: 'progress4', trigger: 'progress', n: 4, music: 'blackfire',
+    lines: [
+      N('마물이 의용대 꼬마를 내리치는 순간, {R}의 원소가 검게 변했다.'),
+      S('rage', '놔… 놓으라고…!', { emotion: 'angry' }),
+      S('calm', '{R}! 내 손 잡아! 나 봐!', { v: { ice: '…{R}. 내 손 잡아. 나 봐.', warrior: '{R}, 내 손 잡을래? 나 봐, 응?' } }),
+      N('검은 빛이 천천히 걷혔다.'),
+      S('rage', '…방금 나, 마물이 될 뻔했어.', { emotion: 'sad' }),
+      S('fire', '어릴 때도 이랬어. 집이 다 탔어.', { emotion: 'sad', condition: has('fire') }),
+      S('calm', '알아. 그래서 둘이 다니는 거야.'),
+      S('rage', '그 사람들도… 이랬겠구나.'),
+    ],
+  },
+  {
+    id: 'progress5', trigger: 'progress', n: 5,
+    lines: [
+      S('terra', '이상해. 역공명은 학교 쪽에서 흘러와.', { condition: clue(3) }),
+      S('ice', '교장선생님이 모르실 리 없어. 분명 이유가 있을 거야.', { condition: clue(3) }),
+      N('이때부터 지역 보스는 더 오래 물든 모습으로 나온다.'),
+    ],
+  },
+  {
+    id: 'afterSixth', trigger: 'afterSixth', music: 'sky_cracks',
+    lines: [
+      N('여섯 번째 핵을 보냈다. 답장 대신 학교 쪽 하늘이 검게 갈라졌다.'),
+      N('땅이 울렸다.'),
+      A('학교야!', { ice: '…학교야.' }),
+      B('모두 학교로! 다른 친구들한테도 알려!'),
+      B('…우리가 보낸 핵이야. 우리가 다 보냈어.', {}, { condition: clue(3), emotion: 'sad' }),
+    ],
+  },
+
+  // ── 무너진 원소 학교 ──
+  {
+    id: 'school_enter', trigger: 'schoolEnter',
+    lines: [
+      N('학교는 반쯤 무너져 있다. 공명의 샘은 검게 끓고, 교실 창문마다 마물이 매달려 있다.'),
+      N('새싹반 교실, 여섯 개의 책상이 그대로 있다.'),
+      S('ice', '교장실로 가자. 교장선생님께 직접 들을 거야.'),
+      N('교장실 책상 위에 계약서 원본과 일기가 펼쳐져 있다. "오늘도 아무와도 공명하지 못했다. 세상이 틀렸다."'),
+    ],
+  },
+  {
+    id: 'principal_intro', trigger: 'principalIntro', music: 'lament',
+    lines: [
+      N('강당. 여섯 원소핵이 교장의 날개 주위에 사슬처럼 감겨 있다.'),
+      P('고맙다, 아이들아. 너희가 치유해 준 덕분에 핵이 이렇게 맑아졌구나.'),
+      S('ice', '…설명해 주세요. 지금 당장.', { emotion: 'angry' }),
+      P('원소가 마음을 따르는 세상은 약하다. 누군가 다스려야 한다. 그게 나다.'),
+      S('ice', '그래서 다들… 마물로 만들었어요?'),
+      P('빙냥아. 너는 나를 닮았다. 혼자가 편한 아이. 내 편에 서라. 너만은 살려 주마.'),
+      S('ice', '…예전의 저라면 그랬을지도 몰라요.'),
+      S('ice', '지금 전 혼자가 아니에요.'),
+      P('그렇다면 모두 함께 사라져라.', { emotion: 'angry' }),
+    ],
+  },
+  {
+    id: 'principal_p2', trigger: 'principalPhase2',
+    lines: [
+      P('너희는 서로에게 기대야만 강해진다. 그건 약한 거다!', { emotion: 'angry' }),
+      A('아니요. 기대니까 안 무너지는 거예요!', { ice: '…아니요. 기대니까, 안 무너지는 거예요.', nova: '에이, 아니거든요. 기대니까 안 무너지는 거예요!' }),
+      N('강당 지붕이 무너지고, 싸움은 학교 마당으로 이어진다.'),
+    ],
+  },
+  {
+    id: 'principal_defeat', trigger: 'principalDefeat', music: 'lament',
+    lines: [
+      N('마지막 사슬이 끊어지자 교장이 무릎을 꿇었다.'),
+      P('…이상하구나. 너희 원소가 부딪힐 때마다, 내 날개가 따뜻했다.', { emotion: 'sad' }),
+      P('평생 한 번도 느껴 보지 못한 거였는데.'),
+      S('ice', '교장선생님…', { emotion: 'sad' }),
+      P('빙냥아. 미안하다. 너를 거둔 건 진심이었다. 그건 거짓이 아니었어.'),
+      P('꽁꽁에게, 고쇠에게, 두루에게… 내가 미안하다고 전해 다오.'),
+      N('계약의 낙인이 터지고, 여섯 핵이 공명의 샘으로 빨려 들어갔다. 학교 지하에서 문이 열리는 소리가 났다.'),
+      P('안 돼… 내가 막겠다. 이건 내가 연 문이다.'),
+      N('교장은 날개를 펴고 지하로 날아 내려갔다.'),
+      N('문 안에서 검은 손이 뻗어 나와 교장을 붙잡았다.'),
+      P('아이들아, 도망쳐… 미안하다… 정말로…'),
+      D('약속은 지켰다. 모든 원소는 이제 너의 것이다. 그리고 너는 나의 것이다.'),
+      N('교장의 목소리가 끊겼다. 문 앞에 회색 깃털 하나만 내려앉았다.'),
+      S('ice', '(깃털을 주워 주머니에 넣는다. 아무 말도 하지 않는다)'),
+    ],
+  },
+
+  // ── 악마의 문 ──
+  {
+    id: 'gate_enter', trigger: 'gateEnter',
+    lines: [
+      N('공명의 샘 아래, 끝없이 이어지는 계단. 벽마다 삼켜진 마물들의 그림자가 일렁인다.'),
+      A('다른 친구들은?', { ice: '…다른 애들은?' }),
+      B('위에서 마물을 막고 있어. 우리가 먼저 가.'),
+    ],
+  },
+  {
+    id: 'demon_intro', trigger: 'demonIntro', music: 'lament',
+    lines: [
+      N('문을 뚫고 거대한 악마가 일어섰다. 찢어진 검은 날개 사이로 회색 깃털이 보인다. 가슴에 여섯 원소핵이 박혀 빛난다.'),
+      D('작은 것들. 너희가 모아 준 핵, 맛있게 먹고 있다.'),
+      D('(여러 목소리가 겹친다) 돌려주마… 지키려고… 아무도 잃지 않아…'),
+      A('그 목소리들… 다 우리가 구한 사람들이야.', { ice: '…그 목소리들. 다 우리가 구한 사람들이야.' }),
+      D('둘이라고? 둘은 하나보다 약하다. 두 배로 잃을 게 많으니까.'),
+      S('rage', '맞아. 잃을 게 많아.'),
+      S('calm', '그래서 절대 안 놔.'),
+    ],
+  },
+  {
+    id: 'demon_p2', trigger: 'demonPhase2',
+    lines: [
+      D('너희가 하는 그 \'공명\'… 나도 할 수 있다.'),
+      N('녹타르가 두 원소를 억지로 섞었다. 증기가 검게, 번개가 붉게 터졌다.'),
+      B('저건 공명이 아니야. 마음이 하나도 없어!', { ice: '…저건 공명이 아니야. 마음이 없어.' }),
+    ],
+  },
+  {
+    id: 'demon_p3', trigger: 'demonPhase3',
+    lines: [
+      D('네 엄마도 널 다치게 했어. 네 아빠도. 네 스승도. 너희도 결국 그렇게 된다.'),
+      N('검은 파동이 {A}의 원소를 뒤집기 시작했다.'),
+      S('warrior', '나한텐 뒤집을 원소가 없어. 내 뒤에 있어!', { condition: has('warrior') }),
+      B('{A}, 내 원소에 맞춰! 같이 터뜨리면 풀려!', { ice: '…{A}. 내 원소에 맞춰. 같이 터뜨리면 풀려.' }),
+    ],
+  },
+  {
+    id: 'demon_final', trigger: 'demonFinal', music: 'resonance',
+    lines: [
+      N('계단 위에서 발소리가 쏟아졌다. 남은 넷이 문 안으로 뛰어들었다.'),
+      S('terra', '늦어서 미안! 위는 의용대가 막고 있어!'),
+      S('nova', '에이, 둘만 멋있는 거 하려고 했지?'),
+      S('wind', '다 같이 하자. 여섯이서.'),
+      S('warrior', '내가 앞에 설게.'),
+      S('fire', '이번엔 태우는 불 말고, 데우는 불로.'),
+      S('ice', '…같이 해.'),
+      N('여섯 원소가 한 번에 공명했다.'),
+      D('둘이서… 여섯이서… 왜… 왜 약해지지 않지…'),
+    ],
+  },
+  {
+    id: 'demon_defeat', trigger: 'demonDefeat', music: 'healed',
+    lines: [
+      N('녹타르가 무너지며 삼킨 모든 것을 토해냈다. 온 땅에서 마물들이 동시에 원래 모습으로 돌아왔다.'),
+      N('문 앞에는 회색 깃털 한 개만 남았다.'),
+    ],
+  },
+  {
+    id: 'ending', trigger: 'ending', music: 'ending',
+    lines: [
+      N('문이 닫혔다. 공명의 샘이 다시 맑게 흐르기 시작했다.'),
+      N('꽁꽁의 아내는 돌아오지 않았다. 두루 할아버지는 깨어나지 않았고, 토리는 매일 관측실에서 날씨를 읽어 드린다.'),
+      N('치유된 주민들은 서로에게 한 일을 기억했다. 사과는 한참 걸렸다. 해와 달은 일주일 만에 처음으로 같은 식탁에 앉았다.'),
+      N('악마가 토해낸 주민들 사이, 작은 하얀 토끼가 귀를 세웠다.'),
+      R('콩이', '🐇', '…언니?'),
+      R('콩이', '🐇', '언니 목소리가 계속 들렸어. 깜깜하고 추운 데서도 계속.'),
+      S('wind', '(말없이 끌어안는다)', { emotion: 'sad' }),
+      N('그날 마을에 처음으로 불이 하나 더 켜졌다.'),
+      N('새 교장은 없다. 새싹반 여섯 명은 무너진 교정에 첫 벤치를 다시 놓았다.'),
+      S('ice', '(회색 깃털을 교장실 창가에 올려 둔다)'),
+      N('교문 위에 새 교훈이 걸렸다. "혼자 쥐지 말 것."'),
+    ],
+  },
+  {
+    id: 'post_credits', trigger: 'postCredits', music: 'postcredits',
+    lines: [
+      N('공명의 샘 아래, 더 깊은 우물. 검은 물이 아주 조금 일렁였다.'),
+      N('그 안에서 또 하나의 눈이 천천히 떠졌다.'),
     ],
   },
 ];
+
+/** 녹타르의 핵이 깨질 때 들리는 주민의 목소리 (이번 판에 구한 지역만, 각 1회) */
+export const CORE_VOICES: Partial<Record<RegionId, string>> = {
+  rabbit: '보름의 목소리: 산들아, 콩이가… 콩이가 바람 소리를 들었대…',
+  icehouse: '꽁꽁의 목소리: 이제 기다리지 않아도 되는구나.',
+  forge: '고쇠의 목소리: 곰돌아, 네 방패가 제일 튼튼하다.',
+  crane: '두루의 목소리: 토리야, 기록은 끝까지…',
+  oasis: '해바라기의 목소리: 가둬 두는 건 지키는 게 아니었어.',
+  crystal: '찬란의 목소리: 그 열쇠는 내가 부술게.',
+  crow: '까옥의 목소리: 찌릿, 대신 날아 줘서 고맙다.',
+  temple: '해와 달의 목소리: (둘이 함께) 다시 마주볼게.',
+};
+
+/** 🔎 토리의 관찰 일지: 지역마다 단서와 주민 사연 (도감). 판을 넘어 쌓인다 */
+export const JOURNAL: Partial<Record<RegionId, { clue: string; story: string; after: string }>> = {
+  rabbit: { clue: '첫 회색 깃털. "누군가 아이들을 가두라고 속삭였다"', story: '아이들을 지키려 가시덩굴로 둥지를 감쌌고, 지키려는 마음이 뒤틀려 다가오는 모두를 다치게 했다.', after: '막내 콩이가 덩굴 밖으로 도망쳐 사라졌다. 자기가 쫓아냈다고 믿는다.' },
+  icehouse: { clue: '"계약을 하면 돌려주마" — 악마가 있다는 첫 증거', story: '겨울에 얼음물에 빠진 아내를 되살려 주겠다는 목소리를 믿었다.', after: '아내는 돌아오지 않는다. 그 목소리가 거짓이었다.' },
+  forge: { clue: '교장의 필체로 쓴 조합법 종이', story: '원소 없는 아들도 쓸 수 있는 무기를 만들려고 금지된 조합을 했다. 조합법을 가르쳐 준 것은 교장.', after: '대장간이 불타고 제자들을 다치게 했다. 아들 앞에서 고개를 못 든다.' },
+  temple: { clue: '신전 벽화: "문은 여섯 개의 맑은 핵으로만 열린다"', story: '역공명이 남매의 원소를 뒤집어 서로 미워하게 만들었다.', after: '서로를 다치게 한 기억 때문에 한동안 마주보지 못한다.' },
+  crane: { clue: '기상 기록: 역공명은 모두 학교 방향에서 흘러나왔다', story: '역공명의 흐름을 가장 먼저 알아채고 따지러 갔다가 입막음으로 물들었다.', after: '힘이 다해 깊은 잠에 든다. 엔딩까지 깨어나지 않는다.' },
+  oasis: { clue: '교장이 사들인 물건 목록: 여섯 원소 각각의 그릇', story: '모래폭풍에 대상단 가족을 잃고, 남은 가족만은 놓치지 않으려 모두를 모래 속에 가뒀다.', after: '가족은 무사하지만 모두 그녀를 무서워한다.' },
+  crystal: { clue: '열쇠 설계도와 주문서, 주문자 이름 \'노을\'', story: '교장의 의뢰로 \'여섯 핵을 담는 열쇠\'를 만들었다. 완성한 날 열쇠에 비친 악마를 보고 입이 닫히며 물들었다.', after: '자기가 만든 것이 모두를 해친다는 죄책감.' },
+  crow: { clue: '계약서 사본. "노을을 믿지 마"', story: '교장의 편지를 나르다 계약서를 보았고, 숨어 지내다 그림자에 삼켜졌다.', after: '날개를 다쳐 다시는 편지를 나르지 못한다.' },
+};
+
+/** 검은 불을 겪는 순서 (부록 C): 불멍 > 찌릿 > 곰돌 > 산들 > 토리 > 빙냥 */
+export const RAGE_ORDER: CharacterId[] = ['fire', 'nova', 'warrior', 'wind', 'terra', 'ice'];

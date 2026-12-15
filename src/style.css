@@ -781,3 +781,23 @@ canvas { display: block; }
 .up-tool.poor { opacity: 0.4; }
 .up-col.done .up-tools { visibility: hidden; }
 .rbadge.duo { background: #6a3aa8; color: #fff; }
+
+/* 📖 이야기: 동료 표시 · 주민·교장·악마 초상화 · 처음 보는 장면의 건너뛰기 */
+.cs-skip.later { visibility: hidden; }
+.cs-ally { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: #3a6a48; color: #dff8e4; vertical-align: middle; }
+.cs-icon.np { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a4a5a, #1c1c26); }
+.cs-icon.np.principal { background: radial-gradient(circle at 40% 35%, #8a8a96, #34343e); }
+.cs-icon.np.demon { background: radial-gradient(circle at 40% 35%, #3a0a3a, #050008); box-shadow: 0 0 18px #a020ff88; }
+.cs-box.sp-demon .cs-text { color: #e0c0ff; letter-spacing: 0.02em; }
+.cs-box.sp-principal .cs-name { color: #d8d0b8; }
+
+/* 🔎 도감 탭 · 토리의 관찰 일지 */
+.ctabs { display: flex; gap: 8px; justify-content: center; margin: 14px 0 6px; flex-wrap: wrap; }
+.ctab { font: inherit; font-size: 18px; font-weight: 800; padding: 6px 14px; border-radius: 10px; border: 1px solid #ffffff30; background: #151a28; color: #ccd; cursor: pointer; }
+.ctab.on { background: #2a3350; color: #fff; border-color: #ffd860; }
+.ctab small { font-size: 13px; color: #aab; }
+.jcard { background: #1a1e2c; border-radius: 10px; padding: 10px 12px; border: 1px solid #c8a86044; text-align: left; }
+.jcard.unseen { opacity: 0.45; }
+.jnum { font-size: 11px; color: #c8a860; font-weight: 800; }
+.jclue { font-size: 13px; color: #ffe9a8; margin: 4px 0; }
+.jcard .cdesc.after { color: #9aa8c8; font-style: italic; margin-top: 3px; }

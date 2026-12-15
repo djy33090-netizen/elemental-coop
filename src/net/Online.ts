@@ -155,6 +155,8 @@ export class SnapshotView {
       for (const [id, o] of this.byId) {
         if (seen.has(id)) continue;
         o.e.dead = true;
+        // 💚 친구 화면에도 치유 연출 (층이 바뀌어 사라진 것은 아래 floor 메시지가 먼저 지운다)
+        w.healed.spawn(o.e.x, o.e.y, o.e.z, o.e.color, o.e.boss);
         o.e.status.clearVisual(o.e);
         w.scene.remove(o.e.group);
         this.byId.delete(id);
