@@ -8,7 +8,17 @@ import { josa } from '../ui/josa';
 
 const SEEN_KEY = 'ef-story-seen';
 
-export type ScenePlay = { id: string; lines: Line[] } | { id: string; summary: string };
+/** music: 장면 동안 나올 곡 (없으면 지금 곡 그대로) */
+export type ScenePlay = ({ id: string; lines: Line[] } | { id: string; summary: string }) & { music?: string };
+
+/** 장면 음악 기본값: 첫 장면 = 프롤로그, 보스 등장 = 슬픈 곡, 치유 뒤 = 치유 곡 */
+function sceneMusic(trigger: StoryTrigger, floor: number, set?: string): string | undefined {
+  if (set) return set;
+  if (trigger === 'floorStart' && floor === 1) return 'prologue';
+  if (trigger === 'bossIntro') return 'lament';
+  if (trigger === 'bossClear') return 'healed';
+  return undefined;
+}
 
 /**
  * 이야기 진행: 어떤 장면을 보여 줄지, 전투 말풍선을 지금 띄워도 되는지 정한다.
@@ -31,8 +41,9 @@ export class StoryDirector {
     const together = s.cast.every((c) => ctx.pair.includes(c));
     this.seen.add(together ? s.id : `${s.id}:sum`);
     try { localStorage.setItem(SEEN_KEY, JSON.stringify([...this.seen])); } catch { /* 이번만 */ }
-    if (!together) return { id: s.id, summary: s.summary };
-    return { id: s.id, lines: s.lines.filter((l) => !l.condition || l.condition(ctx)) };
+    const music = sceneMusic(trigger, ctx.floor, s.music);
+    if (!together) return { id: s.id, summary: s.summary, music };
+    return { id: s.id, lines: s.lines.filter((l) => !l.condition || l.condition(ctx)), music };
   }
 
   update(dt: number) {

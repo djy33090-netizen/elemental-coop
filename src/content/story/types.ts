@@ -32,6 +32,8 @@ export interface Scene {
   lines: Line[];
   /** 다른 조합으로 플레이할 때 보여 줄 요약 (해설) */
   summary: string;
+  /** 장면 음악 (음악 파일 이름). 없으면 상황에 맞는 기본 곡 */
+  music?: string;
 }
 
 /** 전투 중 말풍선이 나오는 상황 */

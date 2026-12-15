@@ -3,7 +3,7 @@ import { Color } from 'three';
 // 지역(테마)별 분위기: 조명, 안개, 색 보정, 떠다니는 입자, 블록 재질.
 // 방마다 테마가 있고, 카메라 초점이 있는 방의 테마로 천천히 바뀐다.
 
-export type ThemeId = 'lava' | 'ice' | 'forest' | 'storm' | 'desert' | 'crystal' | 'dark';
+export type ThemeId = 'lava' | 'ice' | 'forest' | 'storm' | 'desert' | 'crystal' | 'dark' | 'school';
 
 export interface Theme {
   id: ThemeId;
@@ -91,9 +91,19 @@ export const THEMES: Record<ThemeId, Theme> = {
     bloom: 1.2, exposure: 1.05,
     particles: 'spores',
   },
+  // 무너진 원소 학교: 해 질 녘 붉은 하늘, 갈라진 교정에 떠다니는 재
+  school: {
+    id: 'school', name: '무너진 원소 학교',
+    sky: 0x9a6a80, ground: 0x1c1418, hemi: 0.6,
+    sun: 0xff9a70, sunInt: 0.9,
+    fog: 0x120810,
+    grade: { shadow: [0.95, 0.88, 1.05], high: [1.12, 0.96, 0.9], sat: 0.92, contrast: 1.1, vignette: 0.55 },
+    bloom: 0.9, exposure: 1.12,
+    particles: 'dust',
+  },
 };
 
-export const THEME_IDS: ThemeId[] = ['forest', 'ice', 'lava', 'storm', 'desert', 'crystal', 'dark'];
+export const THEME_IDS: ThemeId[] = ['forest', 'ice', 'lava', 'storm', 'desert', 'crystal', 'dark', 'school'];
 
 /** 현재 분위기 값. 카메라 초점의 테마 쪽으로 천천히 섞인다 (방을 넘어갈 때 부드럽게) */
 export class ThemeBlend {

@@ -22,7 +22,7 @@ export class Cutscene {
   onEnd: () => void = () => {};
 
   /** control=false: 온라인 친구 화면 (방장이 넘긴다) */
-  constructor(parent: HTMLElement, play: ScenePlay, private control: boolean, touch: boolean) {
+  constructor(parent: HTMLElement, readonly play: ScenePlay, private control: boolean, touch: boolean) {
     this.lines = 'lines' in play ? play.lines : [{ speaker: 'narrator', text: play.summary }];
     const summary = !('lines' in play);
     this.el.className = `cutscene${summary ? ' summary' : ''}`;

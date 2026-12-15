@@ -25,7 +25,7 @@ export const sylph: CharacterDef = {
     // 붙으면 돌풍으로 밀어내고, 적이 보이면 회오리
     skill: ({ td, near, ready }) => (near >= 2 && ready[0] ? [1, 1.2] : td < 8 && ready[1] ? [2, 2] : null),
   },
-  unlock: { floor: 6, text: '6층 보스를 쓰러뜨리면 합류' },
+  unlock: { floor: 6, text: '여섯 번째 지역 보스를 치유하면 합류' },
   abilities: ['erode', 'glide', 'ignite'],
   ui: { cursor: 0xa8ffd0, light: 6, lightColor: 0x9ef0c0 },
 };

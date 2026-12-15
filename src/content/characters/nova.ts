@@ -25,7 +25,7 @@ export const nova: CharacterDef = {
     // 둘러싸이면 점멸로 빠지고, 적이 보이면 낙뢰
     skill: ({ td, near, ready }) => (near >= 2 && ready[0] ? [1, 1.5] : td < 8 && ready[1] ? [2, 2] : null),
   },
-  unlock: { floor: 5, text: '5층 보스를 쓰러뜨리면 합류' },
+  unlock: { floor: 5, text: '다섯 번째 지역 보스를 치유하면 합류' },
   abilities: ['crack', 'blink', 'ignite'],
   ui: { cursor: 0xfff080, light: 6, lightColor: 0xffe070 },
 };

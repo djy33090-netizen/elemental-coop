@@ -1,3 +1,4 @@
+import { regionOf } from '../dungeon/Generator';
 import { PASSIVES } from '../content/passives';
 import { defaultStaff, staffById, staffsFor } from '../content/staffs';
 import { CHARACTERS, type CharacterId } from '../content/characters';
@@ -291,7 +292,7 @@ export class Lobby {
 function recordLine() {
   const R = records.get();
   if (!R.runs) return '';
-  return `<div class="records">🏆 최고 기록${R.clears ? ` · 클리어 ${R.clears}회 (최단 ${fmtTime(R.fastestClear)})` : ''} · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 처치 ${R.maxStreak} · 산산조각 ${R.maxChain}연쇄${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''} <small>(${R.runs}판)</small></div>`;
+  return `<div class="records">🏆 최고 기록${R.clears ? ` · 클리어 ${R.clears}회 (최단 ${fmtTime(R.fastestClear)})` : ''} · 지역 ${R.bestFloor}곳 · 처치 ${R.mostKills} · 연속 처치 ${R.maxStreak} · 산산조각 ${R.maxChain}연쇄${R.fastestFloor ? ` · 최단 지역 돌파 ${fmtTime(R.fastestFloor)}` : ''} <small>(${R.runs}판)</small></div>`;
 }
 
 /** 이어하기 버튼에 보여 줄 저장 요약 */
@@ -352,13 +353,13 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
   const rows = REACTION_DEFS.filter((d) => s.reactions[d.id] > 0).map((d) => `<tr class="rr ${d.cls}"><td>${d.kr} <small>${d.name}</small></td><td>${s.reactions[d.id]}회</td></tr>`).join('') || '<tr><td>원소 반응</td><td>0회</td></tr>';
   el.innerHTML = `
     <h1>${cleared ? '승리!' : '게임 오버'}</h1>
-    ${cleared ? `<div class="ending">원소의 왕이 다시 노래한다. 탑에 네 원소가 돌아왔다.<br><small>클리어 시간 ${fmtTime(s.time)}${nb('fastestClear')}</small></div>` : ''}
+    ${cleared ? `<div class="ending">악마의 문이 닫혔다. 공명의 샘이 다시 맑게 흐르기 시작했다.<br><small>클리어 시간 ${fmtTime(s.time)}${nb('fastestClear')}</small></div>` : ''}
     <table>
-      <tr><td>도달 층</td><td>${s.floor}층${nb('bestFloor')}</td></tr>
+      <tr><td>도달 지역</td><td>${regionOf(s.floor).name} <small>(${s.floor}곳째)</small>${nb('bestFloor')}</td></tr>
       <tr><td>처치 수</td><td>${s.kills}${nb('mostKills')}</td></tr>
       <tr><td>최대 연속 처치</td><td>${s.maxStreak ?? 0}${nb('maxStreak')}</td></tr>
       <tr><td>모은 동전</td><td>${s.coinsEarned ?? 0}${nb('mostCoins')}</td></tr>
-      ${s.bestFloorTime ? `<tr><td>가장 빨리 돌파한 층</td><td>${fmtTime(s.bestFloorTime)}${nb('fastestFloor')}</td></tr>` : ''}
+      ${s.bestFloorTime ? `<tr><td>가장 빨리 돌파한 지역</td><td>${fmtTime(s.bestFloorTime)}${nb('fastestFloor')}</td></tr>` : ''}
       ${rows}
       <tr><td>${josa(players[0]?.displayName ?? 'P1', '이/가')} 부활시킨 횟수</td><td>${s.revives[0]}</td></tr>
       <tr><td>${josa(players[1]?.displayName ?? 'P2', '이/가')} 부활시킨 횟수</td><td>${s.revives[1]}</td></tr>
@@ -366,7 +367,7 @@ export function resultScreen(parent: HTMLElement, s: Stats, players: Player[], c
       <tr><td>플레이 시간</td><td>${Math.floor(t / 60)}분 ${t % 60}초</td></tr>
     </table>
     <div class="stars">⭐ 별조각 +${stars} <small>(보유 ${meta.stars} · 제목 화면의 '영구 강화'에서 쓸 수 있다)</small></div>
-    <div class="records">이 기기 최고 기록 · ${R.bestFloor}층 · 처치 ${R.mostKills} · 연속 ${R.maxStreak} · 동전 ${R.mostCoins}${R.fastestFloor ? ` · 최단 층 돌파 ${fmtTime(R.fastestFloor)}` : ''}</div>
+    <div class="records">이 기기 최고 기록 · 지역 ${R.bestFloor}곳 · 처치 ${R.mostKills} · 연속 ${R.maxStreak} · 동전 ${R.mostCoins}${R.fastestFloor ? ` · 최단 지역 돌파 ${fmtTime(R.fastestFloor)}` : ''}</div>
     <div class="start">${touch ? '화면을 눌러 다시 시작' : 'Space / 패드 A 를 눌러 다시 시작'}</div>`;
   setTimeout(() => el.addEventListener('click', onRestart), 600);
   parent.appendChild(el);
@@ -388,7 +389,7 @@ export function metaScreen(parent: HTMLElement, onClose: () => void) {
         <button class="mbuy"${cost === null || cost > meta.stars ? ' disabled' : ''}>${cost === null ? '최대' : `⭐ ${cost}`}</button></div>`;
     }).join('');
     el.innerHTML = `<h2>⭐ 영구 강화 <small>별조각 ${meta.stars}</small></h2>
-      <div class="sub">판이 끝날 때마다 별조각을 받는다 (도달 층 · 처치 · 동전 · 클리어). 산 능력은 다음 판부터 계속 남는다</div>
+      <div class="sub">판이 끝날 때마다 별조각을 받는다 (지나온 지역 · 처치 · 동전 · 클리어). 산 능력은 다음 판부터 계속 남는다</div>
       <div class="mlist">${items}</div>
       <button class="mode cclose">닫기</button>`;
     el.querySelectorAll<HTMLElement>('.mcard').forEach((c) => c.querySelector('.mbuy')!.addEventListener('click', () => {

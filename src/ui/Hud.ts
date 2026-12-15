@@ -1,3 +1,4 @@
+import { regionOf } from '../dungeon/Generator';
 import { AFFIX_INFO } from '../entities/Elite';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
@@ -122,6 +123,17 @@ export class Hud {
       this.panels.push({ el, hp, hpText, skills, name, ultFill, pass });
     }
   }
+
+  /** 지역 입장: 큰 글씨 지역 이름 + 작은 부제 */
+  regionTitle(name: string, area: string, sub: string) {
+    const el = this.regionEl ?? (this.regionEl = Object.assign(document.createElement('div'), { className: 'region-title' }));
+    if (!el.parentElement) this.root.appendChild(el);
+    el.innerHTML = `<div class="rt-name">${name}</div><div class="rt-area">${area}</div><div class="rt-sub">${sub}</div>`;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+  private regionEl: HTMLDivElement | null = null;
 
   banner(text: string, dur = 3) {
     this.bannerEl.innerHTML = text.replace(/\n/g, '<br>');
@@ -298,7 +310,7 @@ export class Hud {
       }
     });
     const R = w.stats.reactions;
-    const fl = `${w.floor}층 · 처치 ${w.stats.kills} · <span class="rcoin">동전 ${w.stats.coins}</span> · <span class="rs">증기 ${R.steam}</span> · <span class="rc">산산조각 ${R.shatter}</span>${w.curse > 1 ? ` · <span class="rcurse">저주: 받는 피해 +${Math.round((w.curse - 1) * 100)}%</span>` : ''}`;
+    const fl = `${regionOf(w.floor).name} · 처치 ${w.stats.kills} · <span class="rcoin">동전 ${w.stats.coins}</span> · <span class="rs">증기 ${R.steam}</span> · <span class="rc">산산조각 ${R.shatter}</span>${w.curse > 1 ? ` · <span class="rcurse">저주: 받는 피해 +${Math.round((w.curse - 1) * 100)}%</span>` : ''}`;
     if (fl !== this.floorHtml) { this.floorHtml = fl; this.floorEl.innerHTML = fl; }
     // 적 머리 위 상태 아이콘
     this.labels.forEach((l) => (l.seen = false));

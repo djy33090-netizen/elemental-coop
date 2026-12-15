@@ -1,4 +1,5 @@
 import { CONFIG, type FloorStyle } from '../config';
+import { REGIONS, MIDDLE_REGIONS, regionById, type RegionDef, type RegionId } from '../content/regions';
 import { canPass } from '../content/terrain';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { PROPS, PROP_SETS } from '../content/props';
@@ -97,32 +98,39 @@ export function mulberry32(seed: number) {
 
 /** 이번 판의 지역 섞기 시드 (호스트가 정하고 친구 폰에 보낸다) */
 let runSeed = 0;
-let runOrder: number[] = [];
+let runOrder: RegionId[] = [];
 export function setRunSeed(seed: number) {
   runSeed = seed >>> 0;
-  const list = CONFIG.dungeon.floorStyles;
-  const rest = list.map((_, i) => i).slice(1);
+  const rest = MIDDLE_REGIONS.slice();
   if (CONFIG.dungeon.shuffleStyles) {
     const r = mulberry32(runSeed || 1);
     for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   }
-  runOrder = [0, ...rest];
+  // 토끼굴 마을(고정) → 가운데 지역 몇 곳 → 무너진 원소 학교 → 악마의 문
+  runOrder = ['rabbit', ...rest.slice(0, CONFIG.dungeon.middleRegions), 'school', 'gate'];
 }
 export function getRunSeed() { return runSeed; }
+/** 이번 판에 들르는 지역 순서 */
+export function runRegions(): RegionId[] { return runOrder.slice(); }
 setRunSeed(0);
 
-/** 이 층의 스타일: 1층은 고정, 그다음은 이번 판에 섞인 순서 (한 바퀴 돌면 다시) */
-export function floorStyle(floor: number): FloorStyle {
-  if (floor === CONFIG.dungeon.finalFloor) return CONFIG.dungeon.finalStyle;
-  const list = CONFIG.dungeon.floorStyles;
-  const f = Math.max(1, floor) - 1;
-  return list[runOrder[f % runOrder.length] ?? f % list.length];
+/** 이 층(내부 번호)의 지역 */
+export function regionOf(floor: number): RegionDef {
+  const id = runOrder[Math.min(runOrder.length, Math.max(1, floor)) - 1];
+  return regionById(id) ?? REGIONS[0];
 }
 
-/** 이 층의 보스 */
+/** 이 층의 스타일: 지역이 정한다 */
+export function floorStyle(floor: number): FloorStyle {
+  const st = regionOf(floor).style;
+  if (st === 'final') return CONFIG.dungeon.finalStyle;
+  if (st === 'school') return CONFIG.dungeon.schoolStyle;
+  return CONFIG.dungeon.floorStyles[st];
+}
+
+/** 이 층의 보스 (지역마다) */
 export function floorBoss(floor: number) {
-  const b = CONFIG.dungeon.bossByFloor;
-  return b[Math.min(b.length, Math.max(1, floor)) - 1];
+  return regionOf(floor).boss;
 }
 
 /** 메인 경로 순서로 테마를 나눈다: 앞 1/3 · 가운데 · 뒤(보스 포함)를 층 스타일의 지역으로 */

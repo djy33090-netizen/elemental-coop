@@ -4,7 +4,8 @@ import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
 import { makeElite } from '../entities/Elite';
 import { Hazards } from './Hazards';
-import { generateDungeon, floorBoss, type DungeonData, type Room, type Feature, type Altar } from './Generator';
+import { josa } from '../ui/josa';
+import { generateDungeon, floorBoss, regionOf, type DungeonData, type Room, type Feature, type Altar } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { pairReaction, REACTIONS, type IceHitter } from '../content/reactions';
 import { WorldMesh } from './WorldMesh';
@@ -470,6 +471,9 @@ export class Dungeon {
 
   private spawnBoss(r: Room, w: World) {
     const kind = floorBoss(w.floor);
+    const region = regionOf(w.floor);
+    // 이야기 속 보스 이름 + 그 보스가 쓰는 패턴 설명 (아직 없는 보스는 기존 보스가 대신한다)
+    const how = (t: string) => t.slice(t.indexOf('—') + 1).trim();
     let intro: string;
     if (kind === 'twins') {
       const fire = new Guardian('fire'), ice = new Guardian('ice');
@@ -477,25 +481,26 @@ export class Dungeon {
       w.addEnemy(ice, r.cx + 4, r.cz - 3, r.id);
       fire.partner = ice; ice.partner = fire;
       this.bosses = [fire, ice];
-      intro = '쌍둥이 원소 수호자 — 불 수호자는 얼음으로, 얼음 수호자는 불로! 둘을 떨어뜨려라';
-      this.clearText = '쌍둥이 수호자 격파!';
+      fire.name = `${region.bossName} · 불`;
+      ice.name = `${region.bossName} · 얼음`;
+      intro = `${region.bossName} — 불 쪽은 얼음으로, 얼음 쪽은 불로! 둘을 떨어뜨려라`;
     } else {
       const b = makeFloorBoss(kind);
       const s = w.findSolidNear(r.cx, r.cz - 3);
       w.addEnemy(b, s.x, s.z, r.id);
       this.bosses = [b];
-      intro = BOSS_TEXT[kind].intro;
-      this.clearText = BOSS_TEXT[kind].clear;
+      b.name = region.bossName;
+      intro = `${region.bossName} — ${how(BOSS_TEXT[kind].intro)}`;
     }
-    // 두 바퀴째(5층~)는 고대 보스: 더 일찍 격노하고 더 아프다
+    this.clearText = kind === 'king' ? `${josa(region.bossName, '이/가')} 쓰러졌다!` : `${josa(region.bossName, '을/를')} 치유했다!`;
+    // 다섯 번째 지역부터는 더 오래 물든 모습: 더 일찍 격노하고 더 아프다
     if (kind !== 'king' && w.floor >= CONFIG.dungeon.ancientFrom) {
       const B = CONFIG.bosses;
       for (const b of this.bosses) {
-        b.name = `고대 ${b.name}`;
         b.dmgMul *= B.ancientDamage;
         if ('enrageAt' in b) (b as { enrageAt: number }).enrageAt = B.ancientEnrageAt;
       }
-      intro = `고대의 힘이 깨어났다! ${intro}`;
+      intro = `더 깊이 물들어 있다! ${intro}`;
     }
     w.ui.setBosses(this.bosses);
     w.onStory('bossIntro');
@@ -744,7 +749,7 @@ export class Dungeon {
         w.onVictory();
         return;
       }
-      w.ui.banner(`${this.clearText} 가운데 포탈에 둘이 함께 서면 다음 층으로`, 5);
+      w.ui.banner(`${this.clearText} 가운데 포탈에 둘이 함께 서면 다음 지역으로`, 5);
       this.spawnPortal(r.cx, r.cz);
       sfx('portal');
       w.onRoomCleared(r);
@@ -821,7 +826,7 @@ export class Dungeon {
       w.curse = S.curseDamage;
       sfx('roar', 0.6);
       w.shake(0.5);
-      w.ui.banner(`저주를 받았다! 전설 강화 — 이 층에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%`, 4);
+      w.ui.banner(`저주를 받았다! 전설 강화 — 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%`, 4);
       w.onReward('legend');
     } else {
       // 도전 시작: 문이 닫히고 정예가 섞인 무리가 몰려온다
@@ -853,7 +858,7 @@ export class Dungeon {
       const it = S.shop[al.a.slot];
       return `${it.name} · 동전 ${it.cost}\n${it.desc}${w.stats.coins < it.cost ? ' (동전 부족)' : ''}${bar}`;
     }
-    if (al.a.kind === 'curse') return `저주 제단 — 올라서면\n전설 강화 + 이 층에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%${bar}`;
+    if (al.a.kind === 'curse') return `저주 제단 — 올라서면\n전설 강화 + 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%${bar}`;
     return `도전 제단 — 올라서면 시작\n${S.challengeTime}초 안에 모두 처치 → 희귀 강화 + 동전 ${S.challengeCoins}${bar}`;
   }
 

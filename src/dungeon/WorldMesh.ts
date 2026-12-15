@@ -75,6 +75,13 @@ const PALETTES: Record<ThemeId, Palette> = {
     cliff: block('darkDirt'), deep: block('rock'), bed: block('darkDirt'),
     terrainTop: block('darkGrassTop', 'darkGrassSide', 'darkDirt'), terrainBody: block('rock'),
   },
+  // 학교: 나무 마루 복도, 벽돌 교사, 무너진 돌길
+  school: {
+    floor: block('plank'), floorAlt: block('slab', 'cobble'), floorStone: block('cobble'),
+    wall: block('brick'), cap: block('slab', 'brick'), lowCap: block('slab', 'brick'),
+    cliff: block('cobble'), deep: block('rock'), bed: block('cobble'),
+    terrainTop: block('slab', 'cobble'), terrainBody: block('cobble'),
+  },
 };
 
 /** 위에서 비스듬히 내려다보는 카메라 기울기 (CameraRig와 맞춘다) */

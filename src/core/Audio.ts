@@ -19,10 +19,19 @@ export type Sfx =
   | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade'
   | 'timber' | 'iceResonance' | 'evaporate' | 'frostBreak';
 
-export type Track = 'none' | 'explore' | 'battle' | 'boss' | 'final' | 'title' | 'camp' | 'victory' | 'defeat';
+/** 곡: 상황 이름(explore·battle·boss…) 또는 음악 파일 이름(boss_thorn, lament…) */
+export type Track = 'none' | 'explore' | 'battle' | 'battle2' | 'boss' | 'final' | 'title' | 'camp' | 'town' | 'victory' | 'defeat'
+  | 'lament' | 'healed' | 'prologue' | 'blackfire' | 'sky_cracks' | 'ending' | 'postcredits' | 'defense' | 'resonance' | `boss_${string}`;
 /** 코드로 합성하는 대체 음악이 있는 곡 */
 type SynthTrack = 'none' | 'explore' | 'battle' | 'boss' | 'final';
-const SYNTH_OF: Record<Track, SynthTrack> = { none: 'none', explore: 'explore', battle: 'battle', boss: 'boss', final: 'final', title: 'explore', camp: 'explore', victory: 'none', defeat: 'none' };
+/** 파일이 없거나 못 불렀을 때 대신 나올 합성 음악 */
+const synthOf = (t: Track): SynthTrack =>
+  t === 'none' || t === 'victory' || t === 'defeat' || t === 'ending' || t === 'postcredits' || t === 'sky_cracks' ? 'none'
+    : t === 'battle' || t === 'battle2' || t === 'defense' ? 'battle'
+      : t === 'final' || t === 'resonance' ? 'final'
+        : t === 'boss' || t.startsWith('boss_') ? 'boss' : 'explore';
+/** 파일이 없을 때 대신 틀 다른 파일 */
+const FILE_FALLBACK: Partial<Record<string, string>> = { battle2: 'battle', town: 'camp', defense: 'battle2', resonance: 'final', boss_principal: 'boss' };
 
 /** 같은 곡을 테마마다 다르게 들리게 하는 색깔 (조옮김·음계·악기·울림) */
 interface Flavor {
@@ -234,7 +243,9 @@ export class AudioSys {
   }
 
   /** 곡과 색깔(테마 또는 보스 종류)을 고른다. 색깔만 바뀌면 다음 마디에서 자연스럽게 바뀐다 */
-  music(t: Track, flavor = 'forest') { this.want = t; this.wantFlavor = FLAVORS[flavor] ? flavor : 'forest'; }
+  music(t: Track, flavor = 'forest') { this.want = t; this.fileFlavor = flavor; this.wantFlavor = FLAVORS[flavor] ? flavor : 'forest'; }
+  /** 파일 곡 고르기용 색깔 (학교·악마의 문처럼 합성 음악에는 없는 지역도) */
+  private fileFlavor = 'forest';
 
   private applyFlavor(t: number) {
     this.flavor = this.wantFlavor;
@@ -470,8 +481,15 @@ export class AudioSys {
   /** 곡 + 색깔 → 음악 파일 이름 (없으면 '') */
   private fileKey(t: Track, flavor: string) {
     if (t === 'none') return '';
-    const key = t === 'explore' ? (MUSIC_URLS['explore_' + flavor] ? 'explore_' + flavor : 'explore_forest') : t;
-    return MUSIC_URLS[key] && !this.failed.has(key) ? key : '';
+    const ok = (k: string) => !!MUSIC_URLS[k] && !this.failed.has(k);
+    if (t === 'explore') { const k = 'explore_' + flavor; return ok(k) ? k : ok('explore_forest') ? 'explore_forest' : ''; }
+    let key: string | undefined = t;
+    // 보스 전용 곡 → 다른 대체 곡 → 일반 보스 곡 순서
+    for (let n = 0; key && n < 4; n++) {
+      if (ok(key)) return key;
+      key = FILE_FALLBACK[key] ?? (key.startsWith('boss_') ? 'boss' : undefined);
+    }
+    return '';
   }
 
   private load(key: string) {
@@ -533,7 +551,7 @@ export class AudioSys {
       src.loopStart = off;
       src.loopEnd = off + len;
       // 탐험·쉬는 곡은 멈췄던 곳부터, 전투 곡은 처음부터 힘차게
-      if (!/^(battle|boss|final)$/.test(key)) start = this.resumeAt.get(key) ?? 0;
+      if (!/^(battle|boss|final|defense|resonance)/.test(key)) start = this.resumeAt.get(key) ?? 0;
     } else this.onceKey = key;
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(1, t + Math.max(0.01, fadeIn));
@@ -547,13 +565,13 @@ export class AudioSys {
   /** 매 틱: 파일 음악을 맞추고, 합성 음악이 대신 나와야 할 곡을 돌려준다 */
   private files(c: AudioContext): SynthTrack {
     const F = CONFIG.audio.files;
-    const key = this.fileKey(this.want, this.wantFlavor);
+    const key = this.fileKey(this.want, this.fileFlavor);
     const t = c.currentTime;
     if (key !== this.onceKey && this.onceKey && this.cur?.key !== this.onceKey) this.onceKey = '';
     if (!key) {
       this.fadeOut(t, F.fadeOut);
       this.onceKey = '';
-      return SYNTH_OF[this.want];
+      return synthOf(this.want);
     }
     // 탐험 중에는 전투 곡을 미리 불러 둔다 (문이 닫히는 순간 바로 바뀌게)
     if (key.startsWith('explore_')) this.load('battle');
@@ -564,10 +582,10 @@ export class AudioSys {
       this.load(key);
       if (this.waitKey !== key) { this.waitKey = key; this.waitSince = t; }
       // 잠깐은 기다리고(지금 곡 유지), 오래 걸리면 합성 음악으로
-      if (this.failed.has(key) || t - this.waitSince > F.waitMax) { this.fadeOut(t, F.fadeOut); return SYNTH_OF[this.want]; }
-      return this.cur ? 'none' : (t - this.waitSince > F.waitMax ? SYNTH_OF[this.want] : 'none');
+      if (this.failed.has(key) || t - this.waitSince > F.waitMax) { this.fadeOut(t, F.fadeOut); return synthOf(this.want); }
+      return this.cur ? 'none' : (t - this.waitSince > F.waitMax ? synthOf(this.want) : 'none');
     }
-    const urgent = /^(battle|boss|final|victory|defeat)$/.test(key);
+    const urgent = /^(battle|boss|final|victory|defeat|defense|resonance)/.test(key);
     const fast = key === 'victory' || key === 'defeat';
     const hadFile = !!this.cur;
     this.fadeOut(t, fast ? 0.25 : urgent ? F.fadeOutFast : F.fadeOut);

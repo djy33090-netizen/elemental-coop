@@ -34,6 +34,10 @@ export const PROPS: Record<string, PropDef> = {
   // 어둠의 숲
   glowshroom: { boxes: [[0, 0.18, 0, 0.12, 0.36, 0.12, 0xc8d0d8], [0, 0.4, 0, 0.44, 0.12, 0.44, 0x40a0ff]], light: { color: 0x40a0ff, intensity: 2.5, distance: 4, y: 0.6 } },
   deadtree: { solid: true, boxes: [[0, 0.6, 0, 0.36, 1.2, 0.36, 0x2a2420], [0.25, 1.1, 0, 0.4, 0.1, 0.1, 0x2a2420], [-0.15, 0.9, 0.2, 0.1, 0.1, 0.36, 0x2a2420]] },
+  // 무너진 원소 학교
+  desk: { solid: true, boxes: [[0, 0.42, 0, 0.9, 0.08, 0.6, 0x8a5a34], [-0.38, 0.2, -0.24, 0.08, 0.4, 0.08, 0x5a3a20], [0.38, 0.2, 0.24, 0.08, 0.4, 0.08, 0x5a3a20], [0.1, 0.5, 0, 0.3, 0.06, 0.22, 0xe8e0c8]] },
+  books: { boxes: [[0, 0.06, 0, 0.36, 0.12, 0.26, 0x8a3a3a], [0.02, 0.17, 0, 0.32, 0.1, 0.24, 0x3a5a8a], [-0.02, 0.26, 0.02, 0.3, 0.08, 0.22, 0x4a7a3a]] },
+  chalkboard: { solid: true, boxes: [[0, 0.7, 0, 1.2, 0.8, 0.1, 0x6a4a2a], [0, 0.72, 0.03, 1.08, 0.68, 0.06, 0x2a4a3a], [-0.2, 0.75, 0.07, 0.4, 0.04, 0.01, 0xe8e8e0]] },
 };
 
 /** 테마별 소품 묶음 — 방마다 묶음 하나를 골라 바꿔 끼운다 (소품 교체 변형) */
@@ -45,6 +49,7 @@ export const PROP_SETS: Record<ThemeId, string[][]> = {
   desert: [['pot', 'cactus', 'bones'], ['obelisk', 'pot', 'rubble'], ['cactus', 'bones', 'pot']],
   crystal: [['shard', 'geode', 'rubble'], ['crystal', 'shard', 'geode'], ['shard', 'bones', 'rubble']],
   dark: [['deadtree', 'glowshroom', 'bones'], ['stump', 'glowshroom', 'mushroom'], ['deadtree', 'rubble', 'glowshroom']],
+  school: [['desk', 'books', 'rubble'], ['chalkboard', 'desk', 'books'], ['barrel', 'rubble', 'books']],
 };
 
 /** 지역 랜드마크: 멀리서도 알아보는 큰 구조물 (3×3 칸을 막는다) */
@@ -115,5 +120,15 @@ export const LANDMARKS: Record<ThemeId, PropDef> = {
       [-0.8, 2.8, 0.3, 1.2, 0.26, 0.26, 0x2a2420], [1.45, 2.8, 0, 0.3, 0.4, 0.3, 0x6ac8ff], [0, 3.9, 0, 0.6, 0.6, 0.6, 0x1e3a34],
     ],
     light: { color: 0x6ac8ff, intensity: 9, distance: 10, y: 2.8 },
+  },
+  school: {
+    // 금 간 종탑: 프롤로그에서 울리던 학교 종
+    solid: true,
+    boxes: [
+      [0, 0.3, 0, 2.6, 0.6, 2.6, 0x8a6a5a], [-0.9, 1.9, -0.9, 0.4, 3.0, 0.4, 0x9a4a3a], [0.9, 1.9, 0.9, 0.4, 3.0, 0.4, 0x9a4a3a],
+      [0.9, 1.6, -0.9, 0.4, 2.4, 0.4, 0x9a4a3a], [-0.9, 1.2, 0.9, 0.4, 1.6, 0.4, 0x7a3a2a], [0, 3.5, 0, 2.4, 0.3, 2.4, 0x5a3a30],
+      [0, 2.9, 0, 0.7, 0.8, 0.7, 0xd8a040], [0, 2.45, 0, 0.9, 0.12, 0.9, 0xc08830],
+    ],
+    light: { color: 0xffb070, intensity: 8, distance: 10, y: 2.8 },
   },
 };

@@ -1,3 +1,4 @@
+import { regionOf } from '../dungeon/Generator';
 import { pairCardHtml } from './PairCard';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
@@ -32,7 +33,13 @@ export class Camp {
   done = false;
   onLeave: () => void = () => {};
 
-  constructor(parent: HTMLElement, kinds: CharacterId[], lv: number, nextFloor: number, control: boolean, touch: boolean) {
+  /** 출발을 누르면 먼저 지역 지도를 보여 준다 (한 번 더 누르면 출발) */
+  private mapHtml = '';
+  mapShown = false;
+  onMap: () => void = () => {};
+
+  constructor(parent: HTMLElement, kinds: CharacterId[], lv: number, nextFloor: number, control: boolean, touch: boolean, mapHtml = '') {
+    this.mapHtml = mapHtml;
     this.scene.background = new THREE.Color(0x070a14);
     this.scene.fog = new THREE.Fog(0x070a14, 9, 22);
     this.scene.add(new THREE.HemisphereLight(0x3a4a80, 0x1a1008, 0.9));
@@ -68,7 +75,7 @@ export class Camp {
     this.el.className = 'camp';
     this.el.innerHTML = `
       <div class="camp-top">
-        <div class="camp-title">🔥 야영 — ${nextFloor}층을 앞두고</div>
+        <div class="camp-title">🔥 야영 — ${josa(regionOf(nextFloor).name, '을/를')} 앞두고</div>
         <div class="camp-rel">${a.name} & ${b.name} · 관계 <b>${REL_NAME[lv]}</b> <span class="hearts">${hearts}</span></div>
         <div class="camp-sub">${josa(a.name, '과/와')} ${b.name}, 모닥불 곁에서 숨을 고른다 · 체력 회복</div>
       </div>
@@ -126,8 +133,24 @@ export class Camp {
 
   next() { this.lt = 0; }
 
+  /** 지역 지도 펼치기 (친구 화면은 방장이 펼칠 때 같이) */
+  showMap() {
+    if (this.mapShown || !this.mapHtml) return;
+    this.mapShown = true;
+    const box = document.createElement('div');
+    box.className = 'camp-map';
+    box.innerHTML = `<div class="cm-title">🗺️ 지역 지도</div>${this.mapHtml}`;
+    this.el.querySelector('.camp-bot')?.before(box);
+    this.el.classList.add('map-on');
+    const go = this.el.querySelector('.camp-go');
+    if (go) go.innerHTML = go.innerHTML.replace('출발', '들어가기');
+    sfx('ui');
+    this.onMap();
+  }
+
   leave() {
     if (this.done) return;
+    if (this.mapHtml && !this.mapShown) { this.showMap(); return; }
     this.done = true;
     sfx('portal', 0.6);
     this.el.classList.add('out');

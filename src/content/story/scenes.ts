@@ -60,7 +60,7 @@ export const SCENES: Scene[] = [
   },
   {
     id: 'f3_start', trigger: 'floorStart', floor: 3, cast: LC,
-    summary: '3층. 탑의 공기가 점점 무거워진다.',
+    summary: '세 번째 지역. 공기가 점점 무거워진다.',
     lines: [
       { speaker: 'fire', emotion: 'tired', text: '빙냥... 너 손 차갑더라.' },
       { speaker: 'ice', text: '얼음 고양이니까.' },
@@ -83,7 +83,7 @@ export const SCENES: Scene[] = [
   },
   {
     id: 'f5_clear', trigger: 'bossClear', floor: 5, cast: LC,
-    summary: '5층의 번개 우리에서 수다스러운 번개 여우 찌릿을 구했다.',
+    summary: '다섯 번째 지역의 번개 우리에서 수다스러운 번개 여우 찌릿을 구했다.',
     lines: [
       { speaker: 'narrator', text: '번개 우리 안에서 누군가 발을 동동 구르고 있었다.' },
       { speaker: 'nova', emotion: 'happy', text: '와! 드디어 누가 왔다! 나 여기 갇힌 지 사흘, 아니 나흘? 아무튼 엄청 오래됐어!' },
@@ -95,7 +95,7 @@ export const SCENES: Scene[] = [
   },
   {
     id: 'f6_clear', trigger: 'bossClear', floor: 6, cast: LC,
-    summary: '6층 정원에서 대지 다람쥐 토리를 만났다. 누군가 원소의 왕의 심장에서 원소 하나를 빼 갔다고 한다.',
+    summary: '여섯 번째 지역의 정원에서 대지 다람쥐 토리를 만났다. 누군가 원소의 왕의 심장에서 원소 하나를 빼 갔다고 한다.',
     lines: [
       { speaker: 'narrator', text: '무너진 정원 한가운데, 작은 돌기둥을 쌓던 다람쥐가 꼬리를 세우며 고개를 들었다.' },
       { speaker: 'terra', text: '...여기까지 올라온 친구들은 오랜만이에요.' },
@@ -108,12 +108,12 @@ export const SCENES: Scene[] = [
   },
   {
     id: 'f7_start', trigger: 'floorStart', floor: 7, cast: LC,
-    summary: '왕의 목소리가 다시 들렸다. 왕의 심장까지, 이제 한 층.',
+    summary: '왕의 목소리가 다시 들렸다. 왕의 심장까지, 이제 한 곳.',
     lines: [
       { speaker: 'king', text: '……어째서…… 다시 오는가……' },
       { speaker: 'ice', text: '우리가 여기 온 이유는 하나예요.' },
       { speaker: 'fire', emotion: 'happy', text: '당신 노래, 다시 듣고 싶거든!' },
-      { speaker: 'narrator', text: '왕의 심장까지, 이제 한 층.' },
+      { speaker: 'narrator', text: '왕의 심장까지, 이제 한 곳.' },
     ],
   },
   {

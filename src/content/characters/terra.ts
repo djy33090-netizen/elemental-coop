@@ -25,7 +25,7 @@ export const terra: CharacterDef = {
     // 적이 몰려오면 갑옷, 적이 가까우면 땅 가르기
     skill: ({ td, near, ready }) => (near >= 2 && ready[1] ? [2, 2] : td < 7 && ready[0] ? [1, 1.5] : null),
   },
-  unlock: { floor: 6, text: '6층 보스를 쓰러뜨리면 합류' },
+  unlock: { floor: 6, text: '여섯 번째 지역 보스를 치유하면 합류' },
   abilities: ['smash', 'bridge', 'windblock'],
   ui: { cursor: 0xd0a060, light: 5, lightColor: 0xe0b070 },
 };

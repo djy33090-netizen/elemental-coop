@@ -1,7 +1,7 @@
 /** 층 스타일 (CONFIG.dungeon.floorStyles) */
 export interface FloorStyle {
   name: string;
-  themes: ('forest' | 'ice' | 'lava' | 'storm' | 'desert' | 'crystal' | 'dark')[];
+  themes: ('forest' | 'ice' | 'lava' | 'storm' | 'desert' | 'crystal' | 'dark' | 'school')[];
   /** 메인 경로 방 수 (시작·보스 포함) */
   mainRooms: [number, number];
   /** 방 사이 빈 칸 (복도 길이) */
@@ -369,15 +369,17 @@ export const CONFIG = {
       { name: '어둠의 숲', themes: ['dark', 'dark', 'dark'], mainRooms: [8, 10], gap: [3, 6], loops: [1, 2], bend: 0.5, puzzle: 0.3,
         weights: { pillar_forest: 3, islands: 2, maze: 1.5, plaza_circle: 1.5, hall_L: 0.6 } },
     ] as FloorStyle[],
-    /** 판마다 섞기: 1층은 첫 스타일 고정, 2~7층은 나머지 스타일 중에서 무작위 (겹치지 않게) */
+    /** 판마다 섞기: 첫 지역(토끼굴 마을) 고정, 가운데 지역 7곳 중 middleRegions곳을 무작위 순서로 */
     shuffleStyles: true,
-    /** 층별 보스 (지역이 섞여도 보스 순서는 그대로) */
-    bossByFloor: ['twins', 'colossus', 'magma', 'warden', 'twins', 'colossus', 'magma', 'king'] as ('twins' | 'colossus' | 'magma' | 'warden' | 'king')[],
+    middleRegions: 5,
+    /** 무너진 원소 학교 (7번째 지역) */
+    schoolStyle: { name: '갈라진 교정', themes: ['school', 'school', 'school'], mainRooms: [8, 10], gap: [3, 6], loops: [1, 2], bend: 0.4, puzzle: 0.35,
+      weights: { hall_L: 3, hall_U: 3, gallery: 2.5, collapsed: 2, plaza_circle: 1.5, pillar_forest: 0.3 } } as FloorStyle,
     /** 이 층부터 고대 보스 */
     ancientFrom: 5,
     /** 마지막 층 (원소의 왕) */
     finalFloor: 8,
-    finalStyle: { name: '왕의 심장', themes: ['ice', 'forest', 'lava'], mainRooms: [7, 8], gap: [3, 6], loops: [1, 2], bend: 0.5, puzzle: 0.3,
+    finalStyle: { name: '공허의 끝', themes: ['dark', 'crystal', 'crystal'], mainRooms: [7, 8], gap: [3, 6], loops: [1, 2], bend: 0.5, puzzle: 0.3,
       weights: { plaza_circle: 3, hall_U: 2, terraced: 2, gallery: 2, pit_bridges: 1 }, boss: 'king' } as FloorStyle,
   },
   /** 성능: 플레이어에게서 먼 적은 이 간격(초)으로만 업데이트 */
@@ -428,6 +430,9 @@ export const CONFIG = {
   /** 이야기: 전투 말풍선과 관계 */
   /** 소리: 긴박감 */
   audio: {
+    /** 보스를 치유한 뒤 승리 곡을 트는 시간(초) / 이 지역 번호부터 무거운 전투 곡 */
+    victoryHold: 11,
+    battle2From: 4,
     /** 방 안에 살아 있는 적이 이 수면 긴박감 최대 */
     tensionEnemies: 8,
     /** 긴박감 최대일 때 전투·보스 음악 빨라지는 비율 */
@@ -545,7 +550,7 @@ export const CONFIG = {
       damage: { icon: '⚔️', name: '단련', desc: '주는 피해', per: 0.06, unit: '%', costs: [30, 60, 100] },
       coins: { icon: '🪙', name: '두둑한 주머니', desc: '시작 동전', per: 15, unit: '개', costs: [20, 40, 70] },
       heart: { icon: '💗', name: '행운의 하트', desc: '회복 하트가 떨어질 확률', per: 0.25, unit: '%', costs: [25, 50] },
-      card: { icon: '🎁', name: '출발 선물', desc: '1층 시작할 때 강화 카드 1장', per: 1, unit: '', costs: [80] },
+      card: { icon: '🎁', name: '출발 선물', desc: '첫 지역에서 시작할 때 강화 카드 1장', per: 1, unit: '', costs: [80] },
     },
   },
   /** 어려움 모드 (8층을 한 번 깨면 열린다): 적 체력·피해 배율, 정예 확률 추가, 별조각 배율 */

@@ -35,7 +35,9 @@ import { World, newStats, newCoop } from './World';
 import { CameraRig } from './CameraRig';
 import { Keyboard, Mouse, P1Source, P2KeySource, GamepadSource, MergedSource, type InputSource, type PlayerCommand } from './Input';
 import { Dungeon } from '../dungeon/Dungeon';
-import { setRunSeed, getRunSeed } from '../dungeon/Generator';
+import { setRunSeed, getRunSeed, regionOf, runRegions } from '../dungeon/Generator';
+import { regionMapHtml } from '../ui/RegionMap';
+import { worldSave } from '../progression/RunSave';
 import { Hud } from '../ui/Hud';
 import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, metaScreen, confirmBox, type Mode, type Kind } from '../ui/Menus';
 import { Net, type NetMsg } from '../net/Net';
@@ -95,6 +97,10 @@ export class Game {
   private rewardQueue: Rarity[] = [];
   /** 이번 판에 고른 강화 (저장·복원용, 고른 순서대로) */
   private upLog: [number, string, Rarity][] = [];
+  /** 이번 판에 치유한 지역 (지도에 주민 아이콘) */
+  rescued: string[] = [];
+  /** 마지막으로 보스를 치유한 때 (승리 곡) */
+  private bossClearAt = -1e9;
   /** 온라인 방장이 이어하기로 방을 열었으면 친구가 들어오자마자 그 판으로 */
   private resumeOnline: RunSave | null = null;
   /** 엔딩까지 남은 시간 (0이면 없음) */
@@ -287,6 +293,8 @@ export class Game {
       if (ft > 1 && (st.bestFloorTime <= 0 || ft < st.bestFloorTime)) st.bestFloorTime = ft;
       if (this.role === 'host') this.net?.send({ t: 'unl', floor });
       this.bond(CONFIG.story.relPoints.boss);
+      this.markRescued(floor);
+      this.bossClearAt = this.world.stats.time;
       this.playStory('bossClear');
       this.unlockAfterBoss(floor, banner);
     };
@@ -500,6 +508,18 @@ export class Game {
     this.resumeRun(s);
   }
 
+  /** 지역 입장 배너 (친구 폰도 같은 지역 이름을 직접 띄운다) */
+  private showRegion() {
+    // 이야기 장면이 떠 있으면 장면이 끝난 뒤에 (장면 뒤에 가려지지 않게)
+    if (this.cutscene) { this.regionAfterStory = true; return; }
+    this.regionAfterStory = false;
+    this.regionShownAt = performance.now();
+    const r = regionOf(this.world.floor);
+    this.hud.regionTitle(r.name, r.area, r.subtitle);
+  }
+  private regionAfterStory = false;
+  private regionShownAt = -1e9;
+
   /** 지역에 들어설 때 저장 (온라인 친구 폰은 저장하지 않는다) */
   private saveNow() {
     const w = this.world;
@@ -507,11 +527,11 @@ export class Game {
     saveRun({
       v: RUN_VERSION, at: Date.now(), mode: this.role ? 'online' : this.mode,
       kinds: this.kinds.slice(), staffs: this.staffs.slice(), runSeed: getRunSeed(),
-      floor: w.floor, seed: this.seed, label: `${w.floor}층 「${w.dungeon.data.styleName}」`, hard: w.hard,
+      floor: w.floor, seed: this.seed, label: regionOf(w.floor).name, hard: w.hard,
       stats: JSON.parse(JSON.stringify(w.stats)), coopGauge: w.coopGauge,
       hp: w.players.map((p) => Math.max(1, Math.round(p.hp))), ult: w.players.map((p) => p.ult),
       ups: this.upLog.slice(), pending: this.pendingUpgrades, rewards: this.rewardQueue.slice(), progress: this.upgradeProgress,
-      curse: w.curse, lv: [], rescued: [], clues: [], relics: [],
+      curse: w.curse, lv: [], rescued: this.rescued.slice(), clues: [], relics: [],
     });
   }
   /** 개발 패널: 테스트 중엔 저장을 끌 수 있다 */
@@ -535,6 +555,7 @@ export class Game {
     w.heartMul = B.heart;
     for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     this.upLog = [];
+    this.rescued = (s.rescued ?? []).slice();
     for (const [i, id, rarity] of s.ups) {
       const u = UPGRADES.find((x) => x.id === id), p = w.players[i];
       if (!u || !p) continue;
@@ -560,6 +581,7 @@ export class Game {
     this.touchPads.forEach((t) => t.show(true));
     sfx('portal');
     this.hud.banner(`이어하기 — ${s.label}`, 3);
+    this.showRegion();
     this.playStory('floorStart');
   }
 
@@ -643,6 +665,7 @@ export class Game {
     if (resetInputs) this.setupInputs();
     resetUpgrades();
     this.upLog = [];
+    this.rescued = [];
     this.resumeOnline = null;
     // 이번 판의 지역 순서를 섞는다
     setRunSeed(Math.floor(Math.random() * 1e9));
@@ -673,6 +696,7 @@ export class Game {
     if (B.card) { this.pendingUpgrades = 1; this.upgradeDelay = 2.5; }
     this.startTutorial();
     this.saveNow();
+    this.showRegion();
     this.playStory('floorStart');
     this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
@@ -735,10 +759,15 @@ export class Game {
 
   private showCutscene(play: ScenePlay, control: boolean) {
     this.closeCutscene();
+    // 지역 이름이 막 떴는데 장면이 덮으면, 장면이 끝난 뒤 다시 띄운다
+    if (performance.now() - this.regionShownAt < 1500) this.regionAfterStory = true;
     const cs = new Cutscene(this.container, play, control, this.touch);
     this.cutscene = cs;
     this.container.classList.add('story-on');
-    const off = () => { if (!this.cutscene || this.cutscene === cs) this.container.classList.remove('story-on'); };
+    const off = () => {
+      if (!this.cutscene || this.cutscene === cs) this.container.classList.remove('story-on');
+      if (this.regionAfterStory && (!this.cutscene || this.cutscene === cs)) { this.cutscene = null; this.showRegion(); }
+    };
     if (!control) { cs.onEnd = off; return; }
     this.state = 'story';
     cs.onEnd = () => {
@@ -757,6 +786,8 @@ export class Game {
     cs.onEnd = () => {};
     cs.skip();
     this.container.classList.remove('story-on');
+    // 친구 폰: 방장이 장면을 닫으면 미뤄 둔 지역 이름을 띄운다
+    if (this.regionAfterStory && this.world.dungeon && this.state !== 'title') this.showRegion();
   }
 
   /** 대화 장면 중: 탭/Space로 넘기고, 온라인이면 친구 화면도 같은 줄로 */
@@ -777,6 +808,14 @@ export class Game {
       sfx('charge', 0.5);
       this.hud.banner(`💞 ${a.displayName} & ${b.displayName} — 관계 ${lv}단계 (${['', '믿음', '호흡', '단짝'][lv]})`, 3);
     }
+  }
+
+  /** 지역 보스를 치유하면 그 지역 주민을 구한 것으로 (판을 넘어 남는다) */
+  private markRescued(floor: number) {
+    const r = regionOf(floor);
+    if (!r.resident) return;
+    if (!this.rescued.includes(r.id)) this.rescued.push(r.id);
+    worldSave.add('rescued', r.id);
   }
 
   /** 해금 안내는 기기마다 다르므로 친구 화면으로 넘기지 않는 배너(show)로 띄운다 */
@@ -800,8 +839,10 @@ export class Game {
 
   private openCamp(kinds: Kind[], lv: number, floor: number, control: boolean) {
     this.closeCamp();
-    const c = new Camp(this.container, kinds, lv, floor, control, this.touch);
+    const map = regionMapHtml(runRegions(), floor, this.rescued, worldSave.data.rescued);
+    const c = new Camp(this.container, kinds, lv, floor, control, this.touch, map);
     this.camp = c;
+    if (this.role === 'host') c.onMap = () => this.net?.send({ t: 'campMap' });
     this.hud.root.style.visibility = 'hidden';
     this.touchPads.forEach((t) => t.show(false));
     this.cursor.visible = false;
@@ -840,7 +881,7 @@ export class Game {
     this.buildFloor();
     this.saveNow();
     sfx('portal');
-    this.hud.banner(`${w.floor}층 「${w.dungeon.data.styleName}」 — 적이 더 강해졌다!`, 3);
+    this.showRegion();
     this.bond(CONFIG.story.relPoints.floor);
     this.playStory('floorStart');
   }
@@ -976,20 +1017,30 @@ export class Game {
     if (!w.dungeon || this.state === 'title' || this.state === 'lobby' || this.state === 'select') return 'forest';
     const boss = w.enemies.find((e) => e.boss && !e.dead) as { kind?: string } | undefined;
     if (boss) return boss.kind === 'king' ? 'king' : w.floor >= CONFIG.dungeon.ancientFrom ? 'ancient' : (w.dungeon.rooms[this.darkRoom]?.theme ?? 'forest');
+    // 악마의 문은 지역 전용 탐험곡
+    if (regionOf(w.floor).id === 'gate') return 'gate';
     return w.dungeon.rooms[this.darkRoom]?.theme ?? w.dungeon.rooms[0]?.theme ?? 'forest';
   }
 
   private musicFor(): Track {
     const w = this.world;
-    if (this.state === 'result') return w.stats.cleared ? 'victory' : 'defeat';
+    if (this.state === 'result') return w.stats.cleared ? 'ending' : 'defeat';
     if (this.state === 'title' || this.state === 'lobby' || this.state === 'select' || !w.dungeon) return 'title';
     if (this.state === 'camp' || this.camp) return 'camp';
-    const king = w.enemies.some((e) => e.boss && !e.dead && (e as { kind?: string }).kind === 'king');
-    if (this.role === 'guest') return king ? 'final' : w.enemies.some((e) => e.boss) ? 'boss' : w.enemies.length ? 'battle' : 'explore';
-    if (w.dungeon.bosses.some((b) => !b.dead)) return king ? 'final' : 'boss';
-    if (w.dungeon.rooms.some((r) => r.state === 'active')) return 'battle';
+    // 이야기 장면: 장면이 정한 곡 (프롤로그·슬픈 장면·치유 뒤)
+    const sm = this.cutscene?.play.music;
+    if (sm) return sm as Track;
+    const region = regionOf(w.floor);
+    const bossAlive = this.role === 'guest' ? w.enemies.some((e) => e.boss && !e.dead) : w.dungeon.bosses.some((b) => !b.dead);
+    if (bossAlive) return region.music as Track;
+    // 보스를 치유한 직후: 씁쓸한 승리 곡 한 번
+    if (w.stats.time - this.bossClearAt < CONFIG.audio.victoryHold) return 'victory';
+    const fight = this.role === 'guest' ? w.enemies.some((e) => !e.dead) : w.dungeon.rooms.some((r) => r.state === 'active');
+    // 네 번째 지역부터는 더 무거운 전투 곡
+    if (fight) return w.floor >= CONFIG.audio.battle2From ? 'battle2' : 'battle';
     return 'explore';
   }
+
 
   private handleSwap(raw: PlayerCommand[]) {
     const w = this.world;
@@ -1565,11 +1616,12 @@ export class Game {
       case 'stk': if (this.role === 'guest') this.hud.streak(Math.max(0, (m.n as number) >= CONFIG.feel.streak.show ? m.n as number : 0), (m.c as number) ?? 0); break;
       case 'camp': if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
       case 'campEnd': if (this.role === 'guest') this.closeCamp(); break;
+      case 'campMap': if (this.role === 'guest') this.camp?.showMap(); break;
       case 'cs': if (this.role === 'guest') this.showCutscene(m.play as ScenePlay, false); break;
       case 'csi': if (this.role === 'guest') this.cutscene?.goto(m.i as number); break;
       case 'cse': if (this.role === 'guest') this.closeCutscene(); break;
       case 'bark': if (this.role === 'guest') this.hud.bark(m.i as number, m.text as string); break;
-      case 'unl': if (this.role === 'guest') this.unlockAfterBoss(m.floor as number, (t, d) => this.hud.banner(t, d)); break;
+      case 'unl': if (this.role === 'guest') { this.markRescued(m.floor as number); this.bossClearAt = this.world.stats.time; this.unlockAfterBoss(m.floor as number, (t, d) => this.hud.banner(t, d)); } break;
       case 'rx': {
         const R = REACTIONS[m.id as ReactionId];
         if (!R || this.role !== 'guest') break;
@@ -1644,6 +1696,7 @@ export class Game {
     this.packer.take(this.sources[0].read());
     this.state = 'play';
     this.touchPads.forEach((t) => t.show(true));
+    this.showRegion();
   }
 
   private updateNetInfo(dt: number) {
