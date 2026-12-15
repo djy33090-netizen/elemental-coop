@@ -31,6 +31,10 @@ export interface DebugHost {
   spawnFoe(kind: string, elite: boolean): void;
   spawnBoss(kind: string): void;
   giveArtifact(id: string): void;
+  /** 🛤️ 갈래 시험: i번 캐릭터의 lv 레벨을 none/a/b/ab로 (팀 레벨도 그만큼 올린다) */
+  setPath(i: number, lv: number, v: string): void;
+  /** 🎯 맞아도 쓰러지지 않고 공격하지 않는 허수아비 n개 */
+  dummies(n: number): void;
 }
 
 /**
@@ -61,6 +65,21 @@ export class DebugPanel {
     prog.add({ go: () => this.host?.callAllies() }, 'go').name('🤝 동료 넷 부르기');
     prog.add({ go: () => this.host?.testTriple() }, 'go').name('✨ 공명 시험 (무작위)');
     prog.add({ go: () => this.host?.raidNow() }, 'go').name('⚔️ 마물 습격 지금');
+    // 🛤️ 갈래 시험: 캐릭터마다 레벨별 A/B를 바로 켜고 끈다 (허수아비에 써 보기)
+    const path = this.gui.addFolder('🛤️ 갈래 시험');
+    const pp: Record<string, number | string> = { who: 0 };
+    path.add(pp, 'who', { '1P': 0, '2P': 1 }).name('캐릭터');
+    const setAll = (f: (lv: number) => string) => { for (let lv = 1; lv <= 10; lv++) { pp['L' + lv] = f(lv); this.host?.setPath(Number(pp.who), lv, f(lv)); } path.controllersRecursive().forEach((c) => c.updateDisplay()); };
+    path.add({ go: () => setAll(() => 'a') }, 'go').name('모두 A');
+    path.add({ go: () => setAll(() => 'b') }, 'go').name('모두 B');
+    path.add({ go: () => setAll((lv) => (lv % 2 ? 'a' : 'b')) }, 'go').name('번갈아 A·B');
+    path.add({ go: () => setAll(() => 'none') }, 'go').name('모두 끄기');
+    for (let lv = 1; lv <= 10; lv++) {
+      pp['L' + lv] = 'none';
+      path.add(pp, 'L' + lv, { '없음': 'none', A: 'a', B: 'b', '둘 다': 'ab' }).name(`Lv${lv}`).onChange((v: string) => this.host?.setPath(Number(pp.who), lv, v));
+    }
+    path.add({ go: () => this.host?.dummies(5) }, 'go').name('🎯 허수아비 5개');
+    path.close();
     const foe = this.gui.addFolder('👾 마물 소환');
     const pick = { kind: 'warded', elite: false };
     foe.add(pick, 'kind', Object.fromEntries(Object.entries(FOES).map(([k, f]) => [`${f.icon} ${f.name}`, k]))).name('종류');

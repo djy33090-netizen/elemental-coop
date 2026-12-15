@@ -452,6 +452,31 @@ export class Game {
           const room = w.grid.room(Math.round(p.x), Math.round(p.z));
           for (const e of spawnPack(w, kind as EnemySpawn, s.x, s.z, room)) if (elite) makeElite(e, w);
         },
+        setPath: (i: number, lv: number, v: string) => {
+          const w = this.world, p = w.players[i];
+          if (!p || !hasPath(p.kind) || this.role === 'guest') return;
+          p.tree.delete(flagOf(lv, 'a')); p.tree.delete(flagOf(lv, 'b'));
+          if (v.includes('a')) p.tree.add(flagOf(lv, 'a'));
+          if (v.includes('b')) p.tree.add(flagOf(lv, 'b'));
+          refreshLoadout(p);
+          // 고르는 창이 뜨지 않게: 비워 둔 레벨은 팀 레벨 아래로
+          let top = 0;
+          for (let k = 1; k <= 10; k++) if (p.tree.has(flagOf(k, 'a')) || p.tree.has(flagOf(k, 'b'))) top = k;
+          if (top > w.team.level) w.team.level = top;
+          this.treeQueue = [];
+          this.pathNoted.add(i); // 시험으로 켠 Lv10은 길 기록에 넣지 않는다
+          w.teamDirty = true;
+          this.hud.buildPanels(w.players);
+        },
+        dummies: (n: number) => {
+          if (this.role === 'guest') return;
+          const w = this.world, p = w.players[0];
+          const room = w.grid.room(Math.round(p.x), Math.round(p.z));
+          for (let k = 0; k < n; k++) {
+            const a = (k / n) * Math.PI * 2, s = w.findSolidNear(p.x + Math.cos(a) * 4, p.z + Math.sin(a) * 4);
+            for (const e of spawnPack(w, 'golem', s.x, s.z, room)) { e.maxHp = e.hp = 1e6; e.speedMul = 0; e.dmgMul = 0; e.spawnT = 0; }
+          }
+        },
         giveArtifact: (id: string) => {
           armory.gain(id as ArtifactId);
           this.world.players.forEach((p) => this.loadArts(p));
