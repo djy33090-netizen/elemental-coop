@@ -5,6 +5,7 @@ import { applyChill } from '../status/Status';
 import type { Player } from '../players/Player';
 import type { World } from '../core/World';
 import type { SkillDef } from './Skill';
+import { streamShape } from './pathSkills';
 
 const I = CONFIG.ice;
 
@@ -76,33 +77,34 @@ export const frostStream: SkillDef = {
       p.streamFx.renderOrder = 5;
       w.scene.add(p.streamFx);
     }
-    const reach = streamReach(p, w, C.range);
+    const [wMul, rMul, cMul] = streamShape(p, w); // 🛤️ 7레벨: 서리 총알(좁게) · 서리 안개(넓게)
+    const reach = streamReach(p, w, C.range * rMul);
     const m = p.muzzle();
     const fx = p.streamFx;
     fx.visible = true;
     fx.position.set(m.x, p.y + 0.85, m.z);
     fx.rotation.set(0, p.aimAngle, 0);
-    const wide = C.width + reach * C.spread;
+    const wide = (C.width + reach * C.spread) * wMul;
     fx.scale.set(wide, 0.5 + reach * 0.06, reach);
     // 흘러나가는 서리 파티클
     const sx = Math.sin(p.aimAngle), sz = Math.cos(p.aimAngle);
     const n = Math.random() < dt * 50 ? 2 : 0;
     for (let i = 0; i < n; i++) {
-      const t = Math.random() * reach, side = (Math.random() - 0.5) * (C.width + t * C.spread) * 2;
+      const t = Math.random() * reach, side = (Math.random() - 0.5) * (C.width + t * C.spread) * wMul * 2;
       w.particles.burst(m.x + sx * t + sz * side, p.y + 0.7 + Math.random() * 0.3, m.z + sz * t - sx * side, Math.random() < 0.5 ? 0xd8f6ff : 0x8ad8ff, 1, 0.8, 0.08, 0.35, -0.5);
     }
     // 원뿔 안의 적: 냉기는 계속, 피해는 간격마다
     f.tick -= dt;
     const doDmg = f.tick <= 0;
     if (doDmg) f.tick = C.tick;
-    const rate = C.chillPerSec * p.mods.attackSpeed;
+    const rate = C.chillPerSec * p.mods.attackSpeed * cMul;
     for (const e of [...w.enemies]) {
       if (e.dead || e.untargetable) continue;
       const dx = e.x - m.x, dz = e.z - m.z;
       const along = dx * sx + dz * sz;
       if (along < -e.radius || along > reach + e.radius) continue;
       const side = Math.abs(dx * sz - dz * sx);
-      if (side > C.width + Math.max(0, along) * C.spread + e.radius) continue;
+      if (side > (C.width + Math.max(0, along) * C.spread) * wMul + e.radius) continue;
       applyChill(e, w, p, rate * dt);
       if (doDmg) w.damageEnemy(e, C.damage, { by: p, element: 'ice', kind: 'stream', quiet: true, knock: 0 });
     }
@@ -193,7 +195,7 @@ export const blizzard: SkillDef = {
     if (d > I.blizzard.range) { x = p.x + ((x - p.x) / d) * I.blizzard.range; z = p.z + ((z - p.z) / d) * I.blizzard.range; }
     w.zones.addBlizzard(x, z, p);
     // 🌳 전체 빙결: 눈보라가 끝날 때 안의 적이 모두 얼어붙는다
-    if (p.has('ult+')) w.later(I.blizzard.duration * p.mods.ultTime, () => {
+    if (p.has('ult+')) w.later(I.blizzard.duration * p.ultLen, () => {
       const r = I.blizzard.radius * p.mods.areaMul;
       for (const e of [...w.enemies]) if (!e.dead && !e.untargetable && Math.hypot(e.x - x, e.z - z) <= r + e.radius) applyChill(e, w, p, CONFIG.tree.ice.prisonChill);
       w.particles.ring(x, 0.3, z, 0xd8f8ff, r, 40);

@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import { fireAfterUlt } from '../skills/fireTree';
+import { pathAfterUlt, pathOnFusion, pathOnFusionRequest } from '../skills/pathSkills';
 import { treeFusion } from '../skills/treeFx';
 import { sfx } from '../core/Audio';
 import { trigger } from './reactions';
@@ -23,6 +23,7 @@ export class Fusion {
   }
 
   request(p: Player, w: World) {
+    pathOnFusionRequest(w);
     if (this.fusionPossible(p, w)) {
       if (this.pending && this.pending.p !== p) { this.pending = null; this.cast(w); return; }
       if (!this.pending) {
@@ -43,7 +44,7 @@ export class Fusion {
       p.swing = 1;
       p.lock = 0.3;
       w.ui.floatText(p.ultDef.name + '!', p.x, p.y + 2.1, p.z, `${p.kind} big`);
-      fireAfterUlt(p, w);
+      pathAfterUlt(p, w);
     }
   }
 
@@ -62,6 +63,7 @@ export class Fusion {
     else unison(x, z, a, b, w);
     trigger(f.reaction, x, 2.4, z, w);
     treeFusion(x, z, w);
+    pathOnFusion(x, z, w);
     w.onBond('fusion');
     w.ui.banner(`합체 궁극기 — ${f.name}!`, 2.5);
   }

@@ -16,8 +16,11 @@ export const sparkOrb: SkillDef = {
     const n = 1 + p.mods.multiShot;
     for (let i = 0; i < n; i++) {
       const a = p.aimAngle + (i - (n - 1) / 2) * 0.2;
-      w.projectiles.spawn('spark', m.x, m.z, a, N.spark.speed, N.spark.range, N.spark.damage * p.mods.damage, 'player', {
-        by: p, element: 'lightning', kind: 'spark', shock: CONFIG.status.shockTime, bounces: N.spark.bounces, bounceRange: N.spark.bounceRange, hit: new Set(), knock: 0.3,
+      // 🛤️ 7a 튀는 스파크(+튕김) · 7b 돌아다니는 구슬(느리고 멀리, 관통)
+      const P7 = CONFIG.paths.nova, orb = p.has('L7b');
+      w.projectiles.spawn('spark', m.x, m.z, a, N.spark.speed * (orb ? P7.orb.speed : 1), N.spark.range * (orb ? P7.orb.range : 1), N.spark.damage * p.mods.damage, 'player', {
+        by: p, element: 'lightning', kind: 'spark', shock: CONFIG.status.shockTime, bounces: N.spark.bounces + (p.has('L7a') ? P7.bounce : 0), bounceRange: N.spark.bounceRange, hit: new Set(), knock: 0.3,
+        pierce: orb ? new Set() : undefined,
       });
     }
     sfx('spark', 0.5);
@@ -49,7 +52,7 @@ export const blink: SkillDef = {
     const a = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : p.aimAngle;
     // 벽을 뚫지 않게 조금씩 가 보며 갈 수 있는 가장 먼 곳. 액체·구멍은 cross.tiles칸까지 건너뛴다 (도착은 땅 위)
     const cur = p.groundTop(w.grid);
-    const cross = p.crossRule('blink');
+    const cross = p.crossRule('blink') ?? p.crossRule('dodge');
     let tx = p.x, tz = p.z, gap = 0;
     const maxD = N.blink.distance * (p.mods.areaMul > 1 ? 1.15 : 1);
     // 🎯 꾹 눌러 정한 곳까지만
@@ -97,7 +100,8 @@ export const lightningStrike: SkillDef = {
       hit.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
       const seen = new Set<number>(hit.map((e) => e.id));
       let cur: Enemy | null = hit.find((e) => !e.dead) ?? null;
-      for (let j = 0; j < C.jumps && cur; j++) {
+      const jumps = C.jumps * (p.kind === 'nova' && p.has('L3b') ? 2 : 1); // 🛤️ 3b 낙뢰 연쇄 2배
+      for (let j = 0; j < jumps && cur; j++) {
         cur = w.chainLightning(cur, C.damage * C.chainRatio * p.mods.damage, p, seen);
         if (cur) seen.add(cur.id);
       }
@@ -130,7 +134,7 @@ export const chainStorm: SkillDef = {
   aim: { kind: 'circle', range: 9, radius: N.storm.radius },
   execute(p, w) {
     const C = N.storm;
-    const dur = C.duration * p.mods.ultTime;
+    const dur = C.duration * p.ultLen;
     const n = Math.round(dur / C.every);
     const per = C.bolts * (p.has('ult+') ? CONFIG.tree.nova.ultBolts : 1); // 🌳 번개 2배
     // 🎯 꾹 눌러 정한 자리, 아니면 찌릿이 선 자리에 폭풍이 머문다

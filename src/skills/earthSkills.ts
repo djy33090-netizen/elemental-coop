@@ -13,11 +13,13 @@ export const rockThrow: SkillDef = {
   id: 'rock', name: '바위 던지기', icon: '🪨', cooldown: T.rock.cooldown, lock: 0.12,
   execute(p, w) {
     const m = p.muzzle();
-    const n = 1 + p.mods.multiShot;
+    // 🛤️ 7a 바위 산탄(짧고 여러 개) · 7b 씨앗 탄(떨어진 자리 덩굴)
+    const S7 = CONFIG.paths.terra.shotgun, shot = p.has('L7a'), seed = p.has('L7b');
+    const n = (shot ? S7.count : 1) + p.mods.multiShot, gap = shot ? S7.spread : 0.22;
     for (let i = 0; i < n; i++) {
-      const a = p.aimAngle + (i - (n - 1) / 2) * 0.22;
-      w.projectiles.spawn('rock', m.x, m.z, a, T.rock.speed, T.rock.range, T.rock.damage * p.mods.damage, 'player', {
-        by: p, element: 'earth', kind: 'rock', press: CONFIG.status.pressTime, knock: T.rock.knock, radius: 0.3,
+      const a = p.aimAngle + (i - (n - 1) / 2) * gap;
+      w.projectiles.spawn('rock', m.x, m.z, a, T.rock.speed, T.rock.range * (shot ? S7.range : 1), T.rock.damage * (shot ? S7.damage : 1) * p.mods.damage, 'player', {
+        by: p, element: 'earth', kind: seed ? 'seed' : 'rock', press: CONFIG.status.pressTime, knock: T.rock.knock, radius: 0.3,
       });
     }
     sfx('rock', 0.6);
@@ -84,6 +86,8 @@ function fissureLine(p: Player, w: World, a: number) {
           w.damageEnemy(e, C.damage * big * p.mods.damage, { by: p, element: 'earth', kind: 'fissure', press: CONFIG.status.pressTime, stun: C.stun, knock: C.knock, fromX: p.x, fromZ: p.z });
         }
         w.dungeon.features.hitCratesIn(x, z, C.width, C.damage, w);
+        // 🛤️ 완전 각성 A: 균열 자리에 뜨거운 틈
+        if (p.kind === 'terra' && p.fullA) w.zones.addFlame(Math.round(x), Math.round(z), CONFIG.paths.terra.fullFlame, p, w);
         w.dungeon.hazards.hitElement(x, z, C.width, 'earth', w, p);
         if (i % 2 === 0) sfx('rock', 0.5);
         // 🌳 지진 고리: 끝에서 둥근 지진

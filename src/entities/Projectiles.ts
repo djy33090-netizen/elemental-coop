@@ -1,3 +1,4 @@
+import { pathProjEnd, pathProjImmune } from '../skills/pathSkills';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
@@ -228,6 +229,7 @@ export class Projectiles {
             const hr = pl.radius + p.radius;
             if ((pl.x - p.x) ** 2 + (pl.z - p.z) ** 2 > hr * hr) continue;
             if (pl.iframes > 0) continue;
+            if (pathProjImmune(pl, w)) { w.particles.burst(p.x, p.y, p.z, 0x9a7a5a, 5, 2, 0.08, 0.3, 1); alive = false; break; }
             w.damagePlayer(pl, p.dmg, p.x - p.vx * 0.05, p.z - p.vz * 0.05);
             alive = false;
             break;
@@ -292,7 +294,8 @@ export class Projectiles {
   /** 투사체가 사라질 때: 화염구 폭발, 빙판탄 빙판 */
   private end(p: Proj, w: World) {
     if (p.type === 'fireball') this.explodeFireball(p, w);
-    else if (p.type === 'frostBall') w.zones.addFrostPatch(p.x, p.z, STAFF_STATS.field.patchRadius * (p.by?.mods.areaMul ?? 1), STAFF_STATS.field.patchTime, p.by ?? null, w);
+    pathProjEnd(p, w);
+    if (p.type === 'frostBall') w.zones.addFrostPatch(p.x, p.z, STAFF_STATS.field.patchRadius * (p.by?.mods.areaMul ?? 1), STAFF_STATS.field.patchTime, p.by ?? null, w);
   }
 
   private explodeFireball(p: Proj, w: World) {

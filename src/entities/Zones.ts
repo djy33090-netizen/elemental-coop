@@ -117,7 +117,7 @@ export class Zones {
     disc.rotation.x = -Math.PI / 2;
     disc.position.set(x, 0.05, z);
     this.scene.add(disc);
-    this.blizzards.push({ x, z, r, t: C.duration * by.mods.ultTime, tick: 0, n: 0, by, disc });
+    this.blizzards.push({ x, z, r, t: C.duration * by.ultLen, tick: 0, n: 0, by, disc });
     sfx('blizzard');
   }
 

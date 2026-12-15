@@ -1,3 +1,4 @@
+import { pathHit, pathHurtMul, isFireStarter } from '../skills/pathSkills';
 import type { Rarity } from '../content/types';
 import { Healed } from '../render/Healed';
 import { MAX_LEVEL } from '../content/skilltree';
@@ -313,7 +314,7 @@ export class World {
       const burner = e.status.burn > 0 ? e.status.burnBy : null;
       const r = elementalHit(e, el, this, o.by, o.heavy);
       mult = r.mult; consumed = r.consumed; flat = r.flat;
-      if (burner && burner !== o.by && burner.has?.('L8a') && (consumed || flat !== undefined || mult > 1)) {
+      if (burner && burner !== o.by && isFireStarter(burner) && (consumed || flat !== undefined || mult > 1)) {
         const k = CONFIG.paths.fire.starter;
         mult *= k; if (flat !== undefined) flat *= k;
       }
@@ -325,6 +326,8 @@ export class World {
       this.ui.floatText('원소가 돌아왔다!', p.x, p.y + 2, p.z, 'hint');
       this.particles.burst(p.x, p.y + 1, p.z, 0xffffff, 20, 3, 0.12, 0.6, -1);
     }
+    // 🛤️ 길 효과 (치명타·시동·맹수 등)
+    { const k = pathHit(e, o, this, resonated || consumed || flat !== undefined); mult *= k; if (flat !== undefined) flat *= k; }
     // 보스의 얼어붙은 약점: 불 피해 증가
     if (el === 'fire' && e.status.weak > 0) mult *= CONFIG.chill.bossWeakFireMult;
     // 압박: 받는 피해 증가
@@ -514,6 +517,9 @@ export class World {
 
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
     if (!p.alive() || ((p.iframes > 0 || p.invulnT > 0) && !ignoreIframes)) return;
+    const pm = pathHurtMul(p, fromX, fromZ, this);
+    if (pm <= 0) { sfx('blocked', 0.5); this.ui.floatText('막음', p.x, p.y + 1.6, p.z, 'block'); return; }
+    amount *= pm;
     amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this) * (p.has('guard') ? CONFIG.tree.duel.guard : 1) * warmMul(p, this);
     // 보호막이 먼저 막는다
     if (p.shield > 0) {

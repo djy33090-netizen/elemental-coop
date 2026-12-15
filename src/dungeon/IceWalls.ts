@@ -5,7 +5,7 @@ import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import { CONFIG } from '../config';
 
-interface Wall { x: number; z: number; hp: number; t: number; mesh: THREE.Mesh; rock?: Player }
+interface Wall { x: number; z: number; hp: number; t: number; mesh: THREE.Mesh; rock?: Player; stone?: boolean }
 
 const geo = new THREE.BoxGeometry(0.96, 2.4, 0.96);
 geo.translate(0, 1.2, 0);
@@ -46,19 +46,20 @@ export class IceWalls {
   at(x: number, z: number) { return this.list.find((b) => b.x === x && b.z === z); }
 
   /** 반환: 실제로 세운 칸 수 */
-  place(cells: { x: number; z: number }[], hp: number, duration: number, w: World) {
+  place(cells: { x: number; z: number }[], hp: number, duration: number, w: World, stone = false) {
     let n = 0;
     for (const { x, z } of cells) {
       const g = w.grid;
       if (!g.solid(x, z) || g.getObj(x, z) !== 0 || w.actorOnCell(x, z) || w.dungeon.isFeatureCell(x, z)) continue;
-      const mesh = new THREE.Mesh(geo, this.mat.clone());
+      // stone: 토리 '돌의 요새' 바위벽 (녹지 않는다)
+      const mesh = new THREE.Mesh(stone ? rockGeo : geo, stone ? this.rockMat : this.mat.clone());
       mesh.position.set(x, g.baseHeight(x, z), z);
       mesh.scale.y = 0.05;
       mesh.castShadow = true;
       this.scene.add(mesh);
       g.setObj(x, z, Obj.ICEWALL);
-      this.list.push({ x, z, hp, t: duration, mesh });
-      w.particles.burst(x, 0.3, z, 0xd8f8ff, 8, 2, 0.12, 0.5, 3);
+      this.list.push({ x, z, hp, t: duration, mesh, stone });
+      w.particles.burst(x, 0.3, z, stone ? 0x9a7a5a : 0xd8f8ff, 8, 2, 0.12, 0.5, 3);
       n++;
     }
     return n;
@@ -66,16 +67,16 @@ export class IceWalls {
 
   remove(b: Wall, w: World, melted: boolean) {
     this.scene.remove(b.mesh);
-    if (!b.rock) (b.mesh.material as THREE.Material).dispose();
+    if (!b.rock && !b.stone) (b.mesh.material as THREE.Material).dispose();
     w.grid.setObj(b.x, b.z, Obj.NONE);
     this.list.splice(this.list.indexOf(b), 1);
-    w.particles.burst(b.x, 1, b.z, b.rock ? 0x8a6a4a : melted ? 0xe8f4ff : 0xbff0ff, melted ? 14 : 10, 2.5, 0.14, 0.6, 2);
+    w.particles.burst(b.x, 1, b.z, b.rock || b.stone ? 0x8a6a4a : melted ? 0xe8f4ff : 0xbff0ff, melted ? 14 : 10, 2.5, 0.14, 0.6, 2);
     if (melted) sfx('melt', 0.6);
   }
 
   damageAt(x: number, z: number, dmg: number, w: World) {
     const b = this.at(x, z);
-    if (!b || b.rock) return; // 바위는 불에 녹지 않는다
+    if (!b || b.rock || b.stone) return; // 바위는 불에 녹지 않는다
     b.hp -= dmg;
     b.mesh.scale.x = b.mesh.scale.z = 0.9;
     w.particles.burst(x, 1.2, z, 0xe8f4ff, 3, 1.5, 0.1, 0.4, 2);
@@ -84,7 +85,7 @@ export class IceWalls {
 
   /** 불 폭발 범위 안의 얼음벽을 녹인다 */
   meltRadius(x: number, z: number, r: number, w: World) {
-    for (const b of [...this.list]) if (!b.rock && Math.hypot(b.x - x, b.z - z) <= r + 0.5) this.remove(b, w, true);
+    for (const b of [...this.list]) if (!b.rock && !b.stone && Math.hypot(b.x - x, b.z - z) <= r + 0.5) this.remove(b, w, true);
   }
 
   update(dt: number, w: World) {
@@ -93,14 +94,14 @@ export class IceWalls {
       b.mesh.scale.y = Math.min(1, b.mesh.scale.y + dt * 8);
       b.mesh.scale.x = b.mesh.scale.z = Math.min(1, b.mesh.scale.x + dt * 2);
       const m = b.mesh.material as THREE.MeshLambertMaterial;
-      if (b.rock) { if (b.t <= 0) this.remove(b, w, false); continue; }
+      if (b.rock || b.stone) { if (b.t <= 0) this.remove(b, w, false); continue; }
       m.opacity = b.t < 1 && Math.floor(b.t * 10) % 2 === 0 ? 0.4 : 0.82;
       if (b.t <= 0) this.remove(b, w, false);
     }
   }
 
   clear() {
-    for (const b of this.list) { this.scene.remove(b.mesh); if (!b.rock) (b.mesh.material as THREE.Material).dispose(); }
+    for (const b of this.list) { this.scene.remove(b.mesh); if (!b.rock && !b.stone) (b.mesh.material as THREE.Material).dispose(); }
     this.list = [];
   }
 }

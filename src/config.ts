@@ -589,8 +589,8 @@ export const CONFIG = {
     /** 강 건너기: 대시·회피·점멸이 액체 위를 지나갈 수 있는 최대 칸 수 */
     cross: {
       fire: { mode: 'dodge', tiles: 3 },
-      warrior: { mode: 'dash', tiles: 2 },
-      nova: { mode: 'blink', tiles: 4 },
+      warrior: { mode: 'dodge', tiles: 2 },
+      nova: { mode: 'dodge', tiles: 4 },
       wind: { mode: 'dodge', tiles: 4 },
     } as Record<string, { mode: 'dash' | 'dodge' | 'blink'; tiles: number }>,
     /** 몸으로 바람을 막는 캐릭터 (방패를 든 곰돌) */
@@ -881,6 +881,103 @@ export const CONFIG = {
       resonance: { pull: 7, damage: 1.4 },
       /** 10a 궁극기 위력 / 10b 짝의 궁극기 게이지를 채우는 비율 / 완전 각성 B 부활 체력 */
       ultPow: 1.5, ultGift: 0.5, reviveHp: 0.5,
+    },
+    /** 10레벨 '궁극기 지속 2배' 같은 각성의 배율 */
+    ultLong: 2,
+    /** ❄️ 빙냥: A 얼음 칼날 · B 얼음 방패 */
+    ice: {
+      /** 2a 서리 도약: 뒤로 물러나며 발밑 빙판 · 6b 도약 뒤 얼음창 하나 */
+      leap: { cooldown: 6, distance: 4, time: 0.22, patchR: 2, patchT: 3.5 },
+      /** 2b 얼음 감옥: 한 적을 time초 가둠, 갇힌 적은 mul배 피해 · 보스는 냉기 bossChill · 6b 깨질 때 파편 */
+      prison: { cooldown: 8, range: 9, time: 2, mul: 1.3, bossChill: 60, shardR: 2.4, shardDamage: 24 },
+      /** 5b 얼음 성채: 둘레 radius칸 얼음 성벽 time초 */
+      fort: { radius: 4, time: 6, hp: 220 },
+      /** 4a 냉기 걸린 적에게 치명타 배율 / 4b 짝이 range 안이면 냉기 chill배 */
+      crit: 1.5, together: { range: 5, chill: 2 },
+      /** 7a 서리 총알(좁게, 냉기 2배) / 7b 서리 안개(넓고 짧게, 느려짐) */
+      stream: { narrow: 0.55, narrowChill: 2, wide: 1.7, wideRange: 0.6, wideSlow: 1.4 },
+      /** 8a 내가 얼린 적이 짝에게 받는 피해 배율 */
+      frozenMul: 1.3,
+      /** 9a 삼중 공명 뒤 산산조각 폭발 */
+      shatter: { radius: 4, damage: 40 },
+      /** 완전 각성 B: 짝 체력 at 아래면 얼음 보호막 (cooldown초에 한 번) */
+      guard: { at: 0.3, shield: 40, time: 5, cooldown: 20 },
+    },
+    /** 🐻 곰돌: A 돌격 · B 수호 */
+    warrior: {
+      /** 1b 방패 들기: time초 동안 앞쪽(arc) 공격을 막고 강타 충전 · 3a 짝(mateRange 안)도 mateMul배 · 3b 투사체 반사 */
+      guard: { cooldown: 6, time: 2.5, arc: 1.4, mateRange: 3, mateMul: 0.4 },
+      /** 2a 내려찍기: 뛰어올라 내려찍기 · 6a 한 번 더 · 6b 균열(crack초 동안 압박) */
+      slam: { cooldown: 7, range: 5, radius: 2.6, damage: 36, stun: 0.6, again: 0.45, crackT: 3, crackEvery: 0.5, crackDamage: 6 },
+      /** 5b 수호의 포효: time초 둘 다 받는 피해 mul배, radius 안 적 stun초 기절 */
+      roar: { time: 6, mul: 0.5, radius: 4.5, stun: 1.4 },
+      /** 4a 맹수: 체력이 0에 가까울수록 강타 피해 최대 +beast / 4b 든든한 등: 곁의 짝 피해 배율 */
+      beast: 0.8, back: { range: 3, mul: 0.75 },
+      /** 6a 도발 범위 배율 · 7a 3타째 강타 배율 · 7b 짝 쪽으로 미는 힘 */
+      tauntWide: 2, finisher: 1.5, nudge: 4,
+      /** 8a 상태이상을 강타로 터뜨릴 때 / 8b 기절한 적에게 짝의 원소가 쌓이는 배율 */
+      heavy8: 1.5, stunned8: 2,
+      /** 9a 마무리 폭발 / 9b 합심기 동안 무적 시간 */
+      res9: { radius: 3.5, damage: 50 }, fusionGuard: 3,
+      /** 10b 궁극기 끝날 때 회복 / 완전 각성 A 체력 절반 아래 돌진 쿨타임 */
+      ultHeal: 35, fullCd: 0.3,
+    },
+    /** ⚡ 찌릿: A 번개 속도 · B 전기 함정 */
+    nova: {
+      /** 1b 전기 덫: 밟으면 터짐 · 3a max3a개 · 3b 끌어당김 */
+      trap: { cooldown: 2.5, range: 7, max: 3, max3a: 5, trigger: 0.9, radius: 2, damage: 26, pull: 8, life: 30 },
+      /** 2b 피뢰침: every초마다 radius 안 적에게 번개 · 6a 두 개 · 6b 짝의 공격에 감전 */
+      rod: { cooldown: 10, range: 7, time: 10, every: 1.2, radius: 4.5, damage: 14 },
+      /** 4a 과충전: dist칸 움직이면 다음 공격 mul배 / 4b 정전기장: 설치물 range 안 적에게 짝의 공격이 감전 */
+      overcharge: { dist: 10, mul: 1.5 }, field: 3,
+      /** 5b 뇌운 기둥: 설치물 사이 전기 울타리 */
+      fence: { time: 8, every: 0.3, damage: 10, width: 0.9 },
+      /** 7a 튕김 +1 / 7b 돌아다니는 구슬(느리고 멀리) */
+      bounce: 1, orb: { speed: 0.45, range: 1.8 },
+      /** 8a 반응이 옆 적에게 번짐 / 8b 설치물 근처 짝의 반응 한 번 더 */
+      spread8: { range: 4, ratio: 0.5 }, echo8: { range: 4, radius: 2.4, damage: 22 },
+      /** 9a 삼중 공명 뒤 연쇄 수 */
+      chain9: 5,
+    },
+    /** 🌰 토리: A 지진 · B 뿌리 */
+    terra: {
+      /** 3b 기둥이 솟을 때 적을 띄움 */
+      launch: { radius: 1.4, stun: 1, damage: 18 },
+      /** 2a 바위 낙하 · 6a 세 개 · 6b 굴러감 */
+      rockfall: { cooldown: 7, range: 8, delay: 0.6, radius: 2.2, damage: 44, spread: 1.8, roll: 5, rollEvery: 0.12 },
+      /** 4a 땅울림: 압박 걸린 적 하나마다 +per (최대 max배) / 4b 뿌리내리기: 곁의 짝도 */
+      quake: { per: 0.1, max: 1.5, range: 8 }, root: { range: 4 },
+      /** 5b 돌의 요새: 둘을 감싸는 바위벽, 안의 적 기절 */
+      fortress: { radius: 4, time: 6, hp: 260, every: 0.5, stun: 1.2 },
+      /** 7a 바위 산탄 / 7b 씨앗 탄 (떨어진 자리 덩굴) */
+      shotgun: { count: 5, spread: 0.18, range: 0.55, damage: 0.55 }, seed: { radius: 1.4, time: 4, every: 0.5 },
+      /** 8a 내 땅이 반응을 일으키면 / 8b 압박 걸린 적이 짝에게 받는 피해 */
+      react8: 1.4, press8: 1.3,
+      /** 9a 무너짐 / 9b 바위 고리 기절 */
+      crater: { radius: 4, damage: 40 }, ring9: { stun: 1.5 },
+      /** 10b 궁극기 안에서 회복 / 완전 각성 A 균열 자리 뜨거운 틈 */
+      heal10: { every: 0.5, heal: 4, time: 5 }, fullFlame: 2,
+    },
+    /** 🍃 산들: A 칼바람 · B 순풍 */
+    wind: {
+      /** 1b 순풍의 길: 지나가는 짝이 빨라짐 · 3a 두 개 · 3b 적의 투사체를 흘림 */
+      path: { cooldown: 6, length: 8, width: 1.3, time: 6, speed: 1.35 },
+      /** 2b 깃털 도약: 둘 다 time초 피해 무시 · 6a 두 번 · 6b 착지 충격파 */
+      feather: { cooldown: 7, time: 1, radius: 2.5, damage: 20, knock: 6 },
+      /** 4a 벽에 부딪히면 추가 피해 / 4b 곁의 짝 이동·공격 속도 */
+      slam: 20, breeze: { range: 5, speed: 1.15, atk: 1.25 },
+      /** 5b 바람의 노래: time초 재사용 대기 cd배 + 빠름 */
+      song: { time: 8, cd: 0.5, speed: 1.3 },
+      /** 6b 회오리가 지나간 길에 칼바람 */
+      trail: { every: 0.35, radius: 1.3, damage: 8 },
+      /** 7a 부메랑 칼날(돌아오는 피해 배율) / 7b 짝 쪽으로 미는 힘 */
+      boomerang: 0.7, nudge: 3,
+      /** 8a 반응 범위 / 8b 바람에 뜬 적이 짝에게 받는 피해 (치명타) */
+      spread8: 1.5, crit8: 1.5,
+      /** 9a 한 번 더 퍼지는 바람 / 9b 동료를 끌어오는 거리 */
+      wave9: { radius: 5, damage: 24 }, pull9: 12,
+      /** 10a 궁극기 범위 / 10b 궁극기 동안 동료 피해 / 완전 각성 B 부활 속도 */
+      area10: 2, dmg10: 1.3, revive: 3,
     },
   },
   /** 🎯 꾹 눌러 조준: hold초 넘게 누르면 조준 표시, 떼는 곳에 쓴다. range: 최대 거리, moveSpeed: 조준 장치가 없을 때(키보드 P2·패드 왼스틱) 표시 이동 속도

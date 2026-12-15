@@ -9,6 +9,11 @@ import type { SkillDef } from '../../skills/Skill';
 import type { UpgradeDef } from '../types';
 import type { TreeFlag } from '../skilltree';
 import { FIRE_PATH } from './fire';
+import { ICE_PATH } from './ice';
+import { WARRIOR_PATH } from './warrior';
+import { NOVA_PATH } from './nova';
+import { TERRA_PATH } from './terra';
+import { WIND_PATH } from './wind';
 
 export type Side = 'a' | 'b';
 export type PathKind = 'skill' | 'upgrade' | 'passive' | 'ult' | 'basic' | 'pair' | 'resonance' | 'awaken';
@@ -40,11 +45,11 @@ export interface CharPath {
   derive(p: Player): TreeFlag[];
 }
 
-export const PATHS: Partial<Record<CharacterId, CharPath>> = { fire: FIRE_PATH };
+export const PATHS: Partial<Record<CharacterId, CharPath>> = { fire: FIRE_PATH, ice: ICE_PATH, warrior: WARRIOR_PATH, nova: NOVA_PATH, terra: TERRA_PATH, wind: WIND_PATH };
 export const hasPath = (k: CharacterId) => !!PATHS[k];
 
 /** refreshLoadout이 다시 계산하는 표시 (고른 것에서 나온다) */
-const DERIVED: TreeFlag[] = ['skill2', 'ult', 'up1', 'up2', 'v1a', 'v1b', 'v2a', 'v2b', 'ult+'];
+const DERIVED: TreeFlag[] = ['skill2', 'ult', 'up1', 'up2', 'v1a', 'v1b', 'v2a', 'v2b', 'ult+', 'passive'];
 
 export const flagOf = (lv: number, side: Side) => `L${lv}${side}` as TreeFlag;
 export function pickOf(p: Player, lv: number): Side | null {

@@ -93,7 +93,7 @@ export const stormEye: SkillDef = {
     let { x, z } = p.aimPoint;
     const d = Math.hypot(x - p.x, z - p.z);
     if (d > C.range) { x = p.x + ((x - p.x) / d) * C.range; z = p.z + ((z - p.z) / d) * C.range; }
-    const dur = C.duration * p.mods.ultTime * (p.has('ult+') ? CONFIG.tree.wind.eyeMul : 1), r = C.radius * p.mods.areaMul; // 🌳 긴 폭풍의 눈
+    const dur = C.duration * p.ultLen * (p.has('ult+') ? CONFIG.tree.wind.eyeMul : 1), r = C.radius * p.mods.areaMul * (p.kind === 'wind' && p.has('L10a') ? CONFIG.paths.wind.area10 : 1); // 🌳 긴 폭풍의 눈
     const y = w.grid.levelAt(Math.round(x), Math.round(z));
     // 친구 화면에도 보이게: 바닥 표시 + 가운데 회오리 (투사체로 동기화된다)
     w.telegraphs.circle(x, y, z, r, dur, 0x9ef0c0);

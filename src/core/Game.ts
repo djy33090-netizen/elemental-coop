@@ -9,6 +9,7 @@ import { audio, sfx, type Sfx, type Track } from './Audio';
 import { tickPassives, PASSIVES } from '../content/passives';
 import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, pickOf } from '../content/paths';
 import { resetFireTree, updateFireTree } from '../skills/fireTree';
+import { resetPathFx, updatePathFx } from '../skills/pathSkills';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, type TreeFlag } from '../content/skilltree';
 import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
@@ -651,6 +652,7 @@ export class Game {
     w.players = s.kinds.map((k, i) => this.makePlayer(k, i, s.staffs[i]));
     setPathRoster(w.players);
     resetFireTree();
+    resetPathFx();
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
     // 영구 강화 → 고른 강화를 순서대로 다시 적용 (능력치는 저장하지 않는다)
     const B = meta.bonus();
@@ -827,6 +829,7 @@ export class Game {
     w.players = this.kinds.map((k, i) => this.makePlayer(k, i, this.staffs[i]));
     setPathRoster(w.players);
     resetFireTree();
+    resetPathFx();
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
     // 영구 강화 · 어려움 모드
     const B = meta.bonus();
@@ -1437,6 +1440,7 @@ export class Game {
     w.dungeon.update(dt, w);
     w.updateTimers(dt);
     updateFireTree(w, dt);
+    updatePathFx(w, dt);
 
     if (this.treeQueue.length && !w.enemies.some((e) => !e.dead && !e.prop)) {
       this.upgradeDelay -= dt;

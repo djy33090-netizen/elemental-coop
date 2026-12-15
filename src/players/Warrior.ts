@@ -84,7 +84,9 @@ export class Warrior extends Player {
   damageTakenMul() { return this.tauntT > 0 ? (this.has('up2') ? CONFIG.tree.warrior.tauntGuard : W.taunt.guard) : 1; }
 
   cooldownOf(i: number) {
-    if (i === 0) return (this.combo === 0 ? W.cleave.finisherCooldown : W.cleave.cooldown) / this.mods.attackSpeed;
+    if (i === 0) return (this.combo === 0 ? W.cleave.finisherCooldown : W.cleave.cooldown) / this.mods.attackSpeed * this.pathCd;
+    // 🛤️ 완전 각성 A: 체력 절반 아래에서는 돌진 쿨타임이 거의 없다
+    if (this.fullA && this.slots[i].def.id === 'charge' && this.hp < this.maxHp / 2) return CONFIG.paths.warrior.fullCd;
     return super.cooldownOf(i);
   }
 
@@ -142,7 +144,11 @@ export class Warrior extends Player {
         da = Math.atan2(Math.sin(da), Math.cos(da));
         if (Math.abs(da) > arc / 2) continue;
       }
-      w.damageEnemy(e, dmg * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'melee', knock, stun, heavy: true, big, quiet, fromX: this.x, fromZ: this.z });
+      // 🛤️ 7b 방패 밀치기: 짝 쪽으로 밀어 보낸다
+      let fx = this.x, fz = this.z, kn = knock;
+      const mate = this.has('L7b') ? w.players.find((q) => q !== this && q.alive()) : undefined;
+      if (mate) { fx = e.x - (mate.x - e.x); fz = e.z - (mate.z - e.z); kn = Math.max(knock, CONFIG.paths.warrior.nudge); }
+      w.damageEnemy(e, dmg * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'melee', knock: kn, stun, heavy: true, big, quiet, fromX: fx, fromZ: fz });
       hits++;
     }
     // 얼음 장벽도 깨부순다
@@ -206,7 +212,7 @@ export class Warrior extends Player {
     this.move(w.grid, Math.sin(this.facing) * (fin ? 0.45 : 0.28), Math.cos(this.facing) * (fin ? 0.45 : 0.28));
     w.later(C.windup * (fin ? 1.6 : 1), () => {
       if (!this.alive()) return;
-      const hits = this.strike(w, C.range * (fin ? 1.1 : 1), fin ? 1.5 : C.arc, C.damage[i], C.knock[i], C.stun[i], fin);
+      const hits = this.strike(w, C.range * (fin ? 1.1 : 1), fin ? 1.5 : C.arc, C.damage[i] * (fin && this.has('L7a') ? CONFIG.paths.warrior.finisher : 1), C.knock[i], C.stun[i], fin);
       this.addSlash(w, this.facing, fin ? 1.4 : C.arc * 1.05, C.range * (fin ? 1.15 : 1.05), fin ? 0.15 : 0.75, fin ? 0.28 : 0.18);
       if (fin) {
         // 내려찍기: 바닥이 갈라지는 충격
@@ -260,7 +266,7 @@ export class Warrior extends Player {
 
   doTaunt(w: World) {
     const C = W.taunt;
-    const r = C.radius * this.mods.areaMul;
+    const r = C.radius * this.mods.areaMul * (this.has('L6a') ? CONFIG.paths.warrior.tauntWide : 1); // 🛤️ 6a 도발 범위 2배
     this.tauntT = C.duration;
     let n = 0;
     for (const e of w.enemies) {
@@ -284,7 +290,7 @@ export class Warrior extends Player {
     const a = this.aimAngle;
     this.facing = a;
     this.splitT = C.windup + 0.25;
-    const len = C.length * this.mods.ultTime;
+    const len = C.length * this.ultLen;
     const ox = this.x, oz = this.z;
     sfx('charge', 0.6);
     const hit = new Set<number>();

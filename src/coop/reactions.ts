@@ -1,4 +1,5 @@
 // 원소 반응의 '효과'. 언제 터지는지·이름·색·소리는 content/reactions.ts 데이터에 있다.
+import { pathReaction, reactionScale } from '../skills/pathSkills';
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
 import type { World } from '../core/World';
@@ -261,8 +262,8 @@ export function elementalHit(e: Enemy, element: Element, w: World, by?: Player, 
     s.lock = CONFIG.reactions.lockout;
     // 짝이 건 상태이상 위에 기폭 불멍의 불이 닿았다
     const mateStatus = (s.chill > 0 || s.shock > 0 || s.press > 0 || s.gust > 0 || s.frozen > 0);
-    rScale = by?.has?.('L8b') && element === 'fire' && mateStatus ? CONFIG.paths.fire.detonator : 1;
-    try { return fx(e, element, w, by); } finally { rScale = 1; }
+    rScale = reactionScale(by, element, mateStatus);
+    try { return fx(e, element, w, by); } finally { rScale = 1; pathReaction(e, element, by, w); }
   }
   return { mult: 1, consumed: false };
 }

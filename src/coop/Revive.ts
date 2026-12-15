@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { reviveMul } from '../skills/pathSkills';
 import type { World } from '../core/World';
 
 /** 쓰러짐/부활: 동료가 옆에서 상호작용 버튼을 누르고 있으면 부활 */
@@ -19,7 +20,7 @@ export class Revive {
       const mash = act && !this.prevAct[i];
       this.prevAct[i] = act;
       if (near && helper.cmd?.interact) {
-        this.progress[i] += (dt / CONFIG.coop.reviveTime) * w.coop.reviveSpeed;
+        this.progress[i] += (dt / CONFIG.coop.reviveTime) * w.coop.reviveSpeed * reviveMul(helper);
         // 💪 쓰러진 사람도 버튼을 연타해서 같이 일어난다
         if (mash) { this.progress[i] += CONFIG.together.mash; w.particles.burst(p.x, p.y + 0.6, p.z, 0xffe070, 3, 2, 0.08, 0.3, 2); if (Math.random() < 0.35) w.ui.floatText('💪', p.x, p.y + 1.4, p.z, 'hint'); }
         if (Math.random() < 0.5) w.particles.burst(p.x, p.y + 0.4, p.z, 0x7dff9a, 1, 1, 0.08, 0.4, 2);

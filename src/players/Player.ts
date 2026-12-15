@@ -112,6 +112,8 @@ export abstract class Player extends Actor {
   echoing = false;
   /** 스킬을 쓰기 직전 위치 (점멸 자리 덫 등) */
   castX = 0; castZ = 0;
+  /** 🛤️ 길 효과로 잠깐 바뀌는 배율 (매 프레임 pathFx가 다시 계산): 재사용 대기 · 이동 속도 · 주는 피해 */
+  pathCd = 1; pathSpd = 1; pathDmg = 1;
 
   constructor(readonly index: number, readonly def: CharacterDef) {
     super(voxelMaterial());
@@ -139,10 +141,15 @@ export abstract class Player extends Actor {
     const s = this.slots[i];
     let c = s.def.cooldown * (this.mods.cd[s.def.id] ?? 1) * well.m.cd;
     if (i === 0) c /= this.mods.attackSpeed;
-    return c;
+    return c * this.pathCd;
   }
 
   alive() { return !this.downed && !this.dead; }
+  /** 궁극기 지속·길이 배율 (빙냥·찌릿 10b, 곰돌 10a는 2배) */
+  get ultLen() {
+    const k = this.kind, long = (this.has('L10b') && (k === 'ice' || k === 'nova')) || (this.has('L10a') && k === 'warrior');
+    return this.mods.ultTime * (long ? CONFIG.paths.ultLong : 1);
+  }
   ultReady() { return this.ult >= CONFIG.ult.max && this.has('ult'); }
   /** 🛤️ 완전 각성 (길 완주 + 10레벨도 같은 길) */
   get fullA() { return hasPath(this.kind) && isFull(this, 'a'); }
@@ -452,7 +459,7 @@ export abstract class Player extends Actor {
     } else {
       if (mag > 0.1) {
         const slow = (this.lock > 0 ? 0.4 : cmd.fire ? 0.8 : 1) * (w.dungeon?.hazards.slowAt(this.x, this.z) ?? 1);
-        const sp = this.baseSpeed * this.mods.speed * slow * passiveSpeedMul(this, w) * dt;
+        const sp = this.baseSpeed * this.mods.speed * slow * passiveSpeedMul(this, w) * this.pathSpd * dt;
         this.move(w.grid, wx * sp, wz * sp);
         this.facing = Math.atan2(wx, wz);
         this.moving = true;

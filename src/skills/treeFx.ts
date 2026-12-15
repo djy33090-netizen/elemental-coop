@@ -14,7 +14,10 @@ export function treeAfterCast(p: Player, w: World, i: number) {
   // 같은 스킬 한 번 더: 화염구 2연발 · 낙뢰 2줄기 · 돌풍 2연타
   if (s1 && p.has('up1') && (k === 'fire' || k === 'nova' || k === 'wind')) p.queueEcho(i, T.echoDelay, k === 'wind' ? 0 : T.echoAngle);
   // 두 번 쓰기: 돌진 2회 충전 · 이중 점멸
-  if ((k === 'warrior' && s1 && p.has('up1')) || (k === 'nova' && !s1 && p.has('v2b')) || (k === 'fire' && !s1 && p.has('L6a') && p.slots[i].def.id === 'dash')) {
+  // 🛤️ 빙냥 3a: 얼음벽 2개 (옆 방향으로 한 번 더)
+  if (s1 && k === 'ice' && p.has('L3a') && p.slots[i].def.id === 'wall') p.queueEcho(i, T.echoDelay, Math.PI / 4);
+  const id = p.slots[i].def.id;
+  if ((k === 'warrior' && s1 && p.has('up1')) || (k === 'nova' && !s1 && p.has('v2b')) || (!s1 && p.has('L6a') && ((k === 'fire' && id === 'dash') || (k === 'ice' && id === 'leap') || (k === 'wind' && id === 'feather')))) {
     if (p.extraReady[i]) {
       p.slots[i].cd = T.chargeGap;
       p.extraReady[i] = false;
