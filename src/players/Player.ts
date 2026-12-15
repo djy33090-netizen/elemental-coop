@@ -1,4 +1,5 @@
 import { emptyArts, type ArtSlot } from '../coop/Artifacts';
+import { well } from '../progression/Well';
 import { BLOCKED, HOLE_LIMIT } from '../dungeon/Grid';
 import * as THREE from 'three';
 import { sfx } from '../core/Audio';
@@ -122,7 +123,7 @@ export abstract class Player extends Actor {
 
   cooldownOf(i: number) {
     const s = this.slots[i];
-    let c = s.def.cooldown * (this.mods.cd[s.def.id] ?? 1);
+    let c = s.def.cooldown * (this.mods.cd[s.def.id] ?? 1) * well.m.cd;
     if (i === 0) c /= this.mods.attackSpeed;
     return c;
   }

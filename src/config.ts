@@ -403,6 +403,31 @@ export const CONFIG = {
     },
   },
   /** 🏫 학교 마을 (판 사이 거점). 값은 모두 공명 조각 */
+  /** 🕳️ 깊은 우물 (엔딩 뒤): 위협 단계마다 조건이 하나씩 쌓이고, 보상 배율이 오른다 */
+  well: {
+    rewardPer: 0.2,
+    /** 단계 1~10: 앞 단계 조건을 모두 포함 (배율은 곱해진다) */
+    threats: [
+      { name: '단단한 마물', desc: '적 체력 +20%', hp: 1.2 },
+      { name: '날카로운 발톱', desc: '적 피해 +15%', dmg: 1.15 },
+      { name: '정예의 행진', desc: '정예가 더 자주 (+15%)', elite: 0.15 },
+      { name: '메마른 땅', desc: '회복 하트가 절반만 떨어진다', heart: 0.5 },
+      { name: '서두르는 발걸음', desc: '적 이동 속도 +15%', speed: 1.15 },
+      { name: '왕의 위엄', desc: '보스 체력 +25%', bossHp: 1.25 },
+      { name: '무거운 마음', desc: '시작 최대 체력 -15%', maxHp: 0.85 },
+      { name: '느린 주문', desc: '스킬 재사용 대기 +15%', cd: 1.15 },
+      { name: '더 단단한 마물', desc: '적 체력 +20% (한 번 더)', hp: 1.2 },
+      { name: '우물의 끝', desc: '적 피해 +20% (한 번 더)', dmg: 1.2 },
+    ] as { name: string; desc: string; hp?: number; dmg?: number; elite?: number; heart?: number; speed?: number; bossHp?: number; maxHp?: number; cd?: number }[],
+    /** 끝없는 우물: 지역을 이만큼 지나면 그 단계를 깬 것으로 친다 (다음 단계 열림) */
+    endlessClear: 3,
+    /** 끝없는 우물에서 지역마다 받는 조각 */
+    endlessPer: 6,
+    /** 보스 러시: 방 수 (시작 → 쉼터 → 보스) */
+    rushRooms: [3, 3] as [number, number],
+    /** 오늘의 우물: 고정 위협 단계 */
+    dailyThreat: 3,
+  },
   town: {
     walkSpeed: 5.2, talkRange: 2.4,
     /** 대장간: 지금 레벨 → 다음 레벨 비용 (Lv1→2, 2→3, 3→4, 4→5) */

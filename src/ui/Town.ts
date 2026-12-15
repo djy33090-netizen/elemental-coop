@@ -12,6 +12,7 @@ import { meta } from '../progression/Meta';
 import { townSave } from '../progression/TownSave';
 import { records } from '../progression/Records';
 import { josa } from './josa';
+import { wellSave, wellReward, dailySeed, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
 import type { Player } from '../players/Player';
 import type { PlayerCommand } from '../core/Input';
 
@@ -45,6 +46,7 @@ export class Town {
   onDepart: () => void = () => {};
   onBack: () => void = () => {};
   onFountain: () => void = () => {};
+  onWell: (m: WellMode, threat: number) => void = () => {};
   private keyHandler = (e: KeyboardEvent) => { if (e.key === 'Escape' && this.panel) { e.stopPropagation(); this.closePanel(); } };
   private clickHandler = (e: PointerEvent) => this.tapGround(e);
 
@@ -79,7 +81,9 @@ export class Town {
   }
 
   /** 주민을 구했으면 가게가 열린다 (포탈·샘은 늘 열림, 두루는 엔딩을 봐야 깨어남) */
-  private isOpen(s: StallDef) { return s.kind === 'portal' || this.rescued(s); }
+  private isOpen(s: StallDef) { return s.kind === 'portal' || (s.kind === 'well' ? Town.wellOpen() : this.rescued(s)); }
+  /** 깊은 우물: 엔딩(쿠키 장면)을 본 뒤에 열린다 */
+  static wellOpen() { return records.get().clears > 0 || worldSave.has('scenes', 'post_credits'); }
   private rescued(s: StallDef) { return !s.region || worldSave.has('rescued', s.region); }
   private stallName(s: StallDef) {
     const r = s.region ? REGIONS.find((q) => q.id === s.region) : null;
@@ -134,6 +138,10 @@ export class Town {
       this.portalRing.add(new THREE.Mesh(boxesGeometry(ring), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.5, 1.5, 1.5) })));
       this.portalRing.position.set(0, 1.7, 0);
       g.add(this.portalRing);
+    } else if (s.kind === 'well') {
+      boxes = [[0, 0.4, 0, 2.6, 0.8, 2.6, 0x7a7488], [0, 0.82, 0, 1.8, 0.06, 1.8, open ? 0x140a24 : 0x8a8490],
+        [-1.1, 1.6, 0, 0.25, 2.4, 0.25, 0x5a4a3a], [1.1, 1.6, 0, 0.25, 2.4, 0.25, 0x5a4a3a], [0, 2.85, 0, 2.6, 0.2, 0.4, 0x5a4a3a], [0, 2.3, 0, 0.3, 0.6, 0.3, 0x8a6a48]];
+      if (open) boxes.push([0, 0.86, 0, 0.3, 0.04, 0.3, 0xc8a0ff]);
     } else if (s.kind === 'observatory') {
       boxes = [[0, 2, 0, 2.6, 4, 2.6, open ? 0xd8d0c0 : 0x8a8a8a], [0, 4.4, 0, 2.2, 0.8, 2.2, dim(c, 0.8)], [0.6, 4.9, 0.6, 0.5, 0.5, 1.4, 0x404850], [0, 0.9, 1.31, 0.9, 1.8, 0.05, 0x5a4030]];
     } else if (s.kind === 'mail') {
@@ -323,9 +331,42 @@ export class Town {
     } else if (s.kind === 'observatory') {
       if (records.get().clears > 0) body.append(h('div', 'tp-say', '두루: …오래 잤구나, 토리. 기록은 다 읽었다. 우물 밑에서 아직 무언가가 울리고 있어. 갈 준비가 되면 말해 다오.'));
       else body.append(h('div', 'tp-note', '악마의 문을 닫으면 깨어날지도 모른다.'));
+    } else if (s.kind === 'well') {
+      this.fillWell(body);
     } else if (s.kind === 'skins' || s.kind === 'garden') {
       body.append(h('div', 'tp-note', s.kind === 'skins' ? '찬란이 새 옷감을 고르는 중이다. 곧 꾸미기 상품이 들어온다.' : '보름이 화단을 고르는 중이다. 곧 작은 친구들이 놀러 온다.'));
     }
+  }
+
+  /** 🕳️ 깊은 우물: 모드 고르기 + 위협 단계 (단계마다 조건 하나, 보상 배율 ↑) */
+  private wellSel: Record<WellMode, number> = { endless: 0, rush: 0, daily: CONFIG.well.dailyThreat };
+  private fillWell(body: HTMLElement) {
+    const W = CONFIG.well, sv = wellSave.data;
+    const fmt = (t: number) => `${Math.floor(t / 60)}분 ${t % 60}초`;
+    const info: Record<WellMode, string> = {
+      endless: `지역을 끝없이 내려간다. 내려갈수록 마물이 강해진다. 지역 ${W.endlessClear}곳을 지나면 단계 통과.${sv.deep ? ` · 최고 ${sv.deep}곳` : ''}`,
+      rush: `모든 지역의 보스와 차례로 싸운다. 방은 셋뿐.${sv.rushBest ? ` · 최고 ${fmt(sv.rushBest)}` : ''}`,
+      daily: `오늘 날짜로 정해진 던전 (위협 ${W.dailyThreat}단계 고정). 모두 같은 길을 걷는다.${sv.daily.day === dailySeed() && sv.daily.best ? ` · 오늘 최고 ${fmt(sv.daily.best)}` : ''}`,
+    };
+    for (const m of ['endless', 'rush', 'daily'] as WellMode[]) {
+      const max = m === 'daily' ? W.dailyThreat : wellSave.maxThreat(m);
+      const cur = Math.min(this.wellSel[m], max);
+      const row = h('div', 'tp-row well-row', `<span class="ti">${WELL_ICON[m]}</span><span><b>${WELL_NAME[m]}</b><br><em>${info[m]}</em></span>`);
+      const ctl = h('div', 'well-ctl');
+      if (m !== 'daily') {
+        const minus = h('button', 'pbtn wl-m', '−'), plus = h('button', 'pbtn wl-p', '+');
+        minus.addEventListener('click', () => { this.wellSel[m] = Math.max(0, cur - 1); sfx('ui'); body.innerHTML = ''; this.fillWell(body); });
+        plus.addEventListener('click', () => { this.wellSel[m] = Math.min(max, cur + 1); sfx(cur < max ? 'ui' : 'blocked', 0.5); body.innerHTML = ''; this.fillWell(body); });
+        ctl.append(minus, h('span', 'wl-lv', `위협 ${cur}<small>/${max}</small>`), plus);
+      } else ctl.append(h('span', 'wl-lv', `위협 ${cur}`));
+      const go = h('button', 'pbtn wl-go', `출발 <small>🔮×${wellReward(cur).toFixed(1)}</small>`);
+      go.addEventListener('click', () => { this.onWell(m, cur); this.closePanel(); sfx('portal', 0.6); this.depart(); });
+      ctl.append(go);
+      row.append(ctl);
+      body.append(row);
+      if (cur > 0) body.append(h('div', 'tp-note wl-list', CONFIG.well.threats.slice(0, cur).map((t, i) => `${i + 1}. <b>${t.name}</b> — ${t.desc}`).join('<br>')));
+    }
+    body.append(h('div', 'tp-note', '한 단계를 깨면 다음 단계가 열린다. 보통 판은 가운데 출발 포탈로.'));
   }
 
   private depart() {

@@ -78,6 +78,7 @@ export class DebugPanel {
     const town = this.gui.addFolder('🏫 학교 마을');
     town.add({ go: () => meta.add(100) }, 'go').name('🔮 공명 조각 +100');
     town.add({ go: () => { for (const r of REGIONS) worldSave.add('rescued', r.id); } }, 'go').name('주민 모두 구출 (마을 다시 들어가면 반영)');
+    town.add({ go: () => worldSave.add('scenes', 'post_credits') }, 'go').name('🕳️ 깊은 우물 열기');
     town.close();
     prog.add({ go: () => { const r = loadRun(); console.info('[저장]', r ? `${r.label} · 강화 ${r.ups.length}개 · ${Math.round(r.stats.time)}초` : '없음'); } }, 'go').name('저장 내용 보기 (콘솔)');
     prog.add({ go: () => { try { localStorage.removeItem('ef-story-seen'); localStorage.removeItem('ef-rel'); } catch { /* 없음 */ } location.reload(); } }, 'go').name('이야기·관계 처음부터 (새로고침)');

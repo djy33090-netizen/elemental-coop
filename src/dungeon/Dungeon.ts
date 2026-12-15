@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { well } from '../progression/Well';
 import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { part } from '../core/Voxel';
@@ -6,7 +7,7 @@ import { makeElite } from '../entities/Elite';
 import { Buildings } from './Buildings';
 import { Hazards } from './Hazards';
 import { josa } from '../ui/josa';
-import { generateDungeon, floorBoss, regionOf, type DungeonData, type Room, type Feature, type Altar } from './Generator';
+import { generateDungeon, floorBoss, regionOf, isLastFloor, type DungeonData, type Room, type Feature, type Altar } from './Generator';
 import { Grid, Liquid, Obj, Tile } from './Grid';
 import { pairReaction, REACTIONS, type IceHitter } from '../content/reactions';
 import { WorldMesh } from './WorldMesh';
@@ -443,7 +444,8 @@ export class Dungeon {
     for (let k = 0; k < waves; k++) groups.push({ kinds: kinds.slice(k * per, (k + 1) * per), zone: waves > 1 ? zones[k % zones.length] : null });
     // 정예: 층이 깊을수록 자주. 마지막 무리에 섞어 긴장이 끝까지 이어지게
     const E = CONFIG.elite;
-    const chance = Math.min(E.max + (w.hard ? CONFIG.hard.eliteBonus : 0), E.chance + (w.floor - 1) * E.perFloor + (w.hard ? CONFIG.hard.eliteBonus : 0));
+    const bonus = (w.hard ? CONFIG.hard.eliteBonus : 0) + well.m.elite;
+    const chance = Math.min(E.max + bonus, E.chance + (w.floor - 1) * E.perFloor + bonus);
     let elites = Math.random() < chance ? 1 : 0;
     if (elites && w.floor >= E.twoFrom && Math.random() < chance * 0.5) elites++;
     if (forceElites >= 0) elites = forceElites;
@@ -497,7 +499,7 @@ export class Dungeon {
       b.name = region.bossName;
       intro = `${region.bossName} — ${how(BOSS_TEXT[kind].intro)}`;
     }
-    for (const b of this.bosses) b.hp = b.maxHp = Math.round(b.maxHp * CONFIG.bosses.hpMul);
+    for (const b of this.bosses) b.hp = b.maxHp = Math.round(b.maxHp * CONFIG.bosses.hpMul * well.m.bossHp);
     this.clearText = kind === 'king' ? `${josa(region.bossName, '이/가')} 쓰러졌다!`
       : kind === 'principal' ? BOSS_TEXT.principal.clear
       : `${josa(region.bossName, '을/를')} 치유했다!` + (region.resident ? ` ${region.resident.icon} ${josa(region.resident.name, '이/가')} 돌아왔다` : '');
@@ -756,7 +758,7 @@ export class Dungeon {
       r.state = 'cleared';
       this.setRoomDoors(r, true);
       w.ui.setBosses([]);
-      if (w.floor >= CONFIG.dungeon.finalFloor) {
+      if (isLastFloor(w.floor)) {
         // 마지막 층: 포탈 대신 엔딩
         w.ui.banner(`${this.clearText} 문이 닫힌다…`, 5);
         sfx('solve');

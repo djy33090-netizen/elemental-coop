@@ -1,4 +1,5 @@
 import { CONFIG, type FloorStyle } from '../config';
+import { well } from '../progression/Well';
 import { REGIONS, MIDDLE_REGIONS, regionById, type RegionDef, type RegionId } from '../content/regions';
 import { canPass } from '../content/terrain';
 import { Grid, Liquid, Obj, Tile } from './Grid';
@@ -119,10 +120,26 @@ export function setRunSeed(seed: number) {
     const r = mulberry32(runSeed || 1);
     for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
   }
+  if (well.mode === 'endless') {
+    // 🕳️ 끝없는 우물: 숲·가운데 지역을 섞어 끝없이 (학교·문은 없다)
+    const r = mulberry32((runSeed || 1) ^ 0x5eed);
+    runOrder = [];
+    while (runOrder.length < 99) {
+      const bag: RegionId[] = ['rabbit', ...MIDDLE_REGIONS];
+      for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      if (bag[0] === runOrder[runOrder.length - 1]) bag.push(bag.shift()!);
+      runOrder.push(...bag);
+    }
+    return;
+  }
+  // 👑 보스 러시: 모든 지역의 보스를 차례로
+  if (well.mode === 'rush') { runOrder = ['rabbit', ...rest, 'school', 'gate']; return; }
   // 토끼굴 마을(고정) → 가운데 지역 몇 곳 → 무너진 원소 학교 → 악마의 문
   runOrder = ['rabbit', ...rest.slice(0, CONFIG.dungeon.middleRegions), 'school', 'gate'];
 }
 export function getRunSeed() { return runSeed; }
+/** 이 지역의 보스를 쓰러뜨리면 판이 끝나나 (끝없는 우물은 끝이 없다) */
+export function isLastFloor(floor: number) { return well.mode !== 'endless' && floor >= runOrder.length; }
 /** 이번 판에 들르는 지역 순서 */
 export function runRegions(): RegionId[] { return runOrder.slice(); }
 setRunSeed(0);
@@ -399,11 +416,12 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
   for (let attempt = 0; attempt < C.attempts && !ok; attempt++) {
     occ.fill(0);
     nodes = []; links = [];
-    mainLen = ri(style.mainRooms[0], style.mainRooms[1]);
+    const mr = well.mode === 'rush' ? CONFIG.well.rushRooms : style.mainRooms;
+    mainLen = ri(mr[0], mr[1]);
     // 방 종류: 시작 → (전투/퍼즐 섞기) → 보스. 첫 방 다음은 전투
     const middle = mainLen - 2;
     const types: RoomType[] = [];
-    const nPuzzle = Math.max(1, Math.round(middle * style.puzzle));
+    const nPuzzle = well.mode === 'rush' ? 0 : Math.max(1, Math.round(middle * style.puzzle));
     for (let i = 0; i < middle; i++) types.push(i < nPuzzle ? 'puzzle' : 'combat');
     shuffle(types);
     if (types[0] === 'puzzle' && types.includes('combat')) { const j = types.indexOf('combat'); [types[0], types[j]] = [types[j], types[0]]; }

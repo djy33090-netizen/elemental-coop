@@ -26,6 +26,7 @@ import type { RegionId } from '../content/regions';
 import { Cutscene } from '../ui/Cutscene';
 import { portraits } from '../ui/Portraits';
 import { Town } from '../ui/Town';
+import { well, setWell, wellReward, wellSave, dailySeed, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
 import { Camp } from '../ui/Camp';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -105,6 +106,8 @@ export class Game {
   /** 층 사이 야영 장면 (떠 있는 동안 던전 대신 이것을 그린다) */
   private camp: Camp | null = null;
   private town: Town | null = null;
+  /** 마을의 깊은 우물에서 고른 도전 (다음 판에 적용) */
+  private wellPick: { mode: WellMode; threat: number } | null = null;
   kinds: Kind[] = ['fire', 'ice'];
   /** 고른 지팡이 (캐릭터 순서대로, '' = 기본) */
   staffs: string[] = ['', ''];
@@ -600,7 +603,7 @@ export class Game {
       stats: JSON.parse(JSON.stringify(w.stats)), coopGauge: w.coopGauge,
       hp: w.players.map((p) => Math.max(1, Math.round(p.hp))), ult: w.players.map((p) => p.ult),
       ups: this.upLog.slice(), pending: this.pendingUpgrades, rewards: this.rewardQueue.slice(), progress: this.upgradeProgress,
-      curse: w.curse, lv: w.players.map((p) => ({ level: w.team.level, xp: w.team.xp, tree: [...p.tree] })), treeQ: this.treeQueue.slice(), cardUse: { ...this.cardUse }, bans: bannedCards(), rescued: this.rescued.slice(), clues: [], relics: [],
+      curse: w.curse, lv: w.players.map((p) => ({ level: w.team.level, xp: w.team.xp, tree: [...p.tree] })), treeQ: this.treeQueue.slice(), cardUse: { ...this.cardUse }, bans: bannedCards(), rescued: this.rescued.slice(), clues: [], relics: [], well: well.mode ? { mode: well.mode, threat: well.threat } : undefined,
     });
   }
   /** 개발 패널: 테스트 중엔 저장을 끌 수 있다 */
@@ -611,6 +614,7 @@ export class Game {
     this.overlay?.remove();
     this.overlay = null;
     resetUpgrades();
+    setWell((s.well?.mode ?? '') as WellMode | '', s.well?.threat ?? 0);
     setRunSeed(s.runSeed);
     const w = this.world;
     w.floor = s.floor;
@@ -621,8 +625,8 @@ export class Game {
     // 영구 강화 → 고른 강화를 순서대로 다시 적용 (능력치는 저장하지 않는다)
     const B = meta.bonus();
     w.hard = s.hard;
-    w.heartMul = B.heart;
-    for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
+    w.heartMul = B.heart * well.m.heart;
+    for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp * well.m.maxHp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     this.upLog = [];
     this.rescued = (s.rescued ?? []).slice();
     // 🌳 레벨·스킬트리
@@ -697,6 +701,8 @@ export class Game {
     t.onFountain = () => {
       this.codexUi = metaScreen(this.container, () => { this.codexUi = null; this.town?.refresh(); });
     };
+    this.wellPick = null;
+    t.onWell = (m, threat) => { this.wellPick = { mode: m, threat }; };
     t.onDepart = () => { this.closeTown(); this.start(mode, fromTap); };
     this.state = 'town';
   }
@@ -767,8 +773,12 @@ export class Game {
     this.upLog = [];
     this.rescued = [];
     this.resumeOnline = null;
-    // 이번 판의 지역 순서를 섞는다
-    setRunSeed(Math.floor(Math.random() * 1e9));
+    // 🕳️ 깊은 우물 (마을에서 골랐으면) — 지역 순서보다 먼저 정한다
+    const wp = this.role ? null : this.wellPick;
+    setWell(wp?.mode ?? '', wp?.mode === 'daily' ? CONFIG.well.dailyThreat : wp?.threat ?? 0);
+    // 이번 판의 지역 순서를 섞는다 (오늘의 우물은 날짜로 — 모두 같은 던전)
+    if (well.mode === 'daily') { setRunSeed(dailySeed()); this.seed = dailySeed(); }
+    else setRunSeed(Math.floor(Math.random() * 1e9));
     const w = this.world;
     w.floor = 1;
     w.stats = newStats();
@@ -783,10 +793,10 @@ export class Game {
     w.players.forEach((p) => this.scene.add(p.group, p.aimMarker));
     // 영구 강화 · 어려움 모드
     const B = meta.bonus();
-    w.hard = meta.hard && records.get().clears > 0;
-    w.heartMul = B.heart;
+    w.hard = meta.hard && records.get().clears > 0 && well.mode !== 'daily';
+    w.heartMul = B.heart * well.m.heart;
     w.stats.coins += B.coins;
-    for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
+    for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp * well.m.maxHp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
     this.pendingUpgrades = 0;
@@ -805,7 +815,8 @@ export class Game {
     this.hud.banner(mode === 'solo'
       ? `1인 플레이 — ${this.touch ? '⇄ 버튼' : 'Tab'}으로 캐릭터 전환 · AI 동료가 함께 싸운다`
       : `P1 ${w.players[0].displayName} · P2 ${w.players[1].displayName} — 함께 돌파하라!`, 4);
-    if (w.hard) setTimeout(() => { if (this.state === 'play') this.hud.banner('😈 어려움 모드 — 적이 더 단단하고 아프다 · 공명 조각 ×' + CONFIG.hard.starMul, 4); }, 4200);
+    if (well.mode) setTimeout(() => { if (this.state === 'play') this.hud.banner(`${WELL_ICON[well.mode as WellMode]} ${WELL_NAME[well.mode as WellMode]} · 위협 ${well.threat}단계 — 공명 조각 ×${wellReward().toFixed(1)}`, 4); }, 4200);
+    else if (w.hard) setTimeout(() => { if (this.state === 'play') this.hud.banner('😈 어려움 모드 — 적이 더 단단하고 아프다 · 공명 조각 ×' + CONFIG.hard.starMul, 4); }, 4200);
   }
 
   /** seed를 주면 그 시드로 (개발 패널의 맵 다시 생성) */
@@ -954,7 +965,7 @@ export class Game {
   /** 이야기 장면: 게임을 멈추고 대화창을 띄운다 (전에 본 장면이면 건너뛰기가 바로 보인다) */
   private playStory(triggers: StoryTrigger[]) {
     const w = this.world;
-    if (this.role === 'guest' || w.players.length < 2 || this.cutscene) return;
+    if (this.role === 'guest' || w.players.length < 2 || this.cutscene || well.mode) return;
     const play = this.story.scene(triggers, this.storyCtx(), this.storyOnce);
     if (!play) return;
     this.showCutscene(play, true);
@@ -1486,10 +1497,38 @@ export class Game {
     this.state = 'result';
     this.cursor.visible = false;
     this.touchPads.forEach((t) => t.show(false));
-    const stars = meta.earn(this.world.stats, this.world.hard);
+    let stars = meta.earn(this.world.stats, this.world.hard);
+    const wellLine = well.mode ? this.wellResult(cleared, stars) : null;
+    if (wellLine) stars += wellLine.extra;
     this.overlay = resultScreen(this.container, this.world.stats, this.world.players, cleared, this.touch, records.submit(this.world.stats), () => {
       if (this.state === 'result') this.newRun();
     }, stars);
+    if (wellLine) this.overlay.querySelector('h1, h2')?.after(Object.assign(document.createElement('div'), { className: 'well-result', innerHTML: wellLine.html }));
+  }
+
+  /** 🕳️ 깊은 우물 판의 끝: 보상 배율·기록·다음 단계 열기 */
+  private wellResult(cleared: boolean, base: number) {
+    const m = well.mode as WellMode, w = this.world, W = CONFIG.well;
+    const regions = cleared ? w.floor : w.floor - 1;
+    let extra = Math.round(base * (wellReward() - 1));
+    const notes: string[] = [];
+    let passed = cleared;
+    if (m === 'endless') {
+      extra += regions * W.endlessPer;
+      passed = regions >= W.endlessClear;
+      if (regions > wellSave.data.deep) { wellSave.data.deep = regions; notes.push('🏆 가장 깊이 내려갔다!'); }
+    } else if (m === 'rush' && cleared) {
+      const t = Math.round(w.stats.time);
+      if (!wellSave.data.rushBest || t < wellSave.data.rushBest) { wellSave.data.rushBest = t; notes.push('🏆 보스 러시 최고 기록!'); }
+    } else if (m === 'daily' && cleared) {
+      const day = dailySeed(), t = Math.round(w.stats.time);
+      if (wellSave.data.daily.day !== day || !wellSave.data.daily.best || t < wellSave.data.daily.best) { wellSave.data.daily = { day, best: t }; notes.push('🏆 오늘의 최고 기록!'); }
+    }
+    wellSave.save();
+    if (passed && m !== 'daily' && wellSave.cleared(m, well.threat)) notes.push(`🔓 위협 ${well.threat + 1}단계가 열렸다`);
+    if (extra > 0) meta.add(extra);
+    const html = `${WELL_ICON[m]} <b>${WELL_NAME[m]}</b> · 위협 ${well.threat}단계 · 지나온 지역 ${regions}곳 · 🔮 추가 +${extra}${notes.length ? '<br>' + notes.join(' · ') : ''}`;
+    return { extra, html };
   }
 
   private render(dt: number) {
@@ -2076,6 +2115,8 @@ export class Game {
     this.closeCutscene();
     this.closeCamp();
     this.closeTown();
+    this.wellPick = null;
+    setWell('');
     this.state = 'title';
     this.showTitle();
   }

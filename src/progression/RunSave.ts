@@ -48,6 +48,8 @@ export interface RunSave {
   rescued: string[];
   clues: string[];
   relics: string[];
+  /** 🕳️ 깊은 우물 판이면 모드·위협 단계 */
+  well?: { mode: string; threat: number };
 }
 
 export function loadRun(): RunSave | null {

@@ -1,4 +1,5 @@
 import { HOLE_LIMIT } from '../dungeon/Grid';
+import { well } from '../progression/Well';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { Actor, canOccupy } from './Actor';
@@ -87,8 +88,9 @@ export abstract class Enemy extends Actor {
     this.x = x; this.z = z; this.room = room;
     this.y = w.grid.solid(Math.round(x), Math.round(z)) ? w.grid.topHeight(Math.round(x), Math.round(z)) : 0;
     const s = CONFIG.scaling.hp * (w.hard ? CONFIG.hard.hp : 1) * (1 + (w.floor - 1) * CONFIG.scaling.hpPerFloor);
-    this.hp = this.maxHp = Math.round(this.maxHp * s);
-    this.dmgMul = CONFIG.scaling.damage * (w.hard ? CONFIG.hard.damage : 1) * (1 + (w.floor - 1) * CONFIG.scaling.dmgPerFloor);
+    this.hp = this.maxHp = Math.round(this.maxHp * s * well.m.hp);
+    this.dmgMul = CONFIG.scaling.damage * (w.hard ? CONFIG.hard.damage : 1) * (1 + (w.floor - 1) * CONFIG.scaling.dmgPerFloor) * well.m.dmg;
+    this.speedMul *= well.m.speed;
     this.group.position.set(this.x, this.y, this.z);
     this.group.scale.setScalar(0.01);
   }

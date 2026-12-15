@@ -2,7 +2,7 @@ import type { RegionId } from './regions';
 
 // 🏫 학교 마을: 구한 주민이 돌아와 가게를 연다. 아직 못 구한 주민의 가게는 불이 꺼져 있다.
 
-export type StallKind = 'portal' | 'forge' | 'shop' | 'skins' | 'ice' | 'garden' | 'mail' | 'observatory' | 'fountain';
+export type StallKind = 'portal' | 'forge' | 'shop' | 'skins' | 'ice' | 'garden' | 'mail' | 'observatory' | 'fountain' | 'well';
 
 export interface StallDef {
   kind: StallKind;
@@ -35,6 +35,9 @@ export const STALLS: StallDef[] = [
     hello: '보름: 콩이가 돌아오면 앉을 자리를 만들어 두는 중이야. 너희도 쉬었다 가.', dark: '가시덩굴이 말라 붙은 빈 정원.' },
   { kind: 'mail', region: 'crow', title: '까옥 우체통', icon: '📮', x: 6, z: 6.5, color: 0x6a7aa0,
     hello: '까옥: 날개는 다쳤지만 편지는 모을 수 있어. 너희 앞으로 온 게 있다.', dark: '우체통 입구가 거미줄로 막혀 있다.' },
+  { kind: 'well', title: '깊은 우물', icon: '🕳️', x: 11, z: -8.5, color: 0x4a3a6a,
+    hello: '샘 아래로 이어진 검은 우물. 그 안에서 또 하나의 눈이 우리를 보고 있다. 더 깊이 내려갈수록 위험하지만, 얻는 것도 크다.',
+    dark: '돌 뚜껑이 단단히 덮여 있다. 아래에서 아주 작은 물소리가 난다… (악마의 문을 닫고 나면 열린다)' },
   { kind: 'observatory', region: 'crane', title: '두루 관측실', icon: '🔭', x: -11, z: -8.5, color: 0x8ab0e0,
     hello: '두루: (깊이 잠들어 있다. 숨소리가 고르다.)', dark: '관측실 문이 잠겨 있다. 폭풍 탑 쪽 하늘이 어둡다.' },
 ];
