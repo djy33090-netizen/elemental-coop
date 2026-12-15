@@ -507,6 +507,8 @@ canvas { display: block; }
 .camp-rel .hearts { color: #ff8ab0; letter-spacing: 2px; margin-left: 4px; }
 .camp-sub { margin-top: 4px; font-size: 13px; color: #b8b0c8; }
 .camp-go { pointer-events: auto; font: inherit; font-size: 18px; font-weight: 800; color: #fff4e0; padding: 10px 30px; border-radius: 12px; border: 2px solid #ffb060; background: rgba(200,100,40,0.35); cursor: pointer; }
+.camp-undo { pointer-events: auto; font: inherit; font-size: 13px; font-weight: 700; color: #e8f0ff; padding: 6px 14px; margin: 0 6px 6px; border-radius: 10px; border: 2px solid #8aa8ff; background: rgba(60,80,160,0.35); cursor: pointer; }
+.camp-note { margin-top: 6px; font-size: 14px; color: #ffe8a0; font-weight: 700; }
 .camp-go small { font-size: 12px; opacity: 0.7; margin-left: 6px; }
 .camp-wait { font-size: 14px; color: #c8c0d8; }
 .camp-bubble { position: absolute; left: 0; top: 0; max-width: 260px; font-size: 14px; font-weight: 700; color: #1a1a24; background: #fffaf0; padding: 6px 12px; border-radius: 12px; border: 2px solid #3a3040; opacity: 0; transition: opacity 0.2s; white-space: normal; text-align: center; }

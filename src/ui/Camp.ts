@@ -148,6 +148,30 @@ export class Camp {
     this.onMap();
   }
 
+  /** ↩️ 되돌리기 단추 (마지막에 고른 갈래를 반대쪽으로). 누르면 cb, 단추는 사라진다 */
+  addUndo(label: string, cb: () => string | null) {
+    const b = document.createElement('button');
+    b.className = 'camp-undo';
+    b.innerHTML = label;
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const msg = cb();
+      this.el.querySelectorAll('.camp-undo').forEach((x) => x.remove());
+      if (msg) this.note(msg);
+    });
+    this.el.querySelector('.camp-bot')?.prepend(b);
+  }
+  clearUndo() { this.el.querySelectorAll('.camp-undo').forEach((x) => x.remove()); }
+
+  /** 잠깐 띄우는 안내 줄 */
+  note(text: string) {
+    const d = document.createElement('div');
+    d.className = 'camp-note';
+    d.textContent = text;
+    this.el.querySelector('.camp-top')?.append(d);
+    sfx('learn');
+  }
+
   leave() {
     if (this.done) return;
     if (this.mapHtml && !this.mapShown) { this.showMap(); return; }

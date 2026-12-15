@@ -7,7 +7,7 @@ import { Guardian } from '../entities/Guardians';
 import { makeFloorBoss, type FloorBossKind } from '../entities/BossFactory';
 import { audio, sfx, type Sfx, type Track } from './Audio';
 import { tickPassives, PASSIVES } from '../content/passives';
-import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, pickOf } from '../content/paths';
+import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, pickOf, lastPathLv, flagOf, pathName } from '../content/paths';
 import { resetFireTree, updateFireTree } from '../skills/fireTree';
 import { resetPathFx, updatePathFx } from '../skills/pathSkills';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, type TreeFlag } from '../content/skilltree';
@@ -632,7 +632,7 @@ export class Game {
       stats: JSON.parse(JSON.stringify(w.stats)), coopGauge: w.coopGauge,
       hp: w.players.map((p) => Math.max(1, Math.round(p.hp))), ult: w.players.map((p) => p.ult),
       ups: this.upLog.slice(), pending: this.pendingUpgrades, rewards: this.rewardQueue.slice(), progress: this.upgradeProgress,
-      curse: w.curse, lv: w.players.map((p) => ({ level: w.team.level, xp: w.team.xp, tree: [...p.tree] })), treeQ: this.treeQueue.slice(), cardUse: { ...this.cardUse }, bans: bannedCards(), rescued: this.rescued.slice(), clues: [], relics: [], well: well.mode ? { mode: well.mode, threat: well.threat } : undefined,
+      curse: w.curse, lv: w.players.map((p) => ({ level: w.team.level, xp: w.team.xp, tree: [...p.tree] })), treeQ: this.treeQueue.slice(), undo: w.undoLeft, curseBoth: w.curseBoth, cardUse: { ...this.cardUse }, bans: bannedCards(), rescued: this.rescued.slice(), clues: [], relics: [], well: well.mode ? { mode: well.mode, threat: well.threat } : undefined,
     });
   }
   /** 개발 패널: 테스트 중엔 저장을 끌 수 있다 */
@@ -667,6 +667,8 @@ export class Game {
     w.teamDirty = true;
     w.players.forEach((p, i) => { for (const f of s.lv[i]?.tree ?? autoFlags(w.team.level)) p.tree.add(f as TreeFlag); });
     this.treeQueue = (s.treeQ ?? []).map((q) => (typeof q === 'number' ? q : w.team.level));
+    w.undoLeft = s.undo ?? CONFIG.specialRooms.undo;
+    w.curseBoth = !!s.curseBoth;
     for (const p of w.players) { refreshLoadout(p); for (let l = 2; l <= w.team.level; l++) this.grow(p); }
     // 예전 저장: 아직 안 고른 길 레벨이 있으면 다시 고르게
     if (!this.treeQueue.length && w.players.some((p) => nextPathLv(p, w.team.level))) this.treeQueue.push(w.team.level);
@@ -824,6 +826,8 @@ export class Game {
     w.team = { level: 1, xp: 0 };
     w.teamDirty = true;
     this.treeQueue = [];
+    w.undoLeft = CONFIG.specialRooms.undo;
+    w.curseBoth = false;
     this.cardUse = { reroll: 0, ban: 0 };
     w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
     w.players = this.kinds.map((k, i) => this.makePlayer(k, i, this.staffs[i]));
@@ -1125,7 +1129,7 @@ export class Game {
     const kinds = w.players.map((p) => p.kind);
     const lv = relations.level(a.kind, b.kind);
     this.openCamp(kinds, lv, w.floor + 1, true);
-    if (this.role === 'host') this.net?.send({ t: 'camp', kinds, lv, floor: w.floor + 1 });
+    if (this.role === 'host') this.net?.send({ t: 'camp', kinds, lv, floor: w.floor + 1, undo: w.undoLeft });
   }
 
   private openCamp(kinds: Kind[], lv: number, floor: number, control: boolean) {
@@ -1137,6 +1141,7 @@ export class Game {
     this.hud.root.style.visibility = 'hidden';
     this.touchPads.forEach((t) => t.show(false));
     this.cursor.visible = false;
+    this.campUndo(c, control);
     if (!control) return;
     this.state = 'camp';
     c.onLeave = () => {
@@ -1145,6 +1150,40 @@ export class Game {
       this.state = 'play';
       this.goNextFloor();
     };
+  }
+
+  /** ↩️ 야영 되돌리기 단추: 직접 조작하는 사람마다 (온라인은 내 캐릭터만, 친구 화면은 방장에게 부탁) */
+  private campUndoN = 0;
+  private campUndo(c: Camp, control: boolean) {
+    const w = this.world;
+    const left = control ? w.undoLeft : this.campUndoN;
+    if (left <= 0) return;
+    const mine = this.role === 'host' ? [0] : this.role === 'guest' ? [1] : this.mode === 'solo' ? [this.active] : [0, 1];
+    // 단추는 앞에 끼워 넣으므로 뒤 사람부터
+    for (const i of mine.reverse()) {
+      const p = w.players[i];
+      const lv = p && lastPathLv(p);
+      if (!p || !lv) continue;
+      c.addUndo(`↩️ ${p.displayName} Lv${lv} 갈래 바꾸기 <small>(남은 ${left})</small>`, () => {
+        if (this.role === 'guest') { this.net?.send({ t: 'cu' }); return null; }
+        return this.undoPick(i);
+      });
+    }
+  }
+  /** 마지막에 고른 갈래를 반대쪽으로 (방장·혼자) */
+  private undoPick(i: number): string | null {
+    const w = this.world, p = w.players[i];
+    const lv = p && lastPathLv(p);
+    if (!p || !lv || w.undoLeft <= 0) return null;
+    const was = pickOf(p, lv)!;
+    p.tree.delete(flagOf(lv, was));
+    p.tree.add(flagOf(lv, was === 'a' ? 'b' : 'a'));
+    refreshLoadout(p);
+    w.undoLeft--;
+    w.teamDirty = true;
+    const msg = `↩️ ${p.displayName} Lv${lv}: ${pathName(p, was === 'a' ? 'b' : 'a')} 쪽으로 바꿨다`;
+    if (this.role === 'host') { w.teamDirty = false; this.net?.send({ t: 'lv', l: w.team.level, x: w.team.xp, tr: w.players.map((q) => [...q.tree]) }); this.net?.send({ t: 'cud', msg }); }
+    return msg;
   }
 
   /** 야영 화면을 걷어 낸다 */
@@ -1465,6 +1504,18 @@ export class Game {
       return d ? [d.a, d.b].map((f) => ({ ...treeCard(p.kind, f), rarity: 'common' as Rarity, have: 0 })) : [];
     });
     if (cards.every((c) => !c.length)) return;
+    // 😈 저주 제단: 이번 갈래는 고르지 않고 A·B 둘 다 받는다
+    if (w.curseBoth && this.role !== 'guest') {
+      w.curseBoth = false;
+      const got: string[] = [];
+      ps.forEach((p, i) => { if (!hasPath(p.kind) || !pathLv[i]) return; for (const c of cards[i]) { c.apply(p, w); got.push(c.name); } });
+      for (const p of ps) { w.particles.ring(p.x, p.y + 0.1, p.z, 0xc060ff, 1.8, 24); w.particles.burst(p.x, p.y + 1, p.z, 0xc060ff, 24, 2.5, 0.14, 0.8, -2); }
+      w.teamDirty = true;
+      sfx('learn');
+      this.hud.banner(`😈 저주의 힘 — 둘 다 받았다: ${got.join(' · ')}`, 4);
+      if (w.players.some((p) => nextPathLv(p, w.team.level))) { this.treeQueue.unshift(lv); this.upgradeDelay = 1.5; }
+      return;
+    }
     // 고를 것이 없는 쪽: 빈 칸 대신 표시만 (저절로 넘어간다)
     const skip = cards.map((c) => !c.length);
     cards.forEach((c, i) => { if (!c.length) c.push({ ...treeCard(ps[i].kind, 'skip' as TreeFlag), rarity: 'common' as Rarity, have: 0 }); });
@@ -2161,9 +2212,12 @@ export class Game {
       case 'hz': if (this.role === 'guest' && w.dungeon) for (const a of m.l as number[][]) w.dungeon.hazards.replay(a, w); break;
       case 'fin': if (this.role === 'guest') { this.rig.punch = m.big ? 1.5 : 1; w.shake(m.big ? 1.2 : 0.6); } break;
       case 'stk': if (this.role === 'guest') this.hud.streak(Math.max(0, (m.n as number) >= CONFIG.feel.streak.show ? m.n as number : 0), (m.c as number) ?? 0); break;
-      case 'camp': if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
+      case 'camp': if (this.role === 'guest') this.campUndoN = (m.undo as number) ?? 0;
+        if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
       case 'campEnd': if (this.role === 'guest') this.closeCamp(); break;
       case 'campMap': if (this.role === 'guest') this.camp?.showMap(); break;
+      case 'cu': if (this.role === 'host' && this.camp) { const msg = this.undoPick(1); this.camp.clearUndo(); if (msg) this.camp.note(msg); } break;
+      case 'cud': if (this.role === 'guest' && this.camp) { this.camp.clearUndo(); this.camp.note(m.msg as string); } break;
       case 'cs': if (this.role === 'guest') this.showCutscene(m.play as ScenePlay, false); break;
       case 'csi': if (this.role === 'guest') this.cutscene?.goto(m.i as number); break;
       case 'cse': if (this.role === 'guest') this.closeCutscene(); break;

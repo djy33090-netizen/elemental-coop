@@ -83,6 +83,8 @@ export function unreachable(d: DungeonData, team: string[]): string[] {
       if (!any) miss.push(`${r.type}#${r.id}`);
     }
   }
+  // 상점·저주·도전 제단: 올라설 칸에 닿을 수 있어야 한다
+  for (const a of d.altars) if (!seen[g.idx(Math.round(a.x), Math.round(a.z))]) miss.push(`altar#${a.room}:${a.kind}${a.slot}`);
   // 퍼즐 출구는 이 짝이 풀 수 있는 종류여야 한다
   for (const r of d.rooms) {
     if (r.type !== 'puzzle' || !r.gate) continue;

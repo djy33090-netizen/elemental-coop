@@ -70,6 +70,18 @@ export function canFull(p: Player, side: Side) { return pathCount(p)[side === 'a
 export function isFull(p: Player, side: Side) { return picked(p, PATH_MAX, side) && canFull(p, side); }
 
 /** 아직 고르지 않은 가장 낮은 레벨 (팀 레벨까지). 없으면 0 */
+/** ↩️ 되돌릴 수 있는 마지막 갈래 레벨 (가장 높은 고른 레벨. 둘 다 받았으면 0) */
+export function lastPathLv(p: Player): number {
+  if (!PATHS[p.kind]) return 0;
+  for (let lv = PATH_MAX; lv >= 1; lv--) {
+    const a = picked(p, lv, 'a'), b = picked(p, lv, 'b');
+    if (a && b) return 0;
+    if (a || b) return lv;
+  }
+  return 0;
+}
+export const pathName = (p: Player, side: Side) => PATHS[p.kind]?.names[side === 'a' ? 0 : 1] ?? side;
+
 export function nextPathLv(p: Player, level: number): number {
   if (!PATHS[p.kind]) return 0;
   for (let lv = 1; lv <= Math.min(level, PATH_MAX); lv++) if (!pickOf(p, lv)) return lv;

@@ -42,6 +42,9 @@ export interface RunSave {
   lv: { level: number; xp: number; tree: string[] }[];
   /** 아직 고르지 않은 레벨업 갈래 (레벨 번호. 예전 저장은 'v1'·'v2') */
   treeQ?: (number | 'v1' | 'v2')[];
+  /** 남은 갈래 되돌리기, 저주로 다음 갈래 둘 다 */
+  undo?: number;
+  curseBoth?: boolean;
   /** 카드 다시 뽑기·빼기 쓴 횟수, 뺀 카드 */
   cardUse?: { reroll: number; ban: number };
   bans?: string[];

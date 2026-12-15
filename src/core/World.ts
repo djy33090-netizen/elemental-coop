@@ -175,6 +175,10 @@ export class World {
   onAltar: (i: number) => void = () => {};
   /** 저주: 이 층에서 받는 피해 배율 (다음 층에서 풀린다) */
   curse = 1;
+  /** 😈 저주 제단: 다음 갈래 고르기에서 A·B 둘 다 받는다 */
+  curseBoth = false;
+  /** ↩️ 야영에서 쓸 수 있는 갈래 되돌리기 횟수 */
+  undoLeft = 0;
   /** 어려움 모드 · 영구 강화 하트 배율 (방장 기준) */
   hard = false;
   heartMul = 1;

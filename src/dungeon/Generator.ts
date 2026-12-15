@@ -649,8 +649,9 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
         const [x, z] = W(u, q);
         if (!r.special) { data.chests.push({ x, z, room: r.id }); return; }
         if (r.special !== 'shop') { data.altars.push({ x, z, room: r.id, kind: r.special, slot: 0 }); return; }
-        // 상점: 가운데 줄에 진열대 3개
-        for (let k = 0; k < 3; k++) { const [sx, sz] = W(u + (k - 1) * CONFIG.specialRooms.shopGap, q); data.altars.push({ x: sx, z: sz, room: r.id, kind: 'shop', slot: k }); }
+        // 상점: 가운데 줄에 진열대 (물건 수만큼)
+        const ns = CONFIG.specialRooms.shop.length;
+        for (let k = 0; k < ns; k++) { const [sx, sz] = W(u + (k - (ns - 1) / 2) * CONFIG.specialRooms.shopGap, q); data.altars.push({ x: sx, z: sz, room: r.id, kind: 'shop', slot: k }); }
       },
       height: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) { grid.level[grid.idx(x, z)] = Math.max(-2, Math.min(2, lv)); has.terrain = true; } },
       stair: (u, q, lv) => { const [x, z] = W(u, q); if (inBand(x, z)) { grid.level[grid.idx(x, z)] = lv; grid.stair[grid.idx(x, z)] = 1; } },

@@ -675,7 +675,7 @@ export const CONFIG = {
     kinds: ['challenge', 'curse', 'shop'],
     /** 제단 위에 이만큼 서 있어야 작동 (초) */
     hold: 1.2,
-    shopGap: 3,
+    shopGap: 2.5,
     /** 도전방: 제한 시간, 정예 수, 보상 동전 */
     challengeTime: 40, challengeElites: 2, challengeCoins: 20,
     /** 저주: 다음 층까지 받는 피해 배율 */
@@ -685,7 +685,10 @@ export const CONFIG = {
       { id: 'heal', name: '회복 물약', desc: '둘 다 HP 가득', cost: 12 },
       { id: 'card', name: '경험의 구슬', desc: '경험치를 듬뿍', cost: 28 },
       { id: 'gauge', name: '원소 정수', desc: '협동 게이지 +50', cost: 15 },
+      { id: 'feather', name: '되돌리기 깃털', desc: '야영에서 갈래 되돌리기 +1번', cost: 20 },
     ],
+    /** 한 판에 처음 주는 갈래 되돌리기 횟수 (야영에서 마지막 고른 갈래를 반대로) */
+    undo: 1,
   },
   /** 동전: 적을 쓰러뜨리면 떨어진다 (둘이 함께 쓴다) */
   coins: { chance: 0.55, elite: 6, boss: 25 },

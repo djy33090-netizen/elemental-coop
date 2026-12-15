@@ -841,12 +841,14 @@ export class Dungeon {
       w.ui.banner(`${item.name} 구입!`, 2);
       if (item.id === 'heal') for (const p of w.players) { if (p.downed) p.revive(w, 1); else p.heal(p.maxHp, w); }
       else if (item.id === 'gauge') w.addCoopGauge(50);
+      else if (item.id === 'feather') w.undoLeft++;
       else w.gainXp(CONFIG.tree.xp.shop);
     } else if (al.a.kind === 'curse') {
       w.curse = S.curseDamage;
       sfx('roar', 0.6);
       w.shake(0.5);
-      w.ui.banner(`저주를 받았다! 경험치 +${CONFIG.tree.xp.curse} — 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%`, 4);
+      w.curseBoth = true;
+      w.ui.banner(`저주를 받았다! 다음 갈래는 A와 B 둘 다 — 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%`, 4);
       w.gainXp(CONFIG.tree.xp.curse);
     } else {
       // 도전 시작: 문이 닫히고 정예가 섞인 무리가 몰려온다
@@ -878,7 +880,7 @@ export class Dungeon {
       const it = S.shop[al.a.slot];
       return `${it.name} · 동전 ${it.cost}\n${it.desc}${w.stats.coins < it.cost ? ' (동전 부족)' : ''}${bar}`;
     }
-    if (al.a.kind === 'curse') return `저주 제단 — 올라서면\n경험치 +${CONFIG.tree.xp.curse} + 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%${bar}`;
+    if (al.a.kind === 'curse') return `저주 제단 — 올라서면\n경험치 +${CONFIG.tree.xp.curse} · 다음 갈래 둘 다 + 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%${bar}`;
     return `도전 제단 — 올라서면 시작\n${S.challengeTime}초 안에 모두 처치 → 경험치 +${CONFIG.tree.xp.challenge} + 동전 ${S.challengeCoins}${bar}`;
   }
 
