@@ -371,15 +371,13 @@ export class War {
   resetGuest() { for (const v of this.vis) this.dropVis(v); this.vis = []; this.netEv = []; this.guestOn = false; this.guestFront = 'stable'; this.front = 'stable'; }
 
   /** 위쪽 전황 한 줄 (없으면 '') */
+  /** 위쪽 안내: 지금 하고 있는 일(바리케이드·기둥·호위·구조)이 있을 때만 짧게 (방어선·주민 수·습격 시간은 보여 주지 않는다) */
   hudText() {
     const on = this.active || this.guestOn;
-    if (!on) return '';
-    const F = { danger: '🛡 방어선 위태', holding: '🛡 방어선 버티는 중', broken: '🛡 방어선 무너짐', stable: '🕊 전황 안정' }[this.front];
-    if (this.front === 'stable') return F;
-    const m = Math.max(0, this.raidT), mm = Math.floor(m / 60), ss = Math.floor(m % 60).toString().padStart(2, '0');
+    if (!on || this.front === 'stable') return '';
     const run = (this.active ? this.data() : this.netEv).find((a) => EV_STATES[a[1]] === 'run');
     const ev = run ? KINDS[run[0]] : null;
-    const extra = ev === 'defense' ? ` · 🛡 바리케이드 ${run![5]}% · 남은 ${run![6]}초` : ev === 'pillar' ? ` · ⏳ 기둥 폭발까지 ${run![6]}초` : ev === 'escort' ? ' · 🏠 초록 원까지 데려가기' : ev === 'rescue' ? ' · 🧱 잔해 부수기' : '';
-    return `${F} · 🏠 대피 못 한 주민 ${this.trapped} · ⏱ 습격까지 ${mm}:${ss}${extra}`;
+    return ev === 'defense' ? `🛡 바리케이드 ${run![5]}% · ${run![6]}초` : ev === 'pillar' ? `⏳ 기둥 폭발까지 ${run![6]}초` : ev === 'escort' ? '🏠 초록 원까지 데려가기' : ev === 'rescue' ? '🧱 잔해 부수기' : '';
   }
+
 }

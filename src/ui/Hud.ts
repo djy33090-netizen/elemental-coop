@@ -349,11 +349,12 @@ export class Hud {
     const cx = a && b ? (a.x + b.x) / 2 : a?.x ?? 0, cz = a && b ? (a.z + b.z) / 2 : a?.z ?? 0;
     const near = w.allies.nearCount(cx, cz), total = w.allies.list.filter((q) => q.state !== 'gone' && q.state !== 'leave').length;
     const quad = full && near >= 2;
-    const t = w.sixReady && full ? '🌈 여섯 공명! 둘이 동시에 궁극기' : quad ? '🌟 사중 합심기 가능! 붙어서 동시에 궁극기' : full ? (this.touch ? '합체 궁극기 가능! 붙어서 둘 다 궁극기' : '합체 궁극기 가능! 붙어서 동시에 궁극기') : '협동 게이지 — 원소 반응으로 충전';
-    if (lab.textContent !== t) lab.textContent = t;
+    const t = w.sixReady && full ? '🌈 여섯 공명! 둘이 동시에 궁극기' : quad ? '🌟 사중 합심기 가능! 붙어서 동시에 궁극기' : full ? (this.touch ? '합체 궁극기 가능! 붙어서 둘 다 궁극기' : '합체 궁극기 가능! 붙어서 동시에 궁극기') : '';
+    if (lab.textContent !== t) { lab.textContent = t; (lab as HTMLElement).style.display = t ? '' : 'none'; }
     this.coopEl.classList.toggle('quad', quad || (w.sixReady && full));
-    const ak = total ? `🤝 동료 ${near}/${total}${quad ? ' · 합심 가능' : ''}` : '';
-    if (ak !== this.allyKey) { this.allyKey = ak; (this.coopEl.querySelector('.ally-n') as HTMLElement).textContent = ak; }
+    // 동료가 곁에 있을 때만
+    const ak = total && near ? `🤝 동료 ${near}/${total}${quad ? ' · 합심 가능' : ''}` : '';
+    if (ak !== this.allyKey) { this.allyKey = ak; const an = this.coopEl.querySelector('.ally-n') as HTMLElement; an.textContent = ak; an.style.display = ak ? '' : 'none'; }
     const wt = w.war.hudText();
     if (wt !== this.warKey) { this.warKey = wt; this.warEl.textContent = wt; this.warEl.style.display = wt ? '' : 'none'; this.warEl.classList.toggle('stable', w.war.front === 'stable'); }
     this.ashEl.style.display = settings.ash && wt && w.war.front !== 'stable' ? '' : 'none';
@@ -388,8 +389,9 @@ export class Hud {
         a.style.transform = `translate(-50%,-50%) rotate(${Math.atan2(s.nx, s.ny)}rad)`;
       }
     });
-    const R = w.stats.reactions;
-    const fl = `${regionOf(w.floor).name} · 처치 ${w.stats.kills} · <span class="rcoin">동전 ${w.stats.coins}</span> · <span class="rs">증기 ${R.steam}</span> · <span class="rc">산산조각 ${R.shatter}</span>${w.curse > 1 ? ` · <span class="rcurse">저주: 받는 피해 +${Math.round((w.curse - 1) * 100)}%</span>` : ''}`;
+    // 깔끔하게: 평소엔 비워 두고, 저주·상점방(동전)일 때만 짧게
+    const inShop = !!w.dungeon?.rooms.some((r) => r.special === 'shop' && w.players.some((p) => w.grid.room(Math.round(p.x), Math.round(p.z)) === r.id));
+    const fl = [inShop ? `<span class="rcoin">🪙 ${w.stats.coins}</span>` : '', w.curse > 1 ? `<span class="rcurse">☠ 받는 피해 +${Math.round((w.curse - 1) * 100)}%</span>` : ''].filter(Boolean).join(' · ');
     if (fl !== this.floorHtml) { this.floorHtml = fl; this.floorEl.innerHTML = fl; }
     // 적 머리 위 상태 아이콘
     this.labels.forEach((l) => (l.seen = false));
