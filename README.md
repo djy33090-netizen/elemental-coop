@@ -31,3 +31,21 @@ npm run build
 
 ## 구조
 `src/config.ts`(모든 수치) · `core`(게임 루프·입력·월드) · `players` · `skills` · `status` · `coop` · `dungeon`(절차 생성·퍼즐) · `entities`(적·보스·투사체·장판) · `ui`
+
+## 배경음악 (`src/assets/music`)
+외부 음원 없이 `tools/music/render.py`가 파이썬으로 연주해서 만든 mp3. 끊김 없이 반복되도록 끝의 여운을 앞으로 접어 넣었다.
+
+| 파일 | 언제 |
+|---|---|
+| `title` | 제목·캐릭터 선택·로비 |
+| `camp` | 층 사이 야영 |
+| `explore_forest` · `_ice` · `_lava` · `_storm` · `_desert` · `_crystal` · `_dark` | 지금 있는 방의 테마 |
+| `battle` | 전투방 |
+| `boss` | 층 보스 |
+| `final` | 원소의 왕 |
+| `victory` · `defeat` | 결과 화면 (한 번만) |
+
+- 곡 고치기: `tools/music/songs.py`의 악보를 고치고 `python3 tools/music/render.py src/assets/music 곡이름` (numpy·scipy·ffmpeg 필요)
+- 직접 구한 곡으로 바꾸기: 같은 이름의 mp3로 덮어쓰고 `src/assets/music/index.ts`의 `len`(초)을 그 곡 길이로, 한 번만 나오는 곡이면 `loop: false`
+- 파일이 없거나 못 불러오면 예전 코드 합성 음악이 대신 나온다
+- 음량·페이드·메모리에 둘 곡 수: `config.ts`의 `audio.files`

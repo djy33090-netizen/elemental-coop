@@ -322,7 +322,7 @@ export class Game {
     window.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
 
-    const unlock = () => { audio.unlock(); if (this.state === 'title') audio.music('explore'); };
+    const unlock = () => { audio.unlock(); if (this.state === 'title') audio.music('title'); };
     // 아이폰 사파리는 손을 뗄 때(touchend/click)만 소리 허용으로 인정하므로 모두 듣는다
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock);
     // 다른 앱에 다녀오면 다시 켠다
@@ -871,7 +871,9 @@ export class Game {
 
   private musicFor(): Track {
     const w = this.world;
-    if (this.state === 'title' || this.state === 'lobby' || this.state === 'result' || !w.dungeon) return 'explore';
+    if (this.state === 'result') return w.stats.cleared ? 'victory' : 'defeat';
+    if (this.state === 'title' || this.state === 'lobby' || this.state === 'select' || !w.dungeon) return 'title';
+    if (this.state === 'camp' || this.camp) return 'camp';
     const king = w.enemies.some((e) => e.boss && !e.dead && (e as { kind?: string }).kind === 'king');
     if (this.role === 'guest') return king ? 'final' : w.enemies.some((e) => e.boss) ? 'boss' : w.enemies.length ? 'battle' : 'explore';
     if (w.dungeon.bosses.some((b) => !b.dead)) return king ? 'final' : 'boss';

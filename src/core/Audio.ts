@@ -1,6 +1,13 @@
 // 외부 음원 없이 WebAudio로 효과음과 배경음악을 직접 합성한다.
 import { CONFIG } from '../config';
 import { settings } from '../ui/Settings';
+import { MUSIC_INFO } from '../assets/music';
+
+/** 음악 파일 (tools/music/render.py로 만든 mp3). 한 파일짜리 빌드에서는 그 안에 함께 들어간다 */
+const MUSIC_URLS: Record<string, string> = {};
+for (const [path, url] of Object.entries(import.meta.glob('../assets/music/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>)) {
+  MUSIC_URLS[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
+}
 
 export type Sfx =
   | 'shard' | 'swing' | 'hit' | 'heavyHit' | 'blocked' | 'place' | 'wall' | 'pull' | 'slam' | 'dash' | 'launch'
@@ -11,7 +18,10 @@ export type Sfx =
   | 'spark' | 'thunder' | 'rock' | 'quake' | 'alarm' | 'finale'
   | 'hitFire' | 'hitIce' | 'hitBolt' | 'hitEarth' | 'hitWind' | 'thump' | 'gust' | 'whirl' | 'blade';
 
-export type Track = 'none' | 'explore' | 'battle' | 'boss' | 'final';
+export type Track = 'none' | 'explore' | 'battle' | 'boss' | 'final' | 'title' | 'camp' | 'victory' | 'defeat';
+/** 코드로 합성하는 대체 음악이 있는 곡 */
+type SynthTrack = 'none' | 'explore' | 'battle' | 'boss' | 'final';
+const SYNTH_OF: Record<Track, SynthTrack> = { none: 'none', explore: 'explore', battle: 'battle', boss: 'boss', final: 'final', title: 'explore', camp: 'explore', victory: 'none', defeat: 'none' };
 
 /** 같은 곡을 테마마다 다르게 들리게 하는 색깔 (조옮김·음계·악기·울림) */
 interface Flavor {
@@ -67,7 +77,7 @@ interface Song {
 }
 
 // A 단조 기반 짧은 루프들 (전투·보스는 쉬지 않고 몰아붙이는 16분음표 베이스)
-const SONGS: Record<Exclude<Track, 'none'>, Song> = {
+const SONGS: Record<Exclude<SynthTrack, 'none'>, Song> = {
   explore: {
     bpm: 92, steps: 64, wave: 'triangle', leadVol: 0.045, kickVol: 0.22,
     bass: rep([45, 0, 0, 0, 0, 0, 45, 0, 41, 0, 0, 0, 0, 0, 41, 0, 43, 0, 0, 0, 0, 0, 43, 0, 40, 0, 0, 0, 0, 0, 40, 0], 2),
@@ -115,6 +125,9 @@ export class AudioSys {
   private master!: GainNode;
   private sfxBus!: GainNode;
   private musicBus!: GainNode;
+  /** 합성 음악 / 파일 음악은 각자 버스를 거쳐 musicBus로 (볼륨·먹먹함은 musicBus에서) */
+  private synthBus!: GainNode;
+  private fileBus!: GainNode;
   /** 위험할 때 배경음악을 먹먹하게 */
   private musicFilter!: BiquadFilterNode;
   /** 긴박감: 0(한산) ~ 1(적이 가득·보스 분노) */
@@ -129,7 +142,7 @@ export class AudioSys {
   private noise!: AudioBuffer;
   private last = new Map<string, number>();
   muted = false;
-  private track: Track = 'none';
+  private track: SynthTrack = 'none';
   private want: Track = 'none';
   /** 지금 곡 색깔 / 원하는 색깔 (테마·보스 종류) */
   flavor = 'forest';
@@ -170,7 +183,9 @@ export class AudioSys {
       this.reverb.buffer = ir;
       this.wet = c.createGain(); this.wet.gain.value = this.fl.wet;
       this.sfxWet = c.createGain(); this.sfxWet.gain.value = this.fl.wet * CONFIG.audio.sfxReverb;
-      this.musicBus.connect(this.wet).connect(this.reverb);
+      this.synthBus = c.createGain(); this.synthBus.connect(this.musicBus);
+      this.fileBus = c.createGain(); this.fileBus.gain.value = CONFIG.audio.files.gain; this.fileBus.connect(this.musicBus);
+      this.synthBus.connect(this.wet).connect(this.reverb);
       this.sfxBus.connect(this.sfxWet).connect(this.reverb);
       this.reverb.connect(this.musicFilter);
       this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
@@ -387,16 +402,17 @@ export class AudioSys {
   private schedule() {
     const c = this.ctx;
     if (!c) return;
-    if (this.want !== this.track) {
+    const synthWant = this.files(c);
+    if (synthWant !== this.track) {
       // 짧게 페이드아웃 후 곡 교체
-      this.musicBus.gain.cancelScheduledValues(c.currentTime);
-      this.musicBus.gain.setTargetAtTime(0.0001, c.currentTime, 0.08);
-      this.track = this.want;
+      this.synthBus.gain.cancelScheduledValues(c.currentTime);
+      this.synthBus.gain.setTargetAtTime(0.0001, c.currentTime, 0.08);
+      this.track = synthWant;
       this.applyFlavor(c.currentTime);
       this.step = 0;
       this.loop = 0;
       this.nextTime = c.currentTime + 0.35;
-      this.musicBus.gain.setTargetAtTime(this.musicLevel(), c.currentTime + 0.35, 0.2);
+      this.synthBus.gain.setTargetAtTime(1, c.currentTime + 0.35, 0.2);
     }
     const A = CONFIG.audio;
     // 긴박감은 천천히 따라간다 (갑자기 박자가 튀지 않게)
@@ -424,6 +440,130 @@ export class AudioSys {
       if (this.step % song.steps === 0) this.loop++;
       this.nextTime += stepDur;
     }
+  }
+
+  // ---------- 배경음악 파일 ----------
+  private bufs = new Map<string, AudioBuffer>();
+  private loading = new Map<string, Promise<void>>();
+  private failed = new Set<string>();
+  /** 최근에 쓴 순서 (메모리 절약: 오래된 곡부터 버린다) */
+  private recent: string[] = [];
+  private cur: { key: string; src: AudioBufferSourceNode; gain: GainNode; at: number; start: number; loopLen: number } | null = null;
+  /** 탐험 곡은 다시 돌아오면 멈췄던 곳부터 */
+  private resumeAt = new Map<string, number>();
+  /** 한 번만 나오는 곡(승리·패배)을 이미 틀었는지 */
+  private onceKey = '';
+  private waitKey = '';
+  private waitSince = 0;
+  /** 디버그: 지금 파일로 나오는 곡 */
+  get fileTrack() { return this.cur?.key ?? ''; }
+
+  /** 곡 + 색깔 → 음악 파일 이름 (없으면 '') */
+  private fileKey(t: Track, flavor: string) {
+    if (t === 'none') return '';
+    const key = t === 'explore' ? (MUSIC_URLS['explore_' + flavor] ? 'explore_' + flavor : 'explore_forest') : t;
+    return MUSIC_URLS[key] && !this.failed.has(key) ? key : '';
+  }
+
+  private load(key: string) {
+    if (this.bufs.has(key) || this.loading.has(key) || this.failed.has(key) || !this.ctx) return;
+    const c = this.ctx;
+    const job = fetch(MUSIC_URLS[key])
+      .then((r) => r.arrayBuffer())
+      .then((data) => new Promise<AudioBuffer>((ok, bad) => { const p = c.decodeAudioData(data, ok, bad); if (p) p.then(ok, bad); }))
+      .then((buf) => {
+        this.bufs.set(key, buf);
+        this.touch(key);
+      })
+      .catch(() => { this.failed.add(key); })
+      .finally(() => { this.loading.delete(key); });
+    this.loading.set(key, job);
+  }
+
+  /** 곡을 미리 불러 둔다 (전투 곡처럼 곧 쓸 곡) */
+  preload(t: Track, flavor = 'forest') { const k = this.fileKey(t, flavor); if (k) this.load(k); }
+
+  private touch(key: string) {
+    this.recent = [key, ...this.recent.filter((k) => k !== key)];
+    while (this.recent.length > CONFIG.audio.files.cache) {
+      const old = this.recent.pop()!;
+      if (old !== this.cur?.key) this.bufs.delete(old);
+      else this.recent.splice(this.recent.length - 1, 0, old);
+    }
+  }
+
+  /** mp3 앞의 무음(인코더 지연)을 건너뛴 실제 곡 시작 위치(초) */
+  private startOf(buf: AudioBuffer, len: number) {
+    const extra = buf.duration - len;
+    if (extra < 0.003) return 0;
+    const d = buf.getChannelData(0), lim = Math.min(d.length, Math.ceil((extra + 0.01) * buf.sampleRate));
+    for (let i = 0; i < lim; i++) if (Math.abs(d[i]) > 1e-4) return Math.min(extra, i / buf.sampleRate);
+    return extra;
+  }
+
+  private fadeOut(t: number, time: number) {
+    const cur = this.cur;
+    if (!cur) return;
+    this.cur = null;
+    if (cur.loopLen) this.resumeAt.set(cur.key, ((t - cur.at) + cur.start) % cur.loopLen);
+    cur.gain.gain.cancelScheduledValues(t);
+    cur.gain.gain.setValueAtTime(cur.gain.gain.value, t);
+    cur.gain.gain.linearRampToValueAtTime(0, t + time);
+    cur.src.stop(t + time + 0.05);
+  }
+
+  private startFile(key: string, t: number, fadeIn: number) {
+    const c = this.ctx!, buf = this.bufs.get(key)!, info = MUSIC_INFO[key] ?? { loop: true, len: buf.duration };
+    const src = c.createBufferSource(), gain = c.createGain();
+    src.buffer = buf;
+    const off = this.startOf(buf, info.len);
+    const len = Math.min(info.len, buf.duration - off);
+    let start = 0;
+    if (info.loop) {
+      src.loop = true;
+      src.loopStart = off;
+      src.loopEnd = off + len;
+      // 탐험·쉬는 곡은 멈췄던 곳부터, 전투 곡은 처음부터 힘차게
+      if (!/^(battle|boss|final)$/.test(key)) start = this.resumeAt.get(key) ?? 0;
+    } else this.onceKey = key;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + Math.max(0.01, fadeIn));
+    src.connect(gain).connect(this.fileBus);
+    src.start(t, off + start);
+    if (!info.loop) src.onended = () => { if (this.cur?.src === src) this.cur = null; };
+    this.cur = { key, src, gain, at: t, start, loopLen: info.loop ? len : 0 };
+    this.touch(key);
+  }
+
+  /** 매 틱: 파일 음악을 맞추고, 합성 음악이 대신 나와야 할 곡을 돌려준다 */
+  private files(c: AudioContext): SynthTrack {
+    const F = CONFIG.audio.files;
+    const key = this.fileKey(this.want, this.wantFlavor);
+    const t = c.currentTime;
+    if (key !== this.onceKey && this.onceKey && this.cur?.key !== this.onceKey) this.onceKey = '';
+    if (!key) {
+      this.fadeOut(t, F.fadeOut);
+      this.onceKey = '';
+      return SYNTH_OF[this.want];
+    }
+    // 탐험 중에는 전투 곡을 미리 불러 둔다 (문이 닫히는 순간 바로 바뀌게)
+    if (key.startsWith('explore_')) this.load('battle');
+    if (this.cur?.key === key) return 'none';
+    if (key === this.onceKey) return 'none'; // 승리·패배 곡은 한 번만
+    const ready = this.bufs.has(key);
+    if (!ready) {
+      this.load(key);
+      if (this.waitKey !== key) { this.waitKey = key; this.waitSince = t; }
+      // 잠깐은 기다리고(지금 곡 유지), 오래 걸리면 합성 음악으로
+      if (this.failed.has(key) || t - this.waitSince > F.waitMax) { this.fadeOut(t, F.fadeOut); return SYNTH_OF[this.want]; }
+      return this.cur ? 'none' : (t - this.waitSince > F.waitMax ? SYNTH_OF[this.want] : 'none');
+    }
+    const urgent = /^(battle|boss|final|victory|defeat)$/.test(key);
+    const fast = key === 'victory' || key === 'defeat';
+    const hadFile = !!this.cur;
+    this.fadeOut(t, fast ? 0.25 : urgent ? F.fadeOutFast : F.fadeOut);
+    this.startFile(key, t + (hadFile && !urgent ? F.gap : 0), fast ? 0.01 : urgent ? F.fadeInFast : F.fadeIn);
+    return 'none';
   }
 
   /** 연속 처치: 이어질수록 반음씩 높아지는 짧은 소리 (두 옥타브까지) */
@@ -480,7 +620,7 @@ export class AudioSys {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.musicBus);
+    o.connect(g).connect(this.synthBus);
     o.start(t); o.stop(t + dur + 0.02);
   }
 
@@ -501,18 +641,18 @@ export class AudioSys {
           const o = c.createOscillator(), g = c.createGain();
           o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.15);
           g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-          o.connect(g).connect(this.musicBus); o.start(t); o.stop(t + 0.22);
+          o.connect(g).connect(this.synthBus); o.start(t); o.stop(t + 0.22);
         }
         break;
       case 'rumble': // 폭풍: 마디마다 멀리서 우르르
-        if (i % 32 === 12) this.hiss(1.6, { vol: 0.05, freq: 300, slide: 0.5, bus: this.musicBus, at: t });
+        if (i % 32 === 12) this.hiss(1.6, { vol: 0.05, freq: 300, slide: 0.5, bus: this.synthBus, at: t });
         break;
       case 'tabla': // 모래: 뒷박 손북 (높이가 툭 떨어지는 짧은 음)
         if (i % 4 === 3 || i % 16 === 10) {
           const o = c.createOscillator(), g = c.createGain();
           o.frequency.setValueAtTime(i % 16 === 10 ? 330 : 520, t); o.frequency.exponentialRampToValueAtTime(i % 16 === 10 ? 160 : 380, t + 0.08);
           g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-          o.connect(g).connect(this.musicBus); o.start(t); o.stop(t + 0.14);
+          o.connect(g).connect(this.synthBus); o.start(t); o.stop(t + 0.14);
         }
         break;
       case 'choir': // 어둠·고대: 마디마다 흐릿한 합창 (살짝 어긋난 세 음)
@@ -522,7 +662,7 @@ export class AudioSys {
             const o = c.createOscillator(), g = c.createGain();
             o.type = 'triangle'; o.frequency.value = this.nn(n + 12) * dt;
             g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.012, t + sd * 4); g.gain.exponentialRampToValueAtTime(0.0001, t + sd * 16);
-            o.connect(g).connect(this.musicBus); o.start(t); o.stop(t + sd * 16 + 0.05);
+            o.connect(g).connect(this.synthBus); o.start(t); o.stop(t + sd * 16 + 0.05);
           }
         }
         break;
@@ -572,14 +712,14 @@ export class AudioSys {
       const o = c.createOscillator(); const g = c.createGain();
       o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
       g.gain.setValueAtTime(s.kickVol ?? 0.35, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      o.connect(g).connect(this.musicBus); o.start(t); o.stop(t + 0.16);
+      o.connect(g).connect(this.synthBus); o.start(t); o.stop(t + 0.16);
     }
     // 몇 루프마다 마지막 반 마디를 스네어로 몰아친다 (점점 세게)
     const fill = s.fillEvery && this.loop % s.fillEvery === s.fillEvery - 1 && i >= s.steps - 8;
-    if (fill) this.hiss(0.1, { vol: 0.06 + 0.02 * (i - (s.steps - 8)), freq: 1800, type: 'bandpass', bus: this.musicBus, at: t });
-    else if (s.snare.includes(i)) this.hiss(0.12, { vol: 0.13, freq: 1800, type: 'bandpass', bus: this.musicBus, at: t });
+    if (fill) this.hiss(0.1, { vol: 0.06 + 0.02 * (i - (s.steps - 8)), freq: 1800, type: 'bandpass', bus: this.synthBus, at: t });
+    else if (s.snare.includes(i)) this.hiss(0.12, { vol: 0.13, freq: 1800, type: 'bandpass', bus: this.synthBus, at: t });
     // 하이햇: 박자 사이(뒷박)를 강조
-    if (s.hat.includes(i)) this.hiss(0.035, { vol: i % 2 ? 0.05 : 0.025, freq: 7000, type: 'highpass', bus: this.musicBus, at: t });
+    if (s.hat.includes(i)) this.hiss(0.035, { vol: i % 2 ? 0.05 : 0.025, freq: 7000, type: 'highpass', bus: this.synthBus, at: t });
   }
 }
 

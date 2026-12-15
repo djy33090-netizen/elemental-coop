@@ -417,6 +417,8 @@ export const CONFIG = {
     warnMinTime: 0.45,
     warnMaxTime: 3,
     warnVol: 0.05,
+    /** 배경음악 파일 (src/assets/music): 음량, 바뀔 때 페이드(초), 메모리에 둘 곡 수, 불러오기를 기다리는 최대 시간(그 뒤엔 합성 음악) */
+    files: { gain: 0.9, fadeIn: 2.2, fadeOut: 2.0, fadeInFast: 0.35, fadeOutFast: 0.6, gap: 0.6, cache: 4, waitMax: 2.5 },
   },
   /** 강화 선택 빈도: 일반 방(전투·퍼즐)은 이 수만큼 깨야 한 번. 보물·보스는 바로 한 번 */
   upgrade: { roomsPerPick: 2, instant: ['treasure', 'boss'] as string[] },
