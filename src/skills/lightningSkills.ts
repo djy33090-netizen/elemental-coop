@@ -30,6 +30,8 @@ function shockBurst(x: number, z: number, p: Player, w: World) {
   const C = N.blink;
   w.particles.ring(x, 0.3, z, 0xfff080, C.radius, 18);
   w.particles.burst(x, 0.8, z, 0xffe860, 14, 4, 0.1, 0.3, 2);
+  // 떠난 자리·도착한 자리 근처 횃불에도 불이 붙는다
+  w.dungeon?.tryIgnite(x, z, w, C.radius);
   for (const e of [...w.enemies]) {
     if (e.dead || e.untargetable || Math.hypot(e.x - x, e.z - z) > C.radius + e.radius) continue;
     w.damageEnemy(e, C.damage * p.mods.damage, { by: p, element: 'lightning', kind: 'blink', shock: CONFIG.status.shockTime, knock: 2, fromX: x, fromZ: z });
