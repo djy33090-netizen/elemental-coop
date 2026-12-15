@@ -66,6 +66,11 @@ export abstract class Player extends Actor {
   swing = 0;
   moving = false;
   cmd: PlayerCommand | null = null;
+  /** 🎯 꾹 눌러 조준 중: k = 1·2(스킬 칸) / 3(궁극기), t = 누른 시간, x·z = 조준 표시, free = 조준 장치 없이 이동 입력으로 옮기는 중 */
+  aimHold: { k: number; t: number; x: number; z: number; free: boolean } | null = null;
+  /** 지금 쓰는 스킬이 꾹 눌러 정한 자리에 쓰는 것인가 (스킬 코드가 거리 등을 맞출 때) */
+  castAimed = false;
+  private reticle: THREE.Group | null = null;
   baseSpeed: number;
   /** 조준 방향 (sin,cos 규약)과 조준점 */
   aimAngle = 0;
@@ -209,6 +214,95 @@ export abstract class Player extends Actor {
     }
   }
 
+  /**
+   * 🎯 꾹 눌러 조준: 스킬·궁극기 버튼을 누르면 바로 쓰지 않고 기다린다.
+   * 짧게 눌렀다 떼면(톡) 지금처럼 바로, CONFIG.aim.hold초 넘게 누르면 조준 표시가 뜨고 손을 떼는 곳에 쓴다.
+   * 누르고 있는지 알려 주지 않는 조작(AI 동료·예전 입력)은 누르는 즉시 쓴다.
+   * 돌려주는 값: 이번 프레임에 쓸 칸 (1·2 스킬, 3 궁극기, 0 없음).
+   * mode 'wait': 대시·회피 중 — 떼도 끝날 때까지 기다렸다 쓴다 / 'preview': 쓰지 않고 표시만 (온라인 친구 폰)
+   */
+  updateAimHold(cmd: PlayerCommand, dt: number, w: World, mode: 'cast' | 'wait' | 'preview' = 'cast'): number {
+    const preview = mode === 'preview';
+    const A = CONFIG.aim;
+    const press = [false, cmd.skill1, cmd.skill2, cmd.ult], held = [false, !!cmd.hold1, !!cmd.hold2, !!cmd.holdU];
+    let cast = 0;
+    const h = this.aimHold;
+    if (h) {
+      if (held[h.k] && this.alive()) {
+        h.t += dt;
+        if (cmd.aimWorld) { h.x = cmd.aimWorld.x; h.z = cmd.aimWorld.z; h.free = false; }
+        else if (Math.hypot(cmd.aimX, cmd.aimY) > A.touchDead) {
+          const ax = (cmd.aimX - cmd.aimY) * S2, az = (-cmd.aimX - cmd.aimY) * S2, m = Math.min(1, Math.hypot(cmd.aimX, cmd.aimY));
+          const a = Math.atan2(ax, az);
+          h.x = this.x + Math.sin(a) * m * A.range; h.z = this.z + Math.cos(a) * m * A.range; h.free = false;
+        } else if (Math.hypot(cmd.moveX, cmd.moveY) > 0.1 && h.t >= A.hold) {
+          h.free = true;
+          h.x += (cmd.moveX - cmd.moveY) * S2 * A.moveSpeed * dt; h.z += (-cmd.moveX - cmd.moveY) * S2 * A.moveSpeed * dt;
+        }
+        const d = Math.hypot(h.x - this.x, h.z - this.z);
+        if (d > A.range) { h.x = this.x + ((h.x - this.x) / d) * A.range; h.z = this.z + ((h.z - this.z) / d) * A.range; }
+      } else if (mode === 'wait') {
+        this.showReticle(w);
+        return 0;
+      } else {
+        cast = h.k;
+        this.castAimed = h.t >= A.hold && this.alive();
+        if (this.castAimed) { this.aimPoint = { x: h.x, z: h.z }; }
+        this.aimHold = null;
+      }
+    }
+    for (let k = 1; k <= 3; k++) {
+      if (mode === 'wait' || !press[k] || cast === k || this.aimHold) continue;
+      if (held[k]) {
+        const d = Math.hypot(this.aimPoint.x - this.x, this.aimPoint.z - this.z), m = d > A.range ? A.range / d : 1;
+        this.aimHold = { k, t: 0, x: this.x + (this.aimPoint.x - this.x) * m, z: this.z + (this.aimPoint.z - this.z) * m, free: false };
+      } else if (!cast) cast = k;
+    }
+    this.showReticle(w);
+    if (preview) { this.castAimed = false; return 0; }
+    return cast;
+  }
+
+  /** 꾹 눌러 정한 자리로 조준을 돌리고, 이동 방향을 쓰는 스킬(대시·점멸·돌진)도 그쪽으로 가게 한다 */
+  private beginAimedCast(cmd: PlayerCommand): PlayerCommand | null {
+    if (!this.castAimed) return null;
+    const dx = this.aimPoint.x - this.x, dz = this.aimPoint.z - this.z;
+    if (Math.hypot(dx, dz) > 0.2) this.aimAngle = this.facing = Math.atan2(dx, dz);
+    this.cmd = { ...cmd, moveX: 0, moveY: 0, aimWorld: { x: this.aimPoint.x, z: this.aimPoint.z } };
+    return cmd;
+  }
+  private endAimedCast(cmd: PlayerCommand | null) {
+    if (cmd) this.cmd = cmd;
+    this.castAimed = false;
+  }
+  /** 조준 표시 거리 (스킬이 정한 곳까지 가는 대시·점멸용) */
+  aimDistance() { return Math.hypot(this.aimPoint.x - this.x, this.aimPoint.z - this.z); }
+
+  /** 조준 표시: 떨어질 자리 고리 + 가운데 점 + 닿는 거리 원 (처음 쓸 때 한 번 만든다) */
+  private showReticle(w: World) {
+    const h = this.aimHold, on = !!h && h.t >= CONFIG.aim.hold && this.alive();
+    if (!on && !this.reticle) return;
+    if (!this.reticle) {
+      const mat = (o: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(this.color).multiplyScalar(1.6), transparent: true, opacity: o, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32), mat(0.95)); ring.rotation.x = -Math.PI / 2;
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.16, 12), mat(0.95)); dot.rotation.x = -Math.PI / 2;
+      const area = new THREE.Mesh(new THREE.RingGeometry(CONFIG.aim.range - 0.06, CONFIG.aim.range, 64), mat(0.35)); area.rotation.x = -Math.PI / 2; area.name = 'range';
+      g.add(ring, dot, area);
+      g.renderOrder = 5; ring.renderOrder = dot.renderOrder = area.renderOrder = 5;
+      this.reticle = g;
+    }
+    const r = this.reticle;
+    if (r.parent !== w.scene) w.scene.add(r);
+    r.visible = on;
+    if (!on || !h) return;
+    const y = (w.grid ? w.grid.levelAt(Math.round(h.x), Math.round(h.z)) : 0) + 0.08;
+    r.children[0].position.set(h.x, y, h.z);
+    r.children[1].position.set(h.x, y, h.z);
+    r.children[0].scale.setScalar(CONFIG.aim.ring * (0.92 + Math.sin(h.t * 10) * 0.08));
+    r.children[2].position.set(this.x, this.y + 0.06, this.z);
+  }
+
   /** 방향 cone 안의 가장 가까운 적 (보이는 적만) */
   assist(w: World, angle: number, cone: number) {
     let best = null as null | { x: number; z: number; d: number };
@@ -254,9 +348,10 @@ export abstract class Player extends Actor {
       return;
     }
 
-    // 화면 기준 입력 → 월드 방향 (카메라 yaw 45°)
-    const wx = (cmd.moveX - cmd.moveY) * S2;
-    const wz = (-cmd.moveX - cmd.moveY) * S2;
+    // 화면 기준 입력 → 월드 방향 (카메라 yaw 45°). 조준 장치 없이 조준 표시를 옮기는 중이면 제자리
+    const still = this.aimHold?.free && this.aimHold.t >= CONFIG.aim.hold ? 0 : 1;
+    const wx = (cmd.moveX - cmd.moveY) * S2 * still;
+    const wz = (-cmd.moveX - cmd.moveY) * S2 * still;
     const mag = Math.hypot(wx, wz);
     this.moving = false;
 
@@ -300,8 +395,9 @@ export abstract class Player extends Actor {
     if (this.dashT <= 0 && this.dodgeT <= 0) {
       // 조준 중이거나 쏘는 중이면 조준 방향을 본다
       if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;
+      const cast = this.updateAimHold(cmd, dt, w);
       if (this.lock <= 0) {
-        const want = [cmd.fire, cmd.skill1, cmd.skill2];
+        const want = [cmd.fire, cast === 1, cast === 2];
         const hold = this.slots[0]?.def.hold;
         if (hold) { hold(this, w, dt, cmd.fire); want[0] = false; }
         for (let i = 0; i < this.slots.length; i++) {
@@ -309,7 +405,10 @@ export abstract class Player extends Actor {
           if (!want[i] || s.cd > 0) continue;
           if (this.locked(i)) { if (i > 0 && !this.lockHint) { this.lockHint = 1; w.ui.floatText('Lv 2에 배워요', this.x, this.y + 1.8, this.z, 'fail'); } continue; }
           this.castX = this.x; this.castZ = this.z;
-          if (s.def.execute(this, w)) {
+          const aimedCmd = this.beginAimedCast(cmd);
+          const ok = s.def.execute(this, w);
+          this.endAimedCast(aimedCmd);
+          if (ok) {
             s.cd = this.cooldownOf(i);
             treeAfterCast(this, w, i);
             this.lock = s.def.lock ?? 0;
@@ -318,8 +417,8 @@ export abstract class Player extends Actor {
           } else if (i > 0) w.ui.floatText('X', this.x, this.y + 1.8, this.z, 'fail');
         }
       }
-      if (cmd.ult) w.fusion.request(this, w);
-    }
+      if (cast === 3) { const c0 = this.beginAimedCast(cmd); w.fusion.request(this, w); this.endAimedCast(c0); }
+    } else this.updateAimHold(cmd, dt, w, 'wait');
 
     this.physics(dt, w.grid, false);
     // 강을 건너는 중에는 액체 위에 떠 있어도 밀어내지 않는다

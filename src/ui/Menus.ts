@@ -255,7 +255,7 @@ export class CharSelect {
         if (!p) { p = createPlayer(k, i); CharSelect.treePlayers.set(k, p); }
         return p;
       });
-      this.treeEl.innerHTML = skillTreeHtml(ps, 1);
+      this.treeEl.innerHTML = skillTreeHtml(ps, 1, true);
     }
   }
 

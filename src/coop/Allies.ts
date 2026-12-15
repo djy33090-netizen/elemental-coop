@@ -9,7 +9,7 @@ import type { Enemy } from '../entities/Enemy';
 import { createPlayer, charDef, CHARACTERS, type CharacterId } from '../content/characters';
 import type { Player } from '../players/Player';
 import { PartnerAI } from './Partner';
-import { TREE_STEPS, type TreeFlag } from '../content/skilltree';
+import { TREE_STEPS, DUELS, type TreeFlag } from '../content/skilltree';
 import { ALLY_PLAN } from '../content/resonance';
 import type { RegionId } from '../content/regions';
 import { voxelMaterial } from '../core/Voxel';
@@ -76,14 +76,11 @@ export interface Ally {
 const actor = (a: Ally): Actor => (a.p ?? a.m)!;
 const hpOf = (a: Ally) => actor(a).hp;
 
-/** 레벨에 맞는 동료 스킬 (고르는 단계는 앞쪽, 궁극기·합심 숙련은 빼고) */
+/** 레벨에 맞는 동료 스킬: 저절로 배우는 것(궁극기 빼고) + 레벨 수만큼 스킬 갈래 앞쪽 */
 function allyFlags(level: number): TreeFlag[] {
-  const out: TreeFlag[] = [];
-  for (const s of TREE_STEPS) {
-    if (s.lv > level) continue;
-    if (s.kind === 'auto') { if (s.flag !== 'ult' && s.flag !== 'ult+' && s.flag !== 'coop') out.push(s.flag); }
-    else out.push(s.flags[0]);
-  }
+  const out: TreeFlag[] = TREE_STEPS.filter((s) => s.lv <= level && s.flag !== 'ult').map((s) => s.flag);
+  const skills = DUELS.filter((d) => d.cat === 'skill' && d.minLv <= level);
+  skills.slice(0, Math.max(0, Math.floor((level - 1) / 2))).forEach((d) => out.push(d.a));
   return out;
 }
 

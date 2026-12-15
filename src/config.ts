@@ -141,7 +141,8 @@ export const CONFIG = {
     cloud: { cooldown: 9, duration: 5, radius: 3.5, range: 8, every: 0.6, damage: 11 },
     /** 낙뢰: delay초 예고 뒤 radius 안 피해 + 감전, 가운데 적에서 jumps번 연쇄 (피해 chainRatio배) */
     strike: { cooldown: 6, range: 9, radius: 1.8, delay: 0.35, damage: 24, stun: 0.3, jumps: 4, chainRatio: 0.7 },
-    storm: { duration: 4, every: 0.35, damage: 14, jumps: 4, range: 9, aura: 1.6 },
+    /** 궁극기 번개 폭풍: duration초 동안 every초마다 bolts개, radius 안에 무작위 (targetChance 확률로 적을 노림), warn초 표시 뒤 hitRadius 범위 피해 */
+    storm: { duration: 4, every: 0.2, bolts: 1, radius: 6.5, hitRadius: 1.4, damage: 22, warn: 0.3, targetChance: 0.6 },
     ultPerDamage: 0.16,
   },
   /** 🪨 토리: 느리고 단단하다. 무거운 바위로 압박, 바위 기둥으로 길을 막는다 */
@@ -605,6 +606,11 @@ export const CONFIG = {
     /** 보스를 치유한 뒤 승리 곡을 트는 시간(초) / 이 지역 번호부터 무거운 전투 곡 */
     victoryHold: 11,
     battle2From: 4,
+    /** ⚔️ 지역마다 다른 전투 곡: [파일, 빠르기·음높이 배율]. 'battle_지역' 파일(예: battle_ice.mp3)을 넣으면 그 곡이 먼저 나온다 */
+    battleMix: {
+      forest: ['battle', 1], ice: ['battle2', 0.92], lava: ['defense', 1], storm: ['battle', 1.1], desert: ['battle2', 1.06], crystal: ['battle', 0.9],
+      dark: ['battle2', 0.86], temple: ['defense', 0.93], school: ['battle', 1.05], gate: ['battle2', 1.12], ancient: ['defense', 1.08], king: ['battle2', 1],
+    } as Record<string, [string, number]>,
     /** 방 안에 살아 있는 적이 이 수면 긴박감 최대 */
     tensionEnemies: 8,
     /** 긴박감 최대일 때 전투·보스 음악 빨라지는 비율 */
@@ -674,7 +680,7 @@ export const CONFIG = {
     /** 상점 물건 (가격은 동전) */
     shop: [
       { id: 'heal', name: '회복 물약', desc: '둘 다 HP 가득', cost: 12 },
-      { id: 'card', name: '강화 카드', desc: '희귀 이상 강화 하나', cost: 28 },
+      { id: 'card', name: '경험의 구슬', desc: '경험치를 듬뿍', cost: 28 },
       { id: 'gauge', name: '원소 정수', desc: '협동 게이지 +50', cost: 15 },
     ],
   },
@@ -730,7 +736,7 @@ export const CONFIG = {
       damage: { icon: '⚔️', name: '단련', desc: '주는 피해', per: 0.06, unit: '%', costs: [30, 60, 100] },
       coins: { icon: '🪙', name: '두둑한 주머니', desc: '시작 동전', per: 15, unit: '개', costs: [20, 40, 70] },
       heart: { icon: '💗', name: '행운의 하트', desc: '회복 하트가 떨어질 확률', per: 0.25, unit: '%', costs: [25, 50] },
-      card: { icon: '🎁', name: '출발 선물', desc: '첫 지역에서 시작할 때 강화 카드 1장', per: 1, unit: '', costs: [80] },
+      card: { icon: '🎁', name: '출발 선물', desc: '첫 지역에서 시작할 때 경험치를 조금 받는다', per: 1, unit: '', costs: [80] },
     },
   },
   /** 어려움 모드 (8층을 한 번 깨면 열린다): 적 체력·피해 배율, 정예 확률 추가, 별조각 배율 */
@@ -824,7 +830,14 @@ export const CONFIG = {
   tree: {
     /** 다음 레벨까지 필요한 경험치 (1→2, 2→3, …, 9→10) */
     need: [10, 16, 22, 28, 34, 40, 46, 52, 60],
-    xp: { normal: 1, elite: 6, boss: 30, reaction: 1, room: 3 },
+    xp: { normal: 1, elite: 6, boss: 30, reaction: 1, room: 3, challenge: 18, curse: 30, shop: 14, startGift: 10 },
+    /** ⚔️ 레벨업 이지선다: 능력치 갈래 수치 + 순서 알고리즘 가중치 */
+    duel: {
+      atk: 1.15, hp: 1.25, cdr: 0.85, speed: 1.1, attackSpeed: 1.15, burn: 1.4, freeze: 1.3, area: 1.2, regen: 1.2, guard: 0.85, ultq: 1.4,
+      bond: { range: 5, damage: 1.15 },
+      /** skill: 스킬 갈래가 나올 확률 배수, same: 바로 앞과 같은 종류, like: 캐릭터 성향, late: Lv6부터 궁극기·합심 갈래 */
+      weights: { skill: 1.6, same: 0.35, like: 2.2, late: 2.5 },
+    },
     /** 레벨업 연출: 느린 화면 시간 (0 = 느려지지 않음) */
     slow: 0,
     /** 두 번 쓰기(돌진 2회 충전·이중 점멸): 첫 번째 뒤 짧은 쿨타임 */
@@ -834,12 +847,15 @@ export const CONFIG = {
     fire: { trailMul: 2, splitCount: 6, splitDamage: 9, pitRadius: 2, pitTime: 4, igniteDamage: 14, phoenixRadius: 2.6, phoenixDamage: 34, rainCount: 6, rainDamage: 26, rainRadius: 3.5 },
     ice: { spread: 0.22, wallExtra: 2, wallHpMul: 2, longRange: 1.6, longDamage: 1.5, prisonChill: 200, spikeDamage: 10, spikeChill: 40, spikeEvery: 0.6 },
     warrior: { tauntGuard: 0.4, chainCut: 0.6, bashRadius: 2.6, bashKnock: 12, bashDamage: 18, shoutStun: 1.2, roarShield: 30, splitAngle: 0.45 },
-    nova: { trapTicks: 4, trapEvery: 0.7, rainCount: 5, rainDamage: 12, rainRadius: 3, pillarTicks: 6, pillarEvery: 0.5, pillarDamage: 10, tailDamage: 14, ultJumps: 2 },
+    nova: { trapTicks: 4, trapEvery: 0.7, rainCount: 5, rainDamage: 12, rainRadius: 3, pillarTicks: 6, pillarEvery: 0.5, pillarDamage: 10, tailDamage: 14, ultBolts: 2 },
     terra: { forkAngle: 0.35, shardRadius: 2.6, shardDamage: 20, ringRadius: 2.6, ringDamage: 22, bigSpike: 1.6, prisonRadius: 3, prisonStun: 1.6, shareRange: 2, again: 0.9 },
     wind: { twinAngle: 0.28, pull: -6, bladeDamage: 2, bladeArc: 0.7, pathRange: 1.8, wingRadius: 1.5, wingPull: 1.6, eyeMul: 2 },
     /** 합심 숙련: 합체 궁극기 때 가운데에 한 번 더 터지는 힘 */
     coop: { damage: 40, radius: 4.5 },
   },
+  /** 🎯 꾹 눌러 조준: hold초 넘게 누르면 조준 표시, 떼는 곳에 쓴다. range: 최대 거리, moveSpeed: 조준 장치가 없을 때(키보드 P2·패드 왼스틱) 표시 이동 속도
+   *  touchDrag: 폰 버튼 반지름의 몇 배를 끌면 최대 거리, touchDead: 이보다 덜 끌면 조준 안 함 */
+  aim: { hold: 0.2, range: 9, moveSpeed: 10, touchDrag: 2.2, touchDead: 0.18, ring: 1 },
   /** 온라인: 친구 화면으로 보내는 효과·피해 숫자 최대 개수 (한 번 보낼 때) */
   net: { maxFx: 60, maxTexts: 40 },
 };

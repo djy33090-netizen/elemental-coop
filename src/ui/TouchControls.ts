@@ -72,6 +72,8 @@ export class TouchPad implements InputSource {
   private held = new Set<BtnId>();
   private pressed = new Set<BtnId>();
   private btns = new Map<BtnId, { el: HTMLElement; icon: HTMLElement; cd: HTMLElement; fill?: HTMLElement }>();
+  /** 🎯 스킬 버튼을 누른 채 끈 방향·거리 (-1..1, y는 화면 위쪽이 +) */
+  private skillAim = { x: 0, y: 0, id: null as BtnId | null, ox: 0, oy: 0 };
 
   constructor(parent: HTMLElement, readonly layout: 'solo' | 'p1' | 'p2') {
     this.el = div(`tpad ${layout}`, parent);
@@ -99,13 +101,30 @@ export class TouchPad implements InputSource {
   }
 
   private bindButton(b: HTMLElement, id: BtnId) {
-    const up = () => { this.held.delete(id); b.classList.remove('down'); };
+    const aimable = id === 'skill1' || id === 'skill2' || id === 'ult';
+    const sa = this.skillAim;
+    const up = () => {
+      this.held.delete(id); b.classList.remove('down', 'aiming');
+      if (sa.id === id) { sa.id = null; sa.x = sa.y = 0; b.style.removeProperty('--ax'); b.style.removeProperty('--ay'); }
+    };
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.held.add(id); this.pressed.add(id);
       try { b.setPointerCapture(e.pointerId); } catch { /* 무시 */ }
       b.classList.add('down');
+      if (aimable) { const r = b.getBoundingClientRect(); sa.id = id; sa.ox = r.left + r.width / 2; sa.oy = r.top + r.height / 2; sa.x = sa.y = 0; }
       navigator.vibrate?.(8);
+    });
+    // 누른 채 끌면 그 방향·거리로 조준 (버튼 반지름의 aimDrag배를 끌면 최대 거리)
+    if (aimable) b.addEventListener('pointermove', (e) => {
+      if (sa.id !== id || !this.held.has(id)) return;
+      const R = (b.getBoundingClientRect().width / 2) * CONFIG.aim.touchDrag;
+      let dx = e.clientX - sa.ox, dy = e.clientY - sa.oy;
+      const len = Math.hypot(dx, dy);
+      if (len > R) { dx = (dx / len) * R; dy = (dy / len) * R; }
+      sa.x = dx / R; sa.y = -dy / R;
+      b.classList.toggle('aiming', Math.hypot(sa.x, sa.y) > CONFIG.aim.touchDead);
+      b.style.setProperty('--ax', `${dx}px`); b.style.setProperty('--ay', `${dy}px`);
     });
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
@@ -121,6 +140,10 @@ export class TouchPad implements InputSource {
     c.skill1 = this.pressed.has('skill1');
     c.skill2 = this.pressed.has('skill2');
     c.ult = this.pressed.has('ult');
+    c.hold1 = this.held.has('skill1'); c.hold2 = this.held.has('skill2'); c.holdU = this.held.has('ult');
+    // 스킬 버튼을 끌고 있으면 그게 조준 (조준 스틱보다 먼저)
+    const sa = this.skillAim;
+    if (sa.id && Math.hypot(sa.x, sa.y) > CONFIG.aim.touchDead) { c.aimX = sa.x; c.aimY = sa.y; }
     c.dodge = this.pressed.has('dodge');
     c.swap = this.pressed.has('swap');
     c.follow = this.pressed.has('follow');

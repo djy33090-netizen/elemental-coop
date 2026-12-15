@@ -713,7 +713,7 @@ export class Dungeon {
         w.particles.burst(c.f.x, 0.8, c.f.z, 0xf2c14e, 40, 4, 0.14, 1, 5);
         for (const p of w.players) { if (p.downed) p.revive(w, 0.5); else p.heal(p.maxHp * 0.4, w); }
         w.addCoopGauge(30);
-        w.ui.banner('보물! 둘 다 회복 + 협동 게이지 + 강화 선택', 2.5);
+        w.ui.banner('보물! 둘 다 회복 + 협동 게이지 + 경험치', 2.5);
         w.onRoomCleared(this.rooms[c.f.room]);
         if (Math.random() < CONFIG.artifacts.drop.treasure) w.onArtifact(c.f.x, 0, c.f.z);
       }
@@ -801,9 +801,9 @@ export class Dungeon {
         r.state = 'cleared';
         this.setRoomDoors(r, true);
         w.addCoins(S.challengeCoins, r.cx, 2, r.cz);
-        w.ui.banner(`도전 성공! 동전 +${S.challengeCoins} · 희귀 강화`, 3);
+        w.ui.banner(`도전 성공! 동전 +${S.challengeCoins} · 경험치 +${CONFIG.tree.xp.challenge}`, 3);
         sfx('solve');
-        w.onReward('rare');
+        w.gainXp(CONFIG.tree.xp.challenge);
       } else if (c.t <= 0) {
         this.challenges.delete(rid);
         this.waves.delete(rid);
@@ -841,13 +841,13 @@ export class Dungeon {
       w.ui.banner(`${item.name} 구입!`, 2);
       if (item.id === 'heal') for (const p of w.players) { if (p.downed) p.revive(w, 1); else p.heal(p.maxHp, w); }
       else if (item.id === 'gauge') w.addCoopGauge(50);
-      else w.onReward('rare');
+      else w.gainXp(CONFIG.tree.xp.shop);
     } else if (al.a.kind === 'curse') {
       w.curse = S.curseDamage;
       sfx('roar', 0.6);
       w.shake(0.5);
-      w.ui.banner(`저주를 받았다! 전설 강화 — 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%`, 4);
-      w.onReward('legend');
+      w.ui.banner(`저주를 받았다! 경험치 +${CONFIG.tree.xp.curse} — 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%`, 4);
+      w.gainXp(CONFIG.tree.xp.curse);
     } else {
       // 도전 시작: 문이 닫히고 정예가 섞인 무리가 몰려온다
       r.state = 'active';
@@ -878,8 +878,8 @@ export class Dungeon {
       const it = S.shop[al.a.slot];
       return `${it.name} · 동전 ${it.cost}\n${it.desc}${w.stats.coins < it.cost ? ' (동전 부족)' : ''}${bar}`;
     }
-    if (al.a.kind === 'curse') return `저주 제단 — 올라서면\n전설 강화 + 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%${bar}`;
-    return `도전 제단 — 올라서면 시작\n${S.challengeTime}초 안에 모두 처치 → 희귀 강화 + 동전 ${S.challengeCoins}${bar}`;
+    if (al.a.kind === 'curse') return `저주 제단 — 올라서면\n경험치 +${CONFIG.tree.xp.curse} + 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%${bar}`;
+    return `도전 제단 — 올라서면 시작\n${S.challengeTime}초 안에 모두 처치 → 경험치 +${CONFIG.tree.xp.challenge} + 동전 ${S.challengeCoins}${bar}`;
   }
 
   /** 진행 중인 도전의 남은 시간 (화면 표시용) */

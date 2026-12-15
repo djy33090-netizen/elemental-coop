@@ -225,7 +225,8 @@ export class Warrior extends Player {
     const a = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : this.aimAngle;
     const C = W.charge;
     const sp = C.distance / C.time;
-    this.dashT = C.time;
+    // 🎯 꾹 눌러 정한 곳까지만 돌진
+    this.dashT = this.castAimed ? Math.max(C.time * 0.25, Math.min(C.time, this.aimDistance() / sp)) : C.time;
     this.dashVX = Math.sin(a) * sp; this.dashVZ = Math.cos(a) * sp;
     this.facing = a;
     this.iframes = Math.max(this.iframes, C.time + 0.05);

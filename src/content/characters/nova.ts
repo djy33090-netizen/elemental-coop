@@ -11,7 +11,7 @@ export const nova: CharacterDef = {
   title: '번개 여우',
   icon: '⚡',
   role: '원거리 · 연쇄',
-  desc: '튕기는 번개 구슬 · 번개 점멸 · 낙뢰(내리친 뒤 옆 적들로 연쇄) · 연쇄 폭풍<br>감전: 잠깐 경직, 다시 번개를 맞으면 옆 적에게 튄다. 가장 빠르고 체력이 가장 낮다',
+  desc: '튕기는 번개 구슬 · 번개 점멸 · 낙뢰(내리친 뒤 옆 적들로 연쇄) · 번개 폭풍(둘레에 번개가 무작위로 쏟아짐)<br>감전: 잠깐 경직, 다시 번개를 맞으면 옆 적에게 튄다. 가장 빠르고 체력이 가장 낮다',
   element: 'lightning',
   stats: { hp: N.hp, speed: N.speed, color: N.color, ultPerDamage: N.ultPerDamage },
   skills: [sparkOrb, blink, lightningStrike],

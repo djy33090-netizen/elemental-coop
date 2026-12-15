@@ -40,7 +40,8 @@ export const flameDash: SkillDef = {
     const mx = (c.moveX - c.moveY) * S2, mz = (-c.moveX - c.moveY) * S2;
     const a = Math.hypot(mx, mz) > 0.2 ? Math.atan2(mx, mz) : p.aimAngle;
     const sp = F.dash.distance / F.dash.time;
-    p.dashT = F.dash.time;
+    // 🎯 꾹 눌러 정한 곳까지만 간다
+    p.dashT = p.castAimed ? Math.max(F.dash.time * 0.25, Math.min(F.dash.time, p.aimDistance() / sp)) : F.dash.time;
     p.dashVX = Math.sin(a) * sp; p.dashVZ = Math.cos(a) * sp;
     p.facing = a;
     p.iframes = Math.max(p.iframes, F.dash.time + 0.1);

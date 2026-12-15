@@ -295,6 +295,8 @@ export class World {
     // 😈 원소가 뒤집힌 사람의 공격은 통하지 않는다
     // 🙌 하이파이브 힘
     if (o.by && o.by.hfT > 0) amount *= CONFIG.together.hfDamage;
+    // ⚔️ 갈래 '곁에 있는 힘': 짝이 가까이 있으면
+    if (o.by?.has('bond')) { const B = CONFIG.tree.duel.bond, by = o.by; if (this.players.some((q) => q !== by && q.alive() && by.dist(q) <= B.range)) amount *= B.damage; }
     if (o.by && o.by.invertT > 0) {
       if (this.hitSfxT <= 0) { this.ui.floatText('뒤집힘!', e.x, e.y + e.height + 0.3, e.z, 'fail'); this.hitSfxT = 0.25; }
       return 0;
@@ -505,7 +507,7 @@ export class World {
 
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
     if (!p.alive() || (p.iframes > 0 && !ignoreIframes)) return;
-    amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this);
+    amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this) * (p.has('guard') ? CONFIG.tree.duel.guard : 1);
     // 보호막이 먼저 막는다
     if (p.shield > 0) {
       const absorb = Math.min(p.shield, amount);

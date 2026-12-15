@@ -25,6 +25,10 @@ export interface PlayerCommand {
   /** 🎒 아티팩트 1·2칸 (이번 프레임에 눌림) */
   art1: boolean;
   art2: boolean;
+  /** 🎯 스킬1·스킬2·궁극기 버튼을 지금 누르고 있는가 (꾹 눌러 조준). 없으면 누르는 즉시 쓴다 */
+  hold1?: boolean;
+  hold2?: boolean;
+  holdU?: boolean;
 }
 
 export function emptyCommand(): PlayerCommand {
@@ -93,6 +97,7 @@ export class P1Source implements InputSource {
     c.skill1 = k.wasPressed('KeyQ');
     c.skill2 = k.wasPressed('KeyE');
     c.ult = k.wasPressed('KeyR');
+    c.hold1 = k.isDown('KeyQ'); c.hold2 = k.isDown('KeyE'); c.holdU = k.isDown('KeyR');
     c.dodge = k.wasPressed('Space');
     c.interact = k.isDown('KeyF');
     c.menuLeft = k.wasPressed('KeyA');
@@ -123,6 +128,7 @@ export class P2KeySource implements InputSource {
     c.skill1 = k.wasPressed('Numpad2', 'Period');
     c.skill2 = k.wasPressed('Numpad3', 'Slash');
     c.ult = k.wasPressed('Numpad5', 'Semicolon');
+    c.hold1 = k.isDown('Numpad2', 'Period'); c.hold2 = k.isDown('Numpad3', 'Slash'); c.holdU = k.isDown('Numpad5', 'Semicolon');
     c.dodge = k.wasPressed('Numpad0', 'ShiftRight');
     c.interact = k.isDown('NumpadEnter', 'Enter', 'NumpadAdd');
     c.menuLeft = k.wasPressed('ArrowLeft');
@@ -162,6 +168,7 @@ export class GamepadSource implements InputSource {
     cmd.skill1 = edge(4);
     cmd.skill2 = edge(5);
     cmd.ult = edge(3);
+    cmd.hold1 = btn(4); cmd.hold2 = btn(5); cmd.holdU = btn(3);
     cmd.dodge = edge(0);
     cmd.interact = btn(2);
     const sx = mx < -0.6 ? -1 : mx > 0.6 ? 1 : 0;
@@ -194,6 +201,7 @@ export class MergedSource implements InputSource {
       out.menuRight ||= c.menuRight; out.confirm ||= c.confirm;
       out.swap ||= c.swap; out.follow ||= c.follow; out.map ||= c.map;
       out.art1 ||= c.art1; out.art2 ||= c.art2;
+      out.hold1 ||= c.hold1; out.hold2 ||= c.hold2; out.holdU ||= c.holdU;
     }
     return out;
   }

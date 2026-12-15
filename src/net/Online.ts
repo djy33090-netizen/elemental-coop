@@ -44,7 +44,7 @@ export class InputPacker {
   }
 }
 
-const EMPTY: PlayerCommand = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false, dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false, art1: false, art2: false };
+const EMPTY: PlayerCommand = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false, dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false, art1: false, art2: false, hold1: false, hold2: false, holdU: false };
 
 /** 방장 쪽: 친구 폰에서 온 조작을 P2 입력으로 쓴다 */
 export class RemoteSource implements InputSource {

@@ -550,7 +550,9 @@ export class AudioSys {
   private failed = new Set<string>();
   /** 최근에 쓴 순서 (메모리 절약: 오래된 곡부터 버린다) */
   private recent: string[] = [];
-  private cur: { key: string; src: AudioBufferSourceNode; gain: GainNode; at: number; start: number; loopLen: number } | null = null;
+  private cur: { key: string; src: AudioBufferSourceNode; gain: GainNode; at: number; start: number; loopLen: number; rate: number } | null = null;
+  /** 지금 고른 곡의 빠르기·음높이 배율 (지역마다 다른 전투 곡) */
+  private fileRate = 1;
   /** 탐험 곡은 다시 돌아오면 멈췄던 곳부터 */
   private resumeAt = new Map<string, number>();
   /** 한 번만 나오는 곡(승리·패배)을 이미 틀었는지 */
@@ -562,9 +564,16 @@ export class AudioSys {
 
   /** 곡 + 색깔 → 음악 파일 이름 (없으면 '') */
   private fileKey(t: Track, flavor: string) {
+    this.fileRate = 1;
     if (t === 'none') return '';
     const ok = (k: string) => !!MUSIC_URLS[k] && !this.failed.has(k);
     if (t === 'explore') { const k = 'explore_' + flavor; return ok(k) ? k : ok('explore_forest') ? 'explore_forest' : ''; }
+    // ⚔️ 전투 곡: 그 지역 전용 파일 → 지역별 섞기(다른 곡 + 빠르기·음높이)
+    if (t === 'battle' || t === 'battle2') {
+      if (ok('battle_' + flavor)) return 'battle_' + flavor;
+      const mix = CONFIG.audio.battleMix[flavor];
+      if (mix && ok(mix[0])) { this.fileRate = mix[1]; return mix[0]; }
+    }
     let key: string | undefined = t;
     // 보스 전용 곡 → 다른 대체 곡 → 일반 보스 곡 순서
     for (let n = 0; key && n < 4; n++) {
@@ -614,7 +623,7 @@ export class AudioSys {
     const cur = this.cur;
     if (!cur) return;
     this.cur = null;
-    if (cur.loopLen) this.resumeAt.set(cur.key, ((t - cur.at) + cur.start) % cur.loopLen);
+    if (cur.loopLen) this.resumeAt.set(cur.key, ((t - cur.at) * cur.rate + cur.start) % cur.loopLen);
     cur.gain.gain.cancelScheduledValues(t);
     cur.gain.gain.setValueAtTime(cur.gain.gain.value, t);
     cur.gain.gain.linearRampToValueAtTime(0, t + time);
@@ -625,6 +634,8 @@ export class AudioSys {
     const c = this.ctx!, buf = this.bufs.get(key)!, info = MUSIC_INFO[key] ?? { loop: true, len: buf.duration };
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = buf;
+    const rate = this.fileRate;
+    src.playbackRate.value = rate;
     const off = this.startOf(buf, info.len);
     const len = Math.min(info.len, buf.duration - off);
     let start = 0;
@@ -640,7 +651,7 @@ export class AudioSys {
     src.connect(gain).connect(this.fileBus);
     src.start(t, off + start);
     if (!info.loop) src.onended = () => { if (this.cur?.src === src) this.cur = null; };
-    this.cur = { key, src, gain, at: t, start, loopLen: info.loop ? len : 0 };
+    this.cur = { key, src, gain, at: t, start, loopLen: info.loop ? len : 0, rate };
     this.touch(key);
   }
 
@@ -656,8 +667,8 @@ export class AudioSys {
       return synthOf(this.want);
     }
     // 탐험 중에는 전투 곡을 미리 불러 둔다 (문이 닫히는 순간 바로 바뀌게)
-    if (key.startsWith('explore_')) this.load('battle');
-    if (this.cur?.key === key) return 'none';
+    if (key.startsWith('explore_')) { const r = this.fileRate, b = this.fileKey('battle', this.fileFlavor); this.fileRate = r; if (b) this.load(b); }
+    if (this.cur?.key === key && this.cur.rate === this.fileRate) return 'none';
     if (key === this.onceKey) return 'none'; // 승리·패배 곡은 한 번만
     const ready = this.bufs.has(key);
     if (!ready) {

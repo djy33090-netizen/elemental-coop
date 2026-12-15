@@ -50,7 +50,9 @@ export const blink: SkillDef = {
     const cur = p.groundTop(w.grid);
     const cross = p.crossRule('blink');
     let tx = p.x, tz = p.z, gap = 0;
-    for (let d = 0.25; d <= N.blink.distance * (p.mods.areaMul > 1 ? 1.15 : 1); d += 0.25) {
+    const maxD = N.blink.distance * (p.mods.areaMul > 1 ? 1.15 : 1);
+    // 🎯 꾹 눌러 정한 곳까지만
+    for (let d = 0.25; d <= (p.castAimed ? Math.min(maxD, p.aimDistance()) : maxD); d += 0.25) {
       const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
       if (canOccupy(w.grid, x, z, p.radius, cur, CONFIG.world.stepUp, false)) { tx = x; tz = z; gap = 0; continue; }
       if (!cross || !canOccupy(w.grid, x, z, p.radius, cur, CONFIG.world.stepUp, true)) break;
@@ -120,45 +122,51 @@ export const lightningStrike: SkillDef = {
   },
 };
 
-/** 궁극기 연쇄 폭풍: 몇 초 동안 찌릿에게서 번개가 적들을 줄줄이 타고 넘는다 */
+/** 궁극기 번개 폭풍: 몇 초 동안 정한 자리(꾹 눌러 조준, 아니면 찌릿이 선 곳) 둘레에 번개가 무작위로 쏟아진다 (적이 있으면 적 쪽으로 잘 떨어진다) */
 export const chainStorm: SkillDef = {
-  id: 'storm', name: '연쇄 폭풍', icon: '🌀', cooldown: 0,
+  id: 'storm', name: '번개 폭풍', icon: '⛈️', cooldown: 0,
   execute(p, w) {
     const C = N.storm;
-    const n = Math.round(C.duration * p.mods.ultTime / C.every);
-    for (let i = 0; i < n; i++) w.later(i * C.every, () => stormStrike(p, w));
+    const dur = C.duration * p.mods.ultTime;
+    const n = Math.round(dur / C.every);
+    const per = C.bolts * (p.has('ult+') ? CONFIG.tree.nova.ultBolts : 1); // 🌳 번개 2배
+    // 🎯 꾹 눌러 정한 자리, 아니면 찌릿이 선 자리에 폭풍이 머문다
+    const at = p.castAimed ? { x: p.aimPoint.x, z: p.aimPoint.z } : { x: p.x, z: p.z };
+    // 폭풍이 닿는 넓은 원: 궁극기가 켜져 있는 동안 계속 보인다
+    w.telegraphs.circle(at.x, w.grid.levelAt(Math.round(at.x), Math.round(at.z)), at.z, C.radius * p.mods.areaMul, dur, 0xb890ff);
+    for (let i = 0; i < n; i++) w.later(i * C.every, () => { for (let k = 0; k < per; k++) stormBolt(p, w, at); });
     sfx('thunder');
-    w.ui.floatText('⚡ 연쇄 폭풍!', p.x, p.y + 2.3, p.z, 'hint');
+    w.ui.floatText('⛈️ 번개 폭풍!', p.x, p.y + 2.3, p.z, 'hint');
     w.particles.burst(p.x, p.y + 1, p.z, 0xfff080, 30, 5, 0.18, 0.5, 0);
+    w.shake(0.35);
     return true;
   },
 };
 
-function stormStrike(p: Player, w: World) {
+/** 번개 하나: 둘레의 적을 노리거나(targetChance) 아무 데나 — 잠깐 표시 뒤 하늘에서 내리친다 */
+function stormBolt(p: Player, w: World, at: { x: number; z: number }) {
   const C = N.storm;
   if (!p.alive()) return;
-  // 몸 둘레 번개 고리: 적이 없어도 궁극기가 켜져 있는 게 보이게
-  w.particles.ring(p.x, p.y + 0.15, p.z, 0xfff080, C.aura, 14);
-  for (let k = 0; k < 2; k++) {
-    const a = Math.random() * Math.PI * 2;
-    w.bolt(p.x, p.y + 1.4, p.z, p.x + Math.sin(a) * C.aura, p.y + 0.2, p.z + Math.cos(a) * C.aura, 0xfff080);
+  const R = C.radius * p.mods.areaMul;
+  const cx = at.x, cz = at.z;
+  let x = cx, z = cz;
+  const near = w.enemies.filter((e) => !e.dead && !e.untargetable && Math.hypot(e.x - cx, e.z - cz) <= R);
+  if (near.length && Math.random() < C.targetChance) {
+    const e = near[Math.floor(Math.random() * near.length)];
+    x = e.x + (Math.random() - 0.5) * 0.6; z = e.z + (Math.random() - 0.5) * 0.6;
+  } else {
+    const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R;
+    x += Math.cos(a) * d; z += Math.sin(a) * d;
   }
-  let first: Enemy | null = null, bd = C.range;
-  for (const e of w.enemies) {
-    if (e.dead || e.untargetable) continue;
-    const d = Math.hypot(e.x - p.x, e.z - p.z);
-    if (d < bd && w.lineOfSight(p.x, p.z, e.x, e.z, 0.8)) { bd = d; first = e; }
-  }
-  if (!first) return;
-  w.bolt(p.x, p.y + 1.2, p.z, first.x, first.y + first.height * 0.6, first.z, 0xfff080);
-  w.damageEnemy(first, C.damage * p.mods.damage, { by: p, element: 'lightning', kind: 'storm', shock: CONFIG.status.shockTime, quiet: true });
-  const seen = new Set<number>([first.id]);
-  let cur: Enemy | null = first;
-  const jumps = C.jumps * (p.has('ult+') ? CONFIG.tree.nova.ultJumps : 1); // 🌳 연쇄 2배
-  for (let j = 0; j < jumps && cur; j++) {
-    cur = w.chainLightning(cur, C.damage * 0.7 * p.mods.damage, p, seen);
-    if (cur) seen.add(cur.id);
-  }
-  sfx('spark', 0.7);
-  w.shake(0.12);
+  const y = w.grid.levelAt(Math.round(x), Math.round(z));
+  w.telegraphs.circle(x, y, z, C.hitRadius, C.warn, 0xfff080);
+  w.later(C.warn, () => {
+    w.bolt(x + 0.5, y + 10, z - 0.3, x, y + 0.2, z, 0xfff080);
+    w.bolt(x - 0.3, y + 8, z + 0.3, x, y + 0.2, z, 0xffffff);
+    w.particles.burst(x, y + 0.4, z, 0xffe860, 14, 4, 0.12, 0.35, 4);
+    w.explode(x, z, C.hitRadius, C.damage, 'lightning', p, { shock: CONFIG.status.shockTime, kind: 'storm', quiet: true });
+    w.dungeon?.tryIgnite(x, z, w, C.hitRadius);
+    sfx('spark', 0.5);
+    w.shake(0.1);
+  });
 }

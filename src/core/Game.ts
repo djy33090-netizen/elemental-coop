@@ -7,7 +7,7 @@ import { Guardian } from '../entities/Guardians';
 import { makeFloorBoss, type FloorBossKind } from '../entities/BossFactory';
 import { audio, sfx, type Sfx, type Track } from './Audio';
 import { tickPassives, PASSIVES } from '../content/passives';
-import { treeCard, treeCardById, stepAt, stepText, autoFlags, type TreeFlag } from '../content/skilltree';
+import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, type TreeFlag } from '../content/skilltree';
 import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
 import { noteById } from '../content/buildings';
@@ -300,6 +300,8 @@ export class Game {
       const p = this.world.players[i];
       this.upLog.push([i, u.id, u.rarity ?? 'common']);
       const done = applyUpgrade(u, p, this.world);
+      // 고른 갈래를 친구 화면(스킬트리·HUD)에도
+      this.world.teamDirty = true;
       if (done) {
         // 세트 완성: 짧은 알림 (친구 화면에도 배너가 간다)
         this.hud.banner(`${p.displayName} — ${done}`, 3);
@@ -356,7 +358,7 @@ export class Game {
       if (i >= 0) { w.allies.say(i, `📻 ${text}`); if (this.role === 'host') this.net?.send({ t: 'asay', i, text: `📻 ${text}` }); }
     };
     this.world.allies.onSay = (i, text) => { if (this.role === 'host') this.net?.send({ t: 'asay', i, text }); };
-    this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); this.grantUpgrade(r.type); if (r.type === 'combat') this.world.onBark('roomClear'); };
+    this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); if (r.type === 'combat') this.world.onBark('roomClear'); };
     this.world.onStory = () => this.storyBossIntro();
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
     this.together.onHighFive = () => { achievements.count('highFives'); achievements.check(); };
@@ -658,7 +660,7 @@ export class Game {
     w.team = { level: s.lv[0]?.level ?? 1, xp: s.lv[0]?.xp ?? 0 };
     w.teamDirty = true;
     w.players.forEach((p, i) => { for (const f of s.lv[i]?.tree ?? autoFlags(w.team.level)) p.tree.add(f as TreeFlag); });
-    this.treeQueue = (s.treeQ ?? []).slice();
+    this.treeQueue = (s.treeQ ?? []).map((q) => (typeof q === 'number' ? q : w.team.level));
     this.cardUse = s.cardUse ? { ...s.cardUse } : { reroll: 0, ban: 0 };
     for (const id of s.bans ?? []) banCard(id);
     for (const [i, id, rarity] of s.ups) {
@@ -673,7 +675,8 @@ export class Game {
     w.players.forEach((p, i) => { p.hp = Math.min(p.maxHp, s.hp[i] ?? p.maxHp); p.ult = s.ult[i] ?? 0; });
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
-    this.pendingUpgrades = s.pending;
+    // 강화 카드는 없어졌다: 예전 저장의 남은 카드 보상은 버린다
+    this.pendingUpgrades = 0;
     this.rewardQueue = s.rewards.slice();
     this.upgradeProgress = s.progress;
     this.upgradeDelay = 2;
@@ -834,7 +837,7 @@ export class Game {
     this.closeCamp();
     this.buildFloor();
     this.state = 'play';
-    if (B.card) { this.pendingUpgrades = 1; this.upgradeDelay = 2.5; }
+    if (B.card) this.world.gainXp(CONFIG.tree.xp.startGift);
     this.startTutorial();
     this.saveNow();
     this.showRegion();
@@ -1428,26 +1431,19 @@ export class Game {
     }
   }
 
-  /** 방을 깼을 때: 보물·보스는 바로, 일반 방은 몇 개 모아야 강화 선택 */
-  private grantUpgrade(type: string) {
-    const U = CONFIG.upgrade;
-    if (U.instant.includes(type)) { this.pendingUpgrades++; this.upgradeDelay = 1.2; return; }
-    this.upgradeProgress++;
-    if (this.upgradeProgress >= U.roomsPerPick) {
-      this.upgradeProgress = 0;
-      this.pendingUpgrades++;
-      this.upgradeDelay = 1.2;
-    } else this.hud.bannerNote(`강화까지 방 ${U.roomsPerPick - this.upgradeProgress}개 더`);
-  }
-
-  /** 🌳 7·8레벨: 스킬 갈래 고르기 (강화 메뉴를 그대로 쓴다. 두 사람 각자) */
-  private treeQueue: ('v1' | 'v2')[] = [];
+  /** ⚔️ 레벨업 이지선다: 레벨마다 캐릭터별 갈래 둘 중 하나 (강화 메뉴를 그대로 쓴다. 두 사람 각자) */
+  private treeQueue: number[] = [];
   private openTreePick() {
-    const which = this.treeQueue.shift()!;
-    const ps = this.world.players;
-    const flags: TreeFlag[] = which === 'v1' ? ['v1a', 'v1b'] : ['v2a', 'v2b'];
-    const cards = ps.map((p) => flags.map((f) => ({ ...treeCard(p.kind, f), rarity: 'common' as Rarity, have: 0 })));
-    this.openMenu(ps, cards, which === 'v1' ? '스킬 갈래 고르기 — 스킬1' : '스킬 갈래 고르기 — 스킬2');
+    const lv = this.treeQueue.shift()!;
+    const ps = this.world.players, seed = getRunSeed();
+    const cards = ps.map((p) => {
+      const d = nextDuel(p, seed);
+      return d ? [d.a, d.b].map((f) => ({ ...treeCard(p.kind, f), rarity: 'common' as Rarity, have: 0 })) : [];
+    });
+    if (cards.every((c) => !c.length)) return;
+    // 한쪽만 다 고른 경우(예전 저장): 빈 칸 대신 이미 배운 것 표시만
+    cards.forEach((c, i) => { if (!c.length) c.push({ ...treeCard(ps[i].kind, 'skill2'), name: '✔ 다 배웠어요', desc: '고를 갈래가 없어요', rarity: 'common' as Rarity, have: 0 }); });
+    this.openMenu(ps, cards, `Lv ${lv} — 둘 중 하나를 고르세요`);
   }
 
   /** 레벨이 올랐다: 두 사람 모두 같은 단계를 배운다 (방장·혼자 하기에서만 불린다) */
@@ -1466,7 +1462,7 @@ export class Game {
       for (let k = 0; k < 4; k++) w.particles.burst(p.x, p.y + 0.3 + k * 0.7, p.z, k % 2 ? 0xfff2a0 : 0xffffff, 10, 1.2, 0.14, 0.9, -3);
       w.particles.ring(p.x, p.y + 0.1, p.z, 0xffe070, 1.6, 24);
     }
-    if (st?.kind === 'pick') { this.treeQueue.push(lv === 7 ? 'v1' : 'v2'); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('스킬 갈래를 고를 수 있어요!'); }
+    if (w.players.some((p) => nextDuel(p, getRunSeed()))) { this.treeQueue.push(lv); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('⚔️ 갈래를 고를 수 있어요!'); }
     w.slowT = Math.max(w.slowT, CONFIG.tree.slow);
     w.teamDirty = true;
     sfx('levelUp');
@@ -2019,6 +2015,8 @@ export class Game {
     }
     if (this.state === 'play') {
       this.packer.add(c);
+      // 🎯 꾹 눌러 조준 표시는 내 폰에서 바로 그린다 (쓰는 건 방장이)
+      if (w.dungeon) w.players[1]?.updateAimHold(c, dt, w, 'preview');
       this.inT -= dt;
       if (this.inT <= 0) {
         this.inT = 1 / INPUT_HZ;

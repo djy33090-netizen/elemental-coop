@@ -152,6 +152,7 @@ canvas { display: block; }
   right: calc(var(--r) * var(--s) + env(safe-area-inset-right)); bottom: calc(var(--b) * var(--s) + env(safe-area-inset-bottom)); }
 .tpad.p1 .tbtn { right: calc(var(--r) * var(--s)); }
 .tbtn.down { background: rgba(255,255,255,0.3); }
+.tbtn.aiming { border-color: #ffe070; box-shadow: 0 0 0 4px rgba(255, 224, 112, 0.45), 0 0 18px rgba(255, 224, 112, 0.6); }
 .ticon { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: calc(24px * var(--s)); font-weight: 800; }
 .tcd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.65); }
 .tbtn.attack { --d: 82px; --r: 22px; --b: 22px; }
@@ -774,6 +775,7 @@ canvas { display: block; }
 .st-node.got { opacity: 1; border-color: #ffd860; background: rgba(255,200,60,0.16); }
 .st-node.next { opacity: 0.95; border-color: #fff; animation: stnext 0.9s infinite alternate; }
 .st-node.gone { opacity: 0.25; text-decoration: line-through; }
+.st-sub { margin: 8px 0 2px; font-size: 12px; font-weight: 700; color: #ffe070; text-align: center; }
 @keyframes stnext { from { box-shadow: 0 0 2px #fff6; } to { box-shadow: 0 0 10px #fffa; } }
 .st-link { width: 2px; height: 6px; background: rgba(255,216,96,0.5); margin-left: 62px; }
 @media (max-width: 640px) { .st-cols { grid-template-columns: 1fr; } }
