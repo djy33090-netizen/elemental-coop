@@ -358,6 +358,43 @@ export const CONFIG = {
       blinkEvery: 7,
       /** 번개 십자: 보스에서 4줄(격노 8줄) 예고 뒤 번개가 줄을 따라 내리친다 */
       cross: { chance: 0.25, wind: 1.0, length: 11, width: 0.9, damage: 18 },
+      /** 🤝 피뢰침 둘: 두 사람이 동시에 하나씩 밟고 groundTime초 버티면 보호막이 무너진다 */
+      rods: { dist: 6, radius: 1.3, groundTime: 1.0 },
+    },
+    /** 🤝 서리 거인 얼음 갑옷: 금(crack)이 다 차면 cracked초 안에 강타·번개(또는 금을 내지 않은 쪽의 공격)로 깬다 */
+    armor: { mult: 0.3, crackMax: 100, crackPer: 1.4, crackStrong: 2.4, cracked: 5, broken: 9, brokenMult: 1.5 },
+    /** 🤝 마그마 심장: 불 아닌 공격으로 식힌다 (coolT초 유지). 식은 동안 식히지 않는 쪽의 공격이 hitMult배, 뜨거우면 hotMult배 */
+    heart: { coolT: 2.6, coolPer: 0.6, hotMult: 0.35, hitMult: 1.7, coolerMult: 0.6 },
+    /** 가시덩굴 어미: 둥지 둘을 window초 안에 모두 부수면 exposed초 동안 본체가 드러난다 */
+    thorn: {
+      hp: 1300, speed: 1.6, nestHp: 90, nestDist: 5.5, window: 4, exposed: 8, regrow: 2.5, armorMult: 0.12, exposedMult: 1.5,
+      whip: { wind: 0.75, length: 9, width: 1.4, damage: 16 }, rain: 6, rainRadius: 1.3, rainDamage: 15,
+      roots: { wind: 1.0, radius: 1.4, damage: 14 }, summon: 3,
+    },
+    /** 모래 벌레 여왕: 미끼(🎯)를 노려 솟아오른다. 미끼가 피하면 exposed초 동안 끌려 나온다 */
+    sandqueen: {
+      hp: 1450, speed: 3.4, huntTime: 2.6, warn: 1.2, radius: 2.0, damage: 24, exposed: 4, exposedMult: 1.5, hitDive: 0.8,
+      spit: 7, spitDamage: 11, spitSpeed: 8, summon: 3,
+    },
+    /** 수정 거울 군주: 거울 둘이 있으면 공격을 되쏜다 (reflectMult만 받음). 둘을 window초 안에 깨야 한다 */
+    mirrorlord: {
+      hp: 1500, speed: 1.8, mirrorHp: 110, mirrorDist: 6, window: 3, exposed: 9, regrow: 2, reflectMult: 0.15, exposedMult: 1.4, reflectCd: 0.5,
+      prism: { wind: 0.9, length: 12, width: 0.9, damage: 17 }, shards: 14, shardDamage: 11, beams: 3,
+    },
+    /** 그림자 사냥꾼: 빛(불·번개를 가진 쪽 또는 등불) light 안이나 불·감전일 때만 보인다 */
+    shade: {
+      hp: 1400, speed: 3.0, light: 4.2, hiddenMult: 0.12, shownMult: 1.3, opacity: 0.08,
+      dash: { wind: 0.6, speed: 15, time: 0.55, damage: 20 }, claw: { wind: 0.5, radius: 2.6, damage: 16 }, summon: 3,
+    },
+    /** 노을 교장: 한 번에 한 원소. 날개 사슬 6개는 원소 반응으로만 끊긴다 (chainCd초마다 하나) */
+    principal: {
+      hp: 2200, speed: 1.9, chains: 6, chainCd: 1.2, chainedMult: 0.35, freeMult: 1.2, phase2At: 3, elTime: 9, phase2ElTime: 6,
+      rain: 7, rainRadius: 1.4, rainDamage: 17, spikeDamage: 16, quakeDamage: 17, pull: 5.5, gustDamage: 12, chargeSpeed: 12, chargeDamage: 22,
+    },
+    /** 녹타르: 1페이즈 여섯 원소 → 2페이즈 거꾸로 된 공명(두 원소) → 3페이즈 역공명(셋 + 뒤집는 파동) */
+    noctar: {
+      phase2At: 0.66, phase3At: 0.33, elTime: 7, mixEvery: 1, invert: { every: 9, wind: 1.4, radius: 9, time: 5, guard: 2.2 },
+      burst: { radius: 3.2, damage: 22 }, pool: { n: 7, radius: 1.4, damage: 16 }, beam: { length: 12, width: 1.2, damage: 18 }, pull: 6,
     },
   },
   drops: { heartChance: 0.14, heartHeal: 18, magnet: 2.5, despawn: 20 },

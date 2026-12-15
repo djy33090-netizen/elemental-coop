@@ -385,6 +385,8 @@ export abstract class Player extends Actor {
   damageTakenMul() { return 1; }
   /** 도발 남은 시간: 0보다 크면 주변 적이 이 캐릭터만 노린다 */
   tauntT = 0;
+  /** 😈 녹타르의 뒤집는 파동: 남은 시간 동안 공격이 통하지 않는다 (짝이 반응을 일으키면 풀림) */
+  invertT = 0;
   /** 보호막 (토리의 대지 갑옷): 피해를 먼저 흡수한다 */
   shield = 0;
   shieldT = 0;

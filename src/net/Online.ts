@@ -8,7 +8,9 @@ import type { Enemy, EnemyKind } from '../entities/Enemy';
 import { Slime, Archer, FlameSpirit, FrostGolem } from '../entities/enemies';
 import { Guardian } from '../entities/Guardians';
 import { Bomber, Shaman } from '../entities/enemies2';
-import { makeFloorBoss, WardOrb, type BossBar } from '../entities/Bosses';
+import { WardOrb, LightningRod, type BossBar } from '../entities/Bosses';
+import { makeFloorBoss } from '../entities/BossFactory';
+import { Post } from '../entities/Bosses2';
 import { PROJ_TYPES } from '../entities/Projectiles';
 import { Rubble, Pillar } from '../war/props';
 
@@ -23,7 +25,8 @@ export const INPUT_HZ = 30;
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king', 'rubble', 'pillar',
-  'warded', 'twin', 'linker', 'boar', 'summoner', 'shielder', 'bat', 'raccoon', ...NATIVE_KINDS];
+  'warded', 'twin', 'linker', 'boar', 'summoner', 'shielder', 'bat', 'raccoon', ...NATIVE_KINDS,
+  'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow'] as const;
@@ -95,7 +98,9 @@ function makeEnemy(kind: EnemyKind, el: number): Enemy {
     case 'archer': return new Archer();
     case 'spirit': return new FlameSpirit();
     case 'golem': return new FrostGolem();
-    case 'colossus': case 'magma': case 'warden': case 'king': return makeFloorBoss(kind);
+    case 'colossus': case 'magma': case 'warden': case 'king': case 'thorn': case 'sandqueen': case 'mirrorlord': case 'shade': case 'principal': return makeFloorBoss(kind);
+    case 'lrod': return new LightningRod(null);
+    case 'nest': case 'bmirror': return new Post(kind, null, 100);
     case 'orb': return new WardOrb(null, 0);
     case 'bomber': return new Bomber();
     case 'shaman': return new Shaman();

@@ -52,6 +52,26 @@ export class PartnerAI implements InputSource {
     if (!pend) this.ultLatch = false;
     if (pend && pend.p === lead && me.dist(lead) >= 3.5) { this.go(lead.x - me.x, lead.z - me.z, c); return c; }
 
+    // 🤝 보스 협동 기믹: 보스가 정해 준 내 몫 (둥지 하나 맡기·피뢰침 밟기·미끼 피하기 등). 동료 NPC는 하지 않는다
+    if (!this.meFn) {
+      for (const e of w.enemies) {
+        if (!e.boss || e.dead) continue;
+        const duty = e.aiDuty(me, lead, w);
+        if (!duty) continue;
+        const d = Math.hypot(duty.x - me.x, duty.z - me.z);
+        if (d > (duty.near ?? 0.8)) this.go(duty.x - me.x, duty.z - me.z, c);
+        else if (duty.near && duty.near > 3 && d < duty.near - 2) this.go(me.x - duty.x, me.z - duty.z, c);
+        if (duty.aim && !duty.aim.dead) {
+          c.aimWorld = { x: duty.aim.x, z: duty.aim.z };
+          c.fire = !me.def.ai.melee || me.dist(duty.aim) < 2.6;
+          if (this.skillT <= 0 && me.dist(duty.aim) < 9) {
+            const use = me.def.ai.skill({ td: me.dist(duty.aim), near: 1, ready: [me.slots[1].cd <= 0 && !me.locked(1), me.slots[2].cd <= 0 && !me.locked(2)] });
+            if (use) { if (use[0] === 1) c.skill1 = true; else c.skill2 = true; this.skillT = use[1]; }
+          }
+        }
+        return c;
+      }
+    }
     // 내가 피해를 줄 수 있는 가장 가까운 적
     let tgt: Enemy | null = null, td = 1e9;
     let near = 0;
