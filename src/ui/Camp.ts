@@ -161,6 +161,15 @@ export class Camp {
     });
     this.el.querySelector('.camp-bot')?.prepend(b);
   }
+  /** 🔄 캐릭터 바꾸기 단추: 누르면 고를 수 있는 캐릭터가 펼쳐진다 */
+  addSwap(label: string, opts: { id: CharacterId; icon: string; name: string }[], cb: (k: CharacterId) => void) {
+    const wrap = document.createElement('div');
+    wrap.className = 'camp-swap';
+    wrap.innerHTML = `<button class="camp-undo swap-open">${label}</button><div class="swap-list">${opts.map((o) => `<button class="swap-pick" data-k="${o.id}">${o.icon} ${o.name}</button>`).join('')}</div>`;
+    wrap.querySelector('.swap-open')!.addEventListener('click', (e) => { e.stopPropagation(); wrap.classList.toggle('open'); sfx('ui'); });
+    wrap.querySelectorAll<HTMLElement>('.swap-pick').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); cb(b.dataset.k as CharacterId); }));
+    this.el.querySelector('.camp-bot')?.prepend(wrap);
+  }
   clearUndo() { this.el.querySelectorAll('.camp-undo').forEach((x) => x.remove()); }
 
   /** 잠깐 띄우는 안내 줄 */

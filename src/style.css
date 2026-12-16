@@ -700,6 +700,10 @@ canvas { display: block; }
 .pc-how small { opacity: 0.6; }
 .pc-foot { margin-top: 6px; font-size: 11px; opacity: 0.6; }
 .pause-pair { margin-top: 6px; }
+.camp-swap { display: flex; flex-direction: column; align-items: center; pointer-events: auto; }
+.camp-swap .swap-list { display: none; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(560px, 94vw); margin-bottom: 6px; }
+.camp-swap.open .swap-list { display: flex; }
+.swap-pick { font: inherit; font-size: 14px; font-weight: 700; color: #fff4e0; padding: 6px 12px; border-radius: 10px; border: 2px solid #ffb060; background: rgba(120,70,30,0.5); cursor: pointer; }
 .camp-bot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .camp-bot .paircard { max-width: min(520px, 92vw); }
 .touch .paircard { font-size: 11px; padding: 7px 9px; } .touch .pc-title { font-size: 12px; }

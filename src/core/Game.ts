@@ -86,7 +86,7 @@ import { loadRun, saveRun, clearRun, RUN_VERSION, type RunSave } from '../progre
 import type { Stats } from './World';
 import { skillTreeHtml } from '../ui/SkillTreeScreen';
 import { PauseMenu } from '../ui/PauseMenu';
-import { CHARACTERS, type CharacterId } from '../content/characters';
+import { CHARACTERS, charDef, type CharacterId } from '../content/characters';
 import { Tutorial } from '../ui/Tutorial';
 import { settings } from '../ui/Settings';
 import { armory } from '../progression/Armory';
@@ -1227,6 +1227,7 @@ export class Game {
     this.touchPads.forEach((t) => t.show(false));
     this.cursor.visible = false;
     this.campUndo(c, control);
+    this.campSwap(c, kinds, floor, control);
     if (!control) return;
     this.state = 'camp';
     c.onLeave = () => {
@@ -1275,6 +1276,72 @@ export class Game {
       });
     }
   }
+  /** 🔄 야영에서 캐릭터 바꾸기 단추 (직접 조작하는 캐릭터만. 친구 폰은 방장에게 부탁) */
+  private campSwap(c: Camp, kinds: Kind[], floor: number, control: boolean) {
+    const mine = this.role === 'host' ? [0] : this.role === 'guest' ? [1] : this.mode === 'solo' ? [this.active] : [0, 1];
+    for (const i of mine.slice().reverse()) {
+      const cur = kinds[i];
+      if (!cur) continue;
+      const opts = CHARACTERS.filter((d) => unlocks.has(d.id) && !kinds.includes(d.id)).map((d) => ({ id: d.id, icon: d.icon, name: d.name }));
+      if (!opts.length) continue;
+      c.addSwap(`🔄 ${charDef(cur).name} 대신 다른 캐릭터로`, opts, (k) => {
+        if (this.role === 'guest') { this.net?.send({ t: 'swap', k }); return; }
+        if (!control) return;
+        const msg = this.swapPlayer(i, k);
+        if (!msg) return;
+        this.reopenCamp(floor);
+        this.camp?.note(msg);
+      });
+    }
+  }
+  /** 캐릭터를 바꾼 뒤 야영 화면을 새 짝으로 다시 연다 (온라인이면 친구 화면도) */
+  private reopenCamp(floor: number) {
+    const w = this.world, kinds = w.players.map((p) => p.kind);
+    const lv = relations.level(kinds[0], kinds[1]);
+    this.openCamp(kinds, lv, floor, true);
+    if (this.role === 'host') this.net?.send({ t: 'camp', kinds, lv, floor, undo: w.undoLeft });
+  }
+  /**
+   * 🔄 i번 캐릭터를 k로 바꾼다 (방장·혼자). 팀 레벨·숙련 강화·아티팩트·체력 비율·궁극기 게이지는 그대로,
+   * 스킬트리는 고른 A/B 갈래를 같은 자리 그대로 옮긴다. 전 캐릭터 전용 강화는 빠진다.
+   */
+  private swapPlayer(i: number, k: Kind): string | null {
+    const w = this.world, old = w.players[i];
+    if (!old || w.players.some((p) => p.kind === k)) return null;
+    const B = meta.bonus();
+    const np = this.makePlayer(k, i, defaultStaff(k));
+    np.maxHp = Math.round(np.maxHp * B.hp * well.m.maxHp);
+    np.mods.damage *= B.damage;
+    for (const f of old.tree) np.tree.add(f);
+    np.arts = old.arts;
+    w.players[i] = np;
+    this.scene.remove(old.group); this.scene.remove(old.aimMarker); if (old.streamFx) this.scene.remove(old.streamFx);
+    this.scene.add(np.group, np.aimMarker);
+    np.setPosition(old.x, old.z, w);
+    this.kinds[i] = k;
+    this.staffs[i] = np.staffId;
+    setPathRoster(w.players);
+    refreshLoadout(np);
+    for (let l = 2; l <= w.team.level; l++) this.grow(np);
+    // 고른 강화 기록: 갈래·숙련은 새 캐릭터 이름으로 옮겨 다시 적용, 전 캐릭터 전용 카드는 버린다
+    this.upLog = this.upLog.flatMap(([j, id, r]): [number, string, Rarity][] => {
+      if (j !== i) return [[j, id, r]];
+      const nid = id.replace(/^(path|mast|tree):[a-z]+:/, `$1:${k}:`);
+      const u = findCard(nid);
+      if (!u || (u.for !== k && u.for !== 'both')) return [];
+      applyUpgrade({ ...u, rarity: r }, np, w);
+      return [[j, nid, r]];
+    });
+    refreshLoadout(np);
+    np.hp = Math.max(1, Math.round(np.maxHp * Math.min(1, old.hp / Math.max(1, old.maxHp))));
+    np.ult = old.ult;
+    w.teamDirty = true;
+    this.hud.buildPanels(w.players);
+    sfx('allyJoin');
+    if (this.role === 'host') { w.teamDirty = false; this.net?.send({ t: 'lv', l: w.team.level, x: w.team.xp, tr: w.players.map((q) => [...q.tree]) }); }
+    return `🔄 ${old.displayName} → ${np.displayName}! 레벨·숙련 강화·아티팩트는 그대로, 스킬트리 갈래는 같은 자리로 옮겼어요`;
+  }
+
   /** 마지막에 고른 갈래를 반대쪽으로 (방장·혼자) */
   private undoPick(i: number): string | null {
     const w = this.world, p = w.players[i];
@@ -2382,6 +2449,7 @@ export class Game {
         if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
       case 'campEnd': if (this.role === 'guest') this.closeCamp(); break;
       case 'campMap': if (this.role === 'guest') this.camp?.showMap(); break;
+      case 'swap': if (this.role === 'host' && this.camp && this.state === 'camp') { const msg = this.swapPlayer(1, m.k as Kind); if (msg) { this.reopenCamp(w.floor + 1); this.camp?.note(msg); } } break;
       case 'cu': if (this.role === 'host' && this.camp) { const msg = this.undoPick(1); this.camp.clearUndo(); if (msg) this.camp.note(msg); } break;
       case 'cud': if (this.role === 'guest' && this.camp) { this.camp.clearUndo(); this.camp.note(m.msg as string); } break;
       case 'cs': if (this.role === 'guest') this.showCutscene(m.play as ScenePlay, false); break;
