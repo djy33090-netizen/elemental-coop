@@ -37,10 +37,8 @@ export function animalBoxes(c: AnimalLook, bw = c.kind === 'bear' ? 0.52 : 0.42)
   add([0, 0.42, 0, bw, 0.4, 0.34, c.cape], [0, 0.4, 0.172, 0.22, 0.26, 0.02, c.belly]);
   add([0, 0.46, -0.18, bw - 0.02, 0.44, 0.03, c.cape]);
   add([0, 0.63, 0, bw + 0.06, 0.08, 0.4, c.trim], [0.12, 0.56, 0.2, 0.08, 0.14, 0.03, c.trim]);
-  // 머리 (크게 = 귀엽게) + 반짝이는 눈 + 볼터치
+  // 머리 (크게 = 귀엽게) + 볼터치. 눈·입은 표정이 바뀌어야 해서 Face가 따로 만든다
   add([0, hy, 0, hw, 0.5, 0.5, c.fur]);
-  mir(0.13, hy + 0.04, 0.252, 0.09, 0.11, 0.02, BLACK);
-  mir(0.11, hy + 0.07, 0.262, 0.035, 0.035, 0.01, WHITE);
   mir(0.21, hy - 0.06, 0.252, 0.09, 0.05, 0.02, PINK);
   // 주둥이
   switch (c.kind) {
@@ -103,6 +101,93 @@ export function animalBoxes(c: AnimalLook, bw = c.kind === 'bear' ? 0.52 : 0.42)
   return [b, gl];
 }
 
+/** 표정 종류: 평소 · 맞음 · 궁극기 · 기쁨 · 쓰러짐 */
+export type Expr = 'normal' | 'hurt' | 'ult' | 'happy' | 'down';
+export const EXPRS: Expr[] = ['normal', 'hurt', 'ult', 'happy', 'down'];
+
+const eyeMat = new THREE.MeshLambertMaterial({ color: 0x1a1a22 });
+const shineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const mouthMat = new THREE.MeshLambertMaterial({ color: 0x5a1a22 });
+const smileMat = new THREE.MeshLambertMaterial({ color: 0xe05a70 });
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const bar = (w: number, h: number, mat: THREE.Material, x: number, y: number, z: number, rz = 0) => {
+  const m = new THREE.Mesh(boxGeo, mat);
+  m.scale.set(w, h, 0.02); m.position.set(x, y, z); m.rotation.z = rz;
+  return m;
+};
+
+/**
+ * 🙂 얼굴: 눈·반짝임·입을 따로 두고 표정마다 보였다 숨겼다 한다 (처음 한 번만 만든다)
+ * 평소(가끔 깜빡) · 맞음(찡그림 + 벌린 입) · 궁극기(원소 색으로 빛나는 눈) · 기쁨(^ ^ + 웃는 입) · 쓰러짐(X 눈)
+ */
+export class Face {
+  private eyes: THREE.Mesh[] = [];
+  private shines: THREE.Mesh[] = [];
+  private happy: THREE.Object3D[] = [];
+  private xs: THREE.Object3D[] = [];
+  private mouthO: THREE.Mesh;
+  private mouthSmile: THREE.Mesh;
+  private glowEye: THREE.Material;
+  private blinkT = 2 + Math.random() * 3;
+  private shown: Expr | '' = '';
+  private blinking = false;
+
+  constructor(parent: THREE.Object3D, glow: number) {
+    const hy = HY, z = 0.262;
+    this.glowEye = new THREE.MeshBasicMaterial({ color: new THREE.Color(glow).multiplyScalar(1.6) });
+    for (const s of [-1, 1]) {
+      const ex = 0.13 * s;
+      const e = bar(0.09, 0.11, eyeMat, ex, hy + 0.04, z); this.eyes.push(e);
+      const sh = bar(0.035, 0.035, shineMat, ex - 0.02 * s, hy + 0.07, z + 0.008); this.shines.push(sh);
+      // ^ 모양 (기쁨)
+      const hp = new THREE.Group();
+      hp.add(bar(0.065, 0.028, eyeMat, ex - 0.024, hy + 0.04, z, 0.6), bar(0.065, 0.028, eyeMat, ex + 0.024, hy + 0.04, z, -0.6));
+      this.happy.push(hp);
+      // X 모양 (쓰러짐)
+      const x = new THREE.Group();
+      x.add(bar(0.12, 0.03, eyeMat, ex, hy + 0.04, z, 0.785), bar(0.12, 0.03, eyeMat, ex, hy + 0.04, z, -0.785));
+      this.xs.push(x);
+      parent.add(e, sh, hp, x);
+    }
+    this.mouthO = bar(0.06, 0.05, mouthMat, 0, hy - 0.21, 0.255);
+    this.mouthSmile = bar(0.11, 0.045, smileMat, 0, hy - 0.205, 0.255);
+    parent.add(this.mouthO, this.mouthSmile);
+    this.show('normal');
+  }
+
+  /** 매 프레임: 표정 + 깜빡임 */
+  update(dt: number, e: Expr) {
+    let blink = false;
+    if (e === 'normal') {
+      this.blinkT -= dt;
+      if (this.blinkT < 0.12) blink = true;
+      if (this.blinkT <= 0) this.blinkT = 2.2 + Math.random() * 3.5;
+    }
+    if (e === this.shown && blink === this.blinking) return;
+    this.blinking = blink;
+    this.show(e, blink);
+  }
+
+  private show(e: Expr, blink = false) {
+    this.shown = e;
+    const open = e === 'normal' || e === 'hurt' || e === 'ult';
+    for (let i = 0; i < 2; i++) {
+      const eye = this.eyes[i], s = i === 0 ? -1 : 1;
+      eye.visible = open;
+      eye.material = e === 'ult' ? this.glowEye : eyeMat;
+      // 맞음: 가늘게 찡그림 (> <) · 궁극기: 조금 가늘게 (집중) · 깜빡임: 거의 감음
+      eye.scale.y = blink ? 0.02 : e === 'hurt' ? 0.03 : e === 'ult' ? 0.08 : 0.11;
+      eye.rotation.z = e === 'hurt' ? 0.45 * s : e === 'ult' ? -0.25 * s : 0;
+      this.shines[i].visible = e === 'normal' && !blink;
+      this.happy[i].visible = e === 'happy';
+      this.xs[i].visible = e === 'down';
+    }
+    this.mouthO.visible = e === 'hurt' || e === 'ult' || e === 'down';
+    this.mouthO.scale.y = e === 'ult' ? 0.07 : e === 'down' ? 0.03 : 0.05;
+    this.mouthSmile.visible = e === 'happy';
+  }
+}
+
 /** 빛나는 장식 재질 (조명과 상관없이 밝게) */
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 
@@ -157,5 +242,6 @@ export function buildAnimal(p: Player, c: AnimalLook) {
   p.orb = orb;
   b.add(p.armL, p.armR);
   b.scale.setScalar(1.15);
+  p.face = new Face(b, c.glow);
   elementAura(p, c);
 }

@@ -1,3 +1,4 @@
+import { EXPRS } from '../players/models';
 import { ARTIFACT_IDS } from '../content/artifacts';
 import { AFFIXES, eliteLook } from '../entities/Elite';
 import { makeFoe } from '../entities/foes';
@@ -77,6 +78,7 @@ export function makeSnapshot(w: World) {
       p.moving ? 1 : 0, r2(p.swing), r2(p.dodgeT), r2(p.iframes), r2(p.aimAngle),
       ...p.slots.map((s) => r2(s.cd)), p.netExtra().map(r2), r2(p.shieldKind === 'ember' ? -p.shield : p.shield),
       p.arts.flatMap((a) => [a.id ? ARTIFACT_IDS.indexOf(a.id) : -1, a.lv, r2(a.cd)]),
+      EXPRS.indexOf(p.expr), r2(p.exprT),
     ]),
     e: w.enemies.filter((e) => !e.dead).map((e) => [
       e.id, ENEMY_KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.z), r2(e.facing), Math.round(e.hp), e.maxHp, r2(e.spawnT), r2(e.flash),
@@ -150,6 +152,8 @@ export class SnapshotView {
         { const sh = (a[14 + n] as number) ?? 0; p.shield = Math.abs(sh); if (sh < 0) p.shieldKind = 'ember'; }
         const ar = (a[15 + n] as number[]) ?? [];
         p.arts.forEach((s, j) => { const k = ar[j * 3] ?? -1; s.id = k >= 0 ? ARTIFACT_IDS[k] ?? null : null; s.lv = ar[j * 3 + 1] ?? 0; s.cd = ar[j * 3 + 2] ?? 0; });
+        // 🙂 표정
+        p.expr = EXPRS[a[16 + n] as number] ?? 'normal'; p.exprT = (a[17 + n] as number) ?? 0;
         p.updateShield(0, w.scene);
       });
       const seen = new Set<number>();

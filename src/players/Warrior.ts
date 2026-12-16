@@ -3,7 +3,7 @@ import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
 import { part, pivotPart } from '../core/Voxel';
 import { Player } from './Player';
-import { animalBoxes, elementAura, type AnimalLook } from './models';
+import { animalBoxes, elementAura, Face, type AnimalLook } from './models';
 import type { SkillDef } from '../skills/Skill';
 import type { CharacterDef } from '../content/characters/types';
 import { Obj, Tile } from '../dungeon/Grid';
@@ -368,6 +368,7 @@ function buildWarrior(p: Player) {
   // 갑옷 허리띠 + 버클 + 붉은 망토
   boxes.push([0, 0.46, 0.175, 0.4, 0.06, 0.02, 0x5a4030], [0, 0.46, 0.18, 0.08, 0.08, 0.02, gold], [0, 0.46, -0.2, 0.48, 0.42, 0.03, red]);
   b.add(part(boxes, mat));
+  p.face = new Face(b, 0xffc860);
   const ax = 0.33;
   p.armL = pivotPart(-ax, 0.58, 0.02, [
     [0, -0.12, 0, 0.13, 0.26, 0.15, c.fur], [0, -0.26, 0.02, 0.14, 0.08, 0.14, c.dark],

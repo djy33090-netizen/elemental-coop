@@ -42,6 +42,7 @@ export class Fusion {
     if (p.ultDef.execute(p, w)) {
       p.ult = 0;
       p.ultLockT = CONFIG.ult.lock * p.ultLen;
+      p.feel('ult', CONFIG.face.ult);
       p.swing = 1;
       p.lock = 0.3;
       pathAfterUlt(p, w);

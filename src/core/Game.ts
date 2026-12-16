@@ -338,7 +338,7 @@ export class Game {
       if (this.role === 'host') this.net?.send({ t: 'unl', floor });
       this.bond(CONFIG.story.relPoints.boss);
       this.markRescued(floor);
-      this.bossClearAt = this.world.stats.time;
+      this.bossClearAt = this.world.stats.time; for (const p of this.world.players) p.feel('happy', CONFIG.face.happy * 2);
       this.storyBossClear();
       this.unlockAfterBoss(floor, banner);
     };
@@ -363,7 +363,7 @@ export class Game {
       if (i >= 0) { w.allies.say(i, `📻 ${text}`); if (this.role === 'host') this.net?.send({ t: 'asay', i, text: `📻 ${text}` }); }
     };
     this.world.allies.onSay = (i, text) => { if (this.role === 'host') this.net?.send({ t: 'asay', i, text }); };
-    this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); if (r.type === 'combat') this.world.onBark('roomClear'); };
+    this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); if (r.type === 'combat') { this.world.onBark('roomClear'); for (const p of this.world.players) p.feel('happy', CONFIG.face.happy); } };
     this.world.onStory = () => this.storyBossIntro();
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
     this.together.onHighFive = () => { achievements.count('highFives'); achievements.check(); };
@@ -1622,6 +1622,7 @@ export class Game {
     if (w.players.some((p) => (hasPath(p.kind) ? nextPathLv(p, lv) : nextDuel(p, getRunSeed())))) { this.treeQueue.push(lv); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('⚔️ 갈래를 고를 수 있어요!'); }
     w.slowT = Math.max(w.slowT, CONFIG.tree.slow);
     w.teamDirty = true;
+    for (const p of w.players) p.feel('happy', CONFIG.face.happy);
     sfx('levelUp');
     this.hud.banner(`레벨 ${lv}! ${got.join(' · ')}`, 3.2);
   }

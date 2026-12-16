@@ -537,6 +537,7 @@ export class World {
     }
     const before = p.hp;
     p.hp -= Math.round(amount);
+    p.feel('hurt', CONFIG.face.hurt);
     // 🍧 꽁꽁 빙수: 위험할 때 저절로 한 그릇 (학교 마을에서 산 것)
     const IC = CONFIG.town.ice;
     if (p.hp > 0 && p.hp < p.maxHp * IC.at && townSave.data.ice > 0) {

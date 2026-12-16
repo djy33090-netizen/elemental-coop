@@ -2,6 +2,7 @@ import { emptyArts, type ArtSlot } from '../coop/Artifacts';
 import { well } from '../progression/Well';
 import { BLOCKED, HOLE_LIMIT } from '../dungeon/Grid';
 import * as THREE from 'three';
+import type { Face, Expr } from './models';
 import { sfx } from '../core/Audio';
 import { CONFIG } from '../config';
 import { passiveSpeedMul } from '../content/passives';
@@ -90,6 +91,16 @@ export abstract class Player extends Actor {
   orb!: THREE.Object3D;
   /** 몸 주변을 도는 원소 빛 알갱이 (없으면 null) */
   fx: THREE.Object3D | null = null;
+  /** 🙂 얼굴 (표정) */
+  face: Face | null = null;
+  expr: Expr = 'normal';
+  exprT = 0;
+  /** 표정 짓기: 더 중요한 표정(쓰러짐 > 궁극기 > 맞음 > 기쁨)이 떠 있으면 덮어쓰지 않는다 */
+  feel(e: Expr, t: number) {
+    const rank = (x: Expr) => (x === 'ult' ? 3 : x === 'hurt' ? 2 : x === 'happy' ? 1 : 0);
+    if (this.exprT > 0 && rank(this.expr) > rank(e)) return;
+    this.expr = e; this.exprT = t;
+  }
   aimMarker: THREE.Mesh;
   /** 차징 지팡이: 모은 정도 0..1, 가득 찬 뒤 지난 시간 */
   /** 들고 있는 지팡이 id ('' = 지팡이 없음) */
@@ -650,7 +661,8 @@ export abstract class Player extends Actor {
     this.hp = Math.ceil(this.maxHp * ratio);
     this.iframes = 1.5;
     this.body.rotation.set(0, 0, 0);
-    w.particles.burst(this.x, this.y + 0.6, this.z, 0x7dff9a, 24, 3, 0.15, 0.8, 4);
+    this.feel('happy', CONFIG.face.revive);
+    w.particles.fx('heal', this.x, this.y + 0.2, this.z, 1.4);
     sfx('revive');
     w.ui.floatText('부활!', this.x, this.y + 1.8, this.z, 'heal');
   }
@@ -664,6 +676,8 @@ export abstract class Player extends Actor {
 
   protected pose(dt: number) {
     if (this.fx) { this.fx.rotation.y += dt * 1.6; this.fx.visible = !this.downed; }
+    if (this.exprT > 0 && (this.exprT -= dt) <= 0) this.expr = 'normal';
+    this.face?.update(dt, this.downed || this.dead ? 'down' : this.exprT > 0 ? this.expr : 'normal');
     if (this.downed) {
       this.body.rotation.x = -Math.PI / 2 * 0.95;
       this.body.position.y = 0.2;
