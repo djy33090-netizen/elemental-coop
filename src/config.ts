@@ -106,7 +106,7 @@ export const CONFIG = {
     color: 0x4ab8ff,
     arrow: { cooldown: 0.38, damage: 7, speed: 17, range: 12 },
     /** 기본 공격 냉기 줄기: 피해는 아주 낮고 '얼리기'가 역할 */
-    stream: { range: 6, width: 0.3, spread: 0.1, chillPerSec: 70, tick: 0.6, damage: 5, resource: 100, drain: 25, regen: 35, overheat: 1.5 },
+    stream: { range: 6, width: 0.3, spread: 0.1, chillPerSec: 70, tick: 0.6, damage: 15, resource: 100, drain: 25, regen: 35, overheat: 1.5 },
     /** 스킬1 고드름 창: 먼 적에게 냉기를 한 번에 */
     spear: { cooldown: 4, damage: 12, chill: 50, speed: 22, range: 14 },
     nova: { cooldown: 6, damage: 10, radius: 2.3, push: 8 },
@@ -121,7 +121,7 @@ export const CONFIG = {
     color: 0xe0a040,
     armor: 0.8, // 받는 피해 배율
     cleave: { cooldown: 0.38, finisherCooldown: 0.8, damage: [14, 16, 34], range: 2.0, arc: 2.0, knock: [3, 4, 9], stun: [0, 0, 0.8], windup: 0.09, comboWindow: 0.9 },
-    charge: { cooldown: 6, distance: 6, time: 0.34, damage: 20, stun: 1.0, knock: 9 },
+    charge: { cooldown: 6, distance: 6, time: 0.34, damage: 40, stun: 1.0, knock: 9 },
     /** 스킬2 도발: 주변 적이 곰돌만 노린다 + 받는 피해 감소 */
     taunt: { cooldown: 9, duration: 4, radius: 5, guard: 0.6 },
     /** 궁극기 대지 가르기: 조준 방향으로 땅이 차례로 갈라진다 (상태이상 폭발) */
@@ -136,11 +136,11 @@ export const CONFIG = {
     hp: 60,
     speed: 6.2,
     color: 0xffd84a,
-    spark: { cooldown: 0.34, damage: 6, speed: 16, range: 10, bounces: 3, bounceRange: 4.5 },
+    spark: { cooldown: 0.34, damage: 5.3, speed: 16, range: 10, bounces: 3, bounceRange: 4.5 },
     blink: { cooldown: 5, distance: 5, radius: 1.4, damage: 12 },
     cloud: { cooldown: 9, duration: 5, radius: 3.5, range: 8, every: 0.6, damage: 11 },
     /** 낙뢰: delay초 예고 뒤 radius 안 피해 + 감전, 가운데 적에서 jumps번 연쇄 (피해 chainRatio배) */
-    strike: { cooldown: 6, range: 9, radius: 1.5, delay: 0.35, damage: 24, stun: 0.3, jumps: 4, chainRatio: 0.7 },
+    strike: { cooldown: 6, range: 9, radius: 1.5, delay: 0.35, damage: 24, stun: 0.3, jumps: 4, chainRatio: 0.6 },
     /** 궁극기 번개 폭풍: duration초 동안 every초마다 bolts개, radius 안에 무작위 (targetChance 확률로 적을 노림), warn초 표시 뒤 hitRadius 범위 피해 */
     storm: { duration: 4, every: 0.2, bolts: 1, radius: 6.5, hitRadius: 1.4, damage: 22, warn: 0.3, targetChance: 0.6 },
     ultPerDamage: 0.16,
@@ -915,7 +915,7 @@ export const CONFIG = {
       /** 2b 얼음 감옥: 한 적을 time초 가둠, 갇힌 적은 mul배 피해 · 보스는 냉기 bossChill · 6b 깨질 때 파편 */
       prison: { cooldown: 8, range: 9, time: 2, mul: 1.3, bossChill: 60, shardR: 1.8, shardDamage: 24 },
       /** 5b 얼음 성채: 둘레 radius칸 얼음 성벽 time초 */
-      fort: { radius: 4, time: 6, hp: 220 },
+      fort: { radius: 4, time: 6, hp: 220, burst: 30 },
       /** 4a 냉기 걸린 적에게 치명타 배율 / 4b 짝이 range 안이면 냉기 chill배 */
       crit: 1.5, together: { range: 5, chill: 2 },
       /** 7a 서리 총알(좁게, 냉기 2배) / 7b 서리 안개(넓고 짧게, 느려짐) */
@@ -932,9 +932,9 @@ export const CONFIG = {
       /** 1b 방패 들기: time초 동안 앞쪽(arc) 공격을 막고 강타 충전 · 3a 짝(mateRange 안)도 mateMul배 · 3b 투사체 반사 */
       guard: { cooldown: 6, time: 2.5, arc: 1.4, mateRange: 3, mateMul: 0.4 },
       /** 2a 내려찍기: 뛰어올라 내려찍기 · 6a 한 번 더 · 6b 균열(crack초 동안 압박) */
-      slam: { cooldown: 7, range: 5, radius: 2.0, damage: 36, stun: 0.6, again: 0.45, crackT: 3, crackEvery: 0.5, crackDamage: 6 },
+      slam: { cooldown: 7, range: 5, radius: 2.0, damage: 60, stun: 0.6, again: 0.45, crackT: 3, crackEvery: 0.5, crackDamage: 6 },
       /** 5b 수호의 포효: time초 둘 다 받는 피해 mul배, radius 안 적 stun초 기절 */
-      roar: { time: 6, mul: 0.5, radius: 4.5, stun: 1.4 },
+      roar: { time: 6, mul: 0.5, radius: 4.5, stun: 1.4, burst: 30 },
       /** 4a 맹수: 체력이 0에 가까울수록 강타 피해 최대 +beast / 4b 든든한 등: 곁의 짝 피해 배율 */
       beast: 0.8, back: { range: 3, mul: 0.75 },
       /** 6a 도발 범위 배율 · 7a 3타째 강타 배율 · 7b 짝 쪽으로 미는 힘 */
@@ -972,7 +972,7 @@ export const CONFIG = {
       /** 4a 땅울림: 압박 걸린 적 하나마다 +per (최대 max배) / 4b 뿌리내리기: 곁의 짝도 */
       quake: { per: 0.1, max: 1.5, range: 8 }, root: { range: 4 },
       /** 5b 돌의 요새: 둘을 감싸는 바위벽, 안의 적 기절 */
-      fortress: { radius: 4, time: 6, hp: 260, every: 0.5, stun: 1.2 },
+      fortress: { radius: 4, time: 6, hp: 260, every: 0.5, stun: 1.2, burst: 30 },
       /** 7a 바위 산탄 / 7b 씨앗 탄 (떨어진 자리 덩굴) */
       shotgun: { count: 5, spread: 0.18, range: 0.55, damage: 0.55 }, seed: { radius: 1.1, time: 4, every: 0.5 },
       /** 8a 내 땅이 반응을 일으키면 / 8b 압박 걸린 적이 짝에게 받는 피해 */
@@ -991,7 +991,7 @@ export const CONFIG = {
       /** 4a 벽에 부딪히면 추가 피해 / 4b 곁의 짝 이동·공격 속도 */
       slam: 20, breeze: { range: 5, speed: 1.15, atk: 1.25 },
       /** 5b 바람의 노래: time초 재사용 대기 cd배 + 빠름 */
-      song: { time: 8, cd: 0.5, speed: 1.3 },
+      song: { time: 8, cd: 0.5, speed: 1.3, radius: 3.5, burst: 25 },
       /** 6b 회오리가 지나간 길에 칼바람 */
       trail: { every: 0.35, radius: 1.0, damage: 8 },
       /** 7a 부메랑 칼날(돌아오는 피해 배율) / 7b 짝 쪽으로 미는 힘 */

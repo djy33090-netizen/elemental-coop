@@ -135,6 +135,7 @@ export const iceFort: SkillDef = {
     const F = C().ice.fort, c = center(w, p), t = F.time * p.ultLen;
     w.iceWalls.place(ringCells(c.x, c.z, F.radius), F.hp, t, w);
     w.telegraphs.circle(c.x, lv(w, c.x, c.z), c.z, F.radius, t, 0x9ae0ff);
+    w.explode(c.x, c.z, F.radius, F.burst, 'ice', p, { chill: 40, knock: 3, kind: 'fort' });
     // 10a 절대영도: 성채가 끝날 때 둘레의 적 모두 빙결
     if (p.has('L10a')) w.later(t, () => {
       for (const e of w.enemies) if (live(e) && Math.hypot(e.x - c.x, e.z - c.z) <= F.radius * 1.8) applyChill(e, w, p, CONFIG.chill.max);
@@ -209,6 +210,7 @@ export const guardRoar: SkillDef = {
     const R = C().warrior.roar;
     st(p).roar = R.time * p.ultLen;
     for (const e of w.enemies) if (live(e) && p.dist(e) <= R.radius + e.radius) e.stun = Math.max(e.stun, e.boss ? R.stun * 0.3 : R.stun);
+    w.explode(p.x, p.z, R.radius, R.burst, 'none', p, { knock: 4, kind: 'roar', quiet: true });
     for (const q of w.players) if (q.alive()) w.particles.burst(q.x, q.y + 1, q.z, 0xffd070, 24, 3, 0.16, 0.7, -1);
     w.particles.ring(p.x, 0.4, p.z, 0xffd070, R.radius, 36);
     sfx('bossSlam', 0.7); sfx('charge', 0.6); w.shake(0.6);
@@ -339,6 +341,7 @@ export const stoneFortress: SkillDef = {
     const F = C().terra.fortress, c = center(w, p), s = st(p);
     s.fort = F.time * p.ultLen; s.fortX = c.x; s.fortZ = c.z; s.fortTick = 0;
     w.iceWalls.place(ringCells(c.x, c.z, F.radius), F.hp, s.fort, w, true);
+    w.explode(c.x, c.z, F.radius, F.burst, 'earth', p, { press: CONFIG.status.pressTime, kind: 'fortress' });
     w.telegraphs.circle(c.x, lv(w, c.x, c.z), c.z, F.radius, s.fort, 0xc08040);
     sfx('quake'); sfx('rock'); w.shake(0.6);
     return true;
@@ -394,7 +397,9 @@ export const songOfWind: SkillDef = {
   id: 'song', name: '바람의 노래', icon: '🎶', cooldown: 0,
   aim: { kind: 'self', range: 0, radius: 3 },
   execute(p, w) {
-    st(p).song = C().wind.song.time * p.ultLen;
+    const S = C().wind.song;
+    st(p).song = S.time * p.ultLen;
+    w.explode(p.x, p.z, S.radius, S.burst, 'wind', p, { gust: CONFIG.status.gustTime, knock: 5, kind: 'song' });
     for (const q of w.players) if (q.alive()) {
       for (const s of q.slots) s.cd *= C().wind.song.cd;
       w.particles.burst(q.x, q.y + 1, q.z, 0xa8ffd0, 24, 3, 0.14, 0.7, -1.5);
