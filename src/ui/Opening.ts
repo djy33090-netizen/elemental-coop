@@ -127,7 +127,8 @@ export class Opening {
       <button class="op-skip">${touch ? '건너뛰기' : '건너뛰기 (Space)'} ▶▶</button>`;
     this.cap = this.el.querySelector('.op-cap')!;
     this.titleEl = this.el.querySelector('.op-title')!;
-    this.el.querySelector('.op-skip')!.addEventListener('click', (e) => { e.stopPropagation(); this.finish(); });
+    // 건너뛰기 버튼, 또는 화면 아무 데나 누르기
+    this.el.addEventListener('click', () => this.finish());
     parent.appendChild(this.el);
     this.resize();
   }
