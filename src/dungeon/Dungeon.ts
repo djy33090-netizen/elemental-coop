@@ -19,7 +19,14 @@ import { Features } from './Features';
 import { worldFx } from '../render/WorldFx';
 import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
-import { type BossBar } from '../entities/Bosses';
+import { type BossBar, type FloorBoss } from '../entities/Bosses';
+import { makeMidBoss, midBossFor, type MidBossKind } from '../entities/MidBosses';
+
+const MID_TIP: Record<MidBossKind, string> = {
+  vinehunter: '🌿 중간보스 덩굴 사냥꾼! 발밑 초록 원은 피하고, 기습 뒤 휘청일 때 때려라',
+  frostalpha: '🐺 중간보스 서리 늑대 우두머리! 돌진은 옆으로 — 세 번 달린 뒤 지칠 때가 기회',
+  magmaturtle: '🐢 중간보스 용암 거북! 구를 땐 단단하다 — 뒤집혔을 때 몰아쳐라',
+};
 import { makeFloorBoss, BOSS_TEXT } from '../entities/BossFactory';
 import type { World, EnemySpawn } from '../core/World';
 import { spawnPack } from '../entities/foes';
@@ -425,6 +432,35 @@ export class Dungeon {
     return w.players.filter((p) => this.grid.room(Math.round(p.x), Math.round(p.z)) === r.id);
   }
 
+  /** 👑 지금 싸우는 중간보스 */
+  private midBoss: FloorBoss | null = null;
+  private spawnMid(r: Room, w: World) {
+    const kind = midBossFor(r.theme);
+    const b = makeMidBoss(kind, w.floor);
+    // 지역 마물 중 가벼운 것을 부하로 부른다
+    const table = (CONFIG.foes.table[regionOf(w.floor).id] ?? CONFIG.foes.table.rabbit) as [EnemySpawn, number][];
+    const light = table.filter(([k]) => k !== 'raccoon' && k !== 'golem').slice(0, 3).map(([k]) => k);
+    if (light.length) b.summonKinds = light;
+    const s = w.findSolidNear(r.cx, r.cz);
+    w.addEnemy(b, s.x, s.z, r.id);
+    this.midBoss = b;
+    w.ui.setBosses([b as unknown as BossBar]);
+    w.ui.banner(MID_TIP[kind], 4);
+    sfx('roar');
+    w.shake(0.6);
+    w.particles.fx('none_big', s.x, 0.6, s.z, 1.5);
+  }
+  private midDone(w: World) {
+    const b = this.midBoss!;
+    this.midBoss = null;
+    w.ui.setBosses([]);
+    const G = CONFIG.mid.reward;
+    w.gainXp(G.xp);
+    w.addCoins(G.coins, b.x, b.y + b.height, b.z);
+    w.ui.banner(`👑 ${b.name} 처치! 경험치 +${G.xp}`, 3);
+    sfx('levelUp');
+  }
+
   private spawnCombat(r: Room, w: World, forceElites = -1) {
     const D = CONFIG.dungeon;
     const area = (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1);
@@ -600,7 +636,10 @@ export class Dungeon {
         this.setRoomDoors(r, false);
         w.shake(0.3);
         if (r.type === 'combat' && r.raid) { this.raid.start(r, w); this.buildings.breakIn(r.id, w); }
-        else if (r.type === 'combat') { this.spawnCombat(r, w); this.buildings.breakIn(r.id, w); w.ui.banner('적을 모두 처치하라!', 2); sfx('alarm'); }
+        else if (r.type === 'combat') {
+          this.spawnCombat(r, w); this.buildings.breakIn(r.id, w);
+          if (r.mid) this.spawnMid(r, w); else { w.ui.banner('적을 모두 처치하라!', 2); sfx('alarm'); }
+        }
         else { this.spawnBoss(r, w); this.bossIntro = r; }
       }
       // 다음 무리: 남은 적이 적어지면 다른 방향에서 몰려온다
@@ -622,6 +661,7 @@ export class Dungeon {
     }
 
     this.raid.update(dt, w);
+    if (this.midBoss?.dead) this.midDone(w);
     this.refreshDark();
 
     // 지름길: 뒤쪽 방에 도착하면 양쪽 문이 열린다

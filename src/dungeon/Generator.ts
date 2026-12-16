@@ -48,6 +48,8 @@ export interface Room {
   special?: SpecialRoom;
   /** ⚔️ 레이드 방 (지역마다 하나) */
   raid?: boolean;
+  /** 👑 중간보스가 함께 나오는 전투방 (층마다 하나) */
+  mid?: boolean;
 }
 
 export type SpecialRoom = 'challenge' | 'curse' | 'shop';
@@ -531,6 +533,11 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     let best: Room | null = null, ba = -1;
     for (const r of cand) { const a = (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1); if (a > ba) { ba = a; best = r; } }
     if (best) best.raid = true;
+    // 👑 중간보스 방: 레이드가 아닌 큰길 앞쪽 전투방 하나
+    const M = CONFIG.mid;
+    let mc = rooms.filter((r) => r.type === 'combat' && r.main && !r.raid && r.order >= mainLen * M.from && r.order <= mainLen * M.to);
+    if (!mc.length) mc = rooms.filter((r) => r.type === 'combat' && !r.raid && r.order > 0); // 범위에 없으면 아무 전투방이나
+    if (mc.length) mc[Math.floor(rnd() * mc.length)].mid = true;
   }
 
   // 3) 방 깎기

@@ -720,6 +720,12 @@ export const CONFIG = {
     ghostEvery: 5, ghostPhase: 1.4,
     /** 폭발: 쓰러지면 fuse초 뒤 radius 폭발 (플레이어 damage) */
     blastFuse: 1.1, blastRadius: 2.4, blastDamage: 22,
+    /** 점멸: every초마다 예고(warn초) 뒤 누군가의 dist칸 옆으로 순간이동 */
+    blinkEvery: 4.5, blinkWarn: 0.6, blinkDist: 1.8,
+    /** 포격: every초마다 range 안 사람 발밑에 원(warn초 뒤 R 폭발) */
+    mortarEvery: 4, mortarWarn: 1.0, mortarR: 1.3, mortarRange: 11, mortarDamage: 14,
+    /** 가시: 맞으면 R 안의 사람을 찌른다 (every초에 한 번) */
+    thornsEvery: 1.2, thornsR: 1.8, thornsDamage: 7,
   },
   scaling: {
     /** 적 전체 체력·피해 배율 (조금 쉽게: 체력 90%, 피해 80%) */
@@ -883,6 +889,22 @@ export const CONFIG = {
   },
   /** 📉 자동 품질: 평균 fps가 slowFps 아래로 hold초 이어지면 한 단계씩 낮춘다 (올리지는 않는다)
    *  단계: 1 그림자 2프레임에 한 번 · 2 해상도 pr[0] · 3 빛 번짐·AO 끔 · 4 해상도 pr[1] · 5 그림자 끔 */
+  /**
+   * 👑 중간보스 방: 층마다 큰길 앞쪽(15~55%) 전투방 하나. 방 테마에 따라 셋 중 하나가 적 무리와 함께 나온다
+   * 덩굴 사냥꾼(숲·수정) · 서리 늑대 우두머리(얼음·폭풍) · 용암 거북(용암·사막·어둠·학교)
+   */
+  mid: {
+    from: 0.15, to: 0.55, perFloorHp: 0.18,
+    reward: { xp: 18, coins: 15 },
+    /** 덩굴에 걸리면 이동 속도 배율 */
+    snareSlow: 0.5,
+    vine: { hp: 700, speed: 2.6, snareR: 1.4, snareWarn: 0.9, snareDamage: 14, snareTime: 1.6,
+      thorns: 12, thornSpeed: 7, thornDamage: 10, hideTime: 1.1, slashR: 2.0, slashWarn: 0.7, slashDamage: 20, dizzy: 1.6, summon: 2 },
+    wolf: { hp: 760, speed: 3.6, dashWarn: 0.55, dashSpeed: 15, dashTime: 0.42, dashDamage: 16, dashes: 3, tired: 1.8,
+      howlR: 4.5, howlWarn: 0.8, howlSlow: 1.4, summon: 2, breath: 5, breathSpeed: 8, breathDamage: 9 },
+    turtle: { hp: 900, speed: 1.6, spinTime: 3.4, spinSpeed: 8.5, spinDamage: 18, spinGuard: 0.15, flipTime: 2.6, flipMul: 2,
+      mortar: 5, mortarR: 1.5, mortarDamage: 16, quakeR: 3, quakeWarn: 0.9, quakeDamage: 20 },
+  },
   /** 🙂 표정이 유지되는 시간(초) */
   face: { hurt: 0.6, ult: 2.2, happy: 2.2, revive: 1.8 },
   /** ✨ 파티클 예산: [컴퓨터, 폰] 최대 개수 · 레시피 배율. 3단계 이상 품질을 낮추면 lowMul을 더 곱한다 */

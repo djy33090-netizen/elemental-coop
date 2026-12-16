@@ -12,8 +12,8 @@ const EL_COLOR: Record<Element, number> = { fire: 0xff6020, ice: 0x80d8ff, light
 const EL_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '땅', wind: '바람', none: '' };
 
 /** 정예 적의 특성 (데이터만 추가하면 새 특성을 만들 수 있게) */
-export type Affix = 'swift' | 'armored' | 'frenzy' | 'split' | 'healer' | 'absorb' | 'ghost' | 'blast';
-export const AFFIXES: Affix[] = ['swift', 'armored', 'frenzy', 'split', 'healer', 'absorb', 'ghost', 'blast'];
+export type Affix = 'swift' | 'armored' | 'frenzy' | 'split' | 'healer' | 'absorb' | 'ghost' | 'blast' | 'blink' | 'mortar' | 'thorns';
+export const AFFIXES: Affix[] = ['swift', 'armored', 'frenzy', 'split', 'healer', 'absorb', 'ghost', 'blast', 'blink', 'mortar', 'thorns'];
 export const AFFIX_INFO: Record<Affix, { name: string; color: number; css: string }> = {
   swift: { name: '질풍', color: 0x7affc8, css: 'swift' },
   armored: { name: '강철', color: 0xc8d0e0, css: 'armored' },
@@ -23,6 +23,9 @@ export const AFFIX_INFO: Record<Affix, { name: string; color: number; css: strin
   absorb: { name: '원소 흡수', color: 0xffb0f0, css: 'absorb' },
   ghost: { name: '유령', color: 0xb0b8ff, css: 'ghost' },
   blast: { name: '폭발', color: 0xff9020, css: 'blast' },
+  blink: { name: '점멸', color: 0x9a7aff, css: 'blink' },
+  mortar: { name: '포격', color: 0xff5040, css: 'mortar' },
+  thorns: { name: '가시', color: 0x8ac040, css: 'thorns' },
 };
 
 /** 원소 흡수·유령: 받는 피해 배율 (Enemy.guard에서) */
@@ -32,6 +35,14 @@ export function eliteGuard(e: Enemy, w: World, el: Element, amount: number): num
     if (e.showImmune(w)) { w.ui.floatText(`${EL_NAME[el]} 흡수!`, e.x, e.y + e.height + 0.5, e.z, 'fail'); sfx('immune', 0.5); }
     w.particles.burst(e.x, e.y + e.height * 0.6, e.z, EL_COLOR[el], 4, 1.5, 0.1, 0.4, -1);
     return 0;
+  }
+  // 가시: 맞으면 가까이 붙은 사람을 찌른다 (쿨타임마다 한 번)
+  if (e.affix === 'thorns' && amount > 0 && e.ghostT <= 0) {
+    const C = CONFIG.elite;
+    e.ghostT = C.thornsEvery;
+    w.particles.fx('upheave', e.x, 0.3, e.z, 0.4);
+    sfx('blade', 0.4);
+    for (const p of w.players) if (p.alive() && e.dist(p) < C.thornsR + p.radius) w.damagePlayer(p, C.thornsDamage * e.dmgMul, e.x, e.z);
   }
   return 1;
 }
@@ -107,6 +118,45 @@ export function eliteTick(e: Enemy, w: World, dt: number) {
       e.ghostLook(true);
       w.particles.burst(e.x, e.y + e.height * 0.5, e.z, 0xb0b8ff, 10, 2, 0.12, 0.5, -1);
       sfx('magic', 0.3);
+    }
+  }
+  if (e.affix === 'thorns') e.ghostT -= dt;
+  // 점멸: 예고 뒤 누군가의 옆으로 순간이동
+  if (e.affix === 'blink' && e.ghostOn <= 0 && (e.ghostT -= dt) <= 0) {
+    const C = CONFIG.elite;
+    e.ghostT = C.blinkEvery;
+    const live = w.players.filter((p) => p.alive());
+    const t = live[Math.floor(Math.random() * live.length)];
+    if (t) {
+      const a = Math.random() * Math.PI * 2;
+      const s = w.findSolidNear(t.x + Math.sin(a) * C.blinkDist, t.z + Math.cos(a) * C.blinkDist);
+      if (w.grid.room(Math.round(s.x), Math.round(s.z)) === e.room) {
+        w.telegraphs.circle(s.x, t.y, s.z, 0.8, C.blinkWarn, 0x9a7aff);
+        w.particles.fx('blink', e.x, 0.6, e.z, 0.6);
+        w.later(C.blinkWarn, () => {
+          if (e.dead) return;
+          e.x = s.x; e.z = s.z;
+          w.particles.fx('blink', s.x, 0.6, s.z, 0.6);
+          sfx('blinkZap', 0.4);
+        });
+      }
+    }
+  }
+  // 포격: 두 사람 발밑에 불 원 → 쾅
+  if (e.affix === 'mortar' && (e.ghostT -= dt) <= 0) {
+    const C = CONFIG.elite;
+    e.ghostT = C.mortarEvery;
+    if (w.players.some((p) => p.alive() && e.dist(p) < C.mortarRange)) {
+      for (const p of w.players) if (p.alive() && e.dist(p) < C.mortarRange) {
+        const x = p.x, z = p.z, dmg = C.mortarDamage * e.dmgMul;
+        w.telegraphs.circle(x, p.y, z, C.mortarR, C.mortarWarn, 0xff5040);
+        w.later(C.mortarWarn, () => {
+          w.particles.fx('fire_big', x, 0.4, z, C.mortarR * 0.5);
+          sfx('explode', 0.4);
+          for (const q of w.players) if (q.alive() && Math.hypot(q.x - x, q.z - z) < C.mortarR + q.radius) w.damagePlayer(q, dmg, x, z);
+        });
+      }
+      sfx('fireball', 0.4);
     }
   }
   if (e.affix === 'healer') {

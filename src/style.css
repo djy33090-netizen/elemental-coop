@@ -576,6 +576,9 @@ canvas { display: block; }
 .wlabel.elite.absorb { border-color: #ffb0f0; color: #ffd8f8; }
 .wlabel.elite.ghost { border-color: #b0b8ff; color: #dce0ff; }
 .wlabel.elite.blast { border-color: #ff9020; color: #ffd0a0; }
+.wlabel.elite.blink { border-color: #9a7aff; color: #e0d6ff; }
+.wlabel.elite.mortar { border-color: #ff5040; color: #ffc8c0; }
+.wlabel.elite.thorns { border-color: #8ac040; color: #e0f8c0; }
 /* 강화 등급·세트 */
 .card.rare { background: linear-gradient(135deg, #1c2340, #23305a); box-shadow: inset 0 0 0 1px #5a8cff55; }
 .card.legend { background: linear-gradient(135deg, #2e2410, #4a3410); box-shadow: inset 0 0 0 1px #ffc84a77, 0 0 14px #ffb02a44; }

@@ -69,6 +69,8 @@ export abstract class Player extends Actor {
   /** 🎒 아티팩트 두 칸 (id·레벨·쿨타임) */
   arts: ArtSlot[] = emptyArts();
   lock = 0;
+  /** 덩굴·서리에 걸려 느려진 시간 (중간보스) */
+  snareT = 0;
   animT = 0;
   swing = 0;
   moving = false;
@@ -430,6 +432,7 @@ export abstract class Player extends Actor {
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.iframes = Math.max(0, this.iframes - dt);
     this.lock = Math.max(0, this.lock - dt);
+    this.snareT = Math.max(0, this.snareT - dt);
     this.swing = Math.max(0, this.swing - dt * 5);
 
     if (this.downed) {
@@ -472,7 +475,7 @@ export abstract class Player extends Actor {
       if (cr) this.crossStep(w, cr.tiles, sp, 'dodge', dt);
     } else {
       if (mag > 0.1) {
-        const slow = (this.lock > 0 ? 0.4 : cmd.fire ? 0.8 : 1) * (w.dungeon?.hazards.slowAt(this.x, this.z) ?? 1);
+        const slow = (this.lock > 0 ? 0.4 : cmd.fire ? 0.8 : 1) * (w.dungeon?.hazards.slowAt(this.x, this.z) ?? 1) * (this.snareT > 0 ? CONFIG.mid.snareSlow : 1);
         const sp = this.baseSpeed * this.mods.speed * slow * passiveSpeedMul(this, w) * this.pathSpd * dt;
         this.move(w.grid, wx * sp, wz * sp);
         this.facing = Math.atan2(wx, wz);

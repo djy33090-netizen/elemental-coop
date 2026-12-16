@@ -3,6 +3,7 @@ import { ARTIFACT_IDS } from '../content/artifacts';
 import { AFFIXES, eliteLook } from '../entities/Elite';
 import { makeFoe } from '../entities/foes';
 import { RaidChief } from '../entities/RaidChief';
+import { makeMidBoss } from '../entities/MidBosses';
 import { worldSave } from '../progression/RunSave';
 import { NATIVE_KINDS, FOES, bossSeenKey } from '../content/foes';
 import type { PlayerCommand, InputSource } from '../core/Input';
@@ -29,7 +30,7 @@ export const INPUT_HZ = 30;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king', 'rubble', 'pillar',
   'warded', 'twin', 'linker', 'boar', 'summoner', 'shielder', 'bat', 'raccoon', ...NATIVE_KINDS,
-  'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal', 'chief'];
+  'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal', 'chief', 'vinehunter', 'frostalpha', 'magmaturtle'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow', 'art1', 'art2'] as const;
@@ -115,6 +116,7 @@ function makeEnemy(kind: EnemyKind, el: number): Enemy {
     case 'pillar': return new Pillar();
     case 'guardian': return new Guardian(el & 1 ? 'ice' : 'fire');
     case 'chief': return new RaidChief(el & 4096 ? 2 : 1);
+    case 'vinehunter': case 'frostalpha': case 'magmaturtle': return makeMidBoss(kind, 1);
     default: return makeFoe(kind);
   }
 }
