@@ -374,9 +374,9 @@ export class World {
       this.hitSfxT = 0.05;
     }
     if (!o.quiet) { this.hitstop(o.big ? CONFIG.feel.hitstop * 2 : CONFIG.feel.hitstop * 0.5); this.shake(o.big ? 0.3 : 0.05); }
-    this.particles.burst(e.x, e.y + e.height * 0.5, e.z, el === 'none' ? e.color : ELEMENT_COLOR[el], o.quiet ? 2 : 5, 3, 0.1, 0.4, 2);
-    // 맞은 자리에 하얀 불꽃 (큰 타격은 더 크게)
-    if (!o.quiet) this.particles.burst(e.x, e.y + e.height * 0.55, e.z, 0xffffff, o.big ? 6 : 2, o.big ? 6 : 4, o.big ? 0.14 : 0.09, 0.12, 0);
+    // ✨ 맞은 자리: 원소마다 다른 입자 (불씨·얼음 조각·전기 줄무늬·돌가루·바람) + 몸 색 조각 조금
+    this.particles.fx(`${el}_hit`, e.x, e.y + e.height * 0.55, e.z, o.big ? 1.6 : 1);
+    if (!o.quiet) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, e.color, o.big ? 3 : 1, 3, 0.1, 0.35, 2);
     const cls = (o.big ? 'big ' : '') + (res < 0.5 ? 'resist' : res > 1.2 ? 'weak' : el === 'none' ? 'dmg' : `dmg-${el}`);
     if (!o.quiet || dmg >= 5 || Math.random() < 0.35) this.ui.floatText(String(dmg), e.x + (Math.random() - 0.5) * 0.5, e.y + e.height + 0.3, e.z, cls);
     if (o.by && o.by.ultLockT <= 0) o.by.addUlt(dmg * o.by.ultPerDamage, this);
@@ -591,12 +591,9 @@ export class World {
 
   /** 범위 공격: 적 피해 + 지형 반응 (불: 얼음 녹이기·횃불 점화 / 얼음: 액체 얼리기) */
   explode(x: number, z: number, r: number, dmg: number, element: Element, by: Player | undefined, o: { burn?: number; chill?: number; shock?: number; press?: number; gust?: number; stun?: number; knock?: number; kind: string; quiet?: boolean }) {
-    if (element === 'fire') {
-      this.particles.burst(x, 0.6, z, 0xff7a20, 30, r * 2, 0.2, 0.7, 4);
-      this.particles.burst(x, 0.6, z, 0xffd060, 12, r * 1.5, 0.14, 0.5, 3);
-      this.particles.ring(x, 0.15, z, 0xffa040, r, 30);
-      this.shake(0.35);
-    }
+    // ✨ 원소마다 다른 폭발 모양 (content/fx.ts)
+    this.particles.fx(o.quiet ? `${element}_hit` : `${element}_big`, x, 0.5, z, o.quiet ? 1 : r * 0.6);
+    if (element === 'fire' && !o.quiet) this.shake(0.35);
     for (const e of [...this.enemies]) {
       if (e.dead || Math.hypot(e.x - x, e.z - z) > r + e.radius) continue;
       this.damageEnemy(e, dmg * (by?.mods.damage ?? 1), { by, element, kind: o.kind, burn: o.burn, chill: o.chill, shock: o.shock, press: o.press, gust: o.gust, stun: o.stun, knock: o.knock, fromX: x, fromZ: z, quiet: o.quiet, big: !o.quiet });

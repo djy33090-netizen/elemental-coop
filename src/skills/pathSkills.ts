@@ -157,7 +157,7 @@ export const shieldUp: SkillDef = {
   execute(p, w) {
     st(p).guard = C().warrior.guard.time;
     p.facing = p.aimAngle;
-    w.particles.ring(p.x, 0.5, p.z, 0xffd070, 1.2, 18);
+    w.particles.fx('guard', p.x, p.y + 0.1, p.z);
     sfx('shieldUp');
     return true;
   },
@@ -211,8 +211,8 @@ export const guardRoar: SkillDef = {
     st(p).roar = R.time * p.ultLen;
     for (const e of w.enemies) if (live(e) && p.dist(e) <= R.radius + e.radius) e.stun = Math.max(e.stun, e.boss ? R.stun * 0.3 : R.stun);
     w.explode(p.x, p.z, R.radius, R.burst, 'none', p, { knock: 4, kind: 'roar', quiet: true });
-    for (const q of w.players) if (q.alive()) w.particles.burst(q.x, q.y + 1, q.z, 0xffd070, 24, 3, 0.16, 0.7, -1);
-    w.particles.ring(p.x, 0.4, p.z, 0xffd070, R.radius, 36);
+    for (const q of w.players) if (q.alive()) w.particles.fx('guard', q.x, q.y + 0.1, q.z);
+    w.particles.fx('shout', p.x, 0.3, p.z, R.radius / 2);
     sfx('guardRoar'); w.shake(0.6);
     return true;
   },
@@ -288,7 +288,7 @@ export const stonePillar: SkillDef = {
     let ok = 0;
     for (const [x, z] of cells) if (w.iceWalls.placeRock(x, z, p, w)) {
       ok++;
-      w.particles.burst(x, 0.5, z, 0x9a7a5a, 14, 3, 0.16, 0.5, 4);
+      w.particles.fx('upheave', x, 0.3, z, 0.6);
       // 3b: 솟을 때 적을 띄움
       if (p.has('L3b')) {
         const L = C().terra.launch;
@@ -344,6 +344,7 @@ export const stoneFortress: SkillDef = {
     w.iceWalls.place(ringCells(c.x, c.z, F.radius), F.hp, s.fort, w, true);
     w.explode(c.x, c.z, F.radius, F.burst, 'earth', p, { press: CONFIG.status.pressTime, kind: 'fortress' });
     w.telegraphs.circle(c.x, lv(w, c.x, c.z), c.z, F.radius, s.fort, 0xc08040);
+    w.particles.fx('upheave', c.x, 0.3, c.z, F.radius / 2);
     sfx('stoneFort'); w.shake(0.6);
     return true;
   },

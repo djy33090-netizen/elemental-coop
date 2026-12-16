@@ -238,13 +238,11 @@ export class Zones {
     for (const b of [...this.blizzards]) {
       b.t -= dt;
       const C = CONFIG.ice.blizzard;
-      for (let i = 0; i < 6; i++) if (Math.random() < dt * 30) {
-        const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * b.r;
-        w.particles.burst(b.x + Math.cos(a) * rr, 2.5 + Math.random() * 1.5, b.z + Math.sin(a) * rr, 0xf4fbff, 1, 1.2, 0.09, 0.9, -1);
-      }
       b.tick -= dt;
       if (b.tick <= 0) {
         b.tick = C.tick;
+        // ✨ 휘날리며 떨어지는 눈 (한 번에 한 묶음: 친구 화면에도 가볍게)
+        w.particles.fx('snowfall', b.x, 0.3, b.z, b.r);
         b.n++;
         for (let cz = Math.round(b.z - b.r); cz <= Math.round(b.z + b.r); cz++)
           for (let cx = Math.round(b.x - b.r); cx <= Math.round(b.x + b.r); cx++)

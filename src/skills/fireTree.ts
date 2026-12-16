@@ -26,7 +26,8 @@ function giveShield(p: Player, q: Player, w: World) {
   q.shieldT = S.time;
   q.shieldKind = 'ember';
   q.shieldBy = p;
-  w.particles.burst(q.x, q.y + 0.9, q.z, 0xff9a40, 18, 2.5, 0.14, 0.6, -1.5);
+  w.particles.fx('guard', q.x, q.y + 0.1, q.z);
+  w.particles.fx('fire_hit', q.x, q.y + 0.9, q.z, 1.5);
   w.particles.ring(q.x, q.y + 0.15, q.z, 0xffc070, 1.1, 18);
   if (q !== p) w.bolt(p.x, p.y + 1, p.z, q.x, q.y + 1, q.z, 0xffa040);
 }
@@ -107,7 +108,7 @@ export const phoenixWings: SkillDef = {
     phoenix.set(p, { t, tick: 0 });
     for (const q of w.players) if (q.alive()) {
       q.invulnT = Math.max(q.invulnT, t);
-      w.particles.burst(q.x, q.y + 1, q.z, 0xffb040, 40, 5, 0.2, 0.8, -3);
+      w.particles.fx('phoenix', q.x, q.y + 0.2, q.z);
     }
     w.shake(0.4);
     sfx('phoenix');
@@ -148,7 +149,7 @@ export function updateFireTree(w: World, dt: number) {
     }
     if ((f.tick -= dt) > 0) continue;
     f.tick = B.every;
-    for (const q of w.players) if (q.alive() && Math.hypot(q.x - f.x, q.z - f.z) <= B.radius) q.heal(B.heal, w);
+    for (const q of w.players) if (q.alive() && Math.hypot(q.x - f.x, q.z - f.z) <= B.radius) { q.heal(B.heal, w); w.particles.fx('heal', q.x, q.y + 0.2, q.z); }
     for (const e of w.enemies) {
       if (e.dead || e.untargetable || Math.hypot(e.x - f.x, e.z - f.z) > B.radius + e.radius) continue;
       w.damageEnemy(e, B.burnDamage * (f.by?.mods.damage ?? 1), { by: f.by ?? undefined, element: 'fire', kind: 'bonfire', quiet: true, noReact: true });

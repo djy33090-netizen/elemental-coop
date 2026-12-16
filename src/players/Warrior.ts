@@ -272,8 +272,7 @@ export class Warrior extends Player {
       n++;
       w.particles.burst(e.x, e.y + e.height + 0.4, e.z, 0xffd070, 5, 1.2, 0.1, 0.4, 1);
     }
-    w.particles.ring(this.x, 0.2, this.z, 0xffd070, r, 40);
-    w.particles.ring(this.x, 0.6, this.z, 0xffa040, r * 0.6, 24);
+    w.particles.fx('shout', this.x, 0.3, this.z, r / 2);
     sfx('tauntShout');
     w.shake(0.3);
     this.swing = 1;

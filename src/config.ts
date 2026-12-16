@@ -883,6 +883,8 @@ export const CONFIG = {
   },
   /** 📉 자동 품질: 평균 fps가 slowFps 아래로 hold초 이어지면 한 단계씩 낮춘다 (올리지는 않는다)
    *  단계: 1 그림자 2프레임에 한 번 · 2 해상도 pr[0] · 3 빛 번짐·AO 끔 · 4 해상도 pr[1] · 5 그림자 끔 */
+  /** ✨ 파티클 예산: [컴퓨터, 폰] 최대 개수 · 레시피 배율. 3단계 이상 품질을 낮추면 lowMul을 더 곱한다 */
+  particles: { cap: [2000, 1100], mul: [1, 0.65], lowMul: 0.6, lowQ: 0.6 },
   autoQuality: { slowFps: 45, hold: 3, pr: [1.2, 1.0], touchStart: 1, maxStep: 5 },
   /** 🛤️ 두 갈래 길 스킬트리 (content/paths). fullNeed: Lv1~9에서 같은 길을 이만큼 고르면 Lv10이 '완전 각성' */
   paths: {

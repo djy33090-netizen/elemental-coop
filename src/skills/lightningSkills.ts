@@ -64,11 +64,13 @@ export const blink: SkillDef = {
       if (gap > cross.tiles + 0.5) break;
     }
     shockBurst(p.x, p.z, p, w);
+    w.particles.fx('blink', p.x, p.y + 0.3, p.z);
     w.bolt(p.x, 0.9, p.z, tx, 0.9, tz, 0xfff080);
     p.x = tx; p.z = tz;
     p.facing = a;
     p.iframes = Math.max(p.iframes, 0.25);
     shockBurst(tx, tz, p, w);
+    w.particles.fx('blink', tx, p.y + 0.3, tz);
     sfx('blinkZap', 0.5);
     return true;
   },

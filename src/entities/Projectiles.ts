@@ -246,7 +246,11 @@ export class Projectiles {
       if (p.type === 'cyclone') { p.mesh.rotation.y += dt * 14; p.mesh.position.y = p.y - 0.15; }
       if (p.type === 'spray') p.mesh.scale.setScalar(1 + (1 - p.life / 0.35) * 1.6);
       const d = this.defs[p.type];
-      if (d.trail && Math.random() < dt * (d.trailRate ?? 20)) w.particles.burst(p.x, p.y, p.z, d.trail, 1, 0.3, p.type === 'fireball' ? 0.2 : 0.09, 0.3, 0.3);
+      if (d.trail && Math.random() < dt * (d.trailRate ?? 20)) {
+        // ✨ 원소 꼬리: 불씨는 떠오르고 서리는 퍼지고 번개는 튄다
+        if (p.element !== 'none') w.particles.fx(`${p.element}_trail`, p.x, p.y, p.z);
+        else w.particles.burst(p.x, p.y, p.z, d.trail, 1, 0.3, 0.09, 0.3, 0.3);
+      }
       return true;
     });
   }
@@ -254,7 +258,7 @@ export class Projectiles {
   /** 벽 등에 부딪혀 멈춤. 반환은 항상 false (살아 있지 않음) */
   private hitStop(p: Proj, w: World) {
     if (p.type === 'fireball' || p.type === 'frostBall') this.end(p, w);
-    else w.particles.burst(p.x - p.vx * 0.02, p.y, p.z - p.vz * 0.02, p.element === 'none' ? 0xcccccc : ELEMENT_COLOR[p.element], 4, 2, 0.08, 0.3, 1);
+    else w.particles.fx(`${p.element}_hit`, p.x - p.vx * 0.02, p.y, p.z - p.vz * 0.02);
     return false;
   }
 

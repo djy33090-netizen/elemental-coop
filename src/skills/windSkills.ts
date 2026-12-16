@@ -98,10 +98,7 @@ export const stormEye: SkillDef = {
     w.projectiles.spawn('cyclone', x, z, 0, 0.001, 0.001 * dur, 0, 'player', { by: p, element: 'wind', kind: 'eye', radius: 0.1, pierce: new Set(), quiet: true, pull: C.pull, pullR: r });
     const n = Math.round(dur / C.every);
     for (let i = 0; i < n; i++) w.later(i * C.every, () => {
-      for (let k = 0; k < 3; k++) {
-        const a = Math.random() * Math.PI * 2, rr = r * Math.random();
-        w.particles.burst(x + Math.cos(a) * rr, y + 0.3 + Math.random() * 1.5, z + Math.sin(a) * rr, k ? 0xc8ffe0 : 0xffffff, 1, 2.5, 0.1, 0.5, -0.8);
-      }
+      if (i % 2 === 0) w.particles.fx('vortex', x, y + 0.2, z, r * 0.8);
       for (const e of [...w.enemies]) {
         if (e.dead || e.untargetable || Math.hypot(e.x - x, e.z - z) > r + e.radius) continue;
         w.damageEnemy(e, C.damage * p.mods.damage, { by: p, element: 'wind', kind: 'eye', gust: CONFIG.status.gustTime, quiet: true });

@@ -540,6 +540,9 @@ export class Game {
     if (this.tiltH) this.tiltH.enabled = q === 'high';
     if (this.tiltV) this.tiltV.enabled = q === 'high';
     if (this.fxaa) this.fxaa.enabled = q !== 'low';
+    const P = CONFIG.particles, k = this.touch ? 1 : 0;
+    const low = (st >= 3 ? P.lowMul : 1) * (q === 'low' ? P.lowQ : 1);
+    this.world?.particles.setBudget(Math.round(P.cap[k] * low), P.mul[k] * low);
     this.resizeFx();
   }
 

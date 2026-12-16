@@ -112,7 +112,7 @@ export const earthArmor: SkillDef = {
       if (!q.alive() || (q !== p && Math.hypot(q.x - p.x, q.z - p.z) > T.armor2.range * (share ? CONFIG.tree.terra.shareRange : 1))) continue;
       q.shield = Math.max(q.shield, q === p || share ? amt : amt * T.armor2.allyRatio);
       q.shieldT = T.armor2.duration;
-      w.particles.burst(q.x, 0.8, q.z, 0xb08850, 24, 3, 0.16, 0.5, 2);
+      w.particles.fx('upheave', q.x, 0.2, q.z, 0.4);
       if (q !== p) w.bolt(p.x, p.y + 1, p.z, q.x, q.y + 1, q.z, 0xd0a060);
     }
     sfx('stoneArmor', 0.9);
