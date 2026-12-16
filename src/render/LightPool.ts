@@ -25,7 +25,8 @@ export class LightPool {
   private flashes: { l: THREE.PointLight; t: number; life: number; peak: number }[] = [];
   private next = 0;
   private time = 0;
-  private picked: (LightSource & { d: number; seed: number })[] = [];
+  private bestI: number[] = [];
+  private bestD: number[] = [];
 
   constructor(scene: THREE.Scene, nStatic: number, nFlash: number) {
     for (let i = 0; i < nStatic; i++) {
@@ -43,20 +44,29 @@ export class LightPool {
   update(dt: number, focus: THREE.Vector3, sources: LightSource[], range = 22) {
     this.time += dt;
     const r2 = range * range;
-    this.picked.length = 0;
-    sources.forEach((s, i) => {
-      const d = (s.x - focus.x) ** 2 + (s.z - focus.z) ** 2;
-      if (d < r2) this.picked.push({ ...s, d: d / Math.max(0.5, s.intensity), seed: i * 7.31 });
-    });
-    this.picked.sort((a, b) => a.d - b.d);
-    this.statics.forEach((l, i) => {
-      const s = this.picked[i];
-      if (!s) { l.intensity = 0; return; }
+    // 가까운 nStatic개만 고른다 (매 프레임 새 객체를 만들지 않게 번호·거리 배열에 끼워 넣기)
+    const n = this.statics.length, bi = this.bestI, bd = this.bestD;
+    let k = 0;
+    for (let i = 0; i < sources.length; i++) {
+      const s = sources[i];
+      const d0 = (s.x - focus.x) ** 2 + (s.z - focus.z) ** 2;
+      if (d0 >= r2) continue;
+      const d = d0 / Math.max(0.5, s.intensity);
+      if (k === n && d >= bd[n - 1]) continue;
+      if (k < n) k++;
+      let j = k - 1;
+      while (j > 0 && bd[j - 1] > d) { bd[j] = bd[j - 1]; bi[j] = bi[j - 1]; j--; }
+      bd[j] = d; bi[j] = i;
+    }
+    for (let i = 0; i < n; i++) {
+      const l = this.statics[i];
+      if (i >= k) { l.intensity = 0; continue; }
+      const s = sources[bi[i]];
       l.position.set(s.x, s.y, s.z);
       l.color.setHex(s.color);
       l.distance = s.distance;
-      l.intensity = s.intensity * lightLevel(s.mode, this.time, s.seed + s.x * 1.7 + s.z);
-    });
+      l.intensity = s.intensity * lightLevel(s.mode, this.time, bi[i] * 7.31 + s.x * 1.7 + s.z);
+    }
     for (const f of this.flashes) {
       if (f.t <= 0) { f.l.intensity = 0; continue; }
       f.t = Math.max(0, f.t - dt);

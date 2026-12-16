@@ -41,6 +41,7 @@ export class Fusion {
     if (!p.ultReady()) { w.ui.floatText('궁극기 충전 중', p.x, p.y + 1.9, p.z, 'fail'); return; }
     if (p.ultDef.execute(p, w)) {
       p.ult = 0;
+      p.ultLockT = CONFIG.ult.lock * p.ultLen;
       p.swing = 1;
       p.lock = 0.3;
       pathAfterUlt(p, w);

@@ -17,6 +17,8 @@ import { ROOM_TEMPLATES } from '../content/rooms';
 
 /** 패널이 게임에 바라는 것 (게임 쪽 코드를 직접 알지 않게) */
 export interface DebugHost {
+  /** 📊 성능 수치 (게임이 0.5초마다 고친다) */
+  perfStats: { fps: number; calls: number; tris: number; enemies: number; projectiles: number; particles: number; step: number; note: string };
   dungeonData(): DungeonData | null;
   rebuildFloor(seed: number): void;
   /** 🌳 팀 경험치 더하기 (레벨업 시험) */
@@ -47,6 +49,18 @@ export class DebugPanel {
   private map = { seed: 0 };
   constructor(private host?: DebugHost) {
     this.gui = new GUI({ title: '개발 패널 ( ` )' });
+    if (host) {
+      const pf = this.gui.addFolder('📊 성능');
+      const ps = host.perfStats;
+      pf.add(ps, 'fps').name('FPS').listen().disable();
+      pf.add(ps, 'calls').name('그리기 횟수').listen().disable();
+      pf.add(ps, 'tris').name('삼각형').listen().disable();
+      pf.add(ps, 'enemies').name('적').listen().disable();
+      pf.add(ps, 'projectiles').name('투사체').listen().disable();
+      pf.add(ps, 'particles').name('파티클').listen().disable();
+      pf.add(ps, 'step').name('자동 품질 단계').listen().disable();
+      pf.add(ps, 'note').name('떨어진 원인').listen().disable();
+    }
     const chill = this.gui.addFolder('냉기 · 빙결');
     chill.add(CONFIG.ice.stream, 'chillPerSec', 10, 200, 5).name('냉기 줄기 초당 냉기');
     chill.add(CONFIG.chill, 'decay', 0, 100, 5).name('초당 냉기 감소');

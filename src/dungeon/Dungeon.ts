@@ -214,10 +214,16 @@ export class Dungeon {
   }
 
   /** 지금 빛나는 것들: 벽 횃불·용암·수정 + 불 붙은 퍼즐 횃불 */
+  /** 횃불 빛 정보는 한 번만 만든다 (매 프레임 새 객체 X) */
+  private torchLight = new WeakMap<object, LightSource>();
   lightSources(): LightSource[] {
     this.lightList.length = 0;
     for (const l of this.staticLights) this.lightList.push(l);
-    for (const t of this.torches) if (t.lit) this.lightList.push({ x: t.f.x, y: 1.6, z: t.f.z, color: 0xff8a3a, intensity: 14, distance: 9, mode: 'flicker' });
+    for (const t of this.torches) if (t.lit) {
+      let l = this.torchLight.get(t);
+      if (!l) { l = { x: t.f.x, y: 1.6, z: t.f.z, color: 0xff8a3a, intensity: 14, distance: 9, mode: 'flicker' }; this.torchLight.set(t, l); }
+      this.lightList.push(l);
+    }
     for (const l of this.hazards.lights()) this.lightList.push(l);
     this.buildings.lightSources(this.lightList);
     return this.lightList;

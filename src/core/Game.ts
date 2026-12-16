@@ -423,7 +423,7 @@ export class Game {
     this.pauseMenu = new PauseMenu(container, {
       resume: () => this.closePause(),
       quit: () => { this.closePause(); this.quitToTitle(); },
-      apply: () => this.applySettings(),
+      apply: () => { this.perfStep = this.touch ? CONFIG.autoQuality.touchStart : 0; this.applySettings(); },
       tutorial: () => { Tutorial.reset(); this.startTutorial(); this.closePause(); },
       arts: () => this.world.players.forEach((p) => this.loadArts(p)),
       artsLocked: () => this.role === 'guest',
@@ -434,12 +434,16 @@ export class Game {
     this.pauseBtn.setAttribute('aria-label', '일시정지');
     this.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); this.pauseReq = true; });
     container.appendChild(this.pauseBtn);
+    // 휴대폰은 그림자를 두 프레임에 한 번 그리는 데서 시작 (자동 품질 1단계)
+    this.perfStep = this.touch ? CONFIG.autoQuality.touchStart : 0;
+    this.renderer.info.autoReset = false;
     this.applySettings();
     this.showTitle();
     this.hud.root.style.display = 'none';
     if (this.dev) (window as unknown as { game: Game }).game = this;
     if (this.dev) import('../debug/DebugPanel').then((m) => {
       this.debug = new m.DebugPanel({
+        perfStats: this.perfStats,
         dungeonData: () => this.world.dungeon?.data ?? null,
         rebuildFloor: (seed) => { if (this.state === 'play') this.buildFloor(seed); },
         addXp: () => { const w = this.world; if (this.role !== 'guest') w.gainXp(Math.max(1, w.xpNeed() - w.team.xp)); },
@@ -474,7 +478,7 @@ export class Game {
           const room = w.grid.room(Math.round(p.x), Math.round(p.z));
           for (let k = 0; k < n; k++) {
             const a = (k / n) * Math.PI * 2, s = w.findSolidNear(p.x + Math.cos(a) * 4, p.z + Math.sin(a) * 4);
-            for (const e of spawnPack(w, 'golem', s.x, s.z, room)) { e.maxHp = e.hp = 1e6; e.speedMul = 0; e.dmgMul = 0; e.spawnT = 0; }
+            for (const e of spawnPack(w, 'slime', s.x, s.z, room)) { e.maxHp = e.hp = 1e6; e.speedMul = 0; e.dmgMul = 0; e.spawnT = 0; }
           }
         },
         giveArtifact: (id: string) => {
@@ -509,14 +513,19 @@ export class Game {
     audio.applyVolumes();
     const q = settings.quality;
     const dpr = window.devicePixelRatio || 1;
-    const pr = q === 'low' ? 1 : q === 'mid' ? Math.min(1.5, dpr) : Math.min(this.touch ? 1.5 : 2, dpr);
+    const A = CONFIG.autoQuality, st = this.perfStep;
+    let pr = q === 'low' ? 1 : q === 'mid' ? Math.min(1.5, dpr) : Math.min(this.touch ? 1.5 : 2, dpr);
+    if (st >= 2) pr = Math.min(pr, A.pr[0]);
+    if (st >= 4) pr = Math.min(pr, A.pr[1]);
     if (this.renderer.getPixelRatio() !== pr) {
       this.renderer.setPixelRatio(pr);
       this.composer.setPixelRatio(pr);
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.composer.setSize(window.innerWidth, window.innerHeight);
     }
-    const shadows = q !== 'low';
+    const shadows = q !== 'low' && st < 5;
+    // 1단계부터 그림자는 두 프레임에 한 번만 다시 그린다 (render에서 needsUpdate)
+    this.renderer.shadowMap.autoUpdate = st < 1;
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
       // 그림자 켜고 끄기는 재질을 다시 만들어야 반영된다
@@ -525,8 +534,8 @@ export class Game {
         if (m) (Array.isArray(m) ? m : [m]).forEach((x) => (x.needsUpdate = true));
       });
     }
-    if (this.ao) this.ao.enabled = q === 'high';
-    if (this.bloom) this.bloom.enabled = q !== 'low';
+    if (this.ao) this.ao.enabled = q === 'high' && st < 3;
+    if (this.bloom) this.bloom.enabled = q !== 'low' && st < 3;
     if (this.tiltH) this.tiltH.enabled = q === 'high';
     if (this.tiltV) this.tiltV.enabled = q === 'high';
     if (this.fxaa) this.fxaa.enabled = q !== 'low';
@@ -1786,7 +1795,42 @@ export class Game {
       this.hud.setActive(this.mode === 'solo' ? this.active : -1);
       this.updateAmbience(dt);
     }
+    if (!this.renderer.shadowMap.autoUpdate) this.renderer.shadowMap.needsUpdate = (this.frameNo & 1) === 0;
+    this.frameNo++;
+    this.renderer.info.reset();
     this.composer.render(dt);
+    this.perfFrame(dt);
+  }
+
+  /** 📊 성능: 화면에 보이는 수치(개발 패널) + 오래 느리면 자동으로 품질을 한 단계 낮춘다 */
+  private frameNo = 0;
+  private perfStep = 0;
+  readonly perfStats = { fps: 60, calls: 0, tris: 0, enemies: 0, projectiles: 0, particles: 0, step: 0, note: '' };
+  private perfAcc = { t: 0, n: 0, slow: 0 };
+  private perfFrame(dt: number) {
+    const P = this.perfStats, A = CONFIG.autoQuality, w = this.world, acc = this.perfAcc;
+    acc.t += dt; acc.n++;
+    if (acc.t < 0.5) return;
+    P.fps = Math.round(acc.n / acc.t);
+    P.calls = this.renderer.info.render.calls;
+    P.tris = this.renderer.info.render.triangles;
+    P.enemies = w.enemies.filter((e) => !e.dead).length;
+    P.projectiles = w.projectiles.list.length;
+    P.particles = w.particles.count;
+    P.step = this.perfStep;
+    // 전투 화면에서만 판단 (메뉴·야영·마을은 제외), 탭이 가려졌다 돌아온 큰 dt는 무시
+    const judge = this.state === 'play' && !this.camp && !this.town && !this.pauseMenu.open && acc.t < 2;
+    if (judge && P.fps < A.slowFps) acc.slow += acc.t; else acc.slow = 0;
+    acc.t = 0; acc.n = 0;
+    if (acc.slow < A.hold || this.perfStep >= A.maxStep) return;
+    acc.slow = 0;
+    this.perfStep++;
+    const what = ['', '그림자 갱신 절반', `해상도 ${A.pr[0]}배`, '빛 번짐·AO 끔', `해상도 ${A.pr[1]}배`, '그림자 끔'][this.perfStep];
+    const why = P.calls > 400 ? `그리기 ${P.calls}번` : P.particles > 1200 ? `파티클 ${P.particles}개` : P.enemies > 40 ? `적 ${P.enemies}마리` : P.projectiles > 150 ? `투사체 ${P.projectiles}개` : '화면 그리기(GPU)';
+    P.note = `${P.fps}fps가 이어져 자동 품질 ${this.perfStep}단계: ${what} · 원인 추정: ${why}`;
+    P.step = this.perfStep;
+    if (this.dev) console.info('[성능]', P.note);
+    this.applySettings();
   }
 
   /** 불 캐릭터의 조준선이 빙결된 적에 닿으면 주황색 조준선으로 알려 준다 (산산조각 기회) */

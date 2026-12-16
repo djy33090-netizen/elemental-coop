@@ -190,6 +190,8 @@ export abstract class Player extends Actor {
     if (e) { e.t = delay; e.i = i; e.da = da; }
   }
 
+  /** 궁극기를 쓴 뒤 남은 '피해로 충전 안 됨' 시간 */
+  ultLockT = 0;
   addUlt(n: number, w: World) {
     if (!this.alive()) return;
     const was = this.ultReady();
@@ -426,6 +428,7 @@ export abstract class Player extends Actor {
       return;
     }
     this.addUlt(CONFIG.ult.passive * dt, w);
+    if (this.ultLockT > 0) this.ultLockT -= dt;
     if (this.mods.regen) this.hp = Math.min(this.maxHp, this.hp + this.mods.regen * dt);
     if (this.falling > 0) {
       this.falling -= dt;

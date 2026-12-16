@@ -15,6 +15,8 @@ export class Particles {
   readonly mesh: THREE.InstancedMesh;
   private list: P[] = [];
   private readonly cap = 2000;
+  /** 지금 떠 있는 파티클 수 (성능 표시용) */
+  get count() { return this.list.length; }
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private s = new THREE.Vector3();

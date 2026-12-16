@@ -379,7 +379,7 @@ export class World {
     if (!o.quiet) this.particles.burst(e.x, e.y + e.height * 0.55, e.z, 0xffffff, o.big ? 6 : 2, o.big ? 6 : 4, o.big ? 0.14 : 0.09, 0.12, 0);
     const cls = (o.big ? 'big ' : '') + (res < 0.5 ? 'resist' : res > 1.2 ? 'weak' : el === 'none' ? 'dmg' : `dmg-${el}`);
     if (!o.quiet || dmg >= 5 || Math.random() < 0.35) this.ui.floatText(String(dmg), e.x + (Math.random() - 0.5) * 0.5, e.y + e.height + 0.3, e.z, cls);
-    if (o.by) o.by.addUlt(dmg * o.by.ultPerDamage, this);
+    if (o.by && o.by.ultLockT <= 0) o.by.addUlt(dmg * o.by.ultPerDamage, this);
     if (e.hp <= 0) { this.killEnemy(e, o.by); return dmg; }
     if (o.stun && !e.dead) e.stun = Math.max(e.stun, e.boss ? o.stun * 0.25 : o.stun);
     if (!consumed) {

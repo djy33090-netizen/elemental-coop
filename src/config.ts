@@ -175,7 +175,8 @@ export const CONFIG = {
     eye: { duration: 5, radius: 4.5, range: 9, every: 0.35, damage: 8, pull: 4.5 },
     ultPerDamage: 0.16,
   },
-  ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */ },
+  /** lock: 궁극기를 쓰고 이 시간(× 궁극기 길이) 동안은 주는 피해로 게이지가 차지 않는다 (궁극기가 스스로 다시 채워 끝없이 이어지지 않게) */
+  ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */, lock: 6 },
   /** ✨ 캐릭터 패시브 (늘 켜져 있는 고유 능력) */
   passives: {
     fire: { radius: 2.2, burn: 3 }, // 화상 입은 적이 쓰러지면 radius 안 적에게 burn초 화상
@@ -861,6 +862,9 @@ export const CONFIG = {
   },
   /** 📈 레벨업 자동 성장 (모든 캐릭터): 레벨이 오를 때마다 최대 체력 +hp(비율), 주는 피해 ×damage */
   level: { hp: 0.05, damage: 1.04 },
+  /** 📉 자동 품질: 평균 fps가 slowFps 아래로 hold초 이어지면 한 단계씩 낮춘다 (올리지는 않는다)
+   *  단계: 1 그림자 2프레임에 한 번 · 2 해상도 pr[0] · 3 빛 번짐·AO 끔 · 4 해상도 pr[1] · 5 그림자 끔 */
+  autoQuality: { slowFps: 45, hold: 3, pr: [1.2, 1.0], touchStart: 1, maxStep: 5 },
   /** 🛤️ 두 갈래 길 스킬트리 (content/paths). fullNeed: Lv1~9에서 같은 길을 이만큼 고르면 Lv10이 '완전 각성' */
   paths: {
     fullNeed: 6,
