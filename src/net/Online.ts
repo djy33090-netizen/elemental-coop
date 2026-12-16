@@ -1,6 +1,7 @@
 import { ARTIFACT_IDS } from '../content/artifacts';
 import { AFFIXES, eliteLook } from '../entities/Elite';
 import { makeFoe } from '../entities/foes';
+import { RaidChief } from '../entities/RaidChief';
 import { worldSave } from '../progression/RunSave';
 import { NATIVE_KINDS, FOES, bossSeenKey } from '../content/foes';
 import type { PlayerCommand, InputSource } from '../core/Input';
@@ -27,7 +28,7 @@ export const INPUT_HZ = 30;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king', 'rubble', 'pillar',
   'warded', 'twin', 'linker', 'boar', 'summoner', 'shielder', 'bat', 'raccoon', ...NATIVE_KINDS,
-  'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal'];
+  'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal', 'chief'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow', 'art1', 'art2'] as const;
@@ -88,6 +89,7 @@ export function makeSnapshot(w: World) {
     c: w.stats.coins,
     cu: w.curse,
     ch: (() => { const c = w.dungeon?.challengeLeft(); return c ? [r2(c.t), c.x, c.z] : null; })(),
+    rd: w.dungeon?.raidInfo(w) ?? null,
     al: w.allies.net(),
     wr: w.war.net(),
     iw: w.iceWalls.net(),
@@ -110,6 +112,7 @@ function makeEnemy(kind: EnemyKind, el: number): Enemy {
     case 'rubble': return new Rubble();
     case 'pillar': return new Pillar();
     case 'guardian': return new Guardian(el & 1 ? 'ice' : 'fire');
+    case 'chief': return new RaidChief(el & 4096 ? 2 : 1);
     default: return makeFoe(kind);
   }
 }
@@ -197,6 +200,7 @@ export class SnapshotView {
       w.stats.coins = s.c ?? 0;
       w.curse = s.cu ?? 1;
       w.dungeon?.setRemoteChallenge(s.ch ?? null);
+      w.dungeon?.setRemoteRaid(s.rd ?? null);
       w.iceWalls.applyNet(s.iw, w);
     } else {
       w.projectiles.coast(dt);

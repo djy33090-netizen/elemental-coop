@@ -46,6 +46,8 @@ export interface Room {
   theme: ThemeId;
   /** 특별한 방 (보물방 자리에 놓인다) */
   special?: SpecialRoom;
+  /** ⚔️ 레이드 방 (지역마다 하나) */
+  raid?: boolean;
 }
 
 export type SpecialRoom = 'challenge' | 'curse' | 'shop';
@@ -521,6 +523,14 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
       if (r.type !== 'treasure' || !kinds.length) continue;
       if (rnd() < S.chance) r.special = kinds.shift();
     }
+  }
+
+  // ⚔️ 레이드 방: 큰길 가운데쯤(35~85%)의 전투방 중 가장 넓은 방 하나 (보스 러시 제외)
+  if (well.mode !== 'rush') {
+    const cand = rooms.filter((r) => r.type === 'combat' && r.main && r.order >= mainLen * 0.35 && r.order <= mainLen * 0.85);
+    let best: Room | null = null, ba = -1;
+    for (const r of cand) { const a = (r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1); if (a > ba) { ba = a; best = r; } }
+    if (best) best.raid = true;
   }
 
   // 3) 방 깎기

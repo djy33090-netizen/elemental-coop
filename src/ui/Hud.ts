@@ -42,6 +42,9 @@ export class Hud {
   /** 큰 알림이 떠 있는 중인가 */
   get bannerOn() { return this.bannerT > 0; }
   private bossWrap = h('div', 'bosses');
+  /** ⚔️ 레이드 진행 (화면 위쪽 고정) */
+  private raidEl = h('div', 'raid-hud');
+  private raidKey = '';
   private floorHtml = '';
   private bosses: { e: BossBar; fill: HTMLElement; el: HTMLElement }[] = [];
   private arrows: HTMLElement[] = [];
@@ -75,7 +78,7 @@ export class Hud {
 
   constructor(parent: HTMLElement) {
     parent.appendChild(this.root);
-    this.root.append(this.darkEl, this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas, this.glowEl, this.resEl, this.warEl);
+    this.root.append(this.darkEl, this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.raidEl, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas, this.glowEl, this.resEl, this.warEl);
     this.root.prepend(this.ashEl);
     for (let i = 0; i < 2; i++) {
       const a = h('div', `ally-arrow p${i}`, '▲');
@@ -416,6 +419,13 @@ export class Hud {
         this.label(`alt${al.i}`, d.altarText(al, w), al.a.x, 2.4, al.a.z, `altar ${al.a.kind}`);
       }
       const ch = d.challengeLeft();
+      const rd = d.raidInfo(w);
+      const rk = rd ? `${rd[0]}/${rd[1]}/${rd[2]}` : '';
+      if (rk !== this.raidKey) {
+        this.raidKey = rk;
+        this.raidEl.style.display = rd ? 'block' : 'none';
+        if (rd) this.raidEl.innerHTML = `⚔️ 레이드 <b>웨이브 ${rd[0]}/${rd[1]}</b> · 남은 적 <b>${rd[2]}</b>`;
+      }
       if (ch) this.label('chal', `남은 시간 ${Math.ceil(ch.t)}초`, ch.x, 3.4, ch.z, `altar challenge timer${ch.t <= 10 ? ' hurry' : ''}`);
     }
     w.players.forEach((p, i) => {

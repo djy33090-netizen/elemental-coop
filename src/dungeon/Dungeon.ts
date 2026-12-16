@@ -23,6 +23,7 @@ import { type BossBar } from '../entities/Bosses';
 import { makeFloorBoss, BOSS_TEXT } from '../entities/BossFactory';
 import type { World, EnemySpawn } from '../core/World';
 import { spawnPack } from '../entities/foes';
+import { Raid } from './Raid';
 import type { Enemy } from '../entities/Enemy';
 
 interface PlateRt { f: Feature; mesh: THREE.Mesh; pressed: boolean }
@@ -68,6 +69,13 @@ export class Dungeon {
   private challenges = new Map<number, { t: number; warned: boolean }>();
   /** 도전방 시간 제한 싸움 중 (음악) */
   get challengeOn() { return this.challenges.size > 0; }
+  /** ⚔️ 레이드 방 진행 */
+  readonly raid = new Raid();
+  get raidOn() { return this.raid.on || !!this.remoteRaid; }
+  /** 레이드 표시 [웨이브, 전체, 남은 적, x, z] (친구 화면은 방장이 보낸 값) */
+  raidInfo(w: World) { return this.remoteRaid ?? this.raid.info(w); }
+  private remoteRaid: number[] | null = null;
+  setRemoteRaid(a: number[] | null) { this.remoteRaid = a; }
   portal: { x: number; z: number; mesh: THREE.Group } | null = null;
   bosses: BossBar[] = [];
   private clearText = '쌍둥이 수호자 격파!';
@@ -562,7 +570,7 @@ export class Dungeon {
           w.ui.banner(t, 6);
         }
         if (r.type === 'treasure') w.ui.banner(r.special === 'shop' ? '상점방 — 동전으로 물건을 산다 (진열대 위에 서 있기)' : r.special === 'curse' ? '저주방 — 큰 힘에는 대가가 따른다' : r.special === 'challenge' ? '도전방 — 제단에 올라서면 시간 제한 전투' : '보물방!', 3);
-        if (r.type === 'combat') w.ui.banner('전투방 — 둘 다 들어오면 문이 닫힌다', 2.5);
+        if (r.type === 'combat') w.ui.banner(r.raid ? '⚔️ 레이드 방 — 둘 다 들어오면 문이 닫히고 웨이브 3번이 몰려온다!' : '전투방 — 둘 다 들어오면 문이 닫힌다', r.raid ? 3.5 : 2.5);
         if (r.type === 'boss') w.ui.banner('보스방 — 둘 다 들어오면 전투 시작', 3);
       }
       const all = inside.length === w.players.length;
@@ -591,7 +599,8 @@ export class Dungeon {
         this.clearDoorway(r, w);
         this.setRoomDoors(r, false);
         w.shake(0.3);
-        if (r.type === 'combat') { this.spawnCombat(r, w); this.buildings.breakIn(r.id, w); w.ui.banner('적을 모두 처치하라!', 2); sfx('alarm'); }
+        if (r.type === 'combat' && r.raid) { this.raid.start(r, w); this.buildings.breakIn(r.id, w); }
+        else if (r.type === 'combat') { this.spawnCombat(r, w); this.buildings.breakIn(r.id, w); w.ui.banner('적을 모두 처치하라!', 2); sfx('alarm'); }
         else { this.spawnBoss(r, w); this.bossIntro = r; }
       }
       // 다음 무리: 남은 적이 적어지면 다른 방향에서 몰려온다
@@ -603,7 +612,7 @@ export class Dungeon {
         sfx('roar', 0.4);
         w.shake(0.2);
       }
-      if (r.state === 'active' && r.type === 'combat' && !wv?.list.length && !w.war.holds(r.id) && !w.enemies.some((e) => !e.dead && !e.optional && e.room === r.id)) {
+      if (r.state === 'active' && r.type === 'combat' && !wv?.list.length && !w.war.holds(r.id) && !this.raid.holds(r.id) && !w.enemies.some((e) => !e.dead && !e.optional && e.room === r.id)) {
         r.state = 'cleared';
         this.setRoomDoors(r, true);
         w.ui.banner('방 클리어!', 2);
@@ -612,6 +621,7 @@ export class Dungeon {
       if (r.type === 'start' || r.type === 'treasure') r.state = r.state === 'idle' ? 'cleared' : r.state;
     }
 
+    this.raid.update(dt, w);
     this.refreshDark();
 
     // 지름길: 뒤쪽 방에 도착하면 양쪽 문이 열린다
@@ -750,7 +760,7 @@ export class Dungeon {
     if (!r) return false;
     if (r.type === 'boss') return e.boss && this.bosses.every((b) => b.dead);
     if ((r.type !== 'combat' && r.special !== 'challenge') || r.state !== 'active') return false;
-    if (this.waves.get(r.id)?.list.length || w.war.holds(r.id)) return false;
+    if (this.waves.get(r.id)?.list.length || w.war.holds(r.id) || this.raid.holds(r.id)) return false;
     return !e.optional && !w.enemies.some((o) => !o.dead && !o.optional && o.room === r.id);
   }
 

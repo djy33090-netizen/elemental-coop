@@ -923,3 +923,9 @@ canvas { display: block; }
 .pfull { margin-top: 4px; font-size: 12px; font-weight: 800; color: #ffe070; }
 .st-node.path-a.got { border-color: #ff8a50; background: rgba(255,110,50,0.18); }
 .st-lv small { font-size: 9px; color: #99a; }
+/* ⚔️ 레이드 */
+.boss.raid .boss-name { color: #ff9a80; } .boss.raid .boss-bar { border-color: #ff4a3a; } .boss.raid .boss-fill { background: linear-gradient(#ff8a60, #b01a20); }
+.raid-hud { display: none; position: absolute; bottom: 62px; left: 50%; transform: translateX(-50%); padding: 4px 14px; border-radius: 10px; background: rgba(60,8,10,0.72); border: 2px solid #ff4a3a; color: #ffd0c0; font-weight: 800; font-size: 15px; white-space: nowrap; animation: raidpulse 1.2s infinite alternate; }
+.raid-hud b { color: #fff; }
+@keyframes raidpulse { from { box-shadow: 0 0 4px #ff3020; } to { box-shadow: 0 0 16px #ff3020; } }
+.touch .raid-hud { bottom: 70px; font-size: 12px; }

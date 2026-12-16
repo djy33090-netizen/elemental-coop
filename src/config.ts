@@ -862,6 +862,21 @@ export const CONFIG = {
   },
   /** 📈 레벨업 자동 성장 (모든 캐릭터): 레벨이 오를 때마다 최대 체력 +hp(비율), 주는 피해 ×damage */
   level: { hp: 0.05, damage: 1.04 },
+  /** ⚔️ 레이드 방: 지역마다 큰 전투방 하나. 둘 다 들어오면 문이 닫히고 사방 입구에서 웨이브 3번
+   *  waves: 웨이브별 마물 수 · elites: 웨이브별 정예 수 · chiefAt: 그 웨이브 끝에 대장(1 돌격대장, 2 마물 대장)
+   *  maxAlive: 한꺼번에 살아 있는 최대 수 (휴대폰 렉 방지) · every/burst: 몇 초마다 몇 마리씩 입구에서 들어온다
+   *  rest: 웨이브 사이 숨 돌리는 시간 · next: 남은 적이 이만큼 이하면 다음으로 */
+  raid: {
+    waves: [20, 30, 40], elites: [0, 1, 3], chiefAt: [0, 1, 2], maxAlive: 40, every: 0.3, burst: 2, rest: 4, next: 3,
+    reward: { xp: 40, coins: 30, heal: 0.4 },
+    chief: {
+      hp: [900, 1500], speed: 2.4, enrageSpeed: 1.3,
+      slamR: 2.6, slamWarn: 0.9, slamDamage: 22,
+      chargeWarn: 0.9, chargeSpeed: 13, chargeTime: 0.6, chargeDamage: 20, wallStun: 2.2,
+      bombs: 6, bombR: 1.5, bombDamage: 16,
+      cryWarn: 1.0, cryCount: 4, cryBelow: 14,
+    },
+  },
   /** 📉 자동 품질: 평균 fps가 slowFps 아래로 hold초 이어지면 한 단계씩 낮춘다 (올리지는 않는다)
    *  단계: 1 그림자 2프레임에 한 번 · 2 해상도 pr[0] · 3 빛 번짐·AO 끔 · 4 해상도 pr[1] · 5 그림자 끔 */
   autoQuality: { slowFps: 45, hold: 3, pr: [1.2, 1.0], touchStart: 1, maxStep: 5 },

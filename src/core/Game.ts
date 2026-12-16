@@ -1433,6 +1433,8 @@ export class Game {
     const sm = this.cutscene?.music;
     if (sm) return sm as Track;
     const region = regionOf(w.floor);
+    // ⚔️ 레이드 방: 대장이 있어도 레이드 전용 곡 (긴박한 곡)
+    if (w.dungeon.raidOn) return 'raid';
     const bossAlive = this.role === 'guest' ? w.enemies.some((e) => e.boss && !e.dead) : w.dungeon.bosses.some((b) => !b.dead);
     if (bossAlive) return region.music as Track;
     // 보스를 치유한 직후: 씁쓸한 승리 곡 한 번

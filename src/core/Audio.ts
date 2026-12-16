@@ -16,17 +16,17 @@ export type Sfx = typeof SFX_LIST[number];
 
 /** 곡: 상황 이름(explore·battle·boss…) 또는 음악 파일 이름(boss_thorn, lament…) */
 export type Track = 'none' | 'explore' | 'battle' | 'battle2' | 'boss' | 'final' | 'title' | 'camp' | 'town' | 'victory' | 'defeat'
-  | 'lament' | 'healed' | 'prologue' | 'blackfire' | 'sky_cracks' | 'ending' | 'postcredits' | 'defense' | 'resonance' | `boss_${string}`;
+  | 'lament' | 'healed' | 'prologue' | 'blackfire' | 'sky_cracks' | 'ending' | 'postcredits' | 'defense' | 'resonance' | 'raid' | `boss_${string}`;
 /** 코드로 합성하는 대체 음악이 있는 곡 */
 type SynthTrack = 'none' | 'explore' | 'battle' | 'boss' | 'final';
 /** 파일이 없거나 못 불렀을 때 대신 나올 합성 음악 */
 const synthOf = (t: Track): SynthTrack =>
   t === 'none' || t === 'victory' || t === 'defeat' || t === 'ending' || t === 'postcredits' || t === 'sky_cracks' ? 'none'
-    : t === 'battle' || t === 'battle2' || t === 'defense' ? 'battle'
+    : t === 'battle' || t === 'battle2' || t === 'defense' || t === 'raid' ? 'battle'
       : t === 'final' || t === 'resonance' ? 'final'
         : t === 'boss' || t.startsWith('boss_') ? 'boss' : 'explore';
 /** 파일이 없을 때 대신 틀 다른 파일 */
-const FILE_FALLBACK: Partial<Record<string, string>> = { battle2: 'battle', town: 'camp', defense: 'battle2', resonance: 'final', boss_principal: 'boss' };
+const FILE_FALLBACK: Partial<Record<string, string>> = { raid: 'defense', battle2: 'battle', town: 'camp', defense: 'battle2', resonance: 'final', boss_principal: 'boss' };
 
 /** 같은 곡을 테마마다 다르게 들리게 하는 색깔 (조옮김·음계·악기·울림) */
 interface Flavor {

@@ -14,7 +14,7 @@ import type { NativeKind } from '../content/foes';
 
 export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb' | 'king' | 'rubble' | 'pillar'
   | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | NativeKind
-  | 'lrod' | 'nest' | 'bmirror' | 'thorn' | 'sandqueen' | 'mirrorlord' | 'shade' | 'principal';
+  | 'lrod' | 'nest' | 'bmirror' | 'thorn' | 'sandqueen' | 'mirrorlord' | 'shade' | 'principal' | 'chief';
 
 /** AI 동료가 할 일: (x,z)로 가서(near 안까지), aim이 있으면 그것을 공격 */
 export interface AiDuty { x: number; z: number; near?: number; aim?: Enemy | null; why?: string }
