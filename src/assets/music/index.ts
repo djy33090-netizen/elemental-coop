@@ -49,4 +49,5 @@ export const MUSIC_INFO: Record<string, { loop: boolean; len: number }> = {
   battle_gate: { loop: true, len: 44.13794 },
   battle_ancient: { loop: true, len: 52.60274 },
   battle_king: { loop: true, len: 43.14608 },
+  raid: { loop: true, len: 62.60868 },
 };

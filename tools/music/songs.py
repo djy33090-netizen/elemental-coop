@@ -1319,3 +1319,43 @@ def battle_region(name):
 
 for _r in BATTLE_REGIONS:
     SONGS['battle_' + _r] = (lambda r: (lambda: battle_region(r)))(_r)
+
+# ------------------------------------------------------------ 레이드 (반복): 문이 닫히고 사방에서 몰려온다. 빠르고 숨 막히게
+def raid():
+    s = Song(184, 48)
+    s.reverb_time = 1.3
+    A = ['Em', 'Em', 'C', 'D'] * 2
+    B = ['Em', 'F', 'Em', 'F'] * 2
+    C = ['Am', 'Em', 'C', 'B'] * 2
+    prog = A + A + B + C + B + C
+    # 경보: 처음 두 마디는 팀파니와 째깍 소리만
+    s.drums(0, 4, tick='x.x.x.x.x.x.x.x.', timp='x...x...x...x.xx')
+    s.add('riser', 2 * 16, 32, 0, 0.8)
+    ost(s, 'stac', 0, prog, [0, 0, 12, 0, 7, 0, 12, 0, 0, 0, 12, 0, 3, 7, 10, 12], 3, 0.55)
+    s.bass('bass', 4, prog[4:], pat='x.xx.x.xx.xx.x.x', vel=0.75, length=1)
+    main = dict(kick='X..x..X.x.X..x..', snare=['....x.......x...'] * 3 + ['....x..xx.xxxxxx'], hat='xxxxxxxxxxxxxxxx',
+                taiko=['X.......X..x....'] * 3 + ['X.x.X.x.XxXxXXXX'])
+    s.drums(4, 12, **main)
+    s.drums(16, 16, **main)
+    s.drums(32, 16, **main)
+    for b in (4, 16, 32): s.hit('crash', b, 0, 0.85); s.hit('impact', b, 0, 0.7)
+    s.add('riser', 14 * 16, 32, 0, 0.9); s.add('riser', 30 * 16, 32, 0, 1.0); s.add('riser', 46 * 16, 32, 0, 1.0)
+    # 금관 경보: 한 음씩 올라가며 몰아붙인다
+    alarm = 'E5 2 r 2 E5 2 r 2 E5 2 G5 2 r 4 | D5 2 r 2 D5 2 r 2 D5 2 F#5 2 r 4'
+    for b in (4, 6, 8, 10, 12, 14): s.mel('brass', b, alarm, 0.8, tr=-12)
+    up = 'E5 2 r 2 E5 2 r 2 F5 2 r 2 F5 2 r 2 | E5 2 r 2 E5 2 r 2 F5 2 G5 2 A5 2 B5 2'
+    for b in range(16, 24, 2): s.mel('brass', b, up, 0.85, tr=-12)
+    # 현악: 반음 위아래로 떨며 긴장
+    s.mel('strings', 16, 'B5 4 C6 4 B5 4 C6 4 | B5 4 A5 4 G5 4 F5 4 | E5 4 F5 4 G5 4 A5 4 | B5 16 |'
+                         'B5 4 C6 4 D6 4 C6 4 | B5 4 C6 4 D6 4 E6 4 | F6 8 E6 8 | E6 16', 0.7)
+    s.block('trem', 16, prog[16:32], octave=4, vel=0.4)
+    s.mel('strings', 24, 'C6 4 B5 4 A5 4 G5 4 | B5 8 G5 8 | A5 4 B5 4 C6 4 E6 4 | D#6 16 |'
+                         'C6 4 B5 4 A5 4 G5 4 | B5 8 E6 8 | E6 4 D#6 4 C6 4 B5 4 | B5 16', 0.75)
+    s.block('choir', 32, prog[32:], octave=4, vel=0.45, dur=3)
+    for b in range(32, 48, 2): s.mel('brass', b, up, 0.9, tr=-12)
+    s.mel('strings', 40, 'E6 4 F6 4 E6 4 D6 4 | C6 4 D6 4 E6 4 F#6 4 | G6 8 F#6 8 | E6 8 D#6 8 |'
+                         'E6 4 F6 4 G6 4 A6 4 | B6 8 A6 8 | G6 4 F#6 4 E6 4 D#6 4 | E6 16', 0.8)
+    for b in (16, 24, 32, 40): s.hit('timp', b, 0, 0.6, 40)
+    return s, None
+
+SONGS['raid'] = raid

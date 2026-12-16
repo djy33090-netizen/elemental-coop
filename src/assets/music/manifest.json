@@ -194,5 +194,9 @@
  "battle_king": {
   "loop": true,
   "len": 43.14608
+ },
+ "raid": {
+  "loop": true,
+  "len": 62.60868
  }
 }
