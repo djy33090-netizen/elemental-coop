@@ -228,7 +228,11 @@ export class Hud {
   }
 
   /** 원소 반응 이름 (큰 글씨) */
+  private reactionSeen = new Map<string, number>();
   reaction(name: string, kr: string, x: number, y: number, z: number, cls: string) {
+    const now = performance.now() / 1000, last = this.reactionSeen.get(cls);
+    if (cls !== 'r-fusion' && last !== undefined && now - last < CONFIG.feel.reactionNameGap) return;
+    this.reactionSeen.set(cls, now);
     this.addFloat(`<b>${name}</b><span>${kr}</span>`, x, y, z, `reaction ${cls}`); // 친구 화면에는 'rx'로 따로 간다
   }
 

@@ -127,7 +127,7 @@ export const iceSpear: SkillDef = {
       const a = p.aimAngle + (i - (n - 1) / 2) * gap;
       w.projectiles.spawn('iceArrow', m.x, m.z, a, I.spear.speed, range, dmg * p.mods.damage, 'player', { by: p, element: 'ice', chill });
     }
-    sfx('iceShot', 0.9);
+    sfx('iceSpear', 0.9);
     return true;
   },
 };
@@ -199,7 +199,7 @@ export const blizzard: SkillDef = {
       const r = I.blizzard.radius * p.mods.areaMul;
       for (const e of [...w.enemies]) if (!e.dead && !e.untargetable && Math.hypot(e.x - x, e.z - z) <= r + e.radius) applyChill(e, w, p, CONFIG.tree.ice.prisonChill);
       w.particles.ring(x, 0.3, z, 0xd8f8ff, r, 40);
-      sfx('freeze', 0.9);
+      sfx('blizzardCall', 0.9);
     });
     return true;
   },

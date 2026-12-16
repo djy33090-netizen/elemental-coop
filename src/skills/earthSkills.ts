@@ -51,6 +51,7 @@ export const fissure: SkillDef = {
     if (p.has('up1')) { fissureLine(p, w, p.aimAngle - R.forkAngle); fissureLine(p, w, p.aimAngle + R.forkAngle); }
     else fissureLine(p, w, p.aimAngle);
     w.shake(0.25);
+    sfx('fissure');
     return true;
   },
 };
@@ -89,7 +90,6 @@ function fissureLine(p: Player, w: World, a: number) {
         // 🛤️ 완전 각성 A: 균열 자리에 뜨거운 틈
         if (p.kind === 'terra' && p.fullA) w.zones.addFlame(Math.round(x), Math.round(z), CONFIG.paths.terra.fullFlame, p, w);
         w.dungeon.hazards.hitElement(x, z, C.width, 'earth', w, p);
-        if (i % 2 === 0) sfx('rock', 0.5);
         // 🌳 지진 고리: 끝에서 둥근 지진
         if (i === n - 1 && p.has('v1a')) {
           w.explode(x, z, R.ringRadius, R.ringDamage, 'earth', p, { press: CONFIG.status.pressTime, stun: 0.4, knock: 3, kind: 'quakeRing' });
@@ -115,7 +115,7 @@ export const earthArmor: SkillDef = {
       w.particles.burst(q.x, 0.8, q.z, 0xb08850, 24, 3, 0.16, 0.5, 2);
       if (q !== p) w.bolt(p.x, p.y + 1, p.z, q.x, q.y + 1, q.z, 0xd0a060);
     }
-    sfx('rock', 0.9);
+    sfx('stoneArmor', 0.9);
     return true;
   },
 };

@@ -257,8 +257,7 @@ export class Warrior extends Player {
       w.particles.ring(fx, 0.4, fz, 0xffd070, B.bashRadius, 24);
       sfx('slam', 0.6);
     });
-    sfx('dash');
-    sfx('launch', 0.6);
+    sfx('shieldCharge');
     return true;
   }
 
@@ -275,8 +274,7 @@ export class Warrior extends Player {
     }
     w.particles.ring(this.x, 0.2, this.z, 0xffd070, r, 40);
     w.particles.ring(this.x, 0.6, this.z, 0xffa040, r * 0.6, 24);
-    sfx('slam', 0.7);
-    sfx('charge', 0.6);
+    sfx('tauntShout');
     w.shake(0.3);
     this.swing = 1;
     return true;
@@ -289,7 +287,7 @@ export class Warrior extends Player {
     this.splitT = C.windup + 0.25;
     const len = C.length * this.ultLen;
     const ox = this.x, oz = this.z;
-    sfx('charge', 0.6);
+    sfx('groundSplit');
     const hit = new Set<number>();
     const steps = Math.ceil(len / 0.9);
     // 🌳 세 갈래 가르기

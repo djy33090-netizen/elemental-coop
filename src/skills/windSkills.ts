@@ -107,7 +107,7 @@ export const stormEye: SkillDef = {
         w.damageEnemy(e, C.damage * p.mods.damage, { by: p, element: 'wind', kind: 'eye', gust: CONFIG.status.gustTime, quiet: true });
       }
     });
-    sfx('whirl');
+    sfx('stormEye');
     sfx('gust', 0.7);
     w.shake(0.3);
     return true;

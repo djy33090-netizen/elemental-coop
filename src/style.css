@@ -266,13 +266,13 @@ canvas { display: block; }
 
 /* 원소 반응 이름 */
 .float.reaction { text-align: center; animation: pop 0.35s ease-out; }
-.float.reaction b { display: block; font-size: 36px; letter-spacing: 2px; font-style: italic; }
-.float.reaction span { font-size: 14px; color: #fff; }
-.r-steam b { color: #fff0e0; -webkit-text-stroke: 1.5px #c84a10; text-shadow: 0 0 14px #ff8a40; }
-.r-shatter b { color: #e8fbff; -webkit-text-stroke: 1.5px #2a7ad6; text-shadow: 0 0 14px #8ae8ff; }
-.r-frostbreak b { color: #f4fcff; -webkit-text-stroke: 1.5px #4a8ab6; text-shadow: 0 0 14px #c8f0ff; }
-.r-vapor b { color: #e8ecf4; -webkit-text-stroke: 1.5px #606a80; text-shadow: 0 0 14px #c0c8d8; }
-.r-fusion b { font-size: 46px; color: #fff; -webkit-text-stroke: 2px #7a30c0; text-shadow: 0 0 20px #ff8040, 0 0 30px #40c0ff; }
+.float.reaction b { display: block; font-size: 19px; letter-spacing: 1px; font-style: italic; }
+.float.reaction span { font-size: 11px; color: #fff; opacity: 0.85; }
+.r-steam b { color: #fff0e0; -webkit-text-stroke: 1px #c84a10; text-shadow: 0 0 8px #ff8a40; }
+.r-shatter b { color: #e8fbff; -webkit-text-stroke: 1px #2a7ad6; text-shadow: 0 0 8px #8ae8ff; }
+.r-frostbreak b { color: #f4fcff; -webkit-text-stroke: 1px #4a8ab6; text-shadow: 0 0 8px #c8f0ff; }
+.r-vapor b { color: #e8ecf4; -webkit-text-stroke: 1px #606a80; text-shadow: 0 0 8px #c0c8d8; }
+.r-fusion b { font-size: 28px; color: #fff; -webkit-text-stroke: 2px #7a30c0; text-shadow: 0 0 20px #ff8040, 0 0 30px #40c0ff; }
 .floor .rs { color: #ffc8a0; } .floor .rc { color: #b8f0ff; }
 
 /* 터치: 1인 조준 스틱 + 버튼 배치 */
@@ -329,7 +329,7 @@ canvas { display: block; }
 .float.warrior { font-size: 16px; color: #ffd070; }
 .float.warrior.big { font-size: 26px; }
 .float.taunt { font-size: 22px; color: #ff5040; }
-.r-crush b { color: #fff4d0; -webkit-text-stroke: 1.5px #b8501a; text-shadow: 0 0 14px #ffa040; }
+.r-crush b { color: #fff4d0; -webkit-text-stroke: 1px #b8501a; text-shadow: 0 0 8px #ffa040; }
 .overlay .rr.r-crush td:first-child { color: #ffd0a0; }
 
 /* 캐릭터 선택 */
@@ -435,14 +435,14 @@ canvas { display: block; }
 .float.dmg-earth { font-size: 15px; color: #e0c090; }
 .float.big.dmg-earth { font-size: 24px; color: #d8a860; }
 /* 새 반응 글자 */
-.r-plasma b { color: #ffe0f4; -webkit-text-stroke: 1.5px #c0308a; text-shadow: 0 0 14px #ff70c0; }
-.r-lava b { color: #ffe0c0; -webkit-text-stroke: 1.5px #b02800; text-shadow: 0 0 14px #ff5020; }
-.r-conduct b { color: #e8fcff; -webkit-text-stroke: 1.5px #1a7ab0; text-shadow: 0 0 14px #80e0ff; }
-.r-permafrost b { color: #f0f8ff; -webkit-text-stroke: 1.5px #4a7a9a; text-shadow: 0 0 14px #a0c8e0; }
-.r-magnet b { color: #f4e8ff; -webkit-text-stroke: 1.5px #7a40c0; text-shadow: 0 0 14px #c080ff; }
-.r-overload b { color: #fffce0; -webkit-text-stroke: 1.5px #a08a00; text-shadow: 0 0 14px #fff060; }
-.r-rupture b { color: #fff0d8; -webkit-text-stroke: 1.5px #7a5020; text-shadow: 0 0 14px #d09050; }
-.r-unison b { color: #ffffff; -webkit-text-stroke: 1.5px #7a6aa0; text-shadow: 0 0 16px #ffffff; }
+.r-plasma b { color: #ffe0f4; -webkit-text-stroke: 1px #c0308a; text-shadow: 0 0 8px #ff70c0; }
+.r-lava b { color: #ffe0c0; -webkit-text-stroke: 1px #b02800; text-shadow: 0 0 8px #ff5020; }
+.r-conduct b { color: #e8fcff; -webkit-text-stroke: 1px #1a7ab0; text-shadow: 0 0 8px #80e0ff; }
+.r-permafrost b { color: #f0f8ff; -webkit-text-stroke: 1px #4a7a9a; text-shadow: 0 0 8px #a0c8e0; }
+.r-magnet b { color: #f4e8ff; -webkit-text-stroke: 1px #7a40c0; text-shadow: 0 0 8px #c080ff; }
+.r-overload b { color: #fffce0; -webkit-text-stroke: 1px #a08a00; text-shadow: 0 0 8px #fff060; }
+.r-rupture b { color: #fff0d8; -webkit-text-stroke: 1px #7a5020; text-shadow: 0 0 8px #d09050; }
+.r-unison b { color: #ffffff; -webkit-text-stroke: 1px #7a6aa0; text-shadow: 0 0 16px #ffffff; }
 /* 캐릭터 해금 */
 .card.char .clock { display: none; font-size: 12px; color: #ffd27a; margin-top: 4px; }
 .card.char.locked { opacity: 0.45; filter: grayscale(0.9); cursor: not-allowed; }
@@ -675,11 +675,11 @@ canvas { display: block; }
 .card.char.wind.sel { border-color: #6ee0a8; }
 .cs-box.sp-wind { border-color: #5ac090; } .cs-box.sp-wind .cs-name { color: #c8ffe0; }
 .wlabel.bark.p-wind { border-color: #4ab088; }
-.r-firewhirl b { color: #fff0e0; -webkit-text-stroke: 1.5px #c04a10; text-shadow: 0 0 14px #ff9050; }
-.r-frostgale b { color: #f0fcff; -webkit-text-stroke: 1.5px #3a88b0; text-shadow: 0 0 14px #a0e8ff; }
-.r-thunderhead b { color: #fffbe0; -webkit-text-stroke: 1.5px #8a8a20; text-shadow: 0 0 14px #f0f080; }
-.r-sandstorm b { color: #fff4e0; -webkit-text-stroke: 1.5px #8a6a30; text-shadow: 0 0 14px #e0c080; }
-.r-tempest b { color: #f0fff8; -webkit-text-stroke: 1.5px #2a8a60; text-shadow: 0 0 14px #a0ffd0; }
+.r-firewhirl b { color: #fff0e0; -webkit-text-stroke: 1px #c04a10; text-shadow: 0 0 8px #ff9050; }
+.r-frostgale b { color: #f0fcff; -webkit-text-stroke: 1px #3a88b0; text-shadow: 0 0 8px #a0e8ff; }
+.r-thunderhead b { color: #fffbe0; -webkit-text-stroke: 1px #8a8a20; text-shadow: 0 0 8px #f0f080; }
+.r-sandstorm b { color: #fff4e0; -webkit-text-stroke: 1px #8a6a30; text-shadow: 0 0 8px #e0c080; }
+.r-tempest b { color: #f0fff8; -webkit-text-stroke: 1px #2a8a60; text-shadow: 0 0 8px #a0ffd0; }
 
 /* ✨ 패시브 */
 .cpass { font-size: 12px; color: #e8dcb0; margin-top: 4px; }
@@ -812,7 +812,7 @@ canvas { display: block; }
 /* ✨ 공명 · 🤝 동료 */
 .res-name { position: absolute; left: 50%; top: 26%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; text-align: center; transition: opacity 0.25s, transform 0.25s; z-index: 6; }
 .res-name.show { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: res-pop 2s ease-out forwards; }
-.res-name b { display: block; font-size: clamp(26px, 5vw, 46px); color: #fff; text-shadow: 0 0 12px #ffe070, 0 0 28px #9ef0c0, 0 3px 0 #2a1a40; letter-spacing: 1px; }
+.res-name b { display: block; font-size: clamp(20px, 3.4vw, 32px); color: #fff; text-shadow: 0 0 12px #ffe070, 0 0 28px #9ef0c0, 0 3px 0 #2a1a40; letter-spacing: 1px; }
 .res-name span { display: block; font-size: 15px; color: #fff4c0; text-shadow: 0 2px 0 #2a1a40; margin-top: 4px; }
 @keyframes res-pop { 0% { transform: translate(-50%, -50%) scale(1.4); } 15% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 .res-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 5; }

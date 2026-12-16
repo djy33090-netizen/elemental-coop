@@ -61,7 +61,7 @@ export const flameDash: SkillDef = {
       ww.particles.burst(p.x, 0.4, p.z, 0xff8030, 3, 1.5, 0.14, 0.4, 1.5);
     };
     w.zones.addFlame(p.x, p.z, trail, p, w);
-    sfx('dash');
+    sfx('flameDash');
     return true;
   },
 };
@@ -87,6 +87,7 @@ export const meteor: SkillDef = {
         sfx('fireball', 0.4);
       });
     }
+    sfx('meteorCall');
     return true;
   },
 };

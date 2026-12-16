@@ -99,7 +99,7 @@ export const frostLeap: SkillDef = {
     w.particles.burst(p.x, 0.4, p.z, 0xd8f8ff, 16, 3, 0.12, 0.5, 2);
     // 6b: 도약 뒤 얼음창 하나 공짜
     if (p.has('L6b')) w.later(L.time + 0.05, () => { if (p.alive()) iceSpear.execute(p, w); });
-    sfx('dash', 0.7);
+    sfx('frostLeap', 0.7);
     return true;
   },
 };
@@ -122,7 +122,7 @@ export const icePrison: SkillDef = {
       w.telegraphs.circle(e.x, e.y, e.z, e.radius + 0.6, P.time, 0x9ae0ff);
       w.particles.burst(e.x, e.y + 0.8, e.z, 0xd8f8ff, 18, 2.5, 0.14, 0.6, 2);
     }
-    sfx('freeze', 0.8);
+    sfx('icePrison', 0.8);
     return true;
   },
 };
@@ -142,7 +142,7 @@ export const iceFort: SkillDef = {
       w.particles.ring(c.x, 0.3, c.z, 0xd8f8ff, F.radius * 1.8, 40);
       sfx('freeze', 0.9);
     });
-    sfx('iceWall'); w.shake(0.3);
+    sfx('iceFort'); w.shake(0.3);
     return true;
   },
 };
@@ -158,7 +158,7 @@ export const shieldUp: SkillDef = {
     st(p).guard = C().warrior.guard.time;
     p.facing = p.aimAngle;
     w.particles.ring(p.x, 0.5, p.z, 0xffd070, 1.2, 18);
-    sfx('blocked', 0.7);
+    sfx('shieldUp');
     return true;
   },
 };
@@ -197,7 +197,7 @@ export const slam: SkillDef = {
         });
       }
     });
-    sfx('launch', 0.6);
+    sfx('leapSlam', 0.6);
     return true;
   },
 };
@@ -213,7 +213,7 @@ export const guardRoar: SkillDef = {
     w.explode(p.x, p.z, R.radius, R.burst, 'none', p, { knock: 4, kind: 'roar', quiet: true });
     for (const q of w.players) if (q.alive()) w.particles.burst(q.x, q.y + 1, q.z, 0xffd070, 24, 3, 0.16, 0.7, -1);
     w.particles.ring(p.x, 0.4, p.z, 0xffd070, R.radius, 36);
-    sfx('bossSlam', 0.7); sfx('charge', 0.6); w.shake(0.6);
+    sfx('guardRoar'); w.shake(0.6);
     return true;
   },
 };
@@ -233,6 +233,7 @@ export const shockTrap: SkillDef = {
     put(traps, p, trapMax(p), at.x, at.z, T.life);
     w.particles.burst(at.x, 0.3, at.z, 0xfff080, 10, 2, 0.1, 0.4, 1);
     sfx('spark', 0.5);
+    sfx('trapSet');
     return true;
   },
 };
@@ -249,7 +250,7 @@ export const lightningRod: SkillDef = {
     const R = C().nova.rod, at = target(p, R.range, 2);
     if (w.grid.isHole(Math.round(at.x), Math.round(at.z))) return false;
     placeRod(p, w, at.x, at.z);
-    sfx('thunder', 0.4);
+    sfx('rodSet', 0.4);
     return true;
   },
 };
@@ -261,7 +262,7 @@ export const stormFence: SkillDef = {
     st(p).fence = C().nova.fence.time * p.ultLen;
     // 설치물이 하나도 없으면 발밑에 피뢰침 하나
     if (!traps.some((s) => s.on && s.by === p) && !rods.some((s) => s.on && s.by === p)) placeRod(p, w, p.x, p.z);
-    sfx('thunder'); w.shake(0.35);
+    sfx('fenceBuzz'); w.shake(0.35);
     return true;
   },
 };
@@ -279,7 +280,7 @@ export const stonePillar: SkillDef = {
     if (w.grid.isLiquid(cx, cz)) {
       let n = 0;
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (w.liquidHit(cx + dx, cz + dz, 'earth')) n++;
-      sfx('rock', 0.7);
+      sfx('pillarRise', 0.7);
       return n > 0;
     }
     const a = p.aimAngle, px = Math.round(Math.cos(a)), pz = -Math.round(Math.sin(a));
@@ -328,7 +329,7 @@ export const rockfall: SkillDef = {
       const sx = at.x + Math.cos(a) * R.spread * s, sz = at.z - Math.sin(a) * R.spread * s;
       w.later(0.15, () => dropRock(p, w, sx, sz, a));
     }
-    sfx('rock', 0.6);
+    sfx('rockfallCall', 0.6);
     return true;
   },
 };
@@ -343,7 +344,7 @@ export const stoneFortress: SkillDef = {
     w.iceWalls.place(ringCells(c.x, c.z, F.radius), F.hp, s.fort, w, true);
     w.explode(c.x, c.z, F.radius, F.burst, 'earth', p, { press: CONFIG.status.pressTime, kind: 'fortress' });
     w.telegraphs.circle(c.x, lv(w, c.x, c.z), c.z, F.radius, s.fort, 0xc08040);
-    sfx('quake'); sfx('rock'); w.shake(0.6);
+    sfx('stoneFort'); w.shake(0.6);
     return true;
   },
 };
@@ -359,7 +360,7 @@ export const windPath: SkillDef = {
     const P = C().wind.path;
     put(lanes, p, p.has('L3a') ? 2 : 1, p.x, p.z, P.time, p.aimAngle);
     for (let d = 0; d < P.length; d += 0.8) w.particles.burst(p.x + Math.sin(p.aimAngle) * d, 0.3, p.z + Math.cos(p.aimAngle) * d, 0xc8ffe0, 2, 1.5, 0.1, 0.5, 0);
-    sfx('gust', 0.7);
+    sfx('windPath');
     return true;
   },
 };
@@ -387,7 +388,7 @@ export const featherJump: SkillDef = {
       }
       sfx('gust', 0.6);
     });
-    sfx('whirl', 0.6);
+    sfx('featherUp');
     return true;
   },
 };
@@ -404,7 +405,7 @@ export const songOfWind: SkillDef = {
       for (const s of q.slots) s.cd *= C().wind.song.cd;
       w.particles.burst(q.x, q.y + 1, q.z, 0xa8ffd0, 24, 3, 0.14, 0.7, -1.5);
     }
-    sfx('whirl'); sfx('charge', 0.6);
+    sfx('windSong');
     return true;
   },
 };

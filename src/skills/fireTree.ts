@@ -44,7 +44,7 @@ export const emberShield: SkillDef = {
     }
     giveShield(p, q ?? p, w);
     if (p.has('L3a') && q && q !== p) giveShield(p, p, w);
-    sfx('charge', 0.6);
+    sfx('emberShield', 0.6);
     return true;
   },
 };
@@ -89,7 +89,7 @@ export const bonfire: SkillDef = {
     fireGrid = w.grid;
     w.telegraphs.circle(x, w.grid.levelAt(Math.round(x), Math.round(z)), z, B.radius, B.time, 0xff9040);
     w.particles.burst(x, 0.4, z, 0xffa040, 24, 3, 0.18, 0.6, -2);
-    sfx('fireball', 0.6);
+    sfx('bonfire', 0.6);
     return true;
   },
 };
@@ -110,7 +110,7 @@ export const phoenixWings: SkillDef = {
       w.particles.burst(q.x, q.y + 1, q.z, 0xffb040, 40, 5, 0.2, 0.8, -3);
     }
     w.shake(0.4);
-    sfx('meteor', 0.6);
+    sfx('phoenix');
     return true;
   },
 };

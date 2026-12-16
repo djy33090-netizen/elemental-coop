@@ -69,7 +69,7 @@ export const blink: SkillDef = {
     p.facing = a;
     p.iframes = Math.max(p.iframes, 0.25);
     shockBurst(tx, tz, p, w);
-    sfx('thunder', 0.5);
+    sfx('blinkZap', 0.5);
     return true;
   },
 };
@@ -142,7 +142,7 @@ export const chainStorm: SkillDef = {
     // 폭풍이 닿는 넓은 원: 궁극기가 켜져 있는 동안 계속 보인다
     w.telegraphs.circle(at.x, w.grid.levelAt(Math.round(at.x), Math.round(at.z)), at.z, C.radius * p.mods.areaMul, dur, 0xb890ff);
     for (let i = 0; i < n; i++) w.later(i * C.every, () => { for (let k = 0; k < per; k++) stormBolt(p, w, at); });
-    sfx('thunder');
+    sfx('stormCall');
     w.particles.burst(p.x, p.y + 1, p.z, 0xfff080, 30, 5, 0.18, 0.5, 0);
     w.shake(0.35);
     return true;
