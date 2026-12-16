@@ -11,7 +11,8 @@ import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, p
 import { pathLog } from '../progression/PathLog';
 import { resetFireTree, updateFireTree } from '../skills/fireTree';
 import { resetPathFx, updatePathFx } from '../skills/pathSkills';
-import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, type TreeFlag } from '../content/skilltree';
+import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, MAX_LEVEL, type TreeFlag } from '../content/skilltree';
+import { masteryCard, masteryChoices } from '../content/mastery';
 import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
 import { noteById } from '../content/buildings';
@@ -1610,13 +1611,16 @@ export class Game {
     const pathLv = ps.map((p) => nextPathLv(p, w.team.level));
     const cards = ps.map((p, i) => {
       // 🛤️ 길 캐릭터: 아직 안 고른 가장 낮은 레벨의 A·B
-      if (hasPath(p.kind)) return pathLv[i] ? (['a', 'b'] as const).map((s) => ({ ...pathCard(p, pathLv[i], s), rarity: 'common' as Rarity, have: 0 })) : [];
+      if (hasPath(p.kind) && pathLv[i]) return (['a', 'b'] as const).map((s) => ({ ...pathCard(p, pathLv[i], s), rarity: 'common' as Rarity, have: 0 }));
+      // ⭐ 스킬트리를 다 채운 뒤: 숙련 강화 둘 중 하나
+      if (lv > MAX_LEVEL) return masteryChoices(p, lv, seed).map((id) => ({ ...masteryCard(p.kind, id), rarity: 'common' as Rarity, have: 0 }));
+      if (hasPath(p.kind)) return [];
       const d = lv >= 2 ? nextDuel(p, seed) : null;
       return d ? [d.a, d.b].map((f) => ({ ...treeCard(p.kind, f), rarity: 'common' as Rarity, have: 0 })) : [];
     });
     if (cards.every((c) => !c.length)) return;
     // 😈 저주 제단: 이번 갈래는 고르지 않고 A·B 둘 다 받는다
-    if (w.curseBoth && this.role !== 'guest') {
+    if (w.curseBoth && this.role !== 'guest' && pathLv.some(Boolean)) {
       w.curseBoth = false;
       const got: string[] = [];
       ps.forEach((p, i) => { if (!hasPath(p.kind) || !pathLv[i]) return; for (const c of cards[i]) { c.apply(p, w); got.push(c.name); } });
@@ -1634,9 +1638,9 @@ export class Game {
     // 1인 모드: 조작하지 않는 AI 짝은 스스로 고른다 (플레이어 길의 반대쪽 위주)
     ps.forEach((p, i) => {
       if (this.role === 'guest') return;
-      const ai = this.mode === 'solo' && i !== this.active && hasPath(p.kind) && pathLv[i];
+      const ai = this.mode === 'solo' && i !== this.active && ((hasPath(p.kind) && pathLv[i]) || lv > MAX_LEVEL);
       if (!skip[i] && !ai) return;
-      if (ai) this.menu.sel[i] = aiSide(p, ps[this.active], pathLv[i]) === 'a' ? 0 : 1;
+      if (ai) this.menu.sel[i] = pathLv[i] ? (aiSide(p, ps[this.active], pathLv[i]) === 'a' ? 0 : 1) : 0;
       this.menu.confirm(i);
     });
   }
@@ -1665,7 +1669,7 @@ export class Game {
       w.particles.ring(p.x, p.y + 0.1, p.z, 0xffe070, 1.6, 24);
     }
     for (const p of w.players) this.grow(p);
-    if (w.players.some((p) => (hasPath(p.kind) ? nextPathLv(p, lv) : nextDuel(p, getRunSeed())))) { this.treeQueue.push(lv); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('⚔️ 갈래를 고를 수 있어요!'); }
+    if (lv > MAX_LEVEL || w.players.some((p) => (hasPath(p.kind) ? nextPathLv(p, lv) : nextDuel(p, getRunSeed())))) { this.treeQueue.push(lv); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('⚔️ 갈래를 고를 수 있어요!'); }
     w.slowT = Math.max(w.slowT, CONFIG.tree.slow);
     w.teamDirty = true;
     for (const p of w.players) p.feel('happy', CONFIG.face.happy);

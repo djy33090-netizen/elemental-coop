@@ -356,7 +356,7 @@ export class Hud {
     if (this.lvShown !== w.team.level) {
       this.lvShown = w.team.level;
       const n = this.coopEl.querySelector('.tl-n') as HTMLElement;
-      txt(n, w.team.level >= MAX_LEVEL ? 'Lv 10 MAX' : `Lv ${w.team.level}`);
+      txt(n, w.team.level > MAX_LEVEL ? `Lv ${w.team.level} ⭐` : `Lv ${w.team.level}`);
       n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
     }
     // 협동 게이지

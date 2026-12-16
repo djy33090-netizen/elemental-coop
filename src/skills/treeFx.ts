@@ -17,7 +17,7 @@ export function treeAfterCast(p: Player, w: World, i: number) {
   // 🛤️ 빙냥 3a: 얼음벽 2개 (옆 방향으로 한 번 더)
   if (s1 && k === 'ice' && p.has('L3a') && p.slots[i].def.id === 'wall') p.queueEcho(i, T.echoDelay, Math.PI / 4);
   const id = p.slots[i].def.id;
-  if ((k === 'warrior' && s1 && p.has('up1')) || (k === 'nova' && !s1 && p.has('v2b')) || (!s1 && p.has('L6a') && ((k === 'fire' && id === 'dash') || (k === 'ice' && id === 'leap') || (k === 'wind' && id === 'feather')))) {
+  if (p.mods.charges > 0 || (k === 'warrior' && s1 && p.has('up1')) || (k === 'nova' && !s1 && p.has('v2b')) || (!s1 && p.has('L6a') && ((k === 'fire' && id === 'dash') || (k === 'ice' && id === 'leap') || (k === 'wind' && id === 'feather')))) {
     if (p.extraReady[i]) {
       p.slots[i].cd = T.chargeGap;
       p.extraReady[i] = false;

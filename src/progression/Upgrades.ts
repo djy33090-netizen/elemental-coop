@@ -4,11 +4,12 @@ import { CONFIG } from '../config';
 import { UPGRADES } from '../content/upgrades';
 import { treeCardById } from '../content/skilltree';
 import { pathCardById } from '../content/paths';
+import { masteryCardById } from '../content/mastery';
 import { DUO_CARDS, LEGEND_CARDS } from '../content/cards2';
 
 /** id로 카드 찾기 (보통·짝꿍·전설·스킬트리 갈래) */
 export function findCard(id: string): Upgrade | null {
-  return UPGRADES.find((x) => x.id === id) ?? DUO_CARDS.find((x) => x.id === id) ?? LEGEND_CARDS.find((x) => x.id === id) ?? treeCardById(id) ?? pathCardById(id);
+  return UPGRADES.find((x) => x.id === id) ?? DUO_CARDS.find((x) => x.id === id) ?? LEGEND_CARDS.find((x) => x.id === id) ?? treeCardById(id) ?? pathCardById(id) ?? masteryCardById(id);
 }
 import type { Rarity, UpgradeDef, UpgradeSet } from '../content/types';
 

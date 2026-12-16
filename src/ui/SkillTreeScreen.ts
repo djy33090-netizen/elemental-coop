@@ -48,6 +48,6 @@ export function skillTreeHtml(players: Player[], level: number, preview = false)
     ];
     return `<div class="st-col ${p.kind}"><div class="st-name">${d.icon} ${p.displayName}</div>${rows.join('<div class="st-link"></div>')}</div>`;
   });
-  const lvText = level >= MAX_LEVEL ? `팀 레벨 ${level} (최고)` : `팀 레벨 ${level} — 다음: Lv ${level + 1}`;
+  const lvText = level >= MAX_LEVEL ? `팀 레벨 ${level} ⭐ — 스킬트리 완성! 이제 레벨이 오를 때마다 숙련 강화(공격력·평타·스킬 충전 등)를 골라요` : `팀 레벨 ${level} — 다음: Lv ${level + 1}`;
   return `<div class="st-head">${lvText}</div><div class="st-cols">${cols.join('')}</div>`;
 }

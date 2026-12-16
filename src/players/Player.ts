@@ -29,10 +29,14 @@ export interface PlayerMods {
   ultCharge: number;
   multiShot: number; // 기본 발사 추가 갈래
   regen: number; // 초당 회복
+  /** ⭐ 숙련: 기본 공격 피해 배율 · 모든 스킬 쿨타임 배율 · 스킬 충전 (1이면 두 번씩) */
+  basic: number;
+  cdAll: number;
+  charges: number;
 }
 
 export function defaultMods(): PlayerMods {
-  return { damage: 1, speed: 1, attackSpeed: 1, cd: {}, burnDmg: 1, freezeTime: 1, areaMul: 1, ultTime: 1, ultCharge: 1, multiShot: 0, regen: 0 };
+  return { damage: 1, speed: 1, attackSpeed: 1, cd: {}, burnDmg: 1, freezeTime: 1, areaMul: 1, ultTime: 1, ultCharge: 1, multiShot: 0, regen: 0, basic: 1, cdAll: 1, charges: 0 };
 }
 
 const S2 = Math.SQRT1_2;
@@ -153,7 +157,7 @@ export abstract class Player extends Actor {
   cooldownOf(i: number) {
     const s = this.slots[i];
     let c = s.def.cooldown * (this.mods.cd[s.def.id] ?? 1) * well.m.cd;
-    if (i === 0) c /= this.mods.attackSpeed;
+    if (i === 0) c /= this.mods.attackSpeed; else c *= this.mods.cdAll;
     return c * this.pathCd;
   }
 
@@ -179,6 +183,13 @@ export abstract class Player extends Actor {
   /** 잠긴 칸을 배우는 레벨 */
   lockLv(i: number) { return hasPath(this.kind) && i === this.treeSlot('s1') ? 1 : 2; }
   lockHint = 0;
+  /** ⭐ 숙련 평타 강화: 기본 공격을 쓰는 동안만 피해 배율을 올린다 */
+  private basicBoost<T>(f: () => T): T {
+    const d = this.mods.damage;
+    if (this.mods.basic === 1) return f();
+    this.mods.damage = d * this.mods.basic;
+    try { return f(); } finally { this.mods.damage = d; }
+  }
   /** 스킬트리: 덤 한 번 다시 채우기 + 예약한 한 번 더 쓰기 */
   private tickTree(dt: number, w: World) {
     this.lockHint = Math.max(0, this.lockHint - dt);
@@ -503,14 +514,14 @@ export abstract class Player extends Actor {
       if (this.lock <= 0) {
         const want = [cmd.fire, cast === 1, cast === 2];
         const hold = this.slots[0]?.def.hold;
-        if (hold) { hold(this, w, dt, cmd.fire); want[0] = false; }
+        if (hold) { this.basicBoost(() => hold(this, w, dt, cmd.fire)); want[0] = false; }
         for (let i = 0; i < this.slots.length; i++) {
           const s = this.slots[i];
           if (!want[i] || s.cd > 0) continue;
           if (this.locked(i)) { if (i > 0 && !this.lockHint) { this.lockHint = 1; w.ui.floatText(`Lv ${this.lockLv(i)}에 배워요`, this.x, this.y + 1.8, this.z, 'fail'); } continue; }
           this.castX = this.x; this.castZ = this.z;
           const aimedCmd = this.beginAimedCast(cmd);
-          const ok = s.def.execute(this, w);
+          const ok = i === 0 ? this.basicBoost(() => s.def.execute(this, w)) : s.def.execute(this, w);
           this.endAimedCast(aimedCmd);
           if (ok) {
             s.cd = this.cooldownOf(i);

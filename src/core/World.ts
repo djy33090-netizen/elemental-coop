@@ -138,17 +138,22 @@ export class World {
   teamDirty = false;
   onLevelUp: (level: number) => void = () => {};
   /** 다음 레벨까지 필요한 경험치 (최고 레벨이면 0) */
-  xpNeed() { return this.team.level >= MAX_LEVEL ? 0 : CONFIG.tree.need[this.team.level - 1] ?? 0; }
+  xpNeed() {
+    const L = this.team.level, M = CONFIG.mastery;
+    if (L >= M.max) return 0;
+    // ⭐ Lv10 뒤는 숙련 레벨
+    return L >= MAX_LEVEL ? M.need + (L - MAX_LEVEL) * M.step : CONFIG.tree.need[L - 1] ?? 0;
+  }
   gainXp(n: number) {
-    if (this.team.level >= MAX_LEVEL || n <= 0) return;
+    if (this.team.level >= CONFIG.mastery.max || n <= 0) return;
     this.team.xp += n;
     this.teamDirty = true;
-    while (this.team.level < MAX_LEVEL && this.team.xp >= this.xpNeed()) {
+    while (this.team.level < CONFIG.mastery.max && this.team.xp >= this.xpNeed()) {
       this.team.xp -= this.xpNeed();
       this.team.level++;
       this.onLevelUp(this.team.level);
     }
-    if (this.team.level >= MAX_LEVEL) this.team.xp = 0;
+    if (this.team.level >= CONFIG.mastery.max) this.team.xp = 0;
   }
   hitstopT = 0;
   /** 느린 화면 남은 시간 (실제 시간) */

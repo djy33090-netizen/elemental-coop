@@ -874,6 +874,14 @@ export const CONFIG = {
     /** 합심 숙련: 합체 궁극기 때 가운데에 한 번 더 터지는 힘 */
     coop: { damage: 40, radius: 4.5 },
   },
+  /** ⭐ 숙련 레벨 (src/content/mastery.ts): Lv10 뒤에도 max까지 레벨이 오르고, 오를 때마다 강화 둘 중 하나.
+   *  need: Lv10→11에 필요한 경험치, step: 숙련 레벨마다 더 필요한 양. 효과는 배율 (cdr은 줄어드는 비율, cdFloor는 쿨타임 바닥) */
+  mastery: {
+    max: 40, need: 64, step: 6,
+    power: 1.12, basicDmg: 1.25, basicRate: 1.1, cdr: 0.1, cdFloor: 0.5, hp: 1.15, ultq: 1.2, area: 1.1,
+    /** 선택지에 나올 비중 */
+    weights: { power: 1.3, basic: 1.3, charge: 1.2, cdr: 1, hp: 0.8, ultq: 0.8, area: 0.8 },
+  },
   /** 📈 레벨업 자동 성장 (모든 캐릭터): 레벨이 오를 때마다 최대 체력 +hp(비율), 주는 피해 ×damage */
   level: { hp: 0.05, damage: 1.04 },
   /** ⚔️ 레이드 방: 지역마다 큰 전투방 하나. 둘 다 들어오면 문이 닫히고 사방 입구에서 웨이브 3번

@@ -924,6 +924,7 @@ canvas { display: block; }
 .pband.a { background: rgba(255,90,40,0.28); color: #ffc0a0; }
 .pband.b { background: rgba(255,200,90,0.22); color: #ffe6a8; }
 .st-sub .pband { display: inline-flex; }
+.pband.mast { background: rgba(255,220,80,0.22); color: #ffe890; }
 .pcount { margin-top: 5px; font-size: 11px; color: #99a; }
 .pfull { margin-top: 4px; font-size: 12px; font-weight: 800; color: #ffe070; }
 .st-node.path-a.got { border-color: #ff8a50; background: rgba(255,110,50,0.18); }
