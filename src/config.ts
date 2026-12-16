@@ -913,6 +913,8 @@ export const CONFIG = {
   face: { hurt: 0.6, ult: 2.2, happy: 2.2, revive: 1.8 },
   /** 🎬 오프닝: 장면 길이(초) 5개 · 마지막 제목을 보여 주는 시간 · 2장면에서 이웃이 마물로 변하는 때 */
   opening: { shots: [6, 5, 6, 5, 7], titleHold: 2.5, turnAt: 1.6, runSpeed: 1.3, glow: 40 },
+  /** 🎬 엔딩: 장면별 길이(초) · 마지막 제목 머무는 시간 */
+  ending: { shots: [5.5, 6, 5.5, 5.5, 6.5], titleHold: 3.5 },
   /** ✨ 파티클 예산: [컴퓨터, 폰] 최대 개수 · 레시피 배율. 3단계 이상 품질을 낮추면 lowMul을 더 곱한다 */
   particles: { cap: [2000, 1100], mul: [1, 0.65], lowMul: 0.6, lowQ: 0.6 },
   autoQuality: { slowFps: 45, hold: 3, pr: [1.2, 1.0], touchStart: 1, maxStep: 5,

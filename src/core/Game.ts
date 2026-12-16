@@ -40,6 +40,8 @@ import { pairBond, pairKey } from '../content/pairs';
 import { well, setWell, wellReward, wellSave, dailySeed, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
 import { Camp } from '../ui/Camp';
 import { Opening } from '../ui/Opening';
+import { Ending } from '../ui/Ending';
+import type { Film } from '../ui/Film';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -118,7 +120,7 @@ export class Game {
   /** 층 사이 야영 장면 (떠 있는 동안 던전 대신 이것을 그린다) */
   private camp: Camp | null = null;
   /** 🎬 오프닝 애니메이션 (재생 중일 때만) */
-  private opening: Opening | null = null;
+  private film: Film | null = null;
   private town: Town | null = null;
   /** 마을의 깊은 우물에서 고른 도전 (다음 판에 적용) */
   private wellPick: { mode: WellMode; threat: number } | null = null;
@@ -403,7 +405,7 @@ export class Game {
       this.rig.resize();
       this.camp?.resize();
       this.town?.resize();
-      this.opening?.resize();
+      this.film?.resize();
     };
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
@@ -615,6 +617,7 @@ export class Game {
       else if (m === 'hard') { meta.setHard(!meta.hard); sfx('ui'); this.overlay?.remove(); this.showTitle(); }
       else if (m === 'continue') this.continueRun();
       else if (m === 'opening') { this.overlay?.remove(); this.overlay = null; this.playOpening(this.kinds, () => this.showTitle()); }
+      else if (m === 'ending') { this.overlay?.remove(); this.overlay = null; this.playEnding(this.kinds, () => this.showTitle()); }
       else this.titlePick(m, true);
     }, this.saveInfo());
   }
@@ -624,14 +627,24 @@ export class Game {
     audio.unlock();
     // 아직 짝을 안 골랐으면 (타이틀에서 볼 때) 불멍 & 빙냥
     const pair = kinds.filter((k) => CHARACTERS.some((c) => c.id === k)).slice(0, 2);
-    const o = new Opening(this.container, pair.length === 2 ? pair : ['fire', 'ice'], this.touch);
-    this.opening = o;
-    const key = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); o.skip(); } };
+    this.playFilm(new Opening(this.container, pair.length === 2 ? pair : ['fire', 'ice'], this.touch), () => { markOpeningSeen(); then(); });
+  }
+
+  /** 🎬 엔딩 재생 → 끝나면 then */
+  private playEnding(kinds: CharacterId[], then: () => void) {
+    const pair = kinds.filter((k) => CHARACTERS.some((c) => c.id === k)).slice(0, 2);
+    this.playFilm(new Ending(this.container, pair.length === 2 ? pair : ['fire', 'ice'], this.touch), then);
+  }
+
+  /** 애니메이션 재생 (Space·Enter·Esc·화면 누르기·패드 A로 건너뛰기) */
+  private playFilm(f: Film, then: () => void) {
+    audio.unlock();
+    this.film = f;
+    const key = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); f.skip(); } };
     window.addEventListener('keydown', key);
-    o.onEnd = () => {
+    f.onEnd = () => {
       window.removeEventListener('keydown', key);
-      if (this.opening === o) this.opening = null;
-      markOpeningSeen();
+      if (this.film === f) this.film = null;
       then();
     };
   }
@@ -1362,9 +1375,9 @@ export class Game {
     const frozen = this.pauseMenu.open && !this.role;
     if (frozen) {
       // 멈춤: 로직은 멈추고 화면은 계속 그린다
-    } else if (this.opening) {
-      // 🎬 오프닝 중: 패드 A로 건너뛰기만 (키보드는 오프닝이 직접 받는다)
-      if (this.pad.read().confirm) this.opening.skip();
+    } else if (this.film) {
+      // 🎬 오프닝·엔딩 중: 패드 A로 건너뛰기만 (키보드는 playFilm이 직접 받는다)
+      if (this.pad.read().confirm) this.film.skip();
     } else if (this.state === 'title' && this.codexUi) {
       // 도감이 열려 있으면 닫기만
       if (this.kb.wasPressed('Escape', 'Enter', 'Space') || this.pad.read().confirm) this.codexUi.close();
@@ -1461,9 +1474,9 @@ export class Game {
 
   private musicFor(): Track {
     const w = this.world;
+    if (this.film) return this.film.music;
     if (this.state === 'result') return w.stats.cleared ? 'ending' : 'defeat';
     if (this.state === 'town') return 'town';
-    if (this.opening) return 'prologue';
     if (this.state === 'title' || this.state === 'lobby' || this.state === 'select' || !w.dungeon) return 'title';
     if (this.state === 'camp' || this.camp) return 'camp';
     // 이야기 장면: 장면이 정한 곡 (프롤로그·슬픈 장면·치유 뒤)
@@ -1756,6 +1769,12 @@ export class Game {
     let stars = meta.earn(this.world.stats, this.world.hard);
     const wellLine = well.mode ? this.wellResult(cleared, stars) : null;
     if (wellLine) stars += wellLine.extra;
+    // 🎬 끝까지 깨면 엔딩 애니메이션을 먼저 보고 결과 화면으로 (깊은 우물 판은 바로)
+    const show = () => this.showResult(cleared, stars, wellLine);
+    if (cleared && !well.mode) this.playEnding(this.kinds, show); else show();
+  }
+
+  private showResult(cleared: boolean, stars: number, wellLine: { html: string } | null) {
     this.overlay = resultScreen(this.container, this.world.stats, this.world.players, cleared, this.touch, records.submit(this.world.stats), () => {
       if (this.state === 'result') this.newRun();
     }, stars);
@@ -1790,10 +1809,11 @@ export class Game {
 
   private render(dt: number) {
     const w = this.world;
-    if (this.opening) {
-      this.opening.update(dt);
-      if (this.opening) this.renderer.render(this.opening.scene, this.opening.camera);
-      return;
+    if (this.film) {
+      const f = this.film;
+      f.update(dt);
+      if (!f.done) this.renderer.render(f.scene, f.camera);
+      if (this.film) return;
     }
     w.healed.update(dt);
     if (this.town) {
