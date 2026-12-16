@@ -20,13 +20,9 @@ import { worldFx } from '../render/WorldFx';
 import { Decor } from './Decor';
 import { Guardian } from '../entities/Guardians';
 import { type BossBar, type FloorBoss } from '../entities/Bosses';
-import { makeMidBoss, midBossFor, type MidBossKind } from '../entities/MidBosses';
+import { makeMidBoss, midBossFor } from '../entities/MidBosses';
+import { MID_INFO, type MidBossKind } from '../content/midbosses';
 
-const MID_TIP: Record<MidBossKind, string> = {
-  vinehunter: '🌿 중간보스 덩굴 사냥꾼! 발밑 초록 원은 피하고, 기습 뒤 휘청일 때 때려라',
-  frostalpha: '🐺 중간보스 서리 늑대 우두머리! 돌진은 옆으로 — 세 번 달린 뒤 지칠 때가 기회',
-  magmaturtle: '🐢 중간보스 용암 거북! 구를 땐 단단하다 — 뒤집혔을 때 몰아쳐라',
-};
 import { makeFloorBoss, BOSS_TEXT } from '../entities/BossFactory';
 import type { World, EnemySpawn } from '../core/World';
 import { spawnPack } from '../entities/foes';
@@ -445,7 +441,7 @@ export class Dungeon {
     w.addEnemy(b, s.x, s.z, r.id);
     this.midBoss = b;
     w.ui.setBosses([b as unknown as BossBar]);
-    w.ui.banner(MID_TIP[kind], 4);
+    w.ui.banner(MID_INFO[kind].tip, 4);
     sfx('roar');
     w.shake(0.6);
     w.particles.fx('none_big', s.x, 0.6, s.z, 1.5);
@@ -459,6 +455,9 @@ export class Dungeon {
     w.addCoins(G.coins, b.x, b.y + b.height, b.z);
     w.ui.banner(`👑 ${b.name} 처치! 경험치 +${G.xp}`, 3);
     sfx('levelUp');
+    // 🎒 그 보스만 주는 전용 아티팩트 (이미 있으면 레벨 +1)
+    const art = MID_INFO[b.kind as MidBossKind]?.art;
+    if (art) w.later(CONFIG.mid.artDelay, () => w.onArtifact(b.x, 0.5, b.z, art));
   }
 
   private spawnCombat(r: Room, w: World, forceElites = -1) {

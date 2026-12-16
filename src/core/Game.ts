@@ -331,7 +331,7 @@ export class Game {
     // 원소 반응: 친구 화면에도 이름을 띄우고 도감에 기록
     this.world.onReaction = (id, x, y, z) => { if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
     // 층 보스 처치 → 캐릭터 해금 (기기마다 저장. 친구 기기에도 알린다)
-    this.world.onArtifact = (x, y, z) => { if (this.role !== 'guest') this.gainArtifact(x, y, z); };
+    this.world.onArtifact = (x, y, z, id) => { if (this.role !== 'guest') this.gainArtifact(x, y, z, id); };
     this.world.onBossCleared = (floor) => {
       const st = this.world.stats, ft = st.time - st.floorT0;
       if (ft > 1 && (st.bestFloorTime <= 0 || ft < st.bestFloorTime)) st.bestFloorTime = ft;
@@ -2053,9 +2053,9 @@ export class Game {
   }
 
   /** 🎒 아티팩트를 얻는다 (보스·보물·정예). 방장에서만 */
-  gainArtifact(x: number, y: number, z: number) {
+  gainArtifact(x: number, y: number, z: number, pick?: ArtifactId) {
     const w = this.world;
-    const id = armory.roll();
+    const id = pick ?? armory.roll();
     const r = armory.gain(id);
     const d = ARTIFACTS[id];
     w.players.forEach((p) => this.loadArts(p));

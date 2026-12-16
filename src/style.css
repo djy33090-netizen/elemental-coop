@@ -845,6 +845,7 @@ canvas { display: block; }
 .skill.art.r-common { border-color: #b8c0c8; }
 .skill.art.r-rare { border-color: #5aa8ff; box-shadow: inset 0 0 6px rgba(90, 168, 255, 0.5); }
 .skill.art.r-epic { border-color: #c070ff; box-shadow: inset 0 0 8px rgba(192, 112, 255, 0.6); }
+.skill.art.r-mid { border-color: #ff9a40; box-shadow: inset 0 0 8px rgba(255, 154, 64, 0.65); }
 .float.art-use { color: #fff6d0; font-size: 13px; font-weight: 700; text-shadow: 0 0 4px #000; }
 .float.r-art { color: #ffe9a0; font-size: 18px; font-weight: 800; text-shadow: 0 0 8px #c08020, 0 0 3px #000; white-space: nowrap; }
 .tbtn.art1 { --d: 44px; --r: 190px; --b: 76px; }
@@ -864,6 +865,7 @@ canvas { display: block; }
 .art-card em { font-style: normal; font-size: 11.5px; opacity: 0.8; }
 .art-card.r-rare, .art-slot.r-rare { border-color: #5aa8ff; }
 .art-card.r-epic, .art-slot.r-epic { border-color: #c070ff; }
+.art-card.r-mid, .art-slot.r-mid { border-color: #ff9a40; }
 
 /* 🏫 학교 마을 */
 .town { position: absolute; inset: 0; z-index: 6; pointer-events: none; animation: csin 0.4s ease-out; }
@@ -932,3 +934,7 @@ canvas { display: block; }
 .raid-hud b { color: #fff; }
 @keyframes raidpulse { from { box-shadow: 0 0 4px #ff3020; } to { box-shadow: 0 0 16px #ff3020; } }
 .touch .raid-hud { bottom: 70px; font-size: 12px; }
+
+/* ⚔️ 도감: 중간보스 카드 */
+.ccard.mid { --c: #ff9a40; }
+.ccard .mreward { margin-top: 4px; color: #ffd09a; }

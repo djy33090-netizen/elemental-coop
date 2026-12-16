@@ -31,6 +31,7 @@ import { Telegraphs } from './Telegraphs';
 import { Resonance, resElOf } from '../coop/Resonance';
 import { Allies } from '../coop/Allies';
 import { Artifacts } from '../coop/Artifacts';
+import type { ArtifactId } from '../content/artifacts';
 import { War } from '../war/War';
 import { Fusion } from '../coop/Fusion';
 import { elementalHit, type ReactionId } from '../coop/reactions';
@@ -189,7 +190,8 @@ export class World {
   /** 층 보스를 쓰러뜨렸을 때 (캐릭터 해금) */
   onBossCleared: (floor: number) => void = () => {};
   /** 🎒 아티팩트 떨어뜨리기 (보관함에 들어간다) */
-  onArtifact: (x: number, y: number, z: number) => void = () => {};
+  /** id를 주면 그 아티팩트 (중간보스 전용), 없으면 무작위 */
+  onArtifact: (x: number, y: number, z: number, id?: ArtifactId) => void = () => {};
   /** 이야기 장면을 띄울 때 (보스 등장 등) */
   /** 보스가 나타났다 (이야기 장면) */
   onStory: (t: 'bossIntro') => void = () => {};

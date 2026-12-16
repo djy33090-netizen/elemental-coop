@@ -160,7 +160,7 @@ export class PauseMenu {
         grid.appendChild(b);
         this.items.push(b);
       }
-      box.appendChild(h('div', 'pause-note', `모은 아티팩트 ${armory.owned().length} / ${ARTIFACT_IDS.length} · 보스는 꼭, 보물 상자·정예는 가끔 떨어뜨려요. 같은 걸 또 얻으면 레벨 업`));
+      box.appendChild(h('div', 'pause-note', `모은 아티팩트 ${armory.owned().length} / ${ARTIFACT_IDS.length} · 보스는 꼭, 중간보스는 자기 전용 아티팩트를, 보물 상자·정예는 가끔 떨어뜨려요. 같은 걸 또 얻으면 레벨 업`));
       if (!locked) btn('이 칸 비우기', () => { armory.equip(this.artSel[0], this.artSel[1], null); this.cb.arts?.(); this.render('arts'); });
       btn('뒤로', () => this.render('main'));
     } else if (page === 'tree') {

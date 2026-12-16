@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import { ARTIFACTS, ARTIFACT_IDS, type ArtifactId, type Rarity } from '../content/artifacts';
+import { ARTIFACTS, ARTIFACT_IDS, DROP_IDS, type ArtifactId, type Rarity } from '../content/artifacts';
 
 /**
  * 🎒 아티팩트 보관함 (localStorage 'ef-arts'): 판을 넘어 남는다.
@@ -59,9 +59,9 @@ export const armory = {
   roll(rnd = Math.random): ArtifactId {
     const W = CONFIG.artifacts.drop.weight as Record<Rarity, number>;
     let sum = 0;
-    for (const id of ARTIFACT_IDS) sum += W[ARTIFACTS[id].rarity];
+    for (const id of DROP_IDS) sum += W[ARTIFACTS[id].rarity];
     let r = rnd() * sum;
-    for (const id of ARTIFACT_IDS) { r -= W[ARTIFACTS[id].rarity]; if (r <= 0) return id; }
-    return ARTIFACT_IDS[0];
+    for (const id of DROP_IDS) { r -= W[ARTIFACTS[id].rarity]; if (r <= 0) return id; }
+    return DROP_IDS[0];
   },
 };

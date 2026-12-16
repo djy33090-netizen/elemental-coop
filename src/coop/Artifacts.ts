@@ -10,7 +10,7 @@ import type { Enemy } from '../entities/Enemy';
  * 🎒 아티팩트 실행기 (방장에서만 돈다. 친구 화면에는 파티클·예고 원·글자가 그대로 넘어간다)
  * 시간이 걸리는 것(샘·토템·피뢰침·정령)은 미리 만든 칸(pool)에서 꺼내 쓴다 → 게임 중 new 없음
  */
-type Lasting = 'spring' | 'fireTotem' | 'iceTotem' | 'rod' | 'spirit';
+type Lasting = 'spring' | 'fireTotem' | 'iceTotem' | 'rod' | 'spirit' | 'magmaShell';
 interface Effect { on: boolean; id: Lasting; p: Player; pow: number; x: number; z: number; t: number; tick: number }
 
 const C = () => CONFIG.artifacts;
@@ -137,6 +137,50 @@ export class Artifacts {
         for (const q of w.players) if (q.alive()) { q.heal(B.heal * pow, w); w.particles.burst(q.x, q.y + 1, q.z, 0xff9ac8, 14, 2, 0.12, 0.6, 2); }
         break;
       }
+      case 'vineHeart': {
+        // 🌱 덩굴 사냥꾼: 주변 적을 다 묶고, 묶은 만큼 둘 다 회복
+        const V = A.vineHeart;
+        let caught = 0;
+        this.around(w, p.x, p.z, V.radius, (e) => { caught++; w.damageEnemy(e, V.damage * pow * p.mods.damage, { by: p, element: 'earth', kind: 'art', stun: V.stun * pow, quiet: true }); });
+        const heal = V.heal * pow * Math.min(V.healMax, caught);
+        if (heal > 0) for (const q of w.players) if (q.alive()) q.heal(heal, w);
+        w.telegraphs.circle(p.x, p.y, p.z, V.radius, 0.5, 0x60c040);
+        w.particles.fx('upheave', p.x, 0.2, p.z, V.radius * 0.5);
+        w.particles.ring(p.x, 0.15, p.z, 0x60c040, V.radius, 28);
+        sfx('timber', 0.5);
+        break;
+      }
+      case 'wolfFang': {
+        // 🦷 서리 늑대: 조준 방향으로 질주, 길 위 적은 얼음 피해, 지나간 길은 얼어붙는다
+        const F = A.wolfFang;
+        const x0 = p.x, z0 = p.z, s = w.findSolidNear(p.x + ax * F.dist, p.z + az * F.dist);
+        const len = Math.hypot(s.x - x0, s.z - z0);
+        for (let k = 0; k <= len; k += 0.8) {
+          const fx = x0 + ax * k, fz = z0 + az * k;
+          w.grid.freeze(Math.round(fx), Math.round(fz));
+          if (k % 1.6 < 0.8) w.particles.fx('ice_trail', fx, 0.4, fz, 2);
+        }
+        for (const e of w.enemies) {
+          if (e.dead || e.spawnT > 0) continue;
+          const t = (e.x - x0) * ax + (e.z - z0) * az;
+          if (t < -0.5 || t > len + 0.5) continue;
+          if (Math.abs((e.x - x0) * az - (e.z - z0) * ax) > F.width + e.radius) continue;
+          w.damageEnemy(e, F.damage * pow * p.mods.damage, { by: p, element: 'ice', kind: 'art', chill: F.chill, knock: 3, fromX: x0, fromZ: z0 });
+        }
+        p.setPosition(s.x, s.z, w);
+        p.iframes = Math.max(p.iframes, F.iframes);
+        w.particles.fx('ice_big', s.x, 0.5, s.z, 1);
+        sfx('frostLeap', 0.7);
+        break;
+      }
+      case 'magmaShell': {
+        // 🐚 용암 거북: 둘 다 보호막 + 내 주변을 태우는 열기
+        const M = A.magmaShell;
+        for (const q of w.players) if (q.alive()) { q.shield = Math.max(q.shield, M.shield * pow); q.shieldT = M.time; w.particles.fx('guard', q.x, q.y, q.z, 1); }
+        sfx('emberShield', 0.7);
+        this.start('magmaShell', p, pow, w);
+        break;
+      }
       default: this.start(id, p, pow, w);
     }
   }
@@ -148,8 +192,8 @@ export class Artifacts {
     const A = C();
     const time = (A as unknown as Record<Lasting, { time: number }>)[id].time;
     f.on = true; f.id = id; f.p = p; f.pow = pow; f.x = p.x; f.z = p.z; f.t = time; f.tick = 0;
-    const col = id === 'spring' ? 0x70f0b0 : id === 'fireTotem' ? 0xff7a20 : id === 'iceTotem' ? 0x8ae8ff : id === 'rod' ? 0xfff07a : ELEMENT_COLOR[p.element] ?? 0xffffff;
-    if (id !== 'spirit') w.telegraphs.circle(f.x, p.y, f.z, (A as unknown as Record<string, { radius: number }>)[id].radius, time, col);
+    const col = id === 'spring' ? 0x70f0b0 : id === 'fireTotem' || id === 'magmaShell' ? 0xff7a20 : id === 'iceTotem' ? 0x8ae8ff : id === 'rod' ? 0xfff07a : ELEMENT_COLOR[p.element] ?? 0xffffff;
+    if (id !== 'spirit' && id !== 'magmaShell') w.telegraphs.circle(f.x, p.y, f.z, (A as unknown as Record<string, { radius: number }>)[id].radius, time, col);
     w.particles.burst(f.x, 0.4, f.z, col, 24, 3, 0.15, 0.8, 4);
   }
 
@@ -179,6 +223,16 @@ export class Artifacts {
           const e = this.nearest(w, f.x, f.z, R.radius);
           if (e) { w.bolt(f.x, 3, f.z, e.x, e.y + 1, e.z, 0xfff07a); w.damageEnemy(e, R.damage * f.pow * p.mods.damage, { by: p, element: 'lightning', kind: 'art', shock: CONFIG.status.shockTime, quiet: true }); }
           else w.particles.burst(f.x, 2.8, f.z, 0xfff07a, 3, 1, 0.1, 0.3, 0);
+        }
+      } else if (f.id === 'magmaShell') {
+        // 주인을 따라다니며 주변을 태운다
+        const M = A.magmaShell;
+        f.x = p.x; f.z = p.z;
+        if (f.tick <= 0) {
+          f.tick = M.every;
+          this.around(w, f.x, f.z, M.radius, (e) => w.damageEnemy(e, M.damage * f.pow * p.mods.damage, { by: p, element: 'fire', kind: 'art', burn: CONFIG.status.burnTime, quiet: true }));
+          w.particles.ring(f.x, 0.2, f.z, 0xff7a20, M.radius, 14);
+          w.particles.fx('fire_trail', f.x, 0.5, f.z, 3);
         }
       } else if (f.id === 'spirit') {
         const S = A.spirit;
@@ -210,6 +264,9 @@ export class Artifacts {
       const low = w.players.some((q) => q.alive() && q.hp < q.maxHp * A.aiHealAt);
       switch (s.id) {
         case 'spring': case 'bond': if (low) return i; break;
+        case 'vineHeart': if (near >= 2 || low) return i; break;
+        case 'magmaShell': if (low || near >= 2) return i; break;
+        case 'wolfFang': break; // 질주는 엉뚱한 데로 가지 않게 AI는 쓰지 않는다
         case 'guard': if (low || near >= 3) return i; break;
         case 'feather': break; // 이동기는 쓰지 않는다 (엉뚱한 데로 날아가지 않게)
         case 'hourglass': if (near >= 2 && p.slots.some((q) => q.cd > 2)) return i; break;

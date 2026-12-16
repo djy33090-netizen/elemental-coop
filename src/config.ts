@@ -450,7 +450,7 @@ export const CONFIG = {
     /** 대장간: 지금 레벨 → 다음 레벨 비용 (Lv1→2, 2→3, 3→4, 4→5) */
     forge: [15, 25, 40, 60],
     /** 해바라기 상점: 등급별 값, 진열 수 */
-    shopPrice: { common: 15, rare: 30, epic: 50 }, shopCount: 3,
+    shopPrice: { common: 15, rare: 30, epic: 50, mid: 80 }, shopCount: 3,
     /** 꽁꽁 빙수: 값·최대 보관·체력이 at 아래로 떨어지면 자동으로 먹고 heal 비율 회복 */
     ice: { cost: 8, max: 3, at: 0.25, heal: 0.5 },
   },
@@ -467,9 +467,9 @@ export const CONFIG = {
   /** 🎒 아티팩트: 누구나 끼는 쿨타임 아이템 2칸. 위력 = 등급 배율 × (1 + (레벨-1) × perLv) */
   artifacts: {
     lvMax: 5, perLv: 0.15,
-    rarityMul: { common: 1, rare: 1.2, epic: 1.4 },
+    rarityMul: { common: 1, rare: 1.2, epic: 1.4, mid: 1.4 },
     /** 얻는 확률: 보스는 항상, 보물 상자·정예는 확률. 등급 가중치 */
-    drop: { treasure: 0.5, elite: 0.08, weight: { common: 6, rare: 3, epic: 1 } },
+    drop: { treasure: 0.5, elite: 0.08, weight: { common: 6, rare: 3, epic: 1, mid: 0 } },
     /** 처음 시작할 때 주는 것 */
     starter: ['feather', 'spring'],
     /** AI 동료가 쓰는 거리 / 회복 샘을 쓰는 체력 비율 */
@@ -490,6 +490,10 @@ export const CONFIG = {
     hourglass: { cd: 24, cut: 5, ult: 15 },
     bell: { cd: 18, radius: 4.6, damage: 6 },
     bond: { cd: 25, heal: 18 },
+    /** 👑 중간보스 전용 */
+    vineHeart: { cd: 18, radius: 5, stun: 2.2, damage: 14, heal: 3, healMax: 8 },
+    wolfFang: { cd: 12, dist: 7, width: 1.6, damage: 28, chill: 60, iframes: 0.5 },
+    magmaShell: { cd: 22, shield: 25, time: 6, radius: 2.8, every: 0.5, damage: 8 },
   },
   dungeon: {
     /** 곁가지 수 / 곁가지가 2칸(전투 → 보물)일 확률 */
@@ -894,7 +898,7 @@ export const CONFIG = {
    * 덩굴 사냥꾼(숲·수정) · 서리 늑대 우두머리(얼음·폭풍) · 용암 거북(용암·사막·어둠·학교)
    */
   mid: {
-    from: 0.15, to: 0.55, perFloorHp: 0.18,
+    from: 0.15, to: 0.55, perFloorHp: 0.18, artDelay: 0.8,
     reward: { xp: 18, coins: 15 },
     /** 덩굴에 걸리면 이동 속도 배율 */
     snareSlow: 0.5,

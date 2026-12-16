@@ -6,6 +6,7 @@ import { FloorBoss } from './Bosses';
 import type { AiDuty } from './Enemy';
 import type { World, EnemySpawn } from '../core/World';
 import type { Player } from '../players/Player';
+import type { MidBossKind } from '../content/midbosses';
 
 /**
  * 👑 중간보스 3종 (층마다 전투방 하나). 저마다 '이때 때려라' 하는 빈틈이 있다.
@@ -389,7 +390,7 @@ export class MagmaTurtle extends FloorBoss {
   }
 }
 
-export type MidBossKind = 'vinehunter' | 'frostalpha' | 'magmaturtle';
+export type { MidBossKind };
 /** 방 테마로 중간보스 고르기 */
 export function midBossFor(theme: string): MidBossKind {
   if (theme === 'forest' || theme === 'crystal') return 'vinehunter';

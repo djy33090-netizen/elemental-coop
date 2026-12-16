@@ -19,6 +19,7 @@ import { NOTES } from '../content/buildings';
 import { FOES, FOE_IDS, bossSeenKey } from '../content/foes';
 import { BOSS_TEXT } from '../entities/BossFactory';
 import { TRIPLES, RES_EL_COLOR, RES_EL_NAME } from '../content/resonance';
+import { MID_INFO, MID_KINDS } from '../content/midbosses';
 
 /** 🔎 토리의 관찰 일지: 단서 8개 · 구한 주민 · 주민별 사연 (판을 넘어 쌓인다) */
 function journalHtml() {
@@ -67,7 +68,16 @@ function foesHtml() {
     return `<div class="ccard"><div class="cname">👑 ${r.bossName}</div><div class="ccombo">${who}</div><div class="cdesc">${how}</div></div>`;
   }).join('');
   const bossSeen = REGIONS.filter((r) => seen.includes(bossSeenKey(r.boss))).length;
-  return `<div class="sub">👑 보스 ${bossSeen} / ${REGIONS.length}</div><div class="cgrid">${bosses}</div><div class="sub">모두 마물이 된 주민들 — 쓰러뜨리면 원래 모습으로 돌아온다. 만난 마물 ${FOE_IDS.filter((i) => seen.includes(i)).length} / ${FOE_IDS.length}</div><div class="cgrid">${cards}</div>`;
+  // ⚔️ 중간보스: 만나면 공략법, 처치해서 전용 아티팩트를 얻으면 그것도 보인다
+  const mids = MID_KINDS.map((k) => {
+    const m = MID_INFO[k], a = ARTIFACTS[m.art], lv = armory.level(m.art);
+    if (!seen.includes(bossSeenKey(k))) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">⚔️ 중간보스 · ${m.where}</div><div class="cdesc">아직 만나지 못한 중간보스</div></div>`;
+    const reward = lv ? `🎒 ${a.icon} ${a.name} Lv${lv}` : '🎒 처치하면 전용 아티팩트 ❔';
+    return `<div class="ccard mid"><div class="cname">${m.icon} ${m.name}</div><div class="ccombo">⚔️ 중간보스 · ${m.where}</div><div class="cdesc">${m.weak}</div><div class="cdesc mreward">${reward}</div></div>`;
+  }).join('');
+  const midSeen = MID_KINDS.filter((k) => seen.includes(bossSeenKey(k))).length;
+  return `<div class="sub">👑 보스 ${bossSeen} / ${REGIONS.length}</div><div class="cgrid">${bosses}</div>
+    <div class="sub">⚔️ 중간보스 ${midSeen} / ${MID_KINDS.length} — 층마다 전투방 하나에 지역에 맞는 녀석이 나온다</div><div class="cgrid">${mids}</div><div class="sub">모두 마물이 된 주민들 — 쓰러뜨리면 원래 모습으로 돌아온다. 만난 마물 ${FOE_IDS.filter((i) => seen.includes(i)).length} / ${FOE_IDS.length}</div><div class="cgrid">${cards}</div>`;
 }
 
 /** 🎒 아티팩트 도감: 가진 것만 이름·설명·레벨 */
@@ -75,7 +85,7 @@ function artsHtml() {
   const own = armory.owned();
   const cards = ARTIFACT_IDS.map((id) => {
     const d = ARTIFACTS[id], lv = armory.level(id);
-    if (!lv) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">${RARITY_NAME[d.rarity]}</div><div class="cdesc">아직 얻지 못한 아티팩트</div></div>`;
+    if (!lv) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">${RARITY_NAME[d.rarity]}</div><div class="cdesc">${d.rarity === 'mid' ? '어느 중간보스가 지니고 있다' : '아직 얻지 못한 아티팩트'}</div></div>`;
     return `<div class="ccard"><div class="cname">${d.icon} ${d.name} <small>Lv${lv}</small></div><div class="ccombo">${RARITY_NAME[d.rarity]} · 쿨타임 ${artCd(id)}초</div><div class="cdesc">${d.desc(artPower(id, lv))}</div></div>`;
   }).join('');
   return `<div class="sub">누구나 두 칸에 끼는 쿨타임 아이템. 모은 것 ${own.length} / ${ARTIFACT_IDS.length}</div><div class="cgrid">${cards}</div>`;
