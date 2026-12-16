@@ -157,6 +157,7 @@ export class Game {
   private grade: ShaderPass | null = null;
   private lightPool: LightPool;
   private charLights: THREE.PointLight[] = [];
+  private charLightMul = 1;
   private ambient: AmbientParticles[] = [];
   private emberT = 0;
   private muteBtn!: HTMLButtonElement;
@@ -1785,7 +1786,7 @@ export class Game {
         if (!l) return;
         l.color.setHex(p.def.ui.lightColor);
         l.position.set(p.x, p.y + 1.05, p.z); // 머리 속에 숨긴다 (머리 바로 위에 두면 털이 하얗게 번진다)
-        l.intensity = p.dead ? 0 : p.def.ui.light;
+        l.intensity = p.dead ? 0 : p.def.ui.light * this.charLightMul;
       });
       this.updateAimHints();
       tickPassives(w, dt);
@@ -1881,7 +1882,9 @@ export class Game {
     const id = d ? d.themeAt(f.x, f.z) : 'forest';
     const t = THEMES[id];
     const b = this.blend;
-    b.step(t, snap ? 1 : 1 - Math.exp(-dt * 1.6));
+    const mix = snap ? 1 : 1 - Math.exp(-dt * 1.6);
+    b.step(t, mix);
+    this.charLightMul += ((CONFIG.charLight.byTheme[id] ?? 1) - this.charLightMul) * mix;
     // 🌞 밝기 설정: 테마 위에 햇빛을 섞는다 (대낮 = 전부, 밝게 = 절반)
     const D = CONFIG.daylight, k = D.mix[settings.light] ?? 0;
     const T = Game.dayTmp;

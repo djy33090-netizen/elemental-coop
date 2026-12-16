@@ -453,6 +453,8 @@ export const CONFIG = {
     ice: { cost: 8, max: 3, at: 0.25, heal: 0.5 },
   },
   /** 🌞 밝기 설정 '대낮'일 때 섞는 햇빛 (밝게 = 절반). dark = 어둠 방 어둠 배율 */
+  /** 캐릭터 몸빛 세기 배율 (지역별). 하얀 얼음 바닥·하얀 털에서 번져 보이지 않게 */
+  charLight: { byTheme: { ice: 0.3 } as Partial<Record<string, number>> },
   daylight: {
     mix: { base: 0, bright: 0.5, day: 1 },
     /** 테마 값에서 이 값으로 다가간다 (더하지 않음 → 밝은 지역이 하얗게 날아가지 않게) */
