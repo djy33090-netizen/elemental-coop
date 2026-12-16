@@ -33,6 +33,14 @@ const h = (tag: string, cls = '', html = '') => {
 };
 
 /** HTML 오버레이 HUD */
+/** 값이 바뀔 때만 DOM에 쓴다 (같은 값을 매 프레임 다시 쓰면 아이폰에서 스타일 계산이 다시 돈다) */
+type Cached = HTMLElement & { _t?: string; _s?: Record<string, string> };
+function txt(el: HTMLElement, v: string) { const c = el as Cached; if (c._t !== v) { c._t = v; el.textContent = v; } }
+function sty(el: HTMLElement, k: string, v: string) {
+  const c = el as Cached, m = c._s ?? (c._s = {});
+  if (m[k] !== v) { m[k] = v; (el.style as unknown as Record<string, string>)[k] = v; }
+}
+
 export class Hud {
   root = h('div', 'hud');
   private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement; lock: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement; ver: number; arts: { el: HTMLElement; icon: HTMLElement; cd: HTMLElement; key: HTMLElement; lv: HTMLElement; id: string }[] }[] = [];
@@ -299,10 +307,10 @@ export class Hud {
       if (!P) return;
       const keys = KEYS[this.touch ? 'touch' : this.keyModes[i] ?? 'keys'];
       const solo = this.activeIdx >= 0;
-      P.name.textContent = `${solo ? '' : `P${p.index + 1} `}${p.displayName}${solo ? (i === this.activeIdx ? ' ◀ 조작 중' : ' · 동료') : ''}${p.downed ? ' — 쓰러짐' : ''}`;
+      txt(P.name, `${solo ? '' : `P${p.index + 1} `}${p.displayName}${solo ? (i === this.activeIdx ? ' ◀ 조작 중' : ' · 동료') : ''}${p.downed ? ' — 쓰러짐' : ''}`);
       P.el.classList.toggle('active', solo && i === this.activeIdx);
-      P.hp.style.width = `${Math.max(0, p.hp / p.maxHp) * 100}%`;
-      P.hpText.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+      sty(P.hp, 'width', `${Math.max(0, p.hp / p.maxHp) * 100}%`);
+      txt(P.hpText, `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`);
       P.el.classList.toggle('downed', p.downed);
       P.pass.classList.toggle('on', passiveActive(p, w));
       // 🌳 아직 배우지 않은 것: 어둡게 + 배우는 레벨
@@ -310,36 +318,36 @@ export class Hud {
       p.slots.forEach((s, k) => {
         const lk = p.locked(k);
         P.skills[k].el.classList.toggle('locked', lk);
-        if (lk) P.skills[k].lock.textContent = `Lv ${p.lockLv(k)}`;
+        if (lk) txt(P.skills[k].lock, `Lv ${p.lockLv(k)}`);
         const tot = p.cooldownOf(k);
         // 냉기 줄기: 기본 공격 칸이 자원 게이지 (과열이면 빨강)
         const res = k === 0 && s.def.id === 'stream' ? 1 - p.frost.v / CONFIG.ice.stream.resource : 0;
-        P.skills[k].cd.style.height = `${k === 0 ? res * 100 : tot > 0 ? (s.cd / tot) * 100 : 0}%`;
+        sty(P.skills[k].cd, 'height', `${k === 0 ? res * 100 : tot > 0 ? (s.cd / tot) * 100 : 0}%`);
         P.skills[k].el.classList.toggle('over', k === 0 && p.frost.over > 0 && s.def.id === 'stream');
-        P.skills[k].key.textContent = keys[k];
+        txt(P.skills[k].key, keys[k]);
       });
       const ult = P.skills[3];
-      P.ultFill.style.height = `${(p.ult / CONFIG.ult.max) * 100}%`;
+      sty(P.ultFill, 'height', `${(p.ult / CONFIG.ult.max) * 100}%`);
       ult.el.classList.toggle('ready', p.ultReady());
       ult.el.classList.toggle('locked', !p.has('ult'));
-      if (!p.has('ult')) ult.lock.textContent = 'Lv 5';
-      ult.key.textContent = keys[3];
+      if (!p.has('ult')) txt(ult.lock, 'Lv 5');
+      txt(ult.key, keys[3]);
       const dk = P.skills[4];
-      dk.cd.style.height = `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`;
-      dk.key.textContent = keys[4];
+      sty(dk.cd, 'height', `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`);
+      txt(dk.key, keys[4]);
       P.arts.forEach((A, j) => {
         const a = p.arts[j];
         const id = a?.id ?? '';
         if (A.id !== id) {
           A.id = id;
           const d = id ? ARTIFACTS[id as ArtifactId] : null;
-          A.icon.textContent = d ? d.icon : '·';
+          txt(A.icon, d ? d.icon : '·');
           A.el.className = `skill art${d ? ` r-${d.rarity}` : ' empty'}`;
           A.el.title = d ? `${d.name} — ${d.desc(artPower(d.id, a.lv))}` : '빈 칸 (일시정지 → 🎒 아티팩트)';
         }
-        A.lv.textContent = id ? `Lv${a.lv}` : '';
-        A.cd.style.height = `${id ? Math.min(1, a.cd / artCd(id as ArtifactId)) * 100 : 0}%`;
-        A.key.textContent = keys[5 + j] ?? '';
+        txt(A.lv, id ? `Lv${a.lv}` : '');
+        sty(A.cd, 'height', `${id ? Math.min(1, a.cd / artCd(id as ArtifactId)) * 100 : 0}%`);
+        txt(A.key, keys[5 + j] ?? '');
       });
     });
     // 🌳 팀 레벨 · 경험치
@@ -348,7 +356,7 @@ export class Hud {
     if (this.lvShown !== w.team.level) {
       this.lvShown = w.team.level;
       const n = this.coopEl.querySelector('.tl-n') as HTMLElement;
-      n.textContent = w.team.level >= MAX_LEVEL ? 'Lv 10 MAX' : `Lv ${w.team.level}`;
+      txt(n, w.team.level >= MAX_LEVEL ? 'Lv 10 MAX' : `Lv ${w.team.level}`);
       n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
     }
     // 협동 게이지
@@ -362,18 +370,18 @@ export class Hud {
     const near = w.allies.nearCount(cx, cz), total = w.allies.list.filter((q) => q.state !== 'gone' && q.state !== 'leave').length;
     const quad = full && near >= 2;
     const t = w.sixReady && full ? '🌈 여섯 공명! 둘이 동시에 궁극기' : quad ? '🌟 사중 합심기 가능! 붙어서 동시에 궁극기' : full ? (this.touch ? '합체 궁극기 가능! 붙어서 둘 다 궁극기' : '합체 궁극기 가능! 붙어서 동시에 궁극기') : '';
-    if (lab.textContent !== t) { lab.textContent = t; (lab as HTMLElement).style.display = t ? '' : 'none'; }
+    if (lab.textContent !== t) { txt(lab, t); sty(lab, 'display', t ? '' : 'none'); }
     this.coopEl.classList.toggle('quad', quad || (w.sixReady && full));
     // 동료가 곁에 있을 때만
     const ak = total && near ? `🤝 동료 ${near}/${total}${quad ? ' · 합심 가능' : ''}` : '';
-    if (ak !== this.allyKey) { this.allyKey = ak; const an = this.coopEl.querySelector('.ally-n') as HTMLElement; an.textContent = ak; an.style.display = ak ? '' : 'none'; }
+    if (ak !== this.allyKey) { this.allyKey = ak; const an = this.coopEl.querySelector('.ally-n') as HTMLElement; txt(an, ak); sty(an, 'display', ak ? '' : 'none'); }
     const wt = w.war.hudText();
-    if (wt !== this.warKey) { this.warKey = wt; this.warEl.textContent = wt; this.warEl.style.display = wt ? '' : 'none'; this.warEl.classList.toggle('stable', w.war.front === 'stable'); }
-    this.ashEl.style.display = settings.ash && wt && w.war.front !== 'stable' ? '' : 'none';
+    if (wt !== this.warKey) { this.warKey = wt; txt(this.warEl, wt); sty(this.warEl, 'display', wt ? '' : 'none'); this.warEl.classList.toggle('stable', w.war.front === 'stable'); }
+    sty(this.ashEl, 'display', settings.ash && wt && w.war.front !== 'stable' ? '' : 'none');
     if (this.resT > 0 && (this.resT -= dt) <= 0) { this.resEl.classList.remove('show'); this.glowEl.classList.remove('show'); }
     // 보스 바
     for (const b of this.bosses) {
-      b.fill.style.width = `${Math.max(0, b.e.hp / b.e.maxHp) * 100}%`;
+      sty(b.fill, 'width', `${Math.max(0, b.e.hp / b.e.maxHp) * 100}%`);
       b.el.classList.toggle('dead', b.e.dead);
       b.el.classList.toggle('enraged', b.e.enraged);
     }
@@ -384,8 +392,8 @@ export class Hud {
       const s = this.project(f.x, f.y + f.t * f.rise, f.z);
       // 피해 숫자: 크게 튀어나왔다가 제 크기로
       const k = f.pop > 1 ? 1 + (f.pop - 1) * Math.max(0, 1 - f.t / CONFIG.feel.numPopTime) : 1;
-      f.el.style.transform = `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)${k !== 1 ? ` scale(${k.toFixed(3)})` : ''}`;
-      f.el.style.opacity = String(Math.min(1, (f.life - f.t) * 4));
+      sty(f.el, 'transform', `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)${k !== 1 ? ` scale(${k.toFixed(3)})` : ''}`);
+      sty(f.el, 'opacity', String(Math.min(1, (f.life - f.t) * 4)));
       return true;
     });
     // 화면 밖 동료 화살표
@@ -393,12 +401,12 @@ export class Hud {
       const s = this.project(p.x, p.y + 0.6, p.z);
       const a = this.arrows[i];
       const off = Math.abs(s.nx) > 0.96 || Math.abs(s.ny) > 0.92;
-      a.style.display = off ? 'block' : 'none';
+      sty(a, 'display', off ? 'block' : 'none');
       if (off) {
         const cx = Math.max(-0.92, Math.min(0.92, s.nx)), cy = Math.max(-0.86, Math.min(0.86, s.ny));
-        a.style.left = `${(cx * 0.5 + 0.5) * window.innerWidth}px`;
-        a.style.top = `${(-cy * 0.5 + 0.5) * window.innerHeight}px`;
-        a.style.transform = `translate(-50%,-50%) rotate(${Math.atan2(s.nx, s.ny)}rad)`;
+        sty(a, 'left', `${(cx * 0.5 + 0.5) * window.innerWidth}px`);
+        sty(a, 'top', `${(-cy * 0.5 + 0.5) * window.innerHeight}px`);
+        sty(a, 'transform', `translate(-50%,-50%) rotate(${Math.atan2(s.nx, s.ny)}rad)`);
       }
     });
     // 깔끔하게: 평소엔 비워 두고, 저주·상점방(동전)일 때만 짧게
@@ -427,7 +435,7 @@ export class Hud {
       const rk = rd ? `${rd[0]}/${rd[1]}/${rd[2]}` : '';
       if (rk !== this.raidKey) {
         this.raidKey = rk;
-        this.raidEl.style.display = rd ? 'block' : 'none';
+        sty(this.raidEl, 'display', rd ? 'block' : 'none');
         if (rd) this.raidEl.innerHTML = `⚔️ 레이드 <b>웨이브 ${rd[0]}/${rd[1]}</b> · 남은 적 <b>${rd[2]}</b>`;
       }
       if (ch) this.label('chal', `남은 시간 ${Math.ceil(ch.t)}초`, ch.x, 3.4, ch.z, `altar challenge timer${ch.t <= 10 ? ' hurry' : ''}`);
@@ -442,10 +450,12 @@ export class Hud {
     this.labels.forEach((l, id) => {
       if (!l.seen) { l.el.remove(); this.labels.delete(id); return; }
       const s = this.project(l.x, l.y, l.z);
-      l.el.style.transform = `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)`;
+      sty(l.el, 'transform', `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)`);
     });
-    this.minimap.draw(w);
+    // 미니맵은 1초에 15번이면 충분하다 (매 프레임 그리면 폰에서 아깝다)
+    if ((this.mapT -= dt) <= 0) { this.mapT = CONFIG.perf.minimapEvery; this.minimap.draw(w); }
   }
+  private mapT = 0;
 
   clearFloats() { this.floats.forEach((f) => f.el.remove()); this.floats = []; }
 }

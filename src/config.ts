@@ -557,7 +557,7 @@ export const CONFIG = {
       weights: { plaza_circle: 3, hall_U: 2, terraced: 2, gallery: 2, pit_bridges: 1 }, boss: 'king' } as FloorStyle,
   },
   /** 성능: 플레이어에게서 먼 적은 이 간격(초)으로만 업데이트 */
-  perf: { farEnemyDist: 26, farEnemyStep: 0.12 },
+  perf: { farEnemyDist: 26, farEnemyStep: 0.12, minimapEvery: 1 / 15 },
   /** 적 길찾기 */
   path: {
     /** 한 프레임에 모든 적이 합쳐 탐색할 수 있는 칸 수 */
@@ -909,7 +909,9 @@ export const CONFIG = {
   face: { hurt: 0.6, ult: 2.2, happy: 2.2, revive: 1.8 },
   /** ✨ 파티클 예산: [컴퓨터, 폰] 최대 개수 · 레시피 배율. 3단계 이상 품질을 낮추면 lowMul을 더 곱한다 */
   particles: { cap: [2000, 1100], mul: [1, 0.65], lowMul: 0.6, lowQ: 0.6 },
-  autoQuality: { slowFps: 45, hold: 3, pr: [1.2, 1.0], touchStart: 1, maxStep: 5 },
+  autoQuality: { slowFps: 45, hold: 3, pr: [1.2, 1.0], touchStart: 1, maxStep: 5,
+    /** 그래픽 품질별 해상도 배율 (화면 배율보다 커지지 않음). 폰 '중간'은 1.25 (1.5보다 GPU 약 27% 가벼움) */
+    prBy: { touch: { low: 1, mid: 1.25, high: 1.5 }, desk: { low: 1, mid: 1.5, high: 2 } } },
   /** 🛤️ 두 갈래 길 스킬트리 (content/paths). fullNeed: Lv1~9에서 같은 길을 이만큼 고르면 Lv10이 '완전 각성' */
   paths: {
     fullNeed: 6,

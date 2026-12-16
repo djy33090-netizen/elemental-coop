@@ -515,7 +515,8 @@ export class Game {
     const q = settings.quality;
     const dpr = window.devicePixelRatio || 1;
     const A = CONFIG.autoQuality, st = this.perfStep;
-    let pr = q === 'low' ? 1 : q === 'mid' ? Math.min(1.5, dpr) : Math.min(this.touch ? 1.5 : 2, dpr);
+    const PR = CONFIG.autoQuality.prBy[this.touch ? 'touch' : 'desk'];
+    let pr = Math.min(PR[q], dpr);
     if (st >= 2) pr = Math.min(pr, A.pr[0]);
     if (st >= 4) pr = Math.min(pr, A.pr[1]);
     if (this.renderer.getPixelRatio() !== pr) {
@@ -539,7 +540,8 @@ export class Game {
     if (this.bloom) this.bloom.enabled = q !== 'low' && st < 3;
     if (this.tiltH) this.tiltH.enabled = q === 'high';
     if (this.tiltV) this.tiltV.enabled = q === 'high';
-    if (this.fxaa) this.fxaa.enabled = q !== 'low';
+    // 폰 화면은 촘촘해서 '중간'에선 가장자리 다듬기(FXAA) 없이도 깔끔하다 → GPU 약 1/4 절약
+    if (this.fxaa) this.fxaa.enabled = q === 'high' || (q === 'mid' && !this.touch);
     const P = CONFIG.particles, k = this.touch ? 1 : 0;
     const low = (st >= 3 ? P.lowMul : 1) * (q === 'low' ? P.lowQ : 1);
     this.world?.particles.setBudget(Math.round(P.cap[k] * low), P.mul[k] * low);
