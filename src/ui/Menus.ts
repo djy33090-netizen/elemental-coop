@@ -378,7 +378,7 @@ function recordLine() {
 /** 이어하기 버튼에 보여 줄 저장 요약 */
 export interface SaveInfo { label: string; pair: string; time: number; mode: string }
 
-export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex' | 'meta' | 'hard' | 'continue') => void, save: SaveInfo | null = null) {
+export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, onStart: (m: Mode | 'online' | 'codex' | 'meta' | 'hard' | 'continue' | 'opening') => void, save: SaveInfo | null = null) {
   const el = h('div', 'overlay title');
   const ctl = touch ? `
     <div class="ctl">
@@ -406,7 +406,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
       <button class="mode duo">2인 플레이<small>${touch ? '한 기기에서 같이' : 'Enter / 패드 A'}</small></button>
       <button class="mode online">온라인 같이하기<small>각자 자기 폰으로</small></button>
     </div>
-    <div class="extras"><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button>${records.get().clears > 0 ? `<button class="xbtn hardbtn${meta.hard ? ' on' : ''}">😈 어려움 <small>${meta.hard ? '켜짐' : '꺼짐'}</small></button>` : ''}</div>
+    <div class="extras"><button class="xbtn openbtn">🎬 오프닝</button><button class="xbtn codexbtn">📖 반응 도감 <small>${codex.count}/${REACTION_DEFS.length}</small></button>${records.get().clears > 0 ? `<button class="xbtn hardbtn${meta.hard ? ' on' : ''}">😈 어려움 <small>${meta.hard ? '켜짐' : '꺼짐'}</small></button>` : ''}</div>
     ${recordLine()}
     ${ctl}
     <div class="tips">핵심 콤보: 얼음 고양이가 냉기 줄기로 <b>빙결</b>🧊 → 불꽃 강아지가 쏘면 <b>산산조각</b> (일반 적 즉사, 파편이 옆 적을 얼려 연쇄) · 반쯤 언 적에게 불 = <b>증기 폭발</b> · 화상 적에게 얼음 = 증기 폭발 · 화상 적에게 전사 강타 = <b>화염 분쇄</b><br>
@@ -418,6 +418,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
   el.querySelector('.duo')!.addEventListener('click', () => onStart('duo'));
   el.querySelector('.online')!.addEventListener('click', () => onStart('online'));
   el.querySelector('.codexbtn')!.addEventListener('click', () => onStart('codex'));
+  el.querySelector('.openbtn')!.addEventListener('click', () => onStart('opening'));
   el.querySelector('.metabtn')?.addEventListener('click', () => onStart('meta'));
   el.querySelector('.hardbtn')?.addEventListener('click', () => onStart('hard'));
   parent.appendChild(el);

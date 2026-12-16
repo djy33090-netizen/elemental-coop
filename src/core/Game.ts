@@ -39,6 +39,7 @@ import { achievements } from '../progression/Achievements';
 import { pairBond, pairKey } from '../content/pairs';
 import { well, setWell, wellReward, wellSave, dailySeed, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
 import { Camp } from '../ui/Camp';
+import { Opening } from '../ui/Opening';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -82,7 +83,7 @@ import { loadRun, saveRun, clearRun, RUN_VERSION, type RunSave } from '../progre
 import type { Stats } from './World';
 import { skillTreeHtml } from '../ui/SkillTreeScreen';
 import { PauseMenu } from '../ui/PauseMenu';
-import { CHARACTERS } from '../content/characters';
+import { CHARACTERS, type CharacterId } from '../content/characters';
 import { Tutorial } from '../ui/Tutorial';
 import { settings } from '../ui/Settings';
 import { armory } from '../progression/Armory';
@@ -116,6 +117,8 @@ export class Game {
   private csSent = -1;
   /** 층 사이 야영 장면 (떠 있는 동안 던전 대신 이것을 그린다) */
   private camp: Camp | null = null;
+  /** 🎬 오프닝 애니메이션 (재생 중일 때만) */
+  private opening: Opening | null = null;
   private town: Town | null = null;
   /** 마을의 깊은 우물에서 고른 도전 (다음 판에 적용) */
   private wellPick: { mode: WellMode; threat: number } | null = null;
@@ -400,6 +403,7 @@ export class Game {
       this.rig.resize();
       this.camp?.resize();
       this.town?.resize();
+      this.opening?.resize();
     };
     window.addEventListener('resize', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
@@ -610,8 +614,26 @@ export class Game {
       else if (m === 'meta') this.openMeta();
       else if (m === 'hard') { meta.setHard(!meta.hard); sfx('ui'); this.overlay?.remove(); this.showTitle(); }
       else if (m === 'continue') this.continueRun();
+      else if (m === 'opening') { this.overlay?.remove(); this.overlay = null; this.playOpening(this.kinds, () => this.showTitle()); }
       else this.titlePick(m, true);
     }, this.saveInfo());
+  }
+
+  /** 🎬 오프닝 재생 → 끝나면 then */
+  private playOpening(kinds: CharacterId[], then: () => void) {
+    audio.unlock();
+    // 아직 짝을 안 골랐으면 (타이틀에서 볼 때) 불멍 & 빙냥
+    const pair = kinds.filter((k) => CHARACTERS.some((c) => c.id === k)).slice(0, 2);
+    const o = new Opening(this.container, pair.length === 2 ? pair : ['fire', 'ice'], this.touch);
+    this.opening = o;
+    const key = (e: KeyboardEvent) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); o.skip(); } };
+    window.addEventListener('keydown', key);
+    o.onEnd = () => {
+      window.removeEventListener('keydown', key);
+      if (this.opening === o) this.opening = null;
+      markOpeningSeen();
+      then();
+    };
   }
 
   private codexUi: { el: HTMLElement; close: () => void } | null = null;
@@ -814,7 +836,12 @@ export class Game {
     this.charSel = cs;
     // 대화창 초상화를 미리 만들어 둔다 (게임 시작 순간이 무거워지지 않게)
     setTimeout(() => portraits(), 400);
-    this.charSel.onDone = (k) => { this.charSel = null; this.kinds = k; this.staffs = cs.chosenStaffs(); this.touchPads.forEach((t) => t.show(true)); this.newRun(mode, false); };
+    this.charSel.onDone = (k) => {
+      this.charSel = null; this.kinds = k; this.staffs = cs.chosenStaffs();
+      const go = () => { this.touchPads.forEach((t) => t.show(true)); this.newRun(mode, false); };
+      // 🎬 처음 한 번은 오프닝부터 (온라인은 둘이 맞춰야 하니 건너뛴다)
+      if (!this.role && !openingSeen()) this.playOpening(k, go); else go();
+    };
     this.state = 'select';
   }
 
@@ -1335,6 +1362,9 @@ export class Game {
     const frozen = this.pauseMenu.open && !this.role;
     if (frozen) {
       // 멈춤: 로직은 멈추고 화면은 계속 그린다
+    } else if (this.opening) {
+      // 🎬 오프닝 중: 패드 A로 건너뛰기만 (키보드는 오프닝이 직접 받는다)
+      if (this.pad.read().confirm) this.opening.skip();
     } else if (this.state === 'title' && this.codexUi) {
       // 도감이 열려 있으면 닫기만
       if (this.kb.wasPressed('Escape', 'Enter', 'Space') || this.pad.read().confirm) this.codexUi.close();
@@ -1433,6 +1463,7 @@ export class Game {
     const w = this.world;
     if (this.state === 'result') return w.stats.cleared ? 'ending' : 'defeat';
     if (this.state === 'town') return 'town';
+    if (this.opening) return 'prologue';
     if (this.state === 'title' || this.state === 'lobby' || this.state === 'select' || !w.dungeon) return 'title';
     if (this.state === 'camp' || this.camp) return 'camp';
     // 이야기 장면: 장면이 정한 곡 (프롤로그·슬픈 장면·치유 뒤)
@@ -1759,6 +1790,11 @@ export class Game {
 
   private render(dt: number) {
     const w = this.world;
+    if (this.opening) {
+      this.opening.update(dt);
+      if (this.opening) this.renderer.render(this.opening.scene, this.opening.camera);
+      return;
+    }
     w.healed.update(dt);
     if (this.town) {
       this.renderer.render(this.town.scene, this.town.camera);
@@ -2480,3 +2516,7 @@ export class Game {
     this.netInfo.style.display = 'none';
   }
 }
+
+/** 오프닝을 본 적 있나 (localStorage, 실패해도 게임은 그대로) */
+function openingSeen() { try { return localStorage.getItem('ef-opening-seen') === '1'; } catch { return false; } }
+function markOpeningSeen() { try { localStorage.setItem('ef-opening-seen', '1'); } catch { /* 저장 실패해도 괜찮다 */ } }

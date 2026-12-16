@@ -938,3 +938,21 @@ canvas { display: block; }
 /* ⚔️ 도감: 중간보스 카드 */
 .ccard.mid { --c: #ff9a40; }
 .ccard .mreward { margin-top: 4px; color: #ffd09a; }
+
+/* 🎬 오프닝 */
+.opening { position: absolute; inset: 0; z-index: 30; pointer-events: auto; cursor: pointer; transition: opacity 0.35s; }
+.opening.out { opacity: 0; pointer-events: none; }
+.op-bar { position: absolute; left: 0; right: 0; height: 9vh; background: #000; }
+.op-bar.top { top: 0; } .op-bar.bot { bottom: 0; }
+.op-cap { position: absolute; left: 50%; bottom: calc(9vh + 18px); transform: translate(-50%, 8px); width: min(88vw, 760px); text-align: center;
+  font-size: clamp(16px, 2.6vw, 24px); line-height: 1.5; color: #f4ecff; text-shadow: 0 2px 6px #000, 0 0 18px rgba(0,0,0,0.8); opacity: 0; transition: opacity 0.6s, transform 0.6s; }
+.op-cap.show { opacity: 1; transform: translate(-50%, 0); }
+.op-cap b { color: #d8a0ff; }
+.op-cap small { display: block; font-size: 0.7em; color: #c8b8d8; margin-top: 4px; }
+.op-title { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0.92); text-align: center; font-size: clamp(40px, 8vw, 84px); font-weight: 900; color: #fff;
+  text-shadow: 0 4px 14px rgba(0,0,0,0.7); opacity: 0; transition: opacity 1s, transform 1.2s; pointer-events: none; }
+.op-title.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.op-title .tf { color: #ff8a3a; } .op-title .ti { color: #8ad8ff; }
+.op-title small { display: block; font-size: 0.24em; font-weight: 600; color: #ffe8d0; margin-top: 6px; letter-spacing: 0.2em; }
+.op-skip { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(9vh + 10px); padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35);
+  background: rgba(0,0,0,0.45); color: #ddd; font-size: 13px; }
