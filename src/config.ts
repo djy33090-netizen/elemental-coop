@@ -65,6 +65,9 @@ export const CONFIG = {
     buffer: 0.15,
     /** 톡 쳤을 때 앞에 적이 없으면 이 거리 안 가장 가까운 적(짝이 때리던 적 먼저) */
     assistRange: 8,
+    /** 🎯 조준 스틱 보정: 스틱 방향에서 cone(라디안) 안·range 안의 적이 있으면 그 적 쪽으로 방향을 맞춰 준다
+     *  (방향이 가까운 적을 먼저, 거리는 덜 따진다) */
+    stickAssist: { cone: 0.55, range: 11, distWeight: 0.35 },
     /** 저스트 회피: 회피 시작 뒤 이 시간 안에 공격을 피하면 잔상 */
     justWindow: 0.25,
     /** 연타 음높이: window초 안에 이어 맞히면 반음씩 (최대 max) */

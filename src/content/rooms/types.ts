@@ -25,6 +25,8 @@ export interface RoomBuilder {
   carve: (u: number, v: number) => void;
   /** 액체 (없으면 지역 테마에 맞는 액체: 용암 지역은 용암, 나머지는 물) */
   liquid: (u: number, v: number, kind?: Liquid) => void;
+  /** 🌉 나무 다리: 액체 칸을 언제나 건널 수 있는 판자 바닥으로 */
+  deck: (u: number, v: number) => void;
   chest: (u: number, v: number) => void;
   /** 바닥 높이 (-2 ~ 2). 벽 앞 2칸 띠는 문·장식 때문에 항상 0단으로 남는다 */
   height: (u: number, v: number, level: number) => void;

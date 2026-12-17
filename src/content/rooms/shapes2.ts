@@ -24,6 +24,14 @@ export const SHAPE_ROOMS_2: RoomTemplate[] = [
         if (isl.some(([cu, cv, r]) => (u - cu) ** 2 + (v - cv) ** 2 <= r * r + 1)) continue;
         b.liquid(u, v);
       }
+      // 🌉 나무 다리 (2칸 폭): 가운데 섬 ↔ 다른 섬마다, 그리고 가운데 섬 ↔ 양쪽 물가(벽가 길)
+      const bridge = (u0: number, v0: number, u1: number, v1: number) => {
+        const su = Math.sign(u1 - u0) || 1, sv = Math.sign(v1 - v0) || 1;
+        for (let u = u0; u !== u1 + su; u += su) for (const o of [0, 1]) b.deck(u, v0 + o);
+        for (let v = v0; v !== v1 + sv; v += sv) for (const o of [0, 1]) b.deck(u1 + o, v);
+      };
+      for (const [cu, cv] of isl.slice(1)) bridge(0, 0, cu, cv);
+      for (const s of [-1, 1]) bridge(0, 0, s * (iu + 1), 0);
       // 섬 위 소품
       for (const [cu, cv] of isl.slice(1)) if (b.rnd() < 0.5) b.prop(cu, cv, 'crystal');
     },

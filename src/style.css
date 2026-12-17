@@ -1040,3 +1040,41 @@ canvas { display: block; }
 /* 🎨 캐릭터 변형 칩 */
 .cpass .vchip { margin-left: 6px; cursor: pointer; opacity: 0.55; }
 .cpass .vchip.on { opacity: 1; box-shadow: 0 0 0 2px #ffd060; }
+/* 새 캐릭터 체력바·색 (없으면 체력바 채움이 안 보였다) */
+.owl .pname { color: #ffe0a0; }
+.owl .hpfill { background: linear-gradient(#ffe08a, #b07a20); }
+.owl .skill .icon { color: #ffe8b0; }
+.owl .skill .ultfill { background: linear-gradient(#fff0c0, #c09040); }
+.owl .skill.ult.ready { border-color: #ffd070; }
+.octo .pname { color: #e0b0ff; }
+.octo .hpfill { background: linear-gradient(#e8a8ff, #8040c0); }
+.octo .skill .icon { color: #e8c8ff; }
+.octo .skill .ultfill { background: linear-gradient(#a8e0ff, #8040c0); }
+.octo .skill.ult.ready { border-color: #d090ff; }
+.turtle .pname { color: #b0f0a0; }
+.turtle .hpfill { background: linear-gradient(#b0f8a0, #3a9a48); }
+.turtle .skill .icon { color: #c8ffc0; }
+.turtle .skill .ultfill { background: linear-gradient(#d8ffd0, #48b060); }
+.turtle .skill.ult.ready { border-color: #90f090; }
+.raccoon .pname { color: #ffd0a0; }
+.raccoon .hpfill { background: linear-gradient(#ffc890, #c0602a); }
+.raccoon .skill .icon { color: #ffe0c0; }
+.raccoon .skill .ultfill { background: linear-gradient(#ffe8c0, #d07030); }
+.raccoon .skill.ult.ready { border-color: #ffb070; }
+/* ⏱ 폰 버튼: 쿨타임 남은 초 · 궁극기 게이지 고리 (잘 안 보인다는 말에 키움) */
+.tnum { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-weight: 900; font-size: calc(20px * var(--s, 1)); color: #fff; text-shadow: 0 0 4px #000, 0 2px 3px #000; z-index: 3; }
+.tbtn.cooling .ticon { opacity: 0.35; filter: grayscale(1); }
+.tcd.cc { background: conic-gradient(rgba(0,0,0,0.72) calc(var(--p, 0) * 1turn), transparent 0) !important; }
+.tbtn.ult .tnum { font-size: calc(13px * var(--s, 1)); align-items: flex-end; padding-bottom: 6px; }
+.tfill { opacity: 0.7; background: linear-gradient(#ffffff, #b0b8d0); box-shadow: 0 -2px 0 rgba(255,255,255,0.9); }
+.tring { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 2;
+  background: conic-gradient(#ffe070 calc(var(--u, 0) * 1turn), rgba(255,255,255,0.14) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+.tbtn.ult.ready .tring { background: #fff; }
+.tpad.owl .tfill { background: linear-gradient(#fff0c0, #c09040); }
+.tpad.octo .tfill { background: linear-gradient(#a8e0ff, #8040c0); }
+.tpad.turtle .tfill { background: linear-gradient(#d8ffd0, #48b060); }
+.tpad.raccoon .tfill { background: linear-gradient(#ffe8c0, #d07030); }
+.tbtn.ult.locked { filter: grayscale(0.6) brightness(0.8); }
+.tbtn.ult.locked .tnum { font-size: calc(11px * var(--s, 1)); color: #fff2a0; }

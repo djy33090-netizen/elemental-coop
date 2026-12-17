@@ -673,6 +673,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
       pit: (u, q) => { const [x, z] = W(u, q); if (inside(x, z)) { grid.set(x, z, Tile.PIT); has.terrain = true; } },
       carve: (u, q) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.WALL) grid.set(x, z, Tile.FLOOR); },
       liquid: (u, q, kind) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.FLOOR && grid.levelAt(x, z) === 0) { grid.setLiquid(x, z, kind ?? liquidOf(r)); has.terrain = true; } },
+      deck: (u, q) => { const [x, z] = W(u, q); if (inside(x, z) && grid.get(x, z) === Tile.LIQUID) { const i = grid.idx(x, z); grid.set(x, z, Tile.FLOOR); grid.liquid[i] = 0; grid.deck[i] = 1; } },
       chest: (u, q) => {
         const [x, z] = W(u, q);
         if (!r.special) { data.chests.push({ x, z, room: r.id }); return; }

@@ -1,4 +1,5 @@
 import { ARTIFACTS, artCd } from '../content/artifacts';
+import { LEVEL_KIND } from '../content/paths';
 import { emptyCommand, type InputSource, type PlayerCommand } from '../core/Input';
 import { CHARACTERS } from '../content/characters';
 import type { Player } from '../players/Player';
@@ -73,7 +74,7 @@ export class TouchPad implements InputSource {
   private aim: Stick | null = null;
   private held = new Set<BtnId>();
   private pressed = new Set<BtnId>();
-  private btns = new Map<BtnId, { el: HTMLElement; icon: HTMLElement; cd: HTMLElement; fill?: HTMLElement }>();
+  private btns = new Map<BtnId, { el: HTMLElement; icon: HTMLElement; cd: HTMLElement; fill?: HTMLElement; ring?: HTMLElement; num: HTMLElement }>();
   /** 🎯 스킬 버튼을 누른 채 끈 방향·거리 (-1..1, y는 화면 위쪽이 +) */
   private skillAim = { x: 0, y: 0, id: null as BtnId | null, ox: 0, oy: 0 };
 
@@ -93,10 +94,13 @@ export class TouchPad implements InputSource {
     for (const id of ids) {
       const b = div(`tbtn ${id}`, this.el);
       const fill = id === 'ult' ? div('tfill', b) : undefined;
+      // 궁극기: 버튼 둘레를 시계 방향으로 채우는 고리 + 몇 % 찼는지
+      const ring = id === 'ult' ? div('tring', b) : undefined;
       const cd = div('tcd', b);
       const icon = div('ticon', b);
+      const num = div('tnum', b);
       this.bindButton(b, id);
-      this.btns.set(id, { el: b, icon, cd, fill });
+      this.btns.set(id, { el: b, icon, cd, fill, ring, num });
     }
     this.btns.get('dodge')!.icon.textContent = '↯';
     this.btns.get('swap')?.icon.replaceChildren('⇄');
@@ -167,15 +171,20 @@ export class TouchPad implements InputSource {
       const s = p.slots[i];
       if (b.icon.textContent !== s.def.icon) b.icon.textContent = s.def.icon;
       const tot = p.cooldownOf(i);
-      this.cdShow(id, b, tot > 0 && i > 0 ? s.cd / tot : 0);
+      this.cdShow(id, b, tot > 0 && i > 0 ? s.cd / tot : 0, i > 0 ? s.cd : 0);
       b.el.classList.toggle('locked', p.locked(i));
     }
     const u = this.btns.get('ult')!;
     if (u.icon.textContent !== p.ultDef.icon) u.icon.textContent = p.ultDef.icon;
-    u.fill!.style.height = `${(p.ult / CONFIG.ult.max) * 100}%`;
+    const uk = Math.max(0, Math.min(1, p.ult / CONFIG.ult.max));
+    u.fill!.style.height = `${uk * 100}%`;
+    u.ring!.style.setProperty('--u', uk.toFixed(3));
+    // 잠겨 있으면 몇 레벨에 열리는지, 열렸으면 몇 % 찼는지
+    const ut = !p.has('ult') ? `🔒Lv${LEVEL_KIND.indexOf('ult') + 1}` : p.ultReady() ? '' : `${Math.floor(uk * 100)}%`;
+    if (u.num.textContent !== ut) u.num.textContent = ut;
     u.el.classList.toggle('ready', p.ultReady());
     u.el.classList.toggle('locked', !p.has('ult'));
-    this.cdShow('dodge', this.btns.get('dodge')!, p.dodgeCd / CONFIG.dodge.cooldown);
+    this.cdShow('dodge', this.btns.get('dodge')!, p.dodgeCd / CONFIG.dodge.cooldown, p.dodgeCd);
     // 🎒 아티팩트 버튼: 아이콘 + 쿨타임 (빈 칸은 숨김)
     (['art1', 'art2'] as const).forEach((bid, j) => {
       const b = this.btns.get(bid)!, a = p.arts[j];
@@ -189,10 +198,14 @@ export class TouchPad implements InputSource {
     if (f) { const t = follow ? '함께' : '대기'; if (f.icon.textContent !== t) f.icon.textContent = t; f.el.classList.toggle('on', !!follow); }
   }
 
-  /** ✋ 쿨다운은 버튼 자체에: 시계 방향으로 차오르고, 다 차면 0.2초 반짝 + 작은 '딩' (숫자 없음) */
+  /** ✋ 쿨다운은 버튼 자체에: 시계 방향으로 차오르고 남은 초를 보여 주며, 다 차면 0.2초 반짝 + 작은 딩 */
   private cdLeft = new Map<BtnId, number>();
-  private cdShow(id: BtnId, b: { el: HTMLElement; cd: HTMLElement }, k: number) {
+  private cdShow(id: BtnId, b: { el: HTMLElement; cd: HTMLElement; num: HTMLElement }, k: number, sec = 0) {
     k = Math.max(0, Math.min(1, k));
+    // ⏱ 남은 초를 크게 (1초 아래는 소수 한 자리) + 쿨타임 중에는 아이콘을 흐리게
+    const t = k > 0 && sec > 0.05 ? (sec < 1 ? sec.toFixed(1) : String(Math.ceil(sec))) : '';
+    if (b.num.textContent !== t) b.num.textContent = t;
+    b.el.classList.toggle('cooling', t !== '');
     const prev = this.cdLeft.get(id) ?? 0;
     if (Math.abs(prev - k) > 0.004 || (k === 0 && prev !== 0)) {
       b.cd.classList.add('cc');

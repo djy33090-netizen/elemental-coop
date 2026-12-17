@@ -222,6 +222,12 @@ export class WorldMesh {
       column(x, z, lv - 2, p);
       if (t === Tile.DOOR) { vol.set(x, lv - 1, z, PLANK); continue; }
       if (grid.stair[grid.idx(x, z)]) { vol.set(x, lv - 1, z, STAIR); continue; }
+      // 🌉 물 위 나무 다리: 판자 + 물가 쪽 낮은 말뚝
+      if (grid.deck[grid.idx(x, z)]) {
+        vol.set(x, lv - 1, z, PLANK);
+        if (hash(x, z, 9) < 0.35) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (grid.isLiquid(x + dx, z + dz)) { put(details, x + dx * 0.42, lv + 0.12, z + dz * 0.42, 0.14, 0.4, 0.14, 0x6a4a30, 0.1); break; }
+        continue;
+      }
       if (lv !== 0) vol.set(x, lv - 2, z, p.cliff);
       // 바닥: 얼룩 잡음으로 주 재질 / 보조 / 돌
       const n = blobNoise(x, z);

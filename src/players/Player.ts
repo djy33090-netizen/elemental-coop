@@ -277,8 +277,10 @@ export abstract class Player extends Actor {
     if (Math.hypot(cmd.aimX, cmd.aimY) > 0.3) {
       const wx = (cmd.aimX - cmd.aimY) * S2, wz = (-cmd.aimX - cmd.aimY) * S2;
       this.aimAngle = Math.atan2(wx, wz);
-      const t = this.assist(w, this.aimAngle, 0.35);
+      // 🎯 스틱 보정: 대충 적 쪽으로 밀면 그 적을 향해 쏜다
+      const t = this.stickAssist(w, this.aimAngle);
       const reach = 3 + Math.min(1, Math.hypot(cmd.aimX, cmd.aimY)) * 5;
+      if (t) this.aimAngle = Math.atan2(t.x - this.x, t.z - this.z);
       this.aimPoint = t ? { x: t.x, z: t.z } : { x: this.x + Math.sin(this.aimAngle) * reach, z: this.z + Math.cos(this.aimAngle) * reach };
       this.aimed = true;
       return;
@@ -464,6 +466,24 @@ export abstract class Player extends Actor {
   }
 
   /** 방향 cone 안의 가장 가까운 적 (보이는 적만) */
+  /** 조준 스틱 보정 대상: 스틱 방향과 각도가 가까운 적 우선 (거리는 조금만 따진다) */
+  private stickAssist(w: World, angle: number) {
+    const A = CONFIG.feel.stickAssist;
+    let best = null as null | { x: number; z: number }, bs = Infinity;
+    for (const e of w.enemies) {
+      if (e.dead || e.untargetable || e.prop || e.spawnT > 0) continue;
+      const dx = e.x - this.x, dz = e.z - this.z, d = Math.hypot(dx, dz);
+      if (d > A.range || d < 0.01) continue;
+      let da = Math.atan2(dx, dz) - angle;
+      da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
+      if (da > A.cone) continue;
+      const s = da / A.cone + (d / A.range) * A.distWeight;
+      if (s >= bs || !w.lineOfSight(this.x, this.z, e.x, e.z, 0.8)) continue;
+      bs = s; best = e;
+    }
+    return best;
+  }
+
   assist(w: World, angle: number, cone: number) {
     let best = null as null | { x: number; z: number; d: number };
     for (const e of w.enemies) {
