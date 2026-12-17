@@ -358,9 +358,7 @@ export class Game {
     this.world.merge.onChange = (on) => {
       const M = this.world.merge;
       if (on && M.body && M.rider) this.hud.edgeGlow([elColorOf(M.body.element), elColorOf(M.rider.element)]);
-      if (this.role === 'host') this.net?.send({ t: 'mgc', on });
     };
-    this.world.merge.onBlock = (perfect) => { if (this.role === 'host') this.net?.send({ t: 'mgb', perfect }); };
     this.world.onFusionUlt = (x, z) => {
       if (this.role === 'guest') return;
       if (this.role === 'host') this.net?.send({ t: 'ult', p: -1, id: 'fusion', x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });

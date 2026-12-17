@@ -440,16 +440,19 @@ export class Hud {
     // 🏷️ 머리 위 이름표 (이름 · 레벨 · 체력바)
     this.plates.forEach((pl, i) => {
       const p = w.players[i];
-      if (!p || p.dead || !this.camera) { sty(pl.el, 'display', 'none'); return; }
-      const s = this.project(p.x, p.y + CONFIG.view.plateY, p.z);
+      if (!p || p.dead || p.riding || !this.camera) { sty(pl.el, 'display', 'none'); return; }
+      const mb = w.merge.body === p && w.merge.def; // 🤝 합체체: 합체 이름 + 남은 초
+      const s = this.project(p.x, p.y + CONFIG.view.plateY * (mb ? CONFIG.merge.scale : 1), p.z);
       const off = Math.abs(s.nx) > 1 || Math.abs(s.ny) > 1;
       sty(pl.el, 'display', off ? 'none' : '');
       if (off) return;
       const info = this.plateInfo(i);
-      const key = `${info.name}|${w.team.level}|${info.me ? 1 : 0}|${p.downed ? 1 : 0}`;
+      const mt = mb ? Math.max(0, Math.ceil(w.merge.t)) : 0;
+      const key = `${info.name}|${w.team.level}|${info.me ? 1 : 0}|${p.downed ? 1 : 0}|${mb ? mb.name + mt : ''}`;
       if (key !== pl.key) {
         pl.key = key;
-        pl.name.innerHTML = `${info.me ? '▼ ' : ''}${esc(info.name || p.displayName)} <small>Lv ${w.team.level}</small>`;
+        pl.name.innerHTML = mb ? `🤝 ${esc(mb.name)} <small>${mt}초</small>` : `${info.me ? '▼ ' : ''}${esc(info.name || p.displayName)} <small>Lv ${w.team.level}</small>`;
+        pl.el.classList.toggle('merged', !!mb);
         pl.el.classList.toggle('me', info.me);
         pl.el.classList.toggle('down', p.downed);
         pl.el.style.setProperty('--uc', `#${(p.element === 'none' ? 0xffd890 : ELEMENT_COLOR[p.element]).toString(16).padStart(6, '0')}`);

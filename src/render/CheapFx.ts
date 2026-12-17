@@ -43,7 +43,7 @@ export class BlobShadows {
       this.m.compose(this.v, this.q, this.s);
       this.mesh.setMatrixAt(n++, this.m);
     };
-    for (const p of w.players) if (!p.dead) put(p.x, p.z, C().shadowPlayer);
+    for (const p of w.players) if (!p.dead && !p.riding) put(p.x, p.z, C().shadowPlayer * (w.merge.body === p ? CONFIG.merge.scale : 1));
     for (const e of w.enemies) if (!e.dead && e.group.visible) put(e.x, e.z, Math.max(0.3, e.radius * 1.1));
     this.mesh.count = n;
     this.mesh.instanceMatrix.needsUpdate = true;

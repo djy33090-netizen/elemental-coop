@@ -98,6 +98,7 @@ export function makeSnapshot(w: World) {
     al: w.allies.net(),
     wr: w.war.net(),
     iw: w.iceWalls.net(),
+    mg: w.merge.net(w),
   };
 }
 export type Snapshot = ReturnType<typeof makeSnapshot>;
@@ -211,6 +212,7 @@ export class SnapshotView {
       w.dungeon?.setRemoteChallenge(s.ch ?? null);
       w.dungeon?.setRemoteRaid(s.rd ?? null);
       w.iceWalls.applyNet(s.iw, w);
+      w.merge.applyNet(s.mg ?? null, w); // 🤝 합체 상태
     } else {
       w.projectiles.coast(dt);
     }

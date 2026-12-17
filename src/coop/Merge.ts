@@ -334,6 +334,30 @@ export class Merge {
     }
   }
 
+  /** 친구 화면: 방장이 보낸 합체 상태를 따라간다 (기술·피해는 방장이 계산하고, 연출은 이미 따로 온다) */
+  applyNet(a: number[] | null, w: World) {
+    if (!a) {
+      if (!this.on) return;
+      const r = this.rider!;
+      r.riding = false; r.group.visible = true;
+      this.body = this.rider = this.def = null;
+      this.onChange(false);
+      return;
+    }
+    const bi = a[0], body = w.players[bi], rider = w.players[1 - bi];
+    if (!body || !rider) return;
+    if (!this.on) {
+      this.body = body; this.rider = rider;
+      this.def = mergeFor(body.kind, rider.kind);
+      this.els = mergeElements(body.element, rider.element).els;
+      rider.riding = true; rider.group.visible = false;
+      w.mergeSeen(mergeKey(body.kind, rider.kind));
+      this.onChange(true);
+    }
+    this.t = a[1]; this.blockCd = a[2]; this.ultUsed = a[3] === 1; this.blockT = a[4] ? 0.1 : 0; this.skillCd = a[5];
+    this.follow();
+  }
+
   /** 온라인: 친구 화면용 상태 [조합 번호, 몸 번호, 남은 시간, 막기 대기, 궁극기 썼나, 막는 중, 스킬 대기] */
   net(w: World): number[] | null {
     if (!this.on) return null;

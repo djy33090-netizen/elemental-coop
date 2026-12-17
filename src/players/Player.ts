@@ -789,6 +789,7 @@ export abstract class Player extends Actor {
   }
 
   protected pose(dt: number) {
+    if (this.riding) { this.group.visible = false; return; } // 🤝 합체체에 타고 있다
     if (this.fx) { this.fx.rotation.y += dt * 1.6; this.fx.visible = !this.downed; }
     if (this.exprT > 0 && (this.exprT -= dt) <= 0) this.expr = 'normal';
     this.face?.update(dt, this.downed || this.dead ? 'down' : this.exprT > 0 ? this.expr : 'normal');
