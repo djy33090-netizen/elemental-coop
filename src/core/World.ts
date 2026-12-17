@@ -58,6 +58,8 @@ export interface Stats {
   maxStreak: number;
   /** 이번 판에 모은 동전 (쓴 것 포함) */
   coinsEarned: number;
+  /** 🏅 칭호용 (사람별): 준 피해 · 받은 피해 · 일으킨 반응 · 퍼펙트 공명 */
+  dmg?: number[]; hurt?: number[]; rx?: number[]; pf?: number[];
   /** 이번 층을 시작한 시각 / 가장 빨리 보스를 쓰러뜨린 층의 걸린 시간(초) */
   floorT0: number;
   bestFloorTime: number;
@@ -211,6 +213,9 @@ export class World {
   onUlt: (p: Player) => void = () => {};
   /** 🤝 협동 장치 (Game이 만든다) */
   mech: CoopMech | null = null;
+  /** 🍃 이번 판의 바람의 축복 ('' = 없음) · 🔁 교체 보너스 남은 방 */
+  bless = '';
+  swapBonus = false;
   /** 퍼펙트 공명이 터졌을 때 (기록) */
   onPerfect: () => void = () => {};
   onFusionUlt: (x: number, z: number) => void = () => {};
@@ -319,6 +324,7 @@ export class World {
     // 🙌 하이파이브 힘
     if (o.by && o.by.hfT > 0) amount *= CONFIG.together.hfDamage;
     if (o.by && o.by.batonT > 0) amount *= CONFIG.coopMech.baton.mult; // 🤝 바통 터치 궁극기
+    if (o.by && this.bless === 'close') { const C = CONFIG.bless.v.close, by = o.by, q = this.players.find((x) => x !== by); if (q && q.alive()) { const d = by.dist(q); amount *= d <= C.near ? C.up : d >= C.far ? C.down : 1; } }
     // ⚔️ 갈래 '곁에 있는 힘': 짝이 가까이 있으면
     if (o.by?.has('bond')) { const B = CONFIG.tree.duel.bond, by = o.by; if (this.players.some((q) => q !== by && q.alive() && by.dist(q) <= B.range)) amount *= B.damage; }
     if (o.by && o.by.invertT > 0) {
@@ -341,6 +347,7 @@ export class World {
         const k = CONFIG.paths.fire.starter;
         mult *= k; if (flat !== undefined) flat *= k;
       }
+      if (o.by && (consumed || flat !== undefined || mult > 1)) { const a = (this.stats.rx ??= [0, 0]); a[o.by.index] = (a[o.by.index] ?? 0) + 1; }
       // 🌱 Lv8 반응 각성: 반응 피해 +25%
       if (this.team.level >= CONFIG.growth.reactLv && (consumed || flat !== undefined || mult > 1)) { mult *= CONFIG.growth.reactDmg; if (flat !== undefined) flat *= CONFIG.growth.reactDmg; }
       // 🤝 퍼펙트 공명: 짝이 건 링이 끝나기 직전에 반응
@@ -354,9 +361,12 @@ export class World {
         this.particles.burst(e.x, e.y + e.height * 0.6, e.z, 0xffffff, 20, 6, 0.16, 0.6, 3);
         this.punch = Math.max(this.punch, 0.5);
         sfx('perfect');
+        if (o.by) { const a = (this.stats.pf ??= [0, 0]); a[o.by.index] = (a[o.by.index] ?? 0) + 1; }
         this.onPerfect();
       }
       if (perfectNow) { e.status.markT = 0; e.status.markBy = null; }
+      // 🔁 캐릭터 교체 직후 첫 방: 반응 피해 +30%
+      if (this.swapBonus && (consumed || flat !== undefined || mult > 1)) { const k = CONFIG.swapBonus.mult; mult *= k; if (flat !== undefined) flat *= k; }
       if (e.dead) return 0;
     }
     // 짝이 원소 반응을 일으키면 뒤집힌 원소가 돌아온다
@@ -400,6 +410,7 @@ export class World {
       }
     }
     e.hp -= dmg;
+    if (o.by) { const a = (this.stats.dmg ??= [0, 0]); a[o.by.index] = (a[o.by.index] ?? 0) + Math.min(dmg, Math.max(0, e.hp + dmg)); }
     e.flash = CONFIG.feel.flashTime;
     if (o.knock && !e.heavy) e.knock(e.x - fx, e.z - fz, o.knock);
     if (this.hitSfxT <= 0) {
@@ -491,6 +502,12 @@ export class World {
     }
     this.stats.kills++;
     sfxAt('killThud', e.x, e.z, e.boss ? 1 : 0.55); // ✋ 처치: 낮은 '퍽' 한 겹
+    // 🍃 축복 '마지막 숨결': 쓰러진 자리에 작은 회오리
+    if (this.bless === 'gust') {
+      const G = CONFIG.bless.v.gust;
+      this.particles.ring(e.x, e.y + 0.2, e.z, 0x9ef0c0, G.radius, 18);
+      for (const o of this.enemies) if (o !== e && !o.dead && !o.prop && Math.hypot(o.x - e.x, o.z - e.z) <= G.radius + o.radius) this.damageEnemy(o, G.damage * (_by?.mods.damage ?? 1), { by: _by, element: 'wind', kind: 'gust', noReact: true, quiet: true, knock: 2, fromX: e.x, fromZ: e.z });
+    }
     this.scene.remove(e.group);
     const big = e.boss;
     const frozen = e.status.frozen > 0;
@@ -594,6 +611,7 @@ export class World {
       if (amount <= 0) { sfx('blocked', 0.5); this.ui.floatText('막음', p.x, p.y + 1.6, p.z, 'block'); return; }
     }
     const before = p.hp;
+    { const a = (this.stats.hurt ??= [0, 0]); a[p.index] = (a[p.index] ?? 0) + Math.round(amount); }
     p.hp -= Math.round(amount);
     p.feel('hurt', CONFIG.face.hurt);
     // 🍧 꽁꽁 빙수: 위험할 때 저절로 한 그릇 (학교 마을에서 산 것)

@@ -144,6 +144,11 @@ export function setRunSeed(seed: number) {
   runOrder = ['rabbit', ...rest.slice(0, CONFIG.dungeon.middleRegions), 'school', 'gate'];
 }
 export function getRunSeed() { return runSeed; }
+/** 🗺️ 지역 순서 고르기 (진엔딩 후): 이 층에 들를 지역을 바꾼다 · 이어하기·친구 폰용으로 순서를 통째로 */
+export function setRegionAt(floor: number, id: RegionId) { if (floor >= 1 && floor <= runOrder.length) runOrder[floor - 1] = id; }
+export function setRunOrder(o: RegionId[]) { if (Array.isArray(o) && o.length) runOrder = o.slice(); }
+/** 이 층 대신 갈 수 있는 가운데 지역 (아직 이번 판 순서에 없는 것) */
+export function altRegions(): RegionId[] { return MIDDLE_REGIONS.filter((r) => !runOrder.includes(r)); }
 /** 이 지역의 보스를 쓰러뜨리면 판이 끝나나 (끝없는 우물은 끝이 없다) */
 export function isLastFloor(floor: number) { return well.mode !== 'endless' && floor >= runOrder.length; }
 /** 이번 판에 들르는 지역 순서 */

@@ -53,3 +53,16 @@ export const wellSave = {
     return false;
   },
 };
+
+/** 📅 오늘의 도전 비교: 접속할 때 두 폰이 서로의 오늘 기록을 주고받아 기억해 둔다 (서버 없이) */
+const FKEY = 'ef-friend-daily';
+export const friendDaily = {
+  get(): { day: number; best: number; name: string } | null {
+    try { const d = JSON.parse(localStorage.getItem(FKEY) ?? 'null'); return d && typeof d.day === 'number' ? d : null; } catch { return null; }
+  },
+  set(day: number, best: number, name: string) {
+    const cur = this.get();
+    if (cur && cur.day === day && cur.best && (!best || cur.best <= best) && cur.name === name) return;
+    try { localStorage.setItem(FKEY, JSON.stringify({ day, best, name })); } catch { /* 무시 */ }
+  },
+};

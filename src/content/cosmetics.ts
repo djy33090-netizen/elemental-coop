@@ -27,7 +27,13 @@ export const PATH_SKINS: Record<CharacterId, [SkinDef, SkinDef]> = {
   terra: [PS('terra-quake', '지진 다람쥐', '🌋', -40, 1.3, 0.8), PS('terra-root', '뿌리 다람쥐', '🌱', 80, 1.2, 1.05)],
   wind: [PS('wind-gale', '칼바람 토끼', '🌪️', 190, 1.2, 0.75), PS('wind-breeze', '순풍 토끼', '🍃', 60, 1.1, 1.15)],
 };
-export const skinById = (id: string) => [...Object.values(SKINS), ...Object.values(PATH_SKINS)].flat().find((s) => s.id === id);
+/** 💞 짝 숙련 25회 꾸미기: 금빛 (살 수 없다) */
+export const PAIR_SKINS: Record<CharacterId, SkinDef> = {
+  fire: PS('fire-pair', '단짝 금빛 강아지', '💛', 25, 1.3, 1.2), ice: PS('ice-pair', '단짝 금빛 고양이', '💛', 25, 1.3, 1.2),
+  warrior: PS('warrior-pair', '단짝 금빛 곰', '💛', 25, 1.3, 1.2), nova: PS('nova-pair', '단짝 금빛 여우', '💛', 25, 1.3, 1.2),
+  terra: PS('terra-pair', '단짝 금빛 다람쥐', '💛', 25, 1.3, 1.2), wind: PS('wind-pair', '단짝 금빛 토끼', '💛', 25, 1.3, 1.2),
+};
+export const skinById = (id: string) => [...Object.values(SKINS), ...Object.values(PATH_SKINS)].flat().concat(Object.values(PAIR_SKINS)).find((s) => s.id === id);
 
 export type PetId = 'chick' | 'turtle' | 'bee' | 'butterfly' | 'hedgehog';
 export interface PetDef { id: PetId; name: string; icon: string; color: number; desc: string; price: number }

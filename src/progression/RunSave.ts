@@ -16,6 +16,10 @@ export interface RunSave {
   /** 저장한 때 (Date.now) */
   at: number;
   mode: 'solo' | 'duo' | 'online';
+  /** 🍃 바람의 축복 */
+  bless?: string;
+  /** 🗺️ 고른 지역 순서 */
+  order?: string[];
   kinds: Kind[];
   staffs: string[];
   /** 이번 판 지역 순서를 정하는 시드 */

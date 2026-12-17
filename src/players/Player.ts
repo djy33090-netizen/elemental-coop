@@ -105,6 +105,8 @@ export abstract class Player extends Actor {
   evoStage = 0;
   /** 🤝 협동 장치: 바통 터치 궁극기 남은 시간 · 등 맞대기 이어진 시간 · 던져져 날아가는 중 · 던지기 쿨다운 */
   batonT = 0;
+  /** 🍃 축복 '서두르는 별': 회피를 못 한다 */
+  noDodge = false;
   backT = 0;
   tossT = 0;
   tossDur = 0;
@@ -507,7 +509,7 @@ export abstract class Player extends Actor {
     }
 
     // ✋ 입력 저장: 회피를 눌렀으면 잠깐 기억 (회피·대시가 끝나는 순간 바로)
-    if (cmd.dodge) this.dodgeBuf = CONFIG.feel.buffer; else if (this.dodgeBuf > 0) this.dodgeBuf -= dt;
+    if (cmd.dodge && !this.noDodge) this.dodgeBuf = CONFIG.feel.buffer; else if (this.dodgeBuf > 0) this.dodgeBuf -= dt;
     if (this.skillBuf.t > 0) this.skillBuf.t -= dt;
     if (this.justT > 0) this.justT -= dt;
     // 화면 기준 입력 → 월드 방향 (카메라 yaw 45°). 조준 장치 없이 조준 표시를 옮기는 중이면 제자리

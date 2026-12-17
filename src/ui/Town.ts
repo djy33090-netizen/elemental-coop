@@ -13,14 +13,14 @@ import { townSave } from '../progression/TownSave';
 import { records } from '../progression/Records';
 import { josa } from './josa';
 import { CHARACTERS } from '../content/characters';
-import { PATH_SKINS, SKINS, PETS } from '../content/cosmetics';
+import { PATH_SKINS, PAIR_SKINS, SKINS, PETS } from '../content/cosmetics';
 import { PATHS } from '../content/paths';
 import { cosmetics } from '../progression/Cosmetics';
 import { achievements } from '../progression/Achievements';
 import { ACHIEVEMENTS } from '../content/achievements';
 import { skinPlayer } from '../players/Skin';
 import { Pet } from '../coop/Pet';
-import { wellSave, wellReward, dailySeed, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
+import { wellSave, wellReward, dailySeed, friendDaily, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
 import type { Player } from '../players/Player';
 import type { PlayerCommand } from '../core/Input';
 
@@ -387,6 +387,12 @@ export class Town {
           b.addEventListener('click', () => { if (own) { this.wearSkin(c.id, sk.id); redraw(); } });
           row.append(b);
         });
+        // 💞 짝 숙련 꾸미기 (어떤 짝이든 25지역을 함께 깨면)
+        { const sk = PAIR_SKINS[c.id], own = cosmetics.data.skins.includes(sk.id);
+          const b = h('button', `pbtn skin-chip${cur === sk.id ? ' on' : ''}${own ? '' : ' lock'}`, own ? `${sk.icon} ${sk.name}` : `🔒 💞${CONFIG.pairMastery.tiers[2]}`) as HTMLButtonElement;
+          if (!own) b.disabled = true;
+          b.addEventListener('click', () => { if (own) { this.wearSkin(c.id, sk.id); redraw(); } });
+          row.append(b); }
         body.append(row);
       }
     } else if (s.kind === 'garden') {
@@ -409,7 +415,7 @@ export class Town {
     const info: Record<WellMode, string> = {
       endless: `지역을 끝없이 내려간다. 내려갈수록 마물이 강해진다. 지역 ${W.endlessClear}곳을 지나면 단계 통과.${sv.deep ? ` · 최고 ${sv.deep}곳` : ''}`,
       rush: `모든 지역의 보스와 차례로 싸운다. 방은 셋뿐.${sv.rushBest ? ` · 최고 ${fmt(sv.rushBest)}` : ''}`,
-      daily: `오늘 날짜로 정해진 던전 (위협 ${W.dailyThreat}단계 고정). 모두 같은 길을 걷는다.${sv.daily.day === dailySeed() && sv.daily.best ? ` · 오늘 최고 ${fmt(sv.daily.best)}` : ''}`,
+      daily: `오늘 날짜로 정해진 던전 (위협 ${W.dailyThreat}단계 고정). 모두 같은 길을 걷는다.${sv.daily.day === dailySeed() && sv.daily.best ? ` · 오늘 최고 ${fmt(sv.daily.best)}` : ''}${(() => { const f = friendDaily.get(); return f && f.day === dailySeed() ? ` · 🤝 ${f.name} ${f.best ? fmt(f.best) : '아직'}` : ''; })()}`,
     };
     for (const m of ['endless', 'rush', 'daily'] as WellMode[]) {
       const max = m === 'daily' ? W.dailyThreat : wellSave.maxThreat(m);

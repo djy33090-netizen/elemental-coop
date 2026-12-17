@@ -11,7 +11,7 @@ for (const [path, url] of Object.entries(import.meta.glob('../assets/music/*.mp3
 
 export const SFX_LIST = [
   'shard', 'swing', 'hit', 'heavyHit', 'blocked', 'place', 'wall', 'pull', 'slam', 'dash', 'launch', 'explode', 'enemyDie', 'hurt', 'down', 'revive', 'combo', 'door', 'solve', 'chest', 'pick', 'arrow', 'roar', 'bossSlam', 'gem', 'heal', 'buy', 'spike', 'fuse', 'magic', 'fall', 'ui', 'portal', 'dodge', 'fireBolt', 'iceShot', 'fireball', 'freeze', 'shatter', 'steam', 'meteor', 'blizzard', 'fusion', 'melt', 'ignite', 'nova', 'immune', 'iceWall', 'charge', 'spark', 'thunder', 'rock', 'quake', 'alarm', 'finale', 'hitFire', 'hitIce', 'hitBolt', 'hitEarth', 'hitWind', 'thump', 'gust', 'whirl', 'blade', 'timber', 'iceResonance', 'evaporate', 'frostBreak', 'levelUp', 'reroll', 'triple', 'quad', 'allyJoin', 'allyDown', 'bell', 'boom', 'shout', 'crumble', 'wardBreak', 'beam', 'dash', 'summon', 'block', 'bite', 'burrow', 'reflect', 'raccoon', 'revive', 'artifact', 'artGet', 'learn', 'search', 'rescue', 'core', 'hornBreak',
-  'ultRise', 'ultBoomFire', 'ultBoomIce', 'ultBoomBolt', 'ultBoomEarth', 'ultBoomWind', 'ultBoomForce', 'ultReady', 'justDodge', 'cdReady', 'killThud', 'evolve', 'toss', 'tossLand', 'baton', 'backToBack', 'perfect', 'ping0', 'ping1', 'ping2', 'ping3',
+  'ultRise', 'ultBoomFire', 'ultBoomIce', 'ultBoomBolt', 'ultBoomEarth', 'ultBoomWind', 'ultBoomForce', 'ultReady', 'justDodge', 'cdReady', 'killThud', 'evolve', 'toss', 'tossLand', 'baton', 'backToBack', 'perfect', 'ping0', 'ping1', 'ping2', 'ping3', 'blessPick',
   'flameDash', 'meteorCall', 'emberShield', 'bonfire', 'phoenix', 'iceSpear', 'blizzardCall', 'frostLeap', 'icePrison', 'iceFort', 'shieldUp', 'shieldCharge', 'tauntShout', 'groundSplit', 'leapSlam', 'guardRoar', 'blinkZap', 'stormCall', 'trapSet', 'rodSet', 'fenceBuzz', 'fissure', 'stoneArmor', 'pillarRise', 'rockfallCall', 'stoneFort', 'windPath', 'featherUp', 'windSong', 'stormEye',
 ] as const;
 export type Sfx = typeof SFX_LIST[number];
@@ -524,6 +524,7 @@ export class AudioSys {
       case 'ping1': this.tone(660 * r, 0.1, { type: 'square', vol: 0.05 * v }); this.tone(660 * r, 0.1, { type: 'square', vol: 0.05 * v, delay: 0.12 }); break;
       case 'ping2': this.tone(990 * r, 0.14, { type: 'triangle', vol: 0.08 * v, slide: 0.7 }); this.tone(990 * r, 0.14, { type: 'triangle', vol: 0.08 * v, slide: 0.7, delay: 0.16 }); break;
       case 'ping3': this.tone(523 * r, 0.12, { type: 'sine', vol: 0.07 * v }); this.tone(659 * r, 0.12, { type: 'sine', vol: 0.07 * v, delay: 0.07 }); this.tone(784 * r, 0.2, { type: 'sine', vol: 0.07 * v, delay: 0.14 }); break;
+      case 'blessPick': this.hiss(0.7, { vol: 0.2 * v, freq: 1200, type: 'bandpass', slide: 2, q: 0.8 }); this.tone(660 * r, 0.4, { type: 'sine', vol: 0.06 * v, attack: 0.05 }); this.tone(990 * r, 0.5, { type: 'sine', vol: 0.05 * v, delay: 0.1 }); break;
       case 'killThud': this.tone(70 * r, 0.22, { type: 'sine', vol: 0.4 * v, slide: 0.5 }); this.hiss(0.08, { vol: 0.15 * v, freq: 400 }); break;
       case 'charge': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.15, { type: 'sine', vol: 0.08 * v, delay: i * 0.05 })); break;
       // ⚡ 번개: 짧고 날카로운 지직 / 천둥: 큰 노이즈 + 낮은 울림

@@ -4,6 +4,7 @@ import { audio, type Sfx } from '../core/Audio';
 import { ELEMENT_COLOR, type Element } from '../status/Status';
 import { portraits } from '../ui/Portraits';
 import { settings } from '../ui/Settings';
+import { pairMastery } from '../progression/PairMastery';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
 import type { CameraRig } from '../core/CameraRig';
@@ -253,6 +254,14 @@ export class UltFx {
       if (g) { g.t = U.glow; g.ringT = U.ringTime; (g.body.material as THREE.MeshBasicMaterial).color.setHex(elColor(p.element)); (g.ring.material as THREE.MeshBasicMaterial).color.setHex(elColor(p.element)); }
     });
     this.log.push('-1:fusion');
+    // 💞 짝 숙련: 1단계 더 큰 고리 · 2단계 무지개 고리
+    const [pa, pb] = w.players, tier = pa && pb ? pairMastery.tier(pa.kind, pb.kind) : 0;
+    if (tier >= 1) this.local(w, () => {
+      const R = CONFIG.pairMastery.fxScale;
+      w.particles.ring(x, 0.2, z, 0xffffff, 4 * R, 40);
+      const cols = tier >= 2 ? [0xff6060, 0xffc040, 0x80ff80, 0x60c0ff, 0xc080ff] : [elColor(pa.element), elColor(pb.element)];
+      cols.forEach((c, k) => w.particles.ring(x, 0.25 + k * 0.15, z, c, (2.4 + k * 0.6) * R, 32));
+    });
     this.edge(0xffa0ff, U.flashMine);
     this.rig.pullTo(x, z);
     this.busyT = U.busy;

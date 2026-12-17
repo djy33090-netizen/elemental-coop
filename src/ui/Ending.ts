@@ -32,8 +32,11 @@ export class Ending extends Film {
   private sparkT = 0;
   private flags: Record<string, boolean> = {};
 
-  constructor(parent: HTMLElement, pair: CharacterId[], touch: boolean) {
-    super(parent, touch, '<span class="tf">불</span>과 <span class="ti">얼음</span><small>끝 — 함께해 줘서 고마워</small>');
+  private duru: Player | null = null;
+  private trueEnd: boolean;
+  constructor(parent: HTMLElement, pair: CharacterId[], touch: boolean, trueEnd = false) {
+    super(parent, touch, trueEnd ? '<span class="tf">불</span>과 <span class="ti">얼음</span><small>진짜 끝 — 우물 밑에서 무언가가 깨어났다</small>' : '<span class="tf">불</span>과 <span class="ti">얼음</span><small>끝 — 함께해 줘서 고마워</small>');
+    this.trueEnd = trueEnd;
     const E = CONFIG.ending;
     const [a, b] = pair.map((k) => charDef(k).name);
     this.setShots([
@@ -42,7 +45,18 @@ export class Ending extends Film {
       [E.shots[2], '“…언니?”<br>그날 마을에 처음으로 불이 하나 더 켜졌다.', [V(80.4, 1.9, 7), V(79.6, 0.8, 0.5)], [V(80.5, 1.3, 4.4), V(80.5, 0.7, 0.5)], 0x7a9ad0],
       [E.shots[3], '교문 위에 새 교훈이 걸렸다. <b>“혼자 쥐지 말 것.”</b>', [V(120, 2, 14), V(120, 2, 0)], [V(120, 3.2, 9), V(120, 3.4, 0)], 0x8ac0f0],
       [E.shots[4], `${josa(a, '과/와')} ${b}. 둘이서 시작한 길이, 모두의 길이 되었다.`, [V(40, 1.6, 9), V(40, 1, 3)], [V(40, 7, 17), V(40, 1.5, 0)], 0xf0a070],
+      ...(trueEnd ? [[E.trueShot, '모두가 돌아온 날, 기상탑의 <b>두루 할아버지</b>가 눈을 떴다.', [V(160, 2, 8), V(160, 0.6, 0)], [V(160, 1.6, 5), V(160, 1, 0)], 0xffe0b0] as Parameters<Film['setShots']>[0][number]] : []),
     ], E.titleHold);
+    // 🌅 진엔딩 6장면: 누워 있던 두루(회색 두루미 대신 회색 토끼 모양)가 일어난다
+    if (trueEnd) {
+      const D = V(160, 0, 0);
+      this.box([[0, -0.25, 0, 14, 0.5, 10, 0x6a7a8a], [0, 0.2, 0, 2.4, 0.4, 1.2, 0x8a6a4a]], D);
+      const d = this.actor('wind', 0, D.x, D.z, 1);
+      d.body.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial | undefined; if (m?.color) m.color.lerp(new THREE.Color(0xb0b0b8), 0.7); });
+      d.group.position.y = 0.45;
+      d.body.rotation.z = Math.PI / 2;
+      this.duru = d;
+    }
 
     // 1장면: 공명의 샘 (탁한 보라 → 맑은 하늘색)
     this.box([[0, -0.25, 0, 24, 0.5, 20, 0x3a4a3a], [0, 0.3, 0, 5, 0.6, 5, 0x8a8478], [0, 0.9, 0, 1.2, 1.2, 1.2, 0x9a948a], [0, 1.6, 0, 2, 0.3, 2, 0x8a8478]], SPRING);
@@ -177,6 +191,19 @@ export class Ending extends Film {
       });
       this.villagers.forEach((p) => this.idle(p, dt, 'happy'));
       if (this.once('wave')) sfx('levelUp', 0.3);
+    }
+
+    // 6장면 (진엔딩): 두루가 천천히 일어나 날개(팔)를 편다
+    if (this.trueEnd && this.duru) {
+      const s5 = this.at(5);
+      if (t >= s5) {
+        const k = Math.min(1, Math.max(0, (t - s5 - 1) / 1.5));
+        this.duru.body.rotation.z = (1 - k) * Math.PI / 2;
+        this.duru.group.position.y = 0.45 * (1 - k) + 0.4 * k;
+        if (k >= 1) { this.duru.armL.rotation.z = -1.2; this.duru.armR.rotation.z = 1.2; this.idle(this.duru, dt, 'happy'); }
+        if (k > 0 && this.once('duru')) sfx('revive', 0.6);
+        if (k >= 1 && this.once('duru2')) { this.burst(V(160, 1.5, 0), 20, 0xfff0c0, 3); sfx('bell', 0.6); }
+      }
     }
   }
 }

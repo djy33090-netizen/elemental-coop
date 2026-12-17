@@ -242,6 +242,13 @@ export class Hud {
     this.addFloat(text, x, y, z, cls);
   }
 
+  /** 🍃 이번 판 축복 아이콘 (화면 위 작게) */
+  private blessEl: HTMLElement | null = null;
+  blessIcon(icon: string) {
+    if (!this.blessEl) { this.blessEl = h('div', 'bless-icon', ''); this.root.append(this.blessEl); }
+    this.blessEl.textContent = icon;
+    this.blessEl.style.display = icon ? '' : 'none';
+  }
   /** 📍 핑 기호 (각자 화면에서만) */
   ping(icon: string, x: number, y: number, z: number) { this.addFloat(icon, x, y, z, 'ping'); }
 

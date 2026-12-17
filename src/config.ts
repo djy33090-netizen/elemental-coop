@@ -227,6 +227,21 @@ export const CONFIG = {
     /** 갈라진 방(퍼즐): 출구 벽에서 wall칸 떨어진 곳에 가로벽 */
     split: { on: true, wall: 4 },
   },
+  /** 🍃 바람의 축복: 판 시작 때 pick장 중 1장, 판 전체 적용. v: 축복마다 수치 (content/blessings.ts) */
+  bless: {
+    on: true, pick: 3,
+    v: {
+      burst: { area: 1.5, hp: 0.8 }, gust: { radius: 2.2, damage: 14 }, rush: { ult: 2 }, close: { near: 4, far: 8, up: 1.3, down: 0.7 },
+      glass: { dmg: 1.35, taken: 1.35 }, iron: { taken: 0.75, dmg: 0.9 }, swift: { speed: 1.2 }, quick: { cd: 0.8, hp: 0.9 },
+      big: { hp: 1.4, speed: 0.9 }, spring: { regen: 1 }, gauge: { gauge: 1.5 }, linger: { status: 1.5 },
+      shatter: { mult: 1.5 }, mend: { heal: 2 }, lift: { revive: 2 }, fusion: { mult: 1.4 }, steam: { radius: 1.5 },
+      flurry: { atk: 1.2, dmg: 0.95 }, charge: { ult: 1.4 }, multi: { shot: 1, dmg: 0.85 },
+    },
+  },
+  /** 💞 짝 숙련도: 함께 깬 지역 수가 tiers에 닿으면 [합체 궁극기 커짐, 합체 궁극기 무지개, 짝 꾸미기] */
+  pairMastery: { tiers: [3, 10, 25], fxScale: 1.4 },
+  /** 🔁 캠프에서 캐릭터를 바꾼 직후 첫 방: 반응 피해 ×mult */
+  swapBonus: { mult: 1.3 },
   /** 📊 재미 기록: 최근 몇 판 · 판당 전투 수 · 웨이브 사이 빈틈(초) · 이보다 짧은 전투는 빼기 · 프레임 묶음(초) · 떨어짐 거리(칸) · 목표치 */
   telemetry: { keep: 20, maxSegs: 120, gap: 2.5, minFight: 3, window: 0.5, apart: 7,
     goal: { normal: [20, 40], raid: [60, 90], boss: [90, 150], fps: 50 } },
@@ -1001,7 +1016,7 @@ export const CONFIG = {
   /** 🎬 오프닝: 장면 길이(초) 5개 · 마지막 제목을 보여 주는 시간 · 2장면에서 이웃이 마물로 변하는 때 */
   opening: { shots: [6, 5, 6, 5, 7], titleHold: 2.5, turnAt: 1.6, runSpeed: 1.3, glow: 40 },
   /** 🎬 엔딩: 장면별 길이(초) · 마지막 제목 머무는 시간 */
-  ending: { shots: [5.5, 6, 5.5, 5.5, 6.5], titleHold: 3.5 },
+  ending: { shots: [5.5, 6, 5.5, 5.5, 6.5], titleHold: 3.5, trueShot: 6.5 },
   /** ✨ 파티클 예산: [컴퓨터, 폰] 최대 개수 · 레시피 배율. 3단계 이상 품질을 낮추면 lowMul을 더 곱한다 */
   particles: { cap: [2000, 400], mul: [1, 0.65], lowMul: 0.6, lowQ: 0.6 },
   /** 📉 자동 품질 (렉이 안 걸리는 게 먼저): 0.5초마다 재서 slowFps 아래이거나 spikeMs보다 긴 프레임이 spikes번 이상이면

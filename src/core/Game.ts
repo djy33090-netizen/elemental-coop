@@ -27,20 +27,24 @@ import { StoryDirector } from '../story/Director';
 import type { ScenePlay } from '../story/Director';
 import type { StoryCtx, StoryTrigger } from '../content/story/types';
 import { CORE_VOICES, JOURNAL } from '../content/story/scenes';
-import type { RegionId } from '../content/regions';
+import { MIDDLE_REGIONS, regionById, type RegionId } from '../content/regions';
 import { Cutscene } from '../ui/Cutscene';
 import { portraits } from '../ui/Portraits';
 import { Town } from '../ui/Town';
 import { Together } from '../coop/Together';
 import { CoopMech, mechOn } from '../coop/CoopMech';
 import { PingWheel, PING_ICONS } from '../ui/PingWheel';
+import { blessById, rollBlessings } from '../content/blessings';
+import { runTitles } from '../progression/Titles';
+import { pairMastery } from '../progression/PairMastery';
+import { trueEnd } from '../progression/TrueEnd';
 import { auditScenes, allScenePlays } from '../story/Director';
 import { Pet } from '../coop/Pet';
 import { skinPlayer } from '../players/Skin';
 import { cosmetics } from '../progression/Cosmetics';
 import { achievements } from '../progression/Achievements';
 import { pairBond, pairKey } from '../content/pairs';
-import { well, setWell, wellReward, wellSave, dailySeed, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
+import { well, setWell, wellReward, wellSave, dailySeed, friendDaily, WELL_NAME, WELL_ICON, type WellMode } from '../progression/Well';
 import { Camp } from '../ui/Camp';
 import { Opening } from '../ui/Opening';
 import { Ending } from '../ui/Ending';
@@ -67,7 +71,7 @@ import { World, newStats, newCoop } from './World';
 import { CameraRig } from './CameraRig';
 import { Keyboard, Mouse, P1Source, P2KeySource, GamepadSource, MergedSource, type InputSource, type PlayerCommand } from './Input';
 import { Dungeon } from '../dungeon/Dungeon';
-import { setRunSeed, getRunSeed, regionOf, runRegions } from '../dungeon/Generator';
+import { setRunSeed, getRunSeed, regionOf, runRegions, setRegionAt, setRunOrder, altRegions } from '../dungeon/Generator';
 import { regionMapHtml } from '../ui/RegionMap';
 import { worldSave } from '../progression/RunSave';
 import { Hud } from '../ui/Hud';
@@ -415,7 +419,7 @@ export class Game {
       if (i >= 0) { w.allies.say(i, `📻 ${text}`); if (this.role === 'host') this.net?.send({ t: 'asay', i, text: `📻 ${text}` }); }
     };
     this.world.allies.onSay = (i, text) => { if (this.role === 'host') this.net?.send({ t: 'asay', i, text }); };
-    this.world.onRoomCleared = (r) => { this.world.gainXp(CONFIG.tree.xp.room); if (r.type === 'combat') { this.world.onBark('roomClear'); for (const p of this.world.players) p.feel('happy', CONFIG.face.happy); } };
+    this.world.onRoomCleared = (r) => { if (r.type === 'combat' || r.type === 'boss') this.world.swapBonus = false; this.world.gainXp(CONFIG.tree.xp.room); if (r.type === 'combat') { this.world.onBark('roomClear'); for (const p of this.world.players) p.feel('happy', CONFIG.face.happy); } };
     this.world.onStory = () => this.storyBossIntro();
     this.world.onBond = (kind) => this.bond(CONFIG.story.relPoints[kind]);
     this.together.onHighFive = () => { achievements.count('highFives'); achievements.check(); };
@@ -682,7 +686,9 @@ export class Game {
   /** 🎬 엔딩 재생 → 끝나면 then */
   private playEnding(kinds: CharacterId[], then: () => void) {
     const pair = kinds.filter((k) => CHARACTERS.some((c) => c.id === k)).slice(0, 2);
-    this.playFilm(new Ending(this.container, pair.length === 2 ? pair : ['fire', 'ice'], this.touch), then);
+    const te = trueEnd.ready();
+    if (te) trueEnd.mark();
+    this.playFilm(new Ending(this.container, pair.length === 2 ? pair : ['fire', 'ice'], this.touch, te), then);
   }
 
   /** 애니메이션 재생 (Space·Enter·Esc·화면 누르기·패드 A로 건너뛰기) */
@@ -757,7 +763,7 @@ export class Game {
       stats: JSON.parse(JSON.stringify(w.stats)), coopGauge: w.coopGauge,
       hp: w.players.map((p) => Math.max(1, Math.round(p.hp))), ult: w.players.map((p) => p.ult),
       ups: this.upLog.slice(), pending: this.pendingUpgrades, rewards: this.rewardQueue.slice(), progress: this.upgradeProgress,
-      curse: w.curse, lv: w.players.map((p) => ({ level: w.team.level, xp: w.team.xp, tree: [...p.tree] })), treeQ: this.treeQueue.slice(), undo: w.undoLeft, curseBoth: w.curseBoth, cardUse: { ...this.cardUse }, bans: bannedCards(), rescued: this.rescued.slice(), clues: [], relics: [], well: well.mode ? { mode: well.mode, threat: well.threat } : undefined,
+      curse: w.curse, lv: w.players.map((p) => ({ level: w.team.level, xp: w.team.xp, tree: [...p.tree] })), treeQ: this.treeQueue.slice(), undo: w.undoLeft, curseBoth: w.curseBoth, cardUse: { ...this.cardUse }, bans: bannedCards(), rescued: this.rescued.slice(), clues: [], relics: [], well: well.mode ? { mode: well.mode, threat: well.threat } : undefined, bless: w.bless || undefined, order: runRegions(),
     });
   }
   /** 개발 패널: 테스트 중엔 저장을 끌 수 있다 */
@@ -770,6 +776,7 @@ export class Game {
     resetUpgrades();
     setWell((s.well?.mode ?? '') as WellMode | '', s.well?.threat ?? 0);
     setRunSeed(s.runSeed);
+    if (s.order) setRunOrder(s.order as RegionId[]);
     const w = this.world;
     w.floor = s.floor;
     w.coop = newCoop();
@@ -786,6 +793,8 @@ export class Game {
     for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp * well.m.maxHp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     this.upLog = [];
     this.applyPerks();
+    w.bless = ''; w.swapBonus = false;
+    if (s.bless) this.applyBless(s.bless, false);
     this.rescued = (s.rescued ?? []).slice();
     // 🌳 레벨·스킬트리
     w.team = { level: s.lv[0]?.level ?? 1, xp: s.lv[0]?.xp ?? 0 };
@@ -976,6 +985,7 @@ export class Game {
     w.stats.coins += B.coins;
     for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp * well.m.maxHp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     const bondText = this.applyPerks();
+    w.bless = ''; w.swapBonus = false;
     if (bondText) setTimeout(() => { if (this.state === 'play') this.hud.banner(bondText, 4); }, 8400);
     this.hud.buildPanels(w.players);
     this.hud.root.style.display = '';
@@ -993,6 +1003,8 @@ export class Game {
     this.startTutorial();
     this.saveNow();
     this.showRegion();
+    this.blessPending = CONFIG.bless.on && this.role !== 'guest';
+    this.hud.blessIcon('');
     this.storyRegionStart();
     // 조작 안내는 처음 한 번만 (혼자·둘이 따로)
     const hintKey = `ef-hint-${mode}`;
@@ -1028,6 +1040,8 @@ export class Game {
       this.snapT = 0;
       this.net?.send({ t: 'floor', seed: this.seed, rs: getRunSeed(), floor: w.floor, kinds: this.kinds, staffs: this.staffs, skins: [cosmetics.skinFor(this.kinds[0]), this.remoteSkin], fresh: w.floor === 1 });
       this.net?.send({ t: 'name', n: settings.name });
+    this.net?.send({ t: 'dly', ...wellSave.data.daily });
+      this.net?.send({ t: 'dly', ...wellSave.data.daily });
     }
   }
 
@@ -1241,6 +1255,12 @@ export class Game {
 
   /** 지역 보스를 치유하면 그 지역 주민을 구한 것으로 (판을 넘어 남는다) */
   private markRescued(floor: number) {
+    // 💞 짝 숙련도: 지역을 함께 깰 때마다 +1 (3·10·25에서 합체 궁극기 모양·꾸미기)
+    const [a, b] = this.world.players;
+    if (a && b) {
+      const t = pairMastery.add(a.kind, b.kind);
+      if (t) { sfx('evolve'); for (const p of this.world.players) { this.world.particles.ring(p.x, p.y + 0.1, p.z, 0xffa0ff, 2.6, 30); p.feel('happy', CONFIG.face.happy); } }
+    }
     const r = regionOf(floor);
     if (!r.resident) return;
     if (!this.rescued.includes(r.id)) this.rescued.push(r.id);
@@ -1279,6 +1299,7 @@ export class Game {
     this.cursor.visible = false;
     this.campUndo(c, control);
     this.campSwap(c, kinds, floor, control);
+    this.campRoute(c, floor, control);
     if (!control) return;
     this.state = 'camp';
     c.onLeave = () => {
@@ -1345,6 +1366,23 @@ export class Game {
       });
     }
   }
+  /** 🗺️ 진엔딩 후: 다음 지역을 두 곳 중에서 고른다 (방장·혼자) */
+  private campRoute(c: Camp, floor: number, control: boolean) {
+    if (!control || this.role === 'guest' || !trueEnd.seen() || well.mode) return;
+    const cur = regionOf(floor);
+    if (!(MIDDLE_REGIONS as readonly string[]).includes(cur.id)) return;
+    const alt = altRegions()[0];
+    const ar = alt && regionById(alt);
+    if (!ar) return;
+    const ic = (r: { resident?: { icon: string } }) => r.resident?.icon ?? '🗺️';
+    c.addSwap<RegionId>(`🗺️ 다음 지역: ${cur.name}`, [{ id: ar.id, icon: ic(ar), name: ar.name }], (id) => {
+      setRegionAt(floor, id);
+      this.net?.send({ t: 'ro', o: runRegions() });
+      this.saveNow();
+      this.reopenCamp(floor);
+      this.camp?.note(`🗺️ 다음 지역 → ${ar.name}`);
+    });
+  }
   /** 캐릭터를 바꾼 뒤 야영 화면을 새 짝으로 다시 연다 (온라인이면 친구 화면도) */
   private reopenCamp(floor: number) {
     const w = this.world, kinds = w.players.map((p) => p.kind);
@@ -1384,6 +1422,8 @@ export class Game {
       return [[j, nid, r]];
     });
     refreshLoadout(np);
+    blessById(w.bless)?.p?.(np);
+    w.swapBonus = true; // 🔁 바꾼 직후 첫 방: 반응 피해 +30%
     np.hp = Math.max(1, Math.round(np.maxHp * Math.min(1, old.hp / Math.max(1, old.maxHp))));
     np.ult = old.ult;
     w.teamDirty = true;
@@ -1554,6 +1594,9 @@ export class Game {
     audio.music(this.musicFor(), this.musicFlavor());
     this.updateTension();
     if (this.dev && this.role !== 'guest' && this.state !== 'title' && this.state !== 'lobby' && this.state !== 'select') this.devKeys();
+    // 🍃 축복 고르기: 첫 장면(이야기)이 끝난 뒤
+    if (this.blessPending && this.state === 'play' && !this.cutscene && !this.pauseMenu.open) { this.blessPending = false; this.offerBless(); }
+    if (this.blessEl && this.state !== 'play') { this.blessEl.remove(); this.blessEl = null; if (!this.world.bless && this.role !== 'guest') this.blessPending = true; }
     // 📍 핑 (온라인일 때): 버튼 · 숫자 3~6
     this.pingCd = Math.max(0, this.pingCd - dt);
     this.pingWheel.show(!!this.role && this.state === 'play' && mechOn());
@@ -1953,6 +1996,14 @@ export class Game {
 
   /** 📊 결과 화면 구석: 지역별 전투 시간·최저 프레임 */
   private addTeleChart() {
+    // 🏅 칭호 (둘에게 하나씩, 한 줄)
+    const w = this.world;
+    if (this.overlay && w.players.length === 2) {
+      const t = runTitles(w.stats), el = document.createElement('div');
+      el.className = 'run-titles';
+      el.innerHTML = w.players.map((p, i) => `<span>${p.displayName} <b>${t[i].icon} ${t[i].name}</b></span>`).join('');
+      (this.overlay.querySelector('h1, h2') ?? this.overlay.firstElementChild)?.after(el);
+    }
     const c = telemetryChart(this.tele.segs, this.dev);
     if (c && this.overlay) this.overlay.appendChild(c);
   }
@@ -2382,6 +2433,52 @@ export class Game {
   /** 내 캐릭터 번호 (방장 0, 친구 1) */
   private get me() { return this.role === 'guest' ? 1 : 0; }
 
+  // 🍃 바람의 축복: 3장 중 1장 (방장·혼자가 고르고 친구 화면에는 결과만)
+  private blessEl: HTMLDivElement | null = null;
+  private blessPending = false;
+  private offerBless() {
+    if (this.state !== 'play' || this.world.bless || this.blessEl) return;
+    const ids = rollBlessings(getRunSeed());
+    this.net?.send({ t: 'blc', c: ids });
+    this.showBlessCards(ids, true);
+  }
+  private showBlessCards(ids: string[], mine: boolean) {
+    this.blessEl?.remove();
+    const el = document.createElement('div');
+    el.className = 'bless-pick';
+    for (const id of ids) {
+      const b = blessById(id);
+      if (!b) continue;
+      const c = document.createElement('button');
+      c.className = 'bless-card';
+      c.innerHTML = `<i>${b.icon}</i><b>${b.name}</b><span>${b.desc}</span>`;
+      if (mine) c.addEventListener('click', () => this.pickBless(id));
+      else c.disabled = true;
+      el.append(c);
+    }
+    this.container.append(el);
+    this.blessEl = el;
+    sfx('learn');
+  }
+  private pickBless(id: string) {
+    if (this.world.bless) return;
+    this.applyBless(id, true);
+    this.net?.send({ t: 'bl', id });
+    this.saveNow();
+  }
+  /** 축복 적용 (이어하기 때도). fx: 고르는 순간 연출 */
+  private applyBless(id: string, fx: boolean) {
+    const w = this.world, b = blessById(id);
+    this.blessEl?.remove(); this.blessEl = null;
+    if (!b) return;
+    w.bless = id;
+    if (this.role !== 'guest') { for (const p of w.players) b.p?.(p); b.w?.(w); }
+    this.hud.blessIcon(b.icon);
+    if (!fx) return;
+    for (const p of w.players) { w.particles.ring(p.x, p.y + 0.1, p.z, 0x9ef0c0, 2, 24); w.particles.burst(p.x, p.y + 1, p.z, 0xffffff, 10, 2, 0.1, 0.6, -1); }
+    sfx('blessPick');
+  }
+
   // 📍 핑 휠: 내 화면에 바로 그리고 친구에게 메시지 하나
   private pingWheel!: PingWheel;
   private pingCd = 0;
@@ -2703,6 +2800,7 @@ export class Game {
       } break;
       case 'portal': if (this.role === 'guest') w.dungeon?.showPortal(m.x as number, m.z as number); break;
       case 'name': if (typeof m.n === 'string') this.remoteName = m.n.slice(0, 8); break;
+      case 'dly': if (typeof m.day === 'number' && m.day === dailySeed()) friendDaily.set(m.day, Number(m.best) || 0, this.remoteName || '친구'); break;
       case 'swap': if (this.role === 'host' && this.camp && this.state === 'camp') { const msg = this.swapPlayer(1, m.k as Kind); if (msg) { this.reopenCamp(w.floor + 1); this.camp?.note(msg); } } break;
       case 'cu': if (this.role === 'host' && this.camp) { const msg = this.undoPick(1); this.camp.clearUndo(); if (msg) this.camp.note(msg); } break;
       case 'cud': if (this.role === 'guest' && this.camp) { this.camp.clearUndo(); this.camp.note(m.msg as string); } break;
@@ -2716,6 +2814,9 @@ export class Game {
       case 'qd': if (this.role === 'guest') { this.hud.edgeGlow([0xffffff, 0xffe070, 0x9ef0c0]); sfx('quad'); } break;
       case 'asay': if (this.role === 'guest') w.allies.say(m.i as number, m.text as string); break;
       case 'unl': if (this.role === 'guest') { this.markRescued(m.floor as number); this.bossClearAt = this.world.stats.time; this.unlockAfterBoss(m.floor as number, (t, d) => this.hud.banner(t, d)); } break;
+      case 'blc': if (this.role === 'guest') this.showBlessCards(m.c as string[], false); break;
+      case 'bl': if (this.role === 'guest') this.applyBless(m.id as string, true); break;
+      case 'ro': if (this.role === 'guest') setRunOrder(m.o as RegionId[]); break;
       case 'pg': this.showPing(m as unknown as { k: number; x: number; z: number; e: number; p: number }); break;
       case 'rx': {
         const R = REACTIONS[m.id as ReactionId];
