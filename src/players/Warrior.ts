@@ -125,7 +125,7 @@ export class Warrior extends Player {
       const k = s.t / s.life;
       (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - k) * 0.55;
       s.mesh.scale.setScalar(1 + k * 0.15);
-      if (k >= 1) { w.scene.remove(s.mesh); s.mesh.geometry.dispose(); (s.mesh.material as THREE.Material).dispose(); return false; }
+      if (k >= 1) { w.scene.remove(s.mesh); s.mesh.geometry.dispose(); return false; } /* 재질은 dispose하지 않는다: 같은 모양의 마지막 재질을 버리면 셰이더도 지워져 다음에 다시 만들며 멈칫한다 (재질은 저절로 정리된다) */
       return true;
     });
   }

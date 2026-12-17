@@ -139,6 +139,12 @@ export class UltFx {
     }
   }
 
+  /** 🚀 첫 궁극기에 멈칫하지 않게: 미리 만들어 두고 한 번 그릴 수 있게 돌려준다 */
+  warmTargets(): THREE.Object3D[] {
+    this.init();
+    return [...this.glows.flatMap((g) => [g.body, g.ring]), ...this.prims.map((q) => q.mesh), ...this.decals.map((d) => d.g), this.chunkMesh!];
+  }
+
   /** 처음 쓸 때 한 번만 메시를 만든다 (게임 중에는 돌려 쓴다) */
   private init() {
     if (this.ready) return;

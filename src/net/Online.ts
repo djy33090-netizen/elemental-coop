@@ -195,7 +195,7 @@ export class SnapshotView {
         // 💚 친구 화면에도 치유 연출 (층이 바뀌어 사라진 것은 아래 floor 메시지가 먼저 지운다)
         if (!o.e.prop) w.healed.spawn(o.e.x, o.e.y, o.e.z, o.e.color, o.e.boss);
         o.e.status.clearVisual(o.e);
-        w.scene.remove(o.e.group);
+        w.dropEnemy(o.e);
         this.byId.delete(id);
       }
       w.enemies = w.enemies.filter((e) => !e.dead);
@@ -233,7 +233,7 @@ export class SnapshotView {
 
   /** 층이 바뀌면 적 목록을 비운다 */
   reset(w: World) {
-    for (const o of this.byId.values()) { o.e.status.clearVisual(o.e); w.scene.remove(o.e.group); }
+    for (const o of this.byId.values()) { o.e.status.clearVisual(o.e); w.dropEnemy(o.e); }
     this.byId.clear();
     w.enemies = [];
     this.pt = [];

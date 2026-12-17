@@ -494,13 +494,20 @@ export class World {
     }
   }
 
+  /** 적을 장면에서 치우고, 그 적이 쓰던 모양(지오메트리)의 그래픽 메모리도 돌려준다.
+   *  (안 돌려주면 적을 잡을수록 메모리가 계속 쌓여 오래 하면 느려진다. 재질은 셰이더를 다시 만들지 않게 그대로 둔다) */
+  dropEnemy(e: Enemy) {
+    this.scene.remove(e.group);
+    e.group.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) g.dispose(); });
+  }
+
   killEnemy(e: Enemy, _by?: Player) {
     if (e.dead) return;
     if (e.beforeDeath(this)) return;
     e.dead = true;
     // 부술 수 있는 물건 (잔해·기둥): 부서지는 연출만
     if (e.prop) {
-      this.scene.remove(e.group);
+      this.dropEnemy(e);
       e.status.clearVisual(e);
       sfx('crumble', 1);
       this.particles.burst(e.x, e.y + e.height * 0.5, e.z, e.color, 30, 4, 0.18, 0.8, 4);
@@ -516,7 +523,7 @@ export class World {
       this.particles.ring(e.x, e.y + 0.2, e.z, 0x9ef0c0, G.radius, 18);
       for (const o of this.enemies) if (o !== e && !o.dead && !o.prop && Math.hypot(o.x - e.x, o.z - e.z) <= G.radius + o.radius) this.damageEnemy(o, G.damage * (_by?.mods.damage ?? 1), { by: _by, element: 'wind', kind: 'gust', noReact: true, quiet: true, knock: 2, fromX: e.x, fromZ: e.z });
     }
-    this.scene.remove(e.group);
+    this.dropEnemy(e);
     const big = e.boss;
     const frozen = e.status.frozen > 0;
     // 🌳 경험치: 보스 > 정예 > 보통, 원소 반응이 이어지는 중이면 덤

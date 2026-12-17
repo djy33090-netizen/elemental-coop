@@ -56,7 +56,7 @@ function columnTexture(w = 4, h = 64) {
 
 /** ✨ 모양 이펙트 하나 (풀링): 퍼지는 고리 · 번쩍 원 · 빔 · 부채꼴 물결 · 반구 · 빛기둥 */
 type ShapeKind = 'ring' | 'flash' | 'beam' | 'fan' | 'dome' | 'pillar';
-interface Shape { kind: ShapeKind; mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; life: number; r0: number; r1: number; a0: number; on: boolean; len?: number; w0?: number }
+interface Shape { kind: ShapeKind; mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; life: number; r0: number; r1: number; a0: number; on: boolean; len?: number; w0?: number; auto?: boolean }
 
 /**
  * 파티클 (InstancedMesh로 한 번에 그림). 기본은 카메라를 보는 부드러운 동그란 빛(밝은 색은 더해서 빛나게,
@@ -161,7 +161,7 @@ export class Particles {
         this.shapes.push(free);
       }
     }
-    free.on = true; free.t = 0;
+    free.on = true; free.t = 0; free.auto = this.nextAuto; this.nextAuto = false;
     if (!free.mesh.parent) this.scene.add(free.mesh);
     free.mesh.visible = true;
     return free;
@@ -233,10 +233,33 @@ export class Particles {
     }
   }
 
+  /** 타격·폭발에 저절로 붙는 고리·번쩍임은 동시에 이만큼까지만 (스킬 모양은 따로) */
+  private autoCap = CONFIG.softFx.autoMax;
+  private autoRoom() {
+    let n = 0;
+    for (const s of this.shapes) if (s.on && s.auto && ++n >= this.autoCap) return false;
+    this.nextAuto = true;
+    return true;
+  }
+  private nextAuto = false;
+
+  /** 🚀 처음 쓸 때 멈칫하지 않게: 모양 이펙트를 종류마다 하나씩 미리 만들어 두고, 한 번 그릴 수 있게 돌려준다 */
+  warmTargets(): THREE.Object3D[] {
+    if (!this.soft) return [];
+    const out: THREE.Object3D[] = [];
+    for (const k of ['ring', 'flash', 'beam', 'fan', 'dome', 'pillar'] as ShapeKind[]) {
+      const s = this.take(k);
+      s.on = false; s.mesh.visible = false;
+      out.push(s.mesh);
+    }
+    return out;
+  }
+
   /** 기기 성능에 맞춰 최대 수·레시피 배율을 정한다 */
   setBudget(cap: number, mul: number) {
     this.cap = Math.max(100, Math.min(this.capMax, cap));
     this.mul = mul;
+    this.autoCap = Math.max(2, Math.round(CONFIG.softFx.autoMax * Math.min(1, mul)));
     if (this.n > this.cap) this.n = this.cap;
   }
 
@@ -259,7 +282,7 @@ export class Particles {
   burst(x: number, y: number, z: number, color: number, count = 12, speed = 4, size = 0.14, life = 0.6, up = 3) {
     this.relay?.([0, q(x), q(y), q(z), color, count, q(speed), q(size), q(life), q(up)]);
     if (count >= 10) this.onBurst?.(x, y, z, color);
-    if (this.soft && count >= CONFIG.softFx.flashMin) { const r = this.relay; this.relay = null; this.flash(x, y - 0.4, z, color, Math.min(2.5, 0.4 + speed * 0.22)); this.relay = r; }
+    if (this.soft && count >= CONFIG.softFx.flashMin && this.autoRoom()) { const r = this.relay; this.relay = null; this.flash(x, y - 0.4, z, color, Math.min(2.5, 0.4 + speed * 0.22)); this.relay = r; }
     count = this.sq(count);
     this.c.setHex(color);
     for (let i = 0; i < count; i++) {
@@ -283,9 +306,11 @@ export class Particles {
     this.relay?.([1, q(x), q(y), q(z), color, q(radius), count]);
     // 부드러운 고리가 모양을 보여 주니 입자는 조금만
     if (this.soft) {
-      const r = this.relay; this.relay = null;
-      this.shock(x, y, z, color, radius);
-      this.relay = r;
+      if (this.autoRoom()) {
+        const r = this.relay; this.relay = null;
+        this.shock(x, y, z, color, radius);
+        this.relay = r;
+      }
       count = Math.max(6, Math.round(count * CONFIG.softFx.ringDots));
     }
     this.c.setHex(color);

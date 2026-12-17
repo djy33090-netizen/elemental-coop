@@ -876,7 +876,7 @@ export class Dungeon {
         for (const e of w.enemies) if (!e.dead && e.room === rid) {
           e.dead = true;
           e.status.clearVisual(e);
-          w.scene.remove(e.group);
+          w.dropEnemy(e);
           w.particles.burst(e.x, e.y + 0.5, e.z, 0x8080a0, 10, 2, 0.12, 0.5, 2);
         }
         r.state = 'cleared';

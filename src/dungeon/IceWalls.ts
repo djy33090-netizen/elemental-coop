@@ -67,7 +67,6 @@ export class IceWalls {
 
   remove(b: Wall, w: World, melted: boolean) {
     this.scene.remove(b.mesh);
-    if (!b.rock && !b.stone) (b.mesh.material as THREE.Material).dispose();
     w.grid.setObj(b.x, b.z, Obj.NONE);
     this.list.splice(this.list.indexOf(b), 1);
     w.particles.burst(b.x, 1, b.z, b.rock || b.stone ? 0x8a6a4a : melted ? 0xe8f4ff : 0xbff0ff, melted ? 14 : 10, 2.5, 0.14, 0.6, 2);
@@ -128,7 +127,7 @@ export class IceWalls {
   }
 
   clear() {
-    for (const b of this.list) { this.scene.remove(b.mesh); if (!b.rock && !b.stone) (b.mesh.material as THREE.Material).dispose(); }
+    for (const b of this.list) this.scene.remove(b.mesh); /* 재질은 dispose하지 않는다: 같은 모양의 마지막 재질을 버리면 셰이더도 지워져 다음에 다시 만들며 멈칫한다 (재질은 저절로 정리된다) */
     this.list = [];
   }
 }

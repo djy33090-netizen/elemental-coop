@@ -33,6 +33,7 @@ import { portraits } from '../ui/Portraits';
 import { Town } from '../ui/Town';
 import { Together } from '../coop/Together';
 import { CoopMech, mechOn } from '../coop/CoopMech';
+import { frozenWarmMesh } from '../status/Status';
 import { PingWheel, PING_ICONS } from '../ui/PingWheel';
 import { blessById, rollBlessings } from '../content/blessings';
 import { runTitles } from '../progression/Titles';
@@ -577,10 +578,13 @@ export class Game {
     const dpr = window.devicePixelRatio || 1;
     const A = CONFIG.autoQuality, st = Math.max(this.perfStep, this.busy ? A.busy.step : 0);
     const PR = CONFIG.autoQuality.prBy[this.touch ? 'touch' : 'desk'];
+    // 해상도는 오래 느릴 때만(perfStep) 낮춘다. 잠깐 바쁜 순간(busy)에 해상도를 바꾸면 화면 버퍼를 새로 만드느라
+    // 오히려 그 순간 크게 멈칫한다 → 바쁠 때는 빛 번짐·AO·파티클만 줄인다
+    const ps = this.perfStep;
     let pr = Math.min(PR[q], dpr);
-    if (st >= 2) pr = Math.min(pr, A.pr[0]);
-    if (st >= 4) pr = Math.min(pr, A.pr[1]);
-    if (st >= 6) pr = Math.min(pr, A.pr[2]);
+    if (ps >= 2) pr = Math.min(pr, A.pr[0]);
+    if (ps >= 4) pr = Math.min(pr, A.pr[1]);
+    if (ps >= 6) pr = Math.min(pr, A.pr[2]);
     if (this.renderer.getPixelRatio() !== pr) {
       this.renderer.setPixelRatio(pr);
       this.composer.setPixelRatio(pr);
@@ -1069,7 +1073,7 @@ export class Game {
     w.pickups.clear();
     w.clearTimers();
     w.fusion.pending = null;
-    w.enemies.forEach((e) => { e.status.clearVisual(e); this.scene.remove(e.group); });
+    w.enemies.forEach((e) => { e.status.clearVisual(e); w.dropEnemy(e); });
     w.enemies = [];
     this.hud.setBosses([]);
     this.hud.clearFloats();
@@ -2173,8 +2177,27 @@ export class Game {
     if (!this.renderer.shadowMap.autoUpdate) this.renderer.shadowMap.needsUpdate = (this.frameNo & 1) === 0;
     this.frameNo++;
     this.renderer.info.reset();
+    const undo = !this.fxWarmed && this.state === 'play' && this.world.players.length ? this.warmFx() : null;
     this.composer.render(dt);
+    undo?.();
     this.perfFrame(dt);
+  }
+
+  /** 🚀 처음 쓰는 이펙트·궁극기 연출이 그 순간에 그리기 준비(셰이더 만들기)를 하느라 멈칫하지 않게,
+   *  게임 시작 첫 화면에서 아주 작게(안 보이게) 한 번 같이 그려 둔다 */
+  private fxWarmed = false;
+  private warmFx() {
+    this.fxWarmed = true;
+    const keep: [THREE.Object3D, boolean, boolean, THREE.Vector3][] = [];
+    // 미리 만들어 둔 숨은 이펙트(동료 줄·등 맞대기 고리 등) + 처음 쓸 때 만들던 것(모양 이펙트·궁극기 연출)
+    this.world.particles.warmTargets(); this.ultFx.warmTargets();
+    const ice = frozenWarmMesh(); ice.visible = false; this.scene.add(ice);
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((c) => { if (!c.visible && (c as THREE.Mesh).material) hidden.push(c); });
+    for (const o of hidden) {
+      for (let c: THREE.Object3D | null = o; c && !c.visible; c = c.parent) { keep.push([c, c.visible, c.frustumCulled, c.scale.clone()]); c.visible = true; c.frustumCulled = false; c.scale.setScalar(1e-4); }
+    }
+    return () => { for (const [c, v, f, s] of keep) { c.visible = v; c.frustumCulled = f; c.scale.copy(s); } this.scene.remove(ice); ice.geometry.dispose(); };
   }
 
   /** 📊 성능: 화면에 보이는 수치(개발 패널) + 오래 느리면 자동으로 품질을 한 단계 낮춘다 */

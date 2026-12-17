@@ -99,7 +99,7 @@ export class Status {
   }
 
   clearVisual(e: Enemy) {
-    if (this.cube) { e.group.remove(this.cube); this.cube.geometry.dispose(); (this.cube.material as THREE.Material).dispose(); this.cube = null; }
+    if (this.cube) { e.group.remove(this.cube); this.cube.geometry.dispose(); this.cube = null; } /* 재질은 dispose하지 않는다: 같은 모양의 마지막 재질을 버리면 셰이더도 지워져 다음에 다시 만들며 멈칫한다 (재질은 저절로 정리된다) */
     this.crack = -1;
   }
 
@@ -108,7 +108,7 @@ export class Status {
       const s = e.radius * 2 + 0.35;
       this.cube = new THREE.Mesh(
         new THREE.BoxGeometry(s, e.height + 0.3, s),
-        new THREE.MeshLambertMaterial({ color: 0xffffff, map: cracks()[0], transparent: true, opacity: 0.62, emissive: 0x2a6a8a, depthWrite: false }),
+        frozenMat(),
       );
       this.cube.position.y = (e.height + 0.3) / 2;
       this.crack = 0;
@@ -127,6 +127,10 @@ export class Status {
     }
   }
 }
+
+const frozenMat = () => new THREE.MeshLambertMaterial({ color: 0xffffff, map: cracks()[0], transparent: true, opacity: 0.62, emissive: 0x2a6a8a, depthWrite: false });
+/** 🚀 첫 빙결에 멈칫하지 않게 미리 한 번 그려 둘 얼음 덩어리 */
+export const frozenWarmMesh = () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), frozenMat());
 
 export function applyBurn(e: Enemy, w: World, by: Player | null, t = CONFIG.status.burnTime, dps?: number) {
   if (e.immune === 'fire' || e.statusImmune === 'fire' || e.dead) return;

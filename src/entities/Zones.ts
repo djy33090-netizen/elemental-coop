@@ -185,7 +185,7 @@ export class Zones {
       const C = CONFIG.reactions.magnet;
       m.t -= dt;
       m.disc.rotation.z += dt * 3;
-      if (m.t <= 0) { this.scene.remove(m.disc); (m.disc.material as THREE.Material).dispose(); return false; }
+      if (m.t <= 0) { this.scene.remove(m.disc); return false; } /* 재질은 dispose하지 않는다: 같은 모양의 마지막 재질을 버리면 셰이더도 지워져 다음에 다시 만들며 멈칫한다 (재질은 저절로 정리된다) */
       for (const e of w.enemies) {
         if (e.dead || e.boss || e.heavy) continue;
         const d = Math.hypot(e.x - m.x, e.z - m.z);
@@ -207,7 +207,7 @@ export class Zones {
     this.patches = this.patches.filter((pt) => {
       pt.t -= dt;
       (pt.disc.material as THREE.MeshBasicMaterial).opacity = 0.45 * Math.min(1, pt.t / 0.6);
-      if (pt.t <= 0) { this.scene.remove(pt.disc); (pt.disc.material as THREE.Material).dispose(); return false; }
+      if (pt.t <= 0) { this.scene.remove(pt.disc); return false; }
       pt.tick -= dt;
       if (pt.tick <= 0) {
         pt.tick = 0.6;
@@ -351,7 +351,7 @@ export class Zones {
     this.blizzards.forEach((b) => this.scene.remove(b.disc));
     this.meteors.forEach((m) => this.scene.remove(m.rock));
     if (this.vortex) this.scene.remove(this.vortex.disc);
-    for (const pt of this.patches) { this.scene.remove(pt.disc); (pt.disc.material as THREE.Material).dispose(); }
+    for (const pt of this.patches) this.scene.remove(pt.disc);
     this.patches = [];
     this.clouds.forEach((c) => this.scene.remove(c.group));
     this.magnets.forEach((m) => this.scene.remove(m.disc));
