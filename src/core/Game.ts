@@ -853,9 +853,20 @@ export class Game {
     this.touchPads.forEach((t) => t.show(true));
     sfx('portal');
     this.hud.banner(`이어하기 — ${s.label}`, 3);
+    // 🔥 이어하기는 모닥불에서: 캐릭터·갈래를 고르고 '출발'하면 지역 입구에서 시작
+    const [a, b] = w.players;
+    if (a && b) {
+      this.campResume = true;
+      const kinds = w.players.map((p) => p.kind), lv = relations.level(a.kind, b.kind);
+      this.openCamp(kinds, lv, w.floor, true);
+      if (this.role === 'host') this.net?.send({ t: 'camp', kinds, lv, floor: w.floor, undo: w.undoLeft });
+      return;
+    }
     this.showRegion();
     this.storyRegionStart();
   }
+  /** 이어하기로 연 모닥불: 출발하면 다음 지역이 아니라 저장한 지역을 그대로 시작한다 */
+  private campResume = false;
 
   /** 영구 강화 상점 */
   private openMeta() {
@@ -962,6 +973,7 @@ export class Game {
   }
 
   newRun(mode: Mode = this.mode, resetInputs = true) {
+    this.campResume = false;
     this.overlay?.remove();
     this.overlay = null;
     this.mode = mode;
@@ -1325,6 +1337,7 @@ export class Game {
       this.endCamp(c);
       if (this.role === 'host') this.net?.send({ t: 'campEnd' });
       this.state = 'play';
+      if (this.campResume) { this.campResume = false; this.showRegion(); this.storyRegionStart(); return; }
       this.goNextFloor();
     };
   }
