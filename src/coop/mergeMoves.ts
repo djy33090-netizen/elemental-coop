@@ -148,6 +148,14 @@ export function mergeMove(c: MergeCtx, m: MergeMove, w: World, ult: boolean) {
   const a = p.aimAngle, ax = Math.sin(a), az = Math.cos(a);
   const el0 = c.el();
   w.particles.ring(p.x, 0.15, p.z, COL(el0), ult ? 2.4 : 1.2, ult ? 28 : 14);
+  // ✨ 시전 연출: 몸에서 두 원소 색 빛기둥·보호막처럼 번쩍 (궁극기는 훨씬 크게)
+  const elB = c.el();
+  w.particles.pillar(p.x, p.y, p.z, ult ? 1.4 : 0.8, ult ? 9 : 4, COL(el0), ult ? 0.9 : 0.45);
+  w.particles.dome(p.x, p.y, p.z, ult ? 3 : 1.6, COL(elB), ult ? 0.8 : 0.45);
+  w.particles.shock(p.x, p.y, p.z, COL(elB), ult ? 7 : 3.2, ult ? 0.8 : 0.5);
+  w.particles.fx(`${el0}_big`, p.x, p.y + 0.6, p.z, ult ? 2.4 : 1.2);
+  if (ult) { w.shake(0.7); w.particles.fx(`${elB}_big`, p.x, p.y + 0.6, p.z, 2.4); }
+  else w.shake(0.2);
   if (m.heal) c.heal(CONFIG.turtle.shot.heal * (ult ? 6 : 2.5) * CONFIG.merge.healMul);
   switch (m.t) {
     case 'burst': {

@@ -8,7 +8,7 @@ import { audio } from '../core/Audio';
 
 /** 🤝 합체 중 버튼 모양 */
 export interface MergeView { role: 'body' | 'rider'; auto: boolean; skillCd: number; blockCd: number; ultUsed: boolean }
-type BtnId = 'fire' | 'skill1' | 'skill2' | 'ult' | 'dodge' | 'swap' | 'follow' | 'art1' | 'art2' | 'fuse';
+type BtnId = 'fire' | 'skill1' | 'skill2' | 'ult' | 'dodge' | 'swap' | 'follow' | 'art1' | 'art2' | 'fuse' | 'merge';
 
 export function isTouchDevice() {
   return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -92,7 +92,7 @@ export class TouchPad implements InputSource {
       div('tlabel', ab).textContent = '조준';
       this.aim = new Stick(az, ab, ak, false, 50);
     }
-    const ids: BtnId[] = layout === 'solo' ? ['skill1', 'skill2', 'ult', 'dodge', 'swap', 'follow', 'art1', 'art2', 'fuse'] : ['fire', 'skill1', 'skill2', 'ult', 'dodge', 'art1', 'art2', 'fuse'];
+    const ids: BtnId[] = layout === 'solo' ? ['skill1', 'skill2', 'ult', 'dodge', 'swap', 'follow', 'art1', 'art2', 'fuse', 'merge'] : ['fire', 'skill1', 'skill2', 'ult', 'dodge', 'art1', 'art2', 'fuse', 'merge'];
     for (const id of ids) {
       const b = div(`tbtn ${id}`, this.el);
       const fill = id === 'ult' ? div('tfill', b) : undefined;
@@ -105,8 +105,10 @@ export class TouchPad implements InputSource {
       this.btns.set(id, { el: b, icon, cd, fill, ring, num });
     }
     this.btns.get('dodge')!.icon.textContent = '↯';
-    this.btns.get('fuse')!.icon.textContent = '합체';
+    this.btns.get('fuse')!.icon.textContent = '같이궁';
     this.btns.get('fuse')!.el.style.display = 'none';
+    this.btns.get('merge')!.icon.textContent = '합체';
+    this.btns.get('merge')!.el.style.display = 'none';
     this.btns.get('swap')?.icon.replaceChildren('⇄');
   }
 
@@ -161,6 +163,8 @@ export class TouchPad implements InputSource {
     c.art2 = this.pressed.has('art2');
     c.fuse = this.pressed.has('fuse');
     c.fuseHeld = this.held.has('fuse');
+    c.merge = this.pressed.has('merge');
+    c.mergeHeld = this.held.has('merge');
     c.confirm = this.pressed.has('fire');
     this.pressed.clear();
     return c;
@@ -170,12 +174,14 @@ export class TouchPad implements InputSource {
   /** fuse: 합체 궁극기를 지금 쓸 수 있으면 '합체' 버튼을 보여 준다 */
   sync(p: Player | null, follow?: boolean, fuse = false, mv: MergeView | null = null) {
     if (!p) return;
-    const fb = this.btns.get('fuse');
-    if (fb) {
-      const d = fuse || mv?.role === 'body' ? '' : 'none';
-      if (fb.el.style.display !== d) fb.el.style.display = d;
-      const t = mv?.role === 'body' ? '풀기' : '합체';
-      if (fb.icon.textContent !== t) fb.icon.textContent = t;
+    // 🌟 같이궁: 게이지가 차면 (합체 중엔 숨김) · 🤝 합체: 게이지가 차면, 합체 중 몸(1P)에겐 '풀기'
+    const fb = this.btns.get('fuse'), mb = this.btns.get('merge');
+    if (fb) { const d = fuse && !mv ? '' : 'none'; if (fb.el.style.display !== d) fb.el.style.display = d; }
+    if (mb) {
+      const d = (fuse && !mv) || mv?.role === 'body' ? '' : 'none';
+      if (mb.el.style.display !== d) mb.el.style.display = d;
+      const t = mv?.role === 'body' ? '꾹 풀기' : '합체';
+      if (mb.icon.textContent !== t) mb.icon.textContent = t;
     }
     for (const c of CHARACTERS) this.el.classList.toggle(c.id, p.kind === c.id);
     this.el.classList.toggle('merge-body', mv?.role === 'body');

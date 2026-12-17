@@ -209,6 +209,10 @@ export class Merge {
       hit(x, z, r, dmg, o = {}) {
         const el = o.el ?? this.el();
         const st = statusOf(el);
+        // ✨ 합체 기술은 잘 보이게: 맞은 자리에 원소 색 번쩍임 + 퍼지는 충격파 (작은 연타는 번쩍임만)
+        const col = el === 'none' ? 0xffe0a0 : ELEMENT_COLOR[el];
+        w.particles.flash(x, w.grid.levelAt(Math.round(x), Math.round(z)), z, col, r * (o.quiet ? 0.8 : 1.1), o.quiet ? 0.25 : 0.4);
+        if (!o.quiet) { w.particles.shock(x, w.grid.levelAt(Math.round(x), Math.round(z)), z, col, r * 1.25, 0.5); w.particles.pillar(x, 0, z, r * 0.35, 2.2, col, 0.35); }
         w.explode(x, z, r, dmg / Math.max(0.01, body.mods.damage), el, body, { kind: 'merge', ...st, stun: o.stun ?? (el === 'none' ? 0.3 : undefined), knock: o.knock ?? 1.5, quiet: o.quiet });
       },
       heal(n) { if (n > 0) body.heal(n, w); },
@@ -245,7 +249,7 @@ export class Merge {
 
   /** 몸(1P)의 공격: 평타 · 합체 스킬 · 꾹 눌러 풀기 */
   bodyAct(p: Player, cmd: PlayerCommand, dt: number, w: World) {
-    if (cmd.fuseHeld) { this.holdT += dt; if (this.holdT >= M().unfuseHold) { this.holdT = 0; this.end(w, 'manual'); return; } } else this.holdT = 0;
+    if (cmd.mergeHeld) { this.holdT += dt; if (this.holdT >= M().unfuseHold) { this.holdT = 0; this.end(w, 'manual'); return; } } else this.holdT = 0;
     if (p.dashT > 0 || this.intro > 0.4) return;
     const c = this.ctx(w);
     if (cmd.fire && this.basicCd <= 0 && p.lock <= 0) { this.basicCd = mergeBasic(c, this.def!.basic, w); p.swing = 1; }
@@ -327,9 +331,11 @@ export class Merge {
         const t = es.length ? es[(Math.random() * es.length) | 0] : null;
         const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * z.r;
         const x = t ? t.x : z.x + Math.cos(a) * rr, zz = t ? t.z : z.z + Math.sin(a) * rr;
-        w.particles.pillar(x, 0, zz, 0.3, 3, z.color, 0.25);
+        w.particles.pillar(x, 0, zz, 0.45, 4, z.color, 0.35);
+        w.particles.flash(z.x, 0.05, z.z, z.color, z.r, z.every + 0.1);
         if (z.dmg > 0) this.ctx(w).hit(x, zz, 1.2, z.dmg, { stun: z.stun, knock: z.push ? 4 : 1, quiet: true });
       } else {
+        w.particles.flash(z.x, 0.05, z.z, z.color, z.r, z.every + 0.1);
         w.particles.ring(z.x, 0.15, z.z, z.color, z.r, 12);
         if (z.dmg > 0) this.ctx(w).hit(z.x, z.z, z.r, z.dmg, { stun: z.stun, knock: z.push ? 4 : 0.5, quiet: true });
       }

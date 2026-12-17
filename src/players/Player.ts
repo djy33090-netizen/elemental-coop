@@ -629,6 +629,7 @@ export abstract class Player extends Actor {
       }
       if (cast === 3) { const c0 = this.beginAimedCast(cmd); w.fusion.request(this, w); this.endAimedCast(c0); }
       else if (cmd.fuse) w.fusion.together(this, w);
+      else if (cmd.merge) w.fusion.mergeStart(this, w);
     } else this.updateAimHold(cmd, dt, w, 'wait');
 
     this.physics(dt, w.grid, false);

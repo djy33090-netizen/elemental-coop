@@ -37,16 +37,26 @@ export class Fusion {
     this.personal(p, w);
   }
 
-  /** 🤝 합체 버튼: 한 사람만 눌러도 둘이 하나로 합체 변신 (coop/Merge.ts) */
+  /** 🌟 같이 궁 버튼: 한 사람만 눌러도 바로 둘이 함께 합체 궁극기 (타이밍 맞추기 어렵다는 말에) */
   together(p: Player, w: World) {
+    if (w.merge.on) return;
+    if (!this.fusionPossible(p, w)) { this.whyNot(p, w, null); return; }
+    pathOnFusionRequest(w);
+    this.pending = null;
+    this.cast(w);
+  }
+
+  private whyNot(p: Player, w: World, stop: string | null) {
+    const o = w.players.find((q) => q !== p);
+    const why = stop ?? (!p.has('ult') || !o?.has('ult') ? 'Lv 5에 열려요' : w.coopGauge < CONFIG.fusion.gaugeMax ? '협동 게이지를 채워요' : '동료 곁으로!');
+    w.ui.floatText(why, p.x, p.y + 1.9, p.z, 'fail');
+  }
+
+  /** 🤝 합체 버튼: 한 사람만 눌러도 둘이 하나로 합체 변신 (coop/Merge.ts) */
+  mergeStart(p: Player, w: World) {
     if (w.merge.on) return; // 합체 중에는 꾹 눌러 풀기 (Merge.bodyAct)
     const stop = w.merge.blocked(w);
-    if (!this.fusionPossible(p, w) || stop) {
-      const o = w.players.find((q) => q !== p);
-      const why = stop ?? (!p.has('ult') || !o?.has('ult') ? 'Lv 5에 열려요' : w.coopGauge < CONFIG.fusion.gaugeMax ? '협동 게이지를 채워요' : '동료 곁으로!');
-      w.ui.floatText(why, p.x, p.y + 1.9, p.z, 'fail');
-      return;
-    }
+    if (!this.fusionPossible(p, w) || stop) { this.whyNot(p, w, stop); return; }
     pathOnFusionRequest(w);
     this.pending = null;
     w.merge.start(w);

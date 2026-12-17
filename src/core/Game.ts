@@ -1369,7 +1369,8 @@ export class Game {
   }
   /** 🔄 야영에서 캐릭터 바꾸기 단추 (직접 조작하는 캐릭터만. 친구 폰은 방장에게 부탁) */
   private campSwap(c: Camp, kinds: Kind[], floor: number, control: boolean) {
-    const mine = this.role === 'host' ? [0] : this.role === 'guest' ? [1] : this.mode === 'solo' ? [this.active] : [0, 1];
+    // 혼자 할 때는 두 캐릭터 모두 바꿀 수 있다 (동료 AI도 내가 고른다)
+    const mine = this.role === 'host' ? [0] : this.role === 'guest' ? [1] : [0, 1];
     for (const i of mine.slice().reverse()) {
       const cur = kinds[i];
       if (!cur) continue;

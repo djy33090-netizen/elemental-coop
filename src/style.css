@@ -710,7 +710,10 @@ canvas { display: block; }
 .camp-swap { display: flex; flex-direction: column; align-items: center; pointer-events: auto; }
 .camp-swap .swap-list { display: none; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(560px, 94vw); margin-bottom: 6px; }
 .camp-swap.open .swap-list { display: flex; }
-.swap-pick { font: inherit; font-size: 14px; font-weight: 700; color: #fff4e0; padding: 6px 12px; border-radius: 10px; border: 2px solid #ffb060; background: rgba(120,70,30,0.5); cursor: pointer; }
+.camp-swap .swap-open { font-size: 16px; padding: 10px 20px; color: #fff; border: 2px solid #ffd070; background: linear-gradient(180deg, rgba(255,170,60,0.92), rgba(170,80,30,0.92)); box-shadow: 0 0 14px rgba(255,190,90,0.6), 0 3px 0 rgba(0,0,0,0.35); text-shadow: 0 1px 2px rgba(0,0,0,0.6); animation: swapPulse 1.4s ease-in-out infinite alternate; }
+.camp-swap.open .swap-open { animation: none; }
+@keyframes swapPulse { from { box-shadow: 0 0 8px rgba(255,190,90,0.4), 0 3px 0 rgba(0,0,0,0.35); } to { box-shadow: 0 0 22px rgba(255,210,120,0.9), 0 3px 0 rgba(0,0,0,0.35); } }
+.swap-pick { font: inherit; font-size: 15px; font-weight: 700; color: #fff4e0; padding: 8px 14px; border-radius: 10px; border: 2px solid #ffb060; background: rgba(70,40,20,0.92); cursor: pointer; }
 .camp-bot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .camp-bot .paircard { max-width: min(520px, 92vw); }
 .touch .paircard { font-size: 11px; padding: 7px 9px; } .touch .pc-title { font-size: 12px; }
@@ -1081,7 +1084,11 @@ canvas { display: block; }
 /* 🤝 합체 버튼: 협동 게이지가 가득 차고 둘이 가까우면 나타난다 (한 명만 눌러도 둘이 함께) */
 .tbtn.fuse { --d: 50px; --r: 100px; --b: 172px; border-color: #ffe070 !important; background: radial-gradient(circle, rgba(255,224,112,0.45), rgba(60,40,90,0.75)); animation: ultglow 0.6s infinite alternate; }
 .tpad.solo .tbtn.fuse { --d: 52px; --r: 196px; --b: 182px; }
-.tbtn.fuse .ticon { font-size: calc(14px * var(--s, 1)); font-weight: 900; color: #fff6c8; }
+.tbtn.fuse .ticon { font-size: calc(13px * var(--s, 1)); font-weight: 900; color: #fff6c8; }
+/* 🤝 합체 변신 버튼: 같이궁 버튼 왼쪽 (합체 중엔 그 자리에서 '꾹 풀기') */
+.tbtn.merge { --d: 50px; --r: 158px; --b: 172px; border-color: #ffb0e0 !important; background: radial-gradient(circle, rgba(255,150,220,0.45), rgba(60,30,90,0.75)); animation: ultglow 0.6s infinite alternate; }
+.tpad.solo .tbtn.merge { --d: 52px; --r: 256px; --b: 182px; }
+.tbtn.merge .ticon { font-size: calc(13px * var(--s, 1)); font-weight: 900; color: #fff0fa; }
 
 /* 🤝 합체 중 버튼: 탄 사람(2P)은 막기·궁극기 두 개만 크게, 몸(1P)은 둘째 스킬·궁극기 숨김 */
 .tpad.merge-rider .tbtn:not(.dodge):not(.ult) { display: none !important; }

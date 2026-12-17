@@ -29,6 +29,9 @@ export interface PlayerCommand {
   fuse?: boolean;
   /** 🤝 합체 버튼을 누르고 있다 (합체 중 꾹 누르면 풀림) */
   fuseHeld?: boolean;
+  /** 🤝 합체 변신 버튼 (누르면 합체, 합체 중 꾹 누르면 풀기) */
+  merge?: boolean;
+  mergeHeld?: boolean;
   /** 🎯 스킬1·스킬2·궁극기 버튼을 지금 누르고 있는가 (꾹 눌러 조준). 없으면 누르는 즉시 쓴다 */
   hold1?: boolean;
   hold2?: boolean;
@@ -111,6 +114,8 @@ export class P1Source implements InputSource {
     c.follow = k.wasPressed('KeyG');
     c.fuse = k.wasPressed('KeyT');
     c.fuseHeld = k.isDown('KeyT');
+    c.merge = k.wasPressed('KeyY');
+    c.mergeHeld = k.isDown('KeyY');
     c.art1 = k.wasPressed('Digit1');
     c.art2 = k.wasPressed('Digit2');
     return c;
@@ -206,7 +211,7 @@ export class MergedSource implements InputSource {
       out.dodge ||= c.dodge; out.interact ||= c.interact; out.menuLeft ||= c.menuLeft;
       out.menuRight ||= c.menuRight; out.confirm ||= c.confirm;
       out.swap ||= c.swap; out.follow ||= c.follow; out.map ||= c.map;
-      out.art1 ||= c.art1; out.art2 ||= c.art2; out.fuse ||= c.fuse; out.fuseHeld ||= c.fuseHeld;
+      out.art1 ||= c.art1; out.art2 ||= c.art2; out.fuse ||= c.fuse; out.fuseHeld ||= c.fuseHeld; out.merge ||= c.merge; out.mergeHeld ||= c.mergeHeld;
       out.hold1 ||= c.hold1; out.hold2 ||= c.hold2; out.holdU ||= c.holdU;
     }
     return out;

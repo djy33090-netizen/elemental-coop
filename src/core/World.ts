@@ -353,6 +353,7 @@ export class World {
     if (o.by && o.by.hfT > 0) amount *= CONFIG.together.hfDamage;
     if (o.by && o.by.batonT > 0) amount *= CONFIG.coopMech.baton.mult; // 🤝 바통 터치 궁극기
     if (o.by && this.merge.soak && this.merge.body === o.by && e.status.wet > 0) amount *= 1 + CONFIG.merge.soak; // 🤝 물+물 합체 '흠뻑'
+    if (e.boss && o.by && this.merge.body === o.by) amount *= CONFIG.merge.bossTaken; // 🤝 합체체가 보스를 너무 쉽게 잡지 않게
     if (o.by && this.bless === 'close') { const C = CONFIG.bless.v.close, by = o.by, q = this.players.find((x) => x !== by); if (q && q.alive()) { const d = by.dist(q); amount *= d <= C.near ? C.up : d >= C.far ? C.down : 1; } }
     // ⚔️ 갈래 '곁에 있는 힘': 짝이 가까이 있으면
     if (o.by?.has('bond')) { const B = CONFIG.tree.duel.bond, by = o.by; if (this.players.some((q) => q !== by && q.alive() && by.dist(q) <= B.range)) amount *= B.damage; }

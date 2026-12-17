@@ -459,6 +459,8 @@ export const CONFIG = {
   },
   /** 🤝 합체 변신: 합체 버튼으로 둘이 한 몸이 된다 (1P 몸 · 2P 막기·궁극기). 기술 모양은 content/merges.ts */
   merge: {
+    /** 합체체가 보스에게 주는 피해 배율 (반응 포함) */
+    bossTaken: 0.65,
     time: 20, maxTime: 30, perReact: 1, // 지속 · 최대 · 반응 1번에 늘어나는 시간
     hp: 1.2, damage: 1.6, speed: 1.2, taken: 0.8, scale: 1.35, radius: 1.15,
     intro: 1.3, // 합체 연출 (이 동안 무적)
@@ -553,8 +555,8 @@ export const CONFIG = {
   /** 층마다 다른 보스 (2~4층). hp는 1층 기준이고 층마다 scaling이 곱해진다 */
   bosses: {
     /** 보스 덩치 (모습·높이 배율), 몸 충돌 반지름 배율 (길이 막히지 않게 모습보다 덜 키운다) */
-    size: 1.45,
-    sizeRadius: 1.2,
+    size: 1.8,
+    sizeRadius: 1.3,
     /** 체력이 이 비율 아래로 내려가면 격노 */
     enrageAt: 0.5,
     /** 모든 지역 보스 체력 배율 (보스방에서 나올 때) */

@@ -35,7 +35,7 @@ const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardia
   'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal', 'chief', 'vinehunter', 'frostalpha', 'magmaturtle'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
-const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow', 'art1', 'art2', 'fuse'] as const;
+const ONE_SHOT = ['skill1', 'skill2', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow', 'art1', 'art2', 'fuse', 'merge'] as const;
 
 export class InputPacker {
   private acc: Partial<PlayerCommand> = {};
@@ -49,7 +49,7 @@ export class InputPacker {
   }
 }
 
-const EMPTY: PlayerCommand = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false, dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false, art1: false, art2: false, fuse: false, fuseHeld: false, hold1: false, hold2: false, holdU: false };
+const EMPTY: PlayerCommand = { moveX: 0, moveY: 0, aimX: 0, aimY: 0, fire: false, skill1: false, skill2: false, ult: false, dodge: false, interact: false, menuLeft: false, menuRight: false, confirm: false, swap: false, follow: false, map: false, art1: false, art2: false, fuse: false, fuseHeld: false, merge: false, mergeHeld: false, hold1: false, hold2: false, holdU: false };
 
 /** 방장 쪽: 친구 폰에서 온 조작을 P2 입력으로 쓴다 */
 export class RemoteSource implements InputSource {
