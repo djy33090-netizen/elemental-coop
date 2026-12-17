@@ -30,6 +30,8 @@ export interface UltEvt {
   at: number;
   /** 1이면 범위 표시가 시전자를 따라다닌다 */
   f: number;
+  /** 1이면 Lv10 궁극기 진화: 이펙트 개수·크기가 커진다 */
+  v?: number;
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -81,7 +83,7 @@ export function ultEvent(p: Player, w: World): UltEvt {
     } else f = 1;
   }
   const t = timing(p);
-  return { p: i, id: def.id, x: r2(x), z: r2(z), ang: r2(def.aim?.kind === 'line' ? p.aimAngle : p.facing), seed: (Math.random() * 1e9) | 0, d: r2(t.d), r: r2(r), at: r2(t.at), f };
+  return { p: i, id: def.id, x: r2(x), z: r2(z), ang: r2(def.aim?.kind === 'line' ? p.aimAngle : p.facing), seed: (Math.random() * 1e9) | 0, d: r2(t.d), r: r2(r), at: r2(t.at), f, v: p.ultEvo ? 1 : 0 };
 }
 
 /** 같은 seed면 같은 수열 */
@@ -303,7 +305,7 @@ export class UltFx {
 
   /** ⑤⑥ 원소별 본 이펙트 시간표 (seed로 두 화면이 같은 모양) */
   private script(w: World, e: UltEvt, p: Player, el: Element, col: number, y: number): Run {
-    const U = CONFIG.ultFx, R = rng(e.seed), q: Run['q'] = [], at = Math.max(0.05, e.at);
+    const U = CONFIG.ultFx, R = rng(e.seed), q: Run['q'] = [], at = Math.max(0.05, e.at), V = e.v ? CONFIG.growth.evoFx : 1;
     const add = (t: number, fn: () => void) => q.push({ t, fn });
     const cx = () => (e.f ? p.x : e.x), cz = () => (e.f ? p.z : e.z);
     const r = e.id === 'split' ? 1.5 : e.r;
@@ -316,7 +318,7 @@ export class UltFx {
     switch (el) {
       case 'fire': {
         // 하늘에서 떨어지는 불덩이들 → 가운데 불기둥
-        const n = 4;
+        const n = Math.round(4 * V);
         for (let k = 0; k < n; k++) {
           const a = R() * Math.PI * 2, d = R() * r * 0.75, tx = e.x + Math.cos(a) * d, tz = e.z + Math.sin(a) * d, dl = R() * 0.25;
           add(Math.max(0, at - U.fall - dl + 0.15 * k / n), () => this.chunk('fall', tx + 3.5, y + 13, tz - 3.5, tx, y + 0.3, tz, 0.8, U.fall, 0xff6010, () => this.local(w, () => {
@@ -346,7 +348,7 @@ export class UltFx {
       case 'lightning': {
         // 하늘에서 내리꽂는 번개 다발
         add(at, () => { boom(); this.prim('pillar', cx(), y, cz(), 0.5, 12, 0.35, 0xfff6a0); });
-        for (let k = 0; k < 7; k++) {
+        for (let k = 0, K = Math.round(7 * V); k < K; k++) {
           const a = R() * Math.PI * 2, d = Math.sqrt(R()) * r, ox = Math.cos(a) * d, oz = Math.sin(a) * d;
           add(at + k * 0.06, () => {
             const tx = cx() + ox, tz = cz() + oz;
@@ -361,7 +363,7 @@ export class UltFx {
         // 솟아오르는 바위 고리
         add(at, () => {
           boom();
-          const n = 12;
+          const n = Math.round(12 * V);
           for (let k = 0; k < n; k++) {
             const a = (k / n) * Math.PI * 2 + R() * 0.2, rr = r * (0.85 + R() * 0.2);
             this.chunk('rise', cx() + Math.cos(a) * rr, y - 1, cz() + Math.sin(a) * rr, 0, y + 0.9 + R() * 0.8, 0, 0.8 + R() * 0.5, U.life, k % 3 ? 0x8a6a4a : 0xc09060);
@@ -375,7 +377,7 @@ export class UltFx {
         add(at, () => {
           boom();
           this.prim('tornado', cx(), y, cz(), r, 7, U.life + 0.2, 0x9ef0c0, 9);
-          for (let k = 0; k < 24; k++) {
+          for (let k = 0, K = Math.round(24 * V); k < K; k++) {
             const a = R() * Math.PI * 2, rr = r * (0.3 + R() * 0.7);
             w.particles.stream(cx() + Math.cos(a) * rr, y + 0.3 + R() * 4, cz() + Math.sin(a) * rr, -Math.sin(a) * 6, 2 + R() * 3, Math.cos(a) * 6, 0xc8ffe0, 0.8, 0.1);
           }

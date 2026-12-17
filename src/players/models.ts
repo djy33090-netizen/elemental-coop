@@ -203,6 +203,7 @@ export function elementAura(p: Player, c: AnimalLook) {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, depthWrite: false }));
   disc.rotation.x = -Math.PI / 2; disc.position.y = 0.025;
   p.group.add(ring, disc);
+  p.footRing = ring;
   if (c.deco !== 'none') {
     const geo = new THREE.BoxGeometry(0.07, 0.07, 0.07);
     const m1 = new THREE.MeshBasicMaterial({ color: c.glow }), m2 = new THREE.MeshBasicMaterial({ color: c.glow2 });

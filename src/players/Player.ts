@@ -44,6 +44,9 @@ const S2 = Math.SQRT1_2;
 export type PlayerKind = CharacterId;
 
 /** 플레이어 캐릭터. 이름·능력치·스킬은 content/characters의 데이터(def)에서 온다 */
+/** 🌱 진화하면 오래 가는 궁극기 (강화판이 따로 없는 B 궁극기) */
+const EVO_LONG = new Set(['phoenix', 'fort', 'fence', 'fortress', 'roar', 'song']);
+
 export abstract class Player extends Actor {
   readonly kind: PlayerKind;
   readonly displayName: string;
@@ -97,6 +100,9 @@ export abstract class Player extends Actor {
   orb!: THREE.Object3D;
   /** 몸 주변을 도는 원소 빛 알갱이 (없으면 null) */
   fx: THREE.Object3D | null = null;
+  /** 발밑 원소 고리: 성장 단계마다 두꺼워진다 */
+  footRing: THREE.Mesh | null = null;
+  evoStage = 0;
   /** 🙂 얼굴 (표정) */
   face: Face | null = null;
   expr: Expr = 'normal';
@@ -165,14 +171,17 @@ export abstract class Player extends Actor {
   /** 궁극기 지속·길이 배율 (빙냥·찌릿 10b, 곰돌 10a는 2배) */
   get ultLen() {
     const k = this.kind, long = (this.has('L10b') && (k === 'ice' || k === 'nova')) || (this.has('L10a') && k === 'warrior');
-    return this.mods.ultTime * (long ? CONFIG.paths.ultLong : 1);
+    const evo = this.ultEvo && EVO_LONG.has(this.ultDef?.id) ? CONFIG.growth.evoLen : 1; // 🌱 B 궁극기 진화: 더 오래
+    return this.mods.ultTime * (long ? CONFIG.paths.ultLong : 1) * evo;
   }
   ultReady() { return this.ult >= CONFIG.ult.max && this.has('ult'); }
   /** 🛤️ 완전 각성 (길 완주 + 10레벨도 같은 길) */
   get fullA() { return hasPath(this.kind) && isFull(this, 'a'); }
   get fullB() { return hasPath(this.kind) && isFull(this, 'b'); }
   /** 스킬트리에서 이것을 배웠는가 */
-  has(f: TreeFlag) { return this.tree.has(f); }
+  has(f: TreeFlag) { return this.tree.has(f) || (f === 'ult+' && this.ultEvo); }
+  /** 🌱 Lv10 궁극기 진화 (팀 레벨로 저절로) */
+  ultEvo = false;
   /** 스킬 칸 번호 (1·2)가 트리의 스킬1·스킬2 중 무엇인가 */
   treeSlot(which: 's1' | 's2') { return TREES[this.kind].s1 === 1 ? (which === 's1' ? 1 : 2) : which === 's1' ? 2 : 1; }
   /** 아직 배우지 않아 못 쓰는 칸인가 (스킬2는 2레벨에) */

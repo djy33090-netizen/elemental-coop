@@ -334,6 +334,8 @@ export class World {
         const k = CONFIG.paths.fire.starter;
         mult *= k; if (flat !== undefined) flat *= k;
       }
+      // 🌱 Lv8 반응 각성: 반응 피해 +25%
+      if (this.team.level >= CONFIG.growth.reactLv && (consumed || flat !== undefined || mult > 1)) { mult *= CONFIG.growth.reactDmg; if (flat !== undefined) flat *= CONFIG.growth.reactDmg; }
       if (e.dead) return 0;
     }
     // 짝이 원소 반응을 일으키면 뒤집힌 원소가 돌아온다

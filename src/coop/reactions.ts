@@ -24,6 +24,11 @@ export function trigger(id: ReactionId, x: number, y: number, z: number, w: Worl
   if (id !== 'fusion') w.onBark(id === 'shatter' ? 'shatter' : 'reaction');
   w.shake(R.shake);
   w.hitstop(R.hitstop);
+  // 🌱 Lv8 반응 각성: 반응 이펙트가 한 단계 커진다
+  if (w.team.level >= CONFIG.growth.reactLv && id !== 'fusion') {
+    w.particles.ring(x, y * 0.2 + 0.2, z, R.color, 3.2, 30);
+    w.particles.burst(x, y, z, R.color, 16, 5, 0.18, 0.6, 4);
+  }
   // 반응: 이름을 크게 + 짧은 슬로모션 + 연계 횟수
   w.slowT = Math.max(w.slowT, CONFIG.feel.reactionSlow);
   w.countChain();

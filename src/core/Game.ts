@@ -1770,6 +1770,14 @@ export class Game {
     const got = [`❤️ 체력 +${Math.round((A.perLv.hp - 1 + L.hp) * 100)}% · 💥 피해 +${Math.round((A.perLv.damage * L.damage - 1) * 100)}% · 🌀 범위 +${Math.round((A.perLv.area - 1) * 100)}%`];
     const big = A.milestones[lv] ?? (lv > A.after && (lv - A.after) % A.every === 0 ? A.cycle[((lv - A.after) / A.every - 1) % A.cycle.length] : null);
     if (big) got.push(applyMastery(p, big as MasteryId));
+    // 🌱 Lv12 길 각성: Lv1~5에서 많이 고른 길에 따라 패시브 하나
+    const Gr = CONFIG.growth;
+    if (lv === Gr.pathLv && hasPath(p.kind)) {
+      let a = 0, b = 0;
+      for (let l = 1; l <= A.pickUntil; l++) { if (pickOf(p, l) === 'a') a++; else if (pickOf(p, l) === 'b') b++; }
+      if (a >= b) { p.mods.damage *= Gr.pathA.damage; p.mods.areaMul *= Gr.pathA.area; got.push(`🔥 공격의 길 각성: 피해 +${Math.round((Gr.pathA.damage - 1) * 100)}% · 범위 +${Math.round((Gr.pathA.area - 1) * 100)}%`); }
+      else { p.armor *= Gr.pathB.taken; p.mods.cdAll *= Gr.pathB.cd; got.push(`🛡️ 지킴의 길 각성: 받는 피해 -${Math.round((1 - Gr.pathB.taken) * 100)}% · 쿨다운 -${Math.round((1 - Gr.pathB.cd) * 100)}%`); }
+    }
     return got;
   }
 
@@ -1949,6 +1957,27 @@ export class Game {
   }
 
   /** 📊 매 프레임 기록 */
+  /** 🌱 모양이 바뀌는 성장: Lv8 반응 각성 · Lv10 궁극기 진화 · Lv12 갈래 각성. 글씨 없이 빛·고리·소리로만 (양쪽 화면 각자) */
+  private evolveTick(w: World) {
+    const G = CONFIG.growth, lv = w.team.level;
+    const stage = (lv >= G.reactLv ? 1 : 0) + (lv >= G.evoLv ? 1 : 0) + (lv >= G.pathLv && w.players.some((q) => hasPath(q.kind)) ? 1 : 0);
+    for (const p of w.players) {
+      p.ultEvo = lv >= G.evoLv;
+      if (p.evoStage === stage) continue;
+      const up = stage > p.evoStage && this.state === 'play';
+      p.evoStage = stage;
+      if (p.footRing) { p.footRing.geometry.dispose(); p.footRing.geometry = new THREE.RingGeometry(0.42, 0.52 + stage * G.ring, 28); }
+      if (!up) continue;
+      const col = p.color;
+      w.particles.ring(p.x, p.y + 0.1, p.z, col, 2.4, 32);
+      w.particles.ring(p.x, p.y + 0.1, p.z, 0xffffff, 1.4, 24);
+      for (let k = 0; k < 5; k++) w.particles.burst(p.x, p.y + 0.2 + k * 0.5, p.z, k % 2 ? col : 0xffffff, 8, 1.4, 0.13, 0.8, -2);
+      p.feel('happy', CONFIG.face.happy);
+      if (p === w.players[0]) audio.playLocal('evolve', 1);
+      w.slowT = Math.max(w.slowT, G.slow);
+    }
+  }
+
   private teleTick(dt: number) {
     const w = this.world, ps = w.players;
     let hurt = 0;
@@ -2008,6 +2037,7 @@ export class Game {
       const halted = w.hitstopT > 0 || (this.pauseMenu.open && !this.role);
       w.particles.update(halted ? 0 : w.slowT > 0 && CONFIG.feel.slowMo ? dt * CONFIG.feel.finisher.scale : dt);
       this.ultFx.update(halted ? 0 : dt, w);
+      this.evolveTick(w);
       // 🎨 가짜 그림자(실시간 그림자가 꺼졌을 때) · 가짜 빛번짐(블룸이 꺼졌을 때) · 풀 흔들림
       this.blobs.update(w, !this.renderer.shadowMap.enabled);
       this.glows.update(w, !this.bloom?.enabled && settings.quality !== 'low');

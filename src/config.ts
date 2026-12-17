@@ -201,6 +201,15 @@ export const CONFIG = {
   cheapFx: { shadowAlpha: 0.42, shadowMax: 80, shadowPlayer: 0.42, glowMax: 120, glowSize: 1.6, glowGain: 0.7, sway: 0.25, rim: 0.55, outline: 0.035, outlineMin: 0.3,
     /** 폰: 실시간 그림자·진짜 블룸 대신 가짜 그림자·빛 점 (더 가볍다) */
     touchCheap: true },
+  /** 🌱 모양이 바뀌는 성장 (5단계, 고르지 않고 저절로): Lv8 반응 각성 · Lv10 궁극기 진화 · Lv12 길 각성 */
+  growth: {
+    reactLv: 8, reactDmg: 1.25, // 반응 피해 +25%, 반응 이펙트 한 단계 크게
+    evoLv: 10, evoLen: 1.5, // 궁극기 진화 (A 궁극기는 강화판, B 궁극기는 지속 1.5배)
+    pathLv: 12, // 많이 고른 길(A/B)에 따라 패시브 하나
+    pathA: { damage: 1.12, area: 1.1 }, // 공격의 길: 피해·범위
+    pathB: { taken: 0.88, cd: 0.9 }, // 지킴의 길: 받는 피해·쿨다운
+    ring: 0.14, slow: 0.4, evoFx: 1.5, // 단계마다 발밑 고리 굵기 · 진화 순간 느려짐(슬로우 설정이 꺼져 있으면 무시)
+  },
   /** 📊 재미 기록: 최근 몇 판 · 판당 전투 수 · 웨이브 사이 빈틈(초) · 이보다 짧은 전투는 빼기 · 프레임 묶음(초) · 떨어짐 거리(칸) · 목표치 */
   telemetry: { keep: 20, maxSegs: 120, gap: 2.5, minFight: 3, window: 0.5, apart: 7,
     goal: { normal: [20, 40], raid: [60, 90], boss: [90, 150], fps: 50 } },
@@ -775,6 +784,8 @@ export const CONFIG = {
     /** 적 전체 체력·피해 배율 (조금 쉽게: 체력 90%, 피해 80%) */
     hp: 0.9,
     damage: 0.8,
+    /** 지역마다 적 체력 ×hpCurve (곱해짐). 플레이어는 지역마다 약 ×1.15 강해져서 갈수록 시원해진다 */
+    hpCurve: 1.1,
     hpPerFloor: 0.3,
     dmgPerFloor: 0.16,
   },
