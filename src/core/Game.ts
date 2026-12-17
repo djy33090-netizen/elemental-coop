@@ -472,7 +472,8 @@ export class Game {
     // 아이폰 사파리는 손을 뗄 때(touchend/click)만 소리 허용으로 인정하므로 모두 듣는다
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, unlock);
     // 다른 앱에 다녀오면 다시 켠다
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) audio.unlock(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) audio.sleep(); else audio.unlock(); });
+    window.addEventListener('pageshow', () => audio.unlock());
     // 창을 닫으면 친구에게 바로 끊김을 알린다
     window.addEventListener('pagehide', () => this.net?.close());
     this.muteBtn = document.createElement('button');
@@ -2168,9 +2169,10 @@ export class Game {
       tickPassives(w, dt);
       this.hud.update(dt, w);
       this.fullMap.draw(w);
-      if (this.role) this.touchPads[0]?.sync(w.players[this.me]);
-      else if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow');
-      else this.touchPads.forEach((t, i) => t.sync(w.players[i]));
+      const fz = (p?: Player) => !!p && w.fusion.fusionPossible(p, w);
+      if (this.role) this.touchPads[0]?.sync(w.players[this.me], undefined, fz(w.players[this.me]));
+      else if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow', fz(w.players[this.active]));
+      else this.touchPads.forEach((t, i) => t.sync(w.players[i], undefined, fz(w.players[i])));
       this.hud.setActive(this.mode === 'solo' ? this.active : -1);
       this.updateAmbience(dt);
     }

@@ -1078,3 +1078,7 @@ canvas { display: block; }
 .tpad.raccoon .tfill { background: linear-gradient(#ffe8c0, #d07030); }
 .tbtn.ult.locked { filter: grayscale(0.6) brightness(0.8); }
 .tbtn.ult.locked .tnum { font-size: calc(11px * var(--s, 1)); color: #fff2a0; }
+/* 🤝 합체 버튼: 협동 게이지가 가득 차고 둘이 가까우면 나타난다 (한 명만 눌러도 둘이 함께) */
+.tbtn.fuse { --d: 50px; --r: 100px; --b: 172px; border-color: #ffe070 !important; background: radial-gradient(circle, rgba(255,224,112,0.45), rgba(60,40,90,0.75)); animation: ultglow 0.6s infinite alternate; }
+.tpad.solo .tbtn.fuse { --d: 52px; --r: 196px; --b: 182px; }
+.tbtn.fuse .ticon { font-size: calc(14px * var(--s, 1)); font-weight: 900; color: #fff6c8; }

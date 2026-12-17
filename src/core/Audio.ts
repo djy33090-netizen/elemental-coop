@@ -226,9 +226,21 @@ export class AudioSys {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.timer = window.setInterval(() => this.schedule(), 25);
     }
-    // 아이폰: 앱을 내렸다 오면 'interrupted' 상태가 되므로 running이 아니면 항상 다시 켠다
-    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    // 아이폰: 앱을 내렸다 오면 'interrupted'·'suspended'가 되므로 running이 아니면 다시 켠다.
+    // 다녀온 뒤 첫 터치에서는 running이라고 나와도 소리가 안 나는 경우가 있어 한 번 껐다 켠다
+    const c = this.ctx;
+    if (c.state !== 'running') c.resume().then(() => { if (c.state === 'running') this.kick = false; }).catch(() => {});
+    else if (this.kick) { this.kick = false; c.suspend().then(() => c.resume()).catch(() => {}); }
     this.iosPlayback();
+  }
+
+  /** 다른 앱·바탕화면에 다녀오는 중: 소리를 직접 멈춰 두고, 돌아와 첫 터치 때 깨끗하게 다시 켠다 */
+  private kick = false;
+  sleep() {
+    this.kick = true;
+    if (!this.ctx) return;
+    this.ctx.suspend().catch(() => {});
+    this.silent?.pause();
   }
 
   private silent: HTMLAudioElement | null = null;

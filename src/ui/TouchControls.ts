@@ -6,7 +6,7 @@ import type { Player } from '../players/Player';
 import { CONFIG } from '../config';
 import { audio } from '../core/Audio';
 
-type BtnId = 'fire' | 'skill1' | 'skill2' | 'ult' | 'dodge' | 'swap' | 'follow' | 'art1' | 'art2';
+type BtnId = 'fire' | 'skill1' | 'skill2' | 'ult' | 'dodge' | 'swap' | 'follow' | 'art1' | 'art2' | 'fuse';
 
 export function isTouchDevice() {
   return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -90,7 +90,7 @@ export class TouchPad implements InputSource {
       div('tlabel', ab).textContent = '조준';
       this.aim = new Stick(az, ab, ak, false, 50);
     }
-    const ids: BtnId[] = layout === 'solo' ? ['skill1', 'skill2', 'ult', 'dodge', 'swap', 'follow', 'art1', 'art2'] : ['fire', 'skill1', 'skill2', 'ult', 'dodge', 'art1', 'art2'];
+    const ids: BtnId[] = layout === 'solo' ? ['skill1', 'skill2', 'ult', 'dodge', 'swap', 'follow', 'art1', 'art2', 'fuse'] : ['fire', 'skill1', 'skill2', 'ult', 'dodge', 'art1', 'art2', 'fuse'];
     for (const id of ids) {
       const b = div(`tbtn ${id}`, this.el);
       const fill = id === 'ult' ? div('tfill', b) : undefined;
@@ -103,6 +103,8 @@ export class TouchPad implements InputSource {
       this.btns.set(id, { el: b, icon, cd, fill, ring, num });
     }
     this.btns.get('dodge')!.icon.textContent = '↯';
+    this.btns.get('fuse')!.icon.textContent = '합체';
+    this.btns.get('fuse')!.el.style.display = 'none';
     this.btns.get('swap')?.icon.replaceChildren('⇄');
   }
 
@@ -155,14 +157,18 @@ export class TouchPad implements InputSource {
     c.follow = this.pressed.has('follow');
     c.art1 = this.pressed.has('art1');
     c.art2 = this.pressed.has('art2');
+    c.fuse = this.pressed.has('fuse');
     c.confirm = this.pressed.has('fire');
     this.pressed.clear();
     return c;
   }
 
   /** 버튼 아이콘/쿨타임/색을 조작 중인 캐릭터에 맞춘다 */
-  sync(p: Player | null, follow?: boolean) {
+  /** fuse: 합체 궁극기를 지금 쓸 수 있으면 '합체' 버튼을 보여 준다 */
+  sync(p: Player | null, follow?: boolean, fuse = false) {
     if (!p) return;
+    const fb = this.btns.get('fuse');
+    if (fb) { const d = fuse ? '' : 'none'; if (fb.el.style.display !== d) fb.el.style.display = d; }
     for (const c of CHARACTERS) this.el.classList.toggle(c.id, p.kind === c.id);
     const map: [BtnId, number][] = [['fire', 0], ['skill1', 1], ['skill2', 2]];
     for (const [id, i] of map) {

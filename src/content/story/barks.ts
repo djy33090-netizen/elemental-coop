@@ -18,6 +18,7 @@ const COMMON: Partial<Record<BarkEvent, Bark[]>> = {
 const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   // 불멍: 반말, 짧고 힘참
   fire: {
+    ult: ['불꽃 전부 간다!', '다 태워서… 다 데려올 거야!', { text: '{p}, 내 불 받아!', rel: 2 }],
     reaction: ['지금! 같이!', '{p}, 네 원소에 맞출게!', { text: '{p}, 우리 불 따뜻하지?!', rel: 2 }],
     shatter: ['깨졌어! 이제 돌아와!', '얼려 줘서 고마워!'],
     partnerDown: ['{p}! 일어나, 혼자 두지 마!', '{p:을/를} 건드리지 마!'],
@@ -29,6 +30,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   },
   // 빙냥: 짧고 담담
   ice: {
+    ult: ['…전부 멈춰.', '…얼어붙어.', { text: '{p}, 지금이야.', rel: 2 }],
     reaction: ['…맞췄어.', '…지금.', { text: '…호흡이 맞아, {p}.', rel: 2 }],
     shatter: ['…돌아와.', '얼음이 풀릴 거야.'],
     partnerDown: ['{p}. 일어나.', '…혼자 두지 마.', { text: '{p}! 지금 갈게.', rel: 2 }],
@@ -40,6 +42,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   },
   // 곰돌: 느긋하고 다정, 조심스럽게
   warrior: {
+    ult: ['내가 다 막을게요!', '힘껏… 간다!', { text: '{p}, 뒤는 걱정 마!', rel: 2 }],
     reaction: ['같이 하니까 되네…', '{p}, 고마워.'],
     shatter: ['조금만 참아요, 금방 풀려요.', '미안해요… 금방 끝나요.'],
     partnerDown: ['{p}, 내 뒤로 와. 내가 막을게.', '{p}! 일어날 수 있겠어?'],
@@ -51,6 +54,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   },
   // 찌릿: 장난스럽고 빠름. 슬플 땐 말을 멈춘다
   nova: {
+    ult: ['번쩍번쩍 최대 출력!', '찌릿찌릿 대방출~!', { text: '{p}, 눈 감아! 번쩍한다!', rel: 2 }],
     reaction: ['펑! 봤지 봤지?', '{p}, 네 원소에 맞출게!', { text: '헤헤, 우리 합 좋다!', rel: 2 }],
     shatter: ['에이, 금방 풀려… 풀릴 거야.', '번개보다 빨랐지?'],
     partnerDown: ['{p}! 안 돼, 일어나!', '에이, 농담이지? {p}!'],
@@ -62,6 +66,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   },
   // 토리: 꼼꼼하고 걱정 많음
   terra: {
+    ult: ['땅아, 도와줘…! 지금!', '흔들려도 내가 버틸게!', { text: '{p}, 내가 길 열게!', rel: 2 }],
     reaction: ['조, 좋아! 지금 흐름 좋아!', '{p}, 네 원소에 맞출게!', { text: '{p}, 같이라서 덜 무서워.', rel: 2 }],
     shatter: ['다, 다친 데 없게… 조심히.', '돌아올 거야. 기록해 둘게.'],
     partnerDown: ['{p}! 자, 잠깐만, 지금 갈게!', '{p}, 혼자 두지 않을 거야!'],
@@ -74,6 +79,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   // 산들: 밝고 부드러움, 바람·노래 비유
   // 까불: 장난꾸러기, 신나면 '히히'
   raccoon: {
+    ult: ['히히, 깜짝 선물 대방출!', '퍼레이드 시작이다~!', { text: '{p}, 귀 막아! 펑펑 간다!', rel: 2 }],
     reaction: ['{p}, 펑! 내가 터뜨렸지롱!', '히히, 대성공!', { text: '{p}, 우리 장난 진짜 잘 맞는다.', rel: 2 }],
     shatter: ['미안, 장난은 여기까지. 쉬어.', '괜찮아, 이제 괜찮아.'],
     partnerDown: ['{p}! 장난 아니야, 일어나!', '{p:을/를} 건드리면 혼난다!'],
@@ -85,6 +91,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   },
   // 토닥: 느리고 푸근함, 할머니 같은 말투 조금
   turtle: {
+    ult: ['얘들아, 내 등 뒤로 오렴!', '천천히, 하지만 크게!', { text: '{p}, 내가 지켜 줄게.', rel: 2 }],
     reaction: ['{p}, 천천히 해도 잘 터지는구나.', '옳지, 잘했다!', { text: '{p}, 너랑 있으면 마음이 편해.', rel: 2 }],
     shatter: ['쉬어라, 이제 괜찮아.', '토닥토닥… 이제 아프지 않아.'],
     partnerDown: ['{p}! 금방 갈게, 조금만 버텨!', '{p:을/를} 건드리면 안 돼!'],
@@ -96,6 +103,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   },
   // 말랑: 느긋하고 다정함, 물 비유
   octo: {
+    ult: ['파도야, 다 씻어 줘~', '촉촉하게 한 번에!', { text: '{p}, 큰 물결 간다~', rel: 2 }],
     reaction: ['{p}, 물이랑 딱 맞았어!', '촉촉하게 터졌다~', { text: '{p}, 우리 물결이 잘 맞아.', rel: 2 }],
     shatter: ['쉬어, 이제 조용한 바다야.', '괜찮아, 이제 괜찮아.'],
     partnerDown: ['{p}! 내 다리로 꼭 붙잡을게!', '{p:을/를} 건드리지 마!'],
@@ -107,6 +115,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
   },
   // 콕콕: 차분하고 똑 부러짐, 끝을 '~콕'으로 가끔
   owl: {
+    ult: ['전부 보여. 한꺼번에 콕!', '별빛 화살, 쏜다!', { text: '{p}, 네 원소 실어 쏠게!', rel: 2 }],
     reaction: ['{p}, 네 원소 빌렸어!', '맞혔다, 콕!', { text: '{p}, 네 옆이 제일 잘 보여.', rel: 2 }],
     shatter: ['조용히… 이제 쉬어.', '괜찮아, 이제 괜찮아.'],
     partnerDown: ['{p}! 내가 엄호할게, 일어나!', '{p:을/를} 건드리지 마!'],
@@ -117,6 +126,7 @@ const own: Record<CharacterId, Partial<Record<BarkEvent, Bark[]>>> = {
     puzzle: ['위에서 보면 답이 보일 텐데.', '{p}, 이건 네 차례야!'],
   },
   wind: {
+    ult: ['바람아, 노래해!', '폭풍처럼 한 바퀴~!', { text: '{p}, 내 바람 타!', rel: 2 }],
     reaction: ['바람 타고 퍼졌어!', '{p}, 네 원소에 맞출게!', { text: '{p}, 우리 노래가 잘 맞네.', rel: 2 }],
     shatter: ['바람아, 데려와 줘.', '괜찮아, 이제 괜찮아.'],
     partnerDown: ['{p}! 일어나, 혼자 두지 마!', '바람아, {p:을/를} 지켜 줘!'],

@@ -154,9 +154,25 @@ export class World {
     if (this.team.level >= CONFIG.mastery.max || n <= 0) return;
     this.team.xp += n;
     this.teamDirty = true;
+    this.checkLevel();
+  }
+  /** 🚪 보스를 만나기 전 최고 레벨 (없으면 제한 없음) */
+  levelCap() {
+    const c = CONFIG.tree.preBossCap[this.floor - 1];
+    return c && !this.dungeon?.bossMet ? c : CONFIG.mastery.max;
+  }
+  /** 모인 경험치로 레벨을 올린다 (보스 전 제한에 걸리면 막대를 가득 채운 채로 기다린다) */
+  checkLevel() {
+    const cap = this.levelCap();
     while (this.team.level < CONFIG.mastery.max && this.team.xp >= this.xpNeed()) {
+      if (this.team.level >= cap) {
+        this.team.xp = this.xpNeed();
+        if (this.dungeon && !this.dungeon.capHinted) { this.dungeon.capHinted = true; this.ui.banner(`경험치 가득! 보스방에 들어가면 Lv${cap + 1}`, 3); }
+        break;
+      }
       this.team.xp -= this.xpNeed();
       this.team.level++;
+      this.teamDirty = true;
       this.onLevelUp(this.team.level);
     }
     if (this.team.level >= CONFIG.mastery.max) this.team.xp = 0;

@@ -360,7 +360,7 @@ export const CONFIG = {
     glow: 0.6, ringScale: 3, ringTime: 0.8, // 몸 빛 · 발밑 고리 3배
     flash: 0.25, flashMine: 0.8, flashMate: 0.4, // 화면 가장자리 번쩍 (내 궁 진하게 / 친구 궁 연하게)
     camPull: 0.06, camShift: 0.12, camTime: 0.5, // 카메라 6% 당김
-    cutin: 0.6, fusionCutin: 0.8, // 컷인 시간
+    cutin: 1.1, fusionCutin: 1.3, // 컷인(초상화) 시간 — 짧다는 말에 늘림
     fall: 0.4, // 하늘에서 떨어지는 것이 땅에 닿는 시간
     life: 1.2, // 본 이펙트 길이
     duck: { depth: 0.35, hold: 0.5 }, // 배경음악 낮추기
@@ -532,6 +532,8 @@ export const CONFIG = {
     enrageAt: 0.5,
     /** 모든 지역 보스 체력 배율 (보스방에서 나올 때) */
     hpMul: 1.5,
+    /** 층별 보스 체력 추가 배율 (1층 첫 보스가 너무 약하다는 말에 ×1.8. 없는 층은 1) */
+    floorHp: [1.8] as number[],
     /** 5층부터 다시 나오는 보스는 '고대' 강화판: 더 일찍 격노하고 더 아프다 */
     ancientEnrageAt: 0.75, ancientDamage: 1.15,
     /** 최종 보스: 원소의 왕. phaseTime초마다 왕관(원소)을 바꾼다 */
@@ -1063,7 +1065,10 @@ export const CONFIG = {
   /** 🌳 레벨·스킬트리 (src/content/skilltree.ts). 경험치는 둘이 함께 모으고 레벨도 같다 */
   tree: {
     /** 다음 레벨까지 필요한 경험치 (1→2, 2→3, …, 9→10) */
-    need: [10, 16, 22, 28, 34, 40, 46, 52, 60],
+    need: [14, 22, 30, 36, 34, 40, 46, 52, 60],
+    /** 🚪 보스를 만나기 전 최고 레벨 (층 번호 순서. 1층: Lv4까지만 → 보스방에 들어가면 모아 둔 경험치로 Lv5).
+     *  넘치는 경험치는 막대가 가득 찰 때까지만 모아 둔다. 없는 층은 제한 없음 */
+    preBossCap: [4] as number[],
     xp: { normal: 1, elite: 6, boss: 30, reaction: 1, room: 3, challenge: 18, curse: 30, shop: 14, startGift: 10 },
     /** ⚔️ 레벨업 이지선다: 능력치 갈래 수치 + 순서 알고리즘 가중치 */
     duel: {

@@ -87,6 +87,10 @@ export class Dungeon {
   private time = 0;
   /** 보스방에 처음 들어선 순간 (게임이 카메라로 방 전체를 보여 준다) */
   bossIntro: Room | null = null;
+  /** 🚪 이 층 보스방 전투가 시작됐나 (보스 전 레벨 제한이 풀린다) */
+  bossMet = false;
+  /** 보스 전 레벨 제한 안내를 이미 띄웠나 */
+  capHinted = false;
   /** 칸별 밝기 (안 가 본 방은 어둡게) */
   private darkTex: THREE.DataTexture;
   private darkData: Uint8Array;
@@ -552,7 +556,7 @@ export class Dungeon {
       b.name = region.bossName;
       intro = `${region.bossName} — ${how(BOSS_TEXT[kind].intro)}`;
     }
-    for (const b of this.bosses) b.hp = b.maxHp = Math.round(b.maxHp * CONFIG.bosses.hpMul * well.m.bossHp);
+    for (const b of this.bosses) b.hp = b.maxHp = Math.round(b.maxHp * CONFIG.bosses.hpMul * (CONFIG.bosses.floorHp[w.floor - 1] ?? 1) * well.m.bossHp);
     this.clearText = kind === 'king' ? `${josa(region.bossName, '이/가')} 쓰러졌다!`
       : kind === 'principal' ? BOSS_TEXT.principal.clear
       : `${josa(region.bossName, '을/를')} 치유했다!` + (region.resident ? ` ${region.resident.icon} ${josa(region.resident.name, '이/가')} 돌아왔다` : '');
@@ -641,7 +645,7 @@ export class Dungeon {
           this.spawnCombat(r, w); this.buildings.breakIn(r.id, w);
           if (r.mid) this.spawnMid(r, w); else { w.ui.banner('적을 모두 처치하라!', 2); sfx('alarm'); }
         }
-        else { this.spawnBoss(r, w); this.bossIntro = r; }
+        else { this.spawnBoss(r, w); this.bossIntro = r; this.bossMet = true; w.checkLevel(); }
       }
       // 다음 무리: 남은 적이 적어지면 다른 방향에서 몰려온다
       const wv = this.waves.get(r.id);

@@ -60,7 +60,7 @@ export interface Scene {
 
 /** 전투 중 말풍선이 나오는 상황 */
 export type BarkEvent = 'reaction' | 'shatter' | 'partnerDown' | 'revived' | 'lowHp' | 'roomClear' | 'bossAppear' | 'puzzle'
-  | 'allyJoin' | 'defense' | 'rescue' | 'heal' | 'triple' | 'rage';
+  | 'allyJoin' | 'defense' | 'rescue' | 'heal' | 'triple' | 'rage' | 'ult';
 
 /** 말풍선 한 줄. {p}=동료 이름, {p:이/가} 같은 꼴은 조사까지 붙인다. rel 이상일 때만 */
 export type Bark = string | { text: string; rel: number };

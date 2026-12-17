@@ -95,10 +95,13 @@ export class StoryDirector {
    */
   bark(index: number, who: CharacterId, partner: CharacterId, ev: BarkEvent, rel: number, force = false): string | null {
     const S = CONFIG.story;
-    if (this.gap[index] > 0) return null;
+    // 🗣️ 궁극기 대사는 다른 말풍선 직후라도 꼭 나온다 (같은 줄은 되도록 피한다)
+    const must = ev === 'ult';
+    if (this.gap[index] > 0 && !must) return null;
     if (!force && Math.random() > (S.barkChance[ev] ?? 0.5)) return null;
     const list = (BARKS[who]?.[ev] ?? []).filter((b) => typeof b === 'string' || rel >= b.rel);
-    const free = list.filter((b) => !this.lineCd.has(who + text(b)));
+    let free = list.filter((b) => !this.lineCd.has(who + text(b)));
+    if (!free.length && must) free = list;
     if (!free.length) return null;
     const pick = free[Math.floor(Math.random() * free.length)];
     this.lineCd.set(who + text(pick), S.barkLineCooldown);

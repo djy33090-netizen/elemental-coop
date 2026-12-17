@@ -25,6 +25,8 @@ export interface PlayerCommand {
   /** 🎒 아티팩트 1·2칸 (이번 프레임에 눌림) */
   art1: boolean;
   art2: boolean;
+  /** 🤝 합체 궁극기 바로 쓰기 (한 사람만 눌러도 둘이 함께) */
+  fuse?: boolean;
   /** 🎯 스킬1·스킬2·궁극기 버튼을 지금 누르고 있는가 (꾹 눌러 조준). 없으면 누르는 즉시 쓴다 */
   hold1?: boolean;
   hold2?: boolean;
@@ -105,6 +107,7 @@ export class P1Source implements InputSource {
     c.confirm = k.wasPressed('Space', 'KeyJ');
     c.swap = k.wasPressed('Tab');
     c.follow = k.wasPressed('KeyG');
+    c.fuse = k.wasPressed('KeyT');
     c.art1 = k.wasPressed('Digit1');
     c.art2 = k.wasPressed('Digit2');
     return c;
@@ -200,7 +203,7 @@ export class MergedSource implements InputSource {
       out.dodge ||= c.dodge; out.interact ||= c.interact; out.menuLeft ||= c.menuLeft;
       out.menuRight ||= c.menuRight; out.confirm ||= c.confirm;
       out.swap ||= c.swap; out.follow ||= c.follow; out.map ||= c.map;
-      out.art1 ||= c.art1; out.art2 ||= c.art2;
+      out.art1 ||= c.art1; out.art2 ||= c.art2; out.fuse ||= c.fuse;
       out.hold1 ||= c.hold1; out.hold2 ||= c.hold2; out.holdU ||= c.holdU;
     }
     return out;
