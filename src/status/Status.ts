@@ -6,11 +6,11 @@ import type { Enemy } from '../entities/Enemy';
 import type { Player } from '../players/Player';
 import { markStatus } from '../coop/CoopMech';
 
-export type Element = 'fire' | 'ice' | 'lightning' | 'earth' | 'wind' | 'none';
+export type Element = 'fire' | 'ice' | 'lightning' | 'earth' | 'wind' | 'water' | 'none';
 
 /** 원소별 색 (파티클·피해 숫자) */
-export const ELEMENT_COLOR: Record<Element, number> = { fire: 0xff8a30, ice: 0xbff0ff, lightning: 0xffe860, earth: 0xc09060, wind: 0x9ef0c0, none: 0xffffff };
-export const ELEMENT_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지', wind: '바람', none: '' };
+export const ELEMENT_COLOR: Record<Element, number> = { fire: 0xff8a30, ice: 0xbff0ff, lightning: 0xffe860, earth: 0xc09060, wind: 0x9ef0c0, water: 0x4aa8ff, none: 0xffffff };
+export const ELEMENT_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지', wind: '바람', water: '물', none: '' };
 
 /** 빙결 얼음 블록의 금: 0(막 얼음) ~ 3(곧 풀림). 픽셀 텍스처 4장을 미리 만든다 */
 let crackTex: THREE.CanvasTexture[] | null = null;
@@ -71,6 +71,8 @@ export class Status {
   pressBy: Player | null = null;
   gust = 0; // 🌀 휩쓸림 남은 시간: 조금 느려지고, 다른 원소를 맞으면 주변으로 퍼진다
   gustBy: Player | null = null;
+  wet = 0; // 💧 젖음 남은 시간: 조금 느려지고, 다른 원소를 맞으면 물 반응
+  wetBy: Player | null = null;
   lock = 0; // 원소 반응 잠깐 잠금
   /** 🤝 공명 타이밍 링: 누가 건 어떤 원소가 몇 초 남았나 */
   markBy: Player | null = null;
@@ -92,6 +94,7 @@ export class Status {
     if (this.weak > 0) m = Math.min(m, C.bossWeakSlow);
     if (this.press > 0) m = Math.min(m, CONFIG.status.pressSlow);
     if (this.gust > 0) m = Math.min(m, CONFIG.status.gustSlow);
+    if (this.wet > 0) m = Math.min(m, CONFIG.status.wetSlow);
     return m;
   }
 
@@ -166,6 +169,15 @@ export function applyGust(e: Enemy, w: World, by: Player | null, t = CONFIG.stat
   markStatus(e, by, 'wind', s.gust);
 }
 
+/** 💧 젖음: 조금 느려지고, 짝의 다른 원소를 맞으면 물 반응 */
+export function applyWet(e: Enemy, w: World, by: Player | null, t = CONFIG.status.wetTime) {
+  if (e.immune === 'water' || e.dead) return;
+  const s = e.status;
+  s.wet = Math.max(s.wet, t * w.coop.statusTime);
+  s.wetBy = by;
+  markStatus(e, by, 'water', s.wet);
+}
+
 /** 냉기 게이지를 amount만큼 올린다. 100이 되면 빙결 (보스는 얼어붙은 약점) */
 export function applyChill(e: Enemy, w: World, by: Player | null, amount: number) {
   if (e.immune === 'ice' || e.statusImmune === 'ice' || e.dead || amount <= 0) return;
@@ -220,6 +232,9 @@ export function updateStatus(e: Enemy, dt: number, w: World) {
   if (s.gust > 0) {
     s.gust -= dt;
   }
+  if (s.wet > 0) {
+    s.wet -= dt;
+  }
   if (s.burn > 0) {
     s.burn -= dt;
     s.burnTick -= dt;
@@ -256,6 +271,7 @@ export function statusFx(e: Enemy, dt: number, w: World) {
   if (s.shock > 0 && R() < dt * 8) P.burst(e.x + (R() - 0.5) * e.radius * 2, e.y + e.height * R(), e.z + (R() - 0.5) * e.radius * 2, 0xfff080, 1, 1.5, 0.06, 0.2, 0);
   if (s.press > 0 && R() < dt * 5) P.burst(e.x, e.y + e.height + 0.1, e.z, 0xa08060, 1, 0.5, 0.1, 0.5, -1);
   if (s.gust > 0 && R() < dt * 7) { const a = R() * Math.PI * 2; P.burst(e.x + Math.cos(a) * e.radius * 1.2, e.y + e.height * R(), e.z + Math.sin(a) * e.radius * 1.2, 0xc8ffe0, 1, 1.2, 0.07, 0.35, -0.5); }
+  if (s.wet > 0 && R() < dt * 6) P.burst(e.x + (R() - 0.5) * e.radius * 1.6, e.y + e.height * (0.5 + R() * 0.5), e.z + (R() - 0.5) * e.radius * 1.6, 0x6ab8ff, 1, 0.3, 0.08, 0.4, 6);
   if (s.burn > 0 && R() < dt * 14) P.burst(e.x + (R() - 0.5) * e.radius, e.y + e.height * (0.3 + R() * 0.7), e.z + (R() - 0.5) * e.radius, R() < 0.5 ? 0xff7a20 : 0xffc040, 1, 0.5, 0.09, 0.45, 2.5);
   if (s.frozen <= 0 && s.weak > 0 && R() < dt * 12) P.burst(e.x + (R() - 0.5) * e.radius * 2, e.y + e.height * R(), e.z + (R() - 0.5) * e.radius * 2, 0xbff0ff, 1, 0.5, 0.1, 0.6, 0.3);
   else if (s.frozen <= 0 && s.weak <= 0 && s.chill > 0 && R() < dt * s.chill * 0.08) P.burst(e.x, e.y + e.height, e.z, 0xd8f4ff, 1, 0.4, 0.06, 0.5, 0.2);
@@ -276,6 +292,7 @@ export function reactionChips(e: Enemy) {
   if (s.shock > 0) chip('lightning', '⚡', s.shock / S.shockTime);
   if (s.press > 0) chip('earth', '🪨', s.press / S.pressTime);
   if (s.gust > 0) chip('wind', '🌀', s.gust / S.gustTime);
+  if (s.wet > 0) chip('water', '💧', s.wet / S.wetTime);
   let t = chips.join('');
   if (s.blind > 0) t += '<i class="rx-plain">💨</i>';
   if (e.stun > 0 && s.frozen <= 0) t += '<i class="rx-plain">💫</i>';
@@ -290,6 +307,7 @@ export function statusIcons(e: Enemy) {
   if (s.shock > 0) t += '⚡';
   if (s.press > 0) t += '🪨';
   if (s.gust > 0) t += '🌀';
+  if (s.wet > 0) t += '💧';
   if (s.blind > 0) t += '💨';
   if (e.stun > 0 && s.frozen <= 0) t += '💫';
   return t;

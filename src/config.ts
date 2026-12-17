@@ -218,6 +218,27 @@ export const CONFIG = {
     rain: { duration: 4, radius: 3.6, range: 9, every: 0.1, damage: 9, hit: 0.9 },
     ultPerDamage: 0.17,
   },
+  /** 🐙 말랑 (문어 물 마법사): 적을 적시고, 짝의 원소와 물 반응을 터뜨린다 */
+  octo: {
+    hp: 85,
+    speed: 5.4,
+    color: 0xc06aa8,
+    /** 기본 공격 물방울 (맞으면 젖음 wet초) */
+    shot: { cooldown: 0.36, damage: 9, speed: 17, range: 10, wet: 3 },
+    /** 물대포: 앞으로 꿰뚫는 굵은 물줄기 (밀어내기) */
+    jet: { cooldown: 6, damage: 26, speed: 26, range: 12, width: 0.6, knock: 4, wet: 4, spread: 0.18 },
+    /** 거품 감옥: 조준한 원 안 적을 거품에 가둔다 (stun초 기절) */
+    bubble: { cooldown: 8, radius: 2.2, range: 8, damage: 14, stun: 1.4, wet: 4, boss: 0.3 }, // boss: 보스 기절 배율
+    /** 큰 물결: 부채꼴로 밀어내는 물결 */
+    wave: { cooldown: 7, range: 5, arc: 0.7, damage: 18, knock: 6, wet: 4 },
+    /** 먹물: 원 안 적이 time초 동안 앞을 못 보고 느려진다 */
+    ink: { cooldown: 9, radius: 2.6, range: 8, damage: 10, time: 4, wet: 4 },
+    /** 궁극기 해일: 큰 물벽이 앞으로 밀고 나간다 */
+    tide: { damage: 40, width: 4, range: 13, speed: 10, knock: 8, wet: 6 },
+    /** 궁극기 소용돌이: 원 안 적을 가운데로 끌어당기며 every초마다 피해 */
+    whirl: { duration: 4, radius: 3.4, range: 9, every: 0.4, damage: 10, pull: 5, wet: 4 },
+    ultPerDamage: 0.17,
+  },
   /** lock: 궁극기를 쓰고 이 시간(× 궁극기 길이) 동안은 주는 피해로 게이지가 차지 않는다 (궁극기가 스스로 다시 채워 끝없이 이어지지 않게) */
   ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */, lock: 6 },
   /** 🎨 가볍게 예쁘게: 가짜 그림자(진하기·최대 수·캐릭터 반지름) · 빛 점(최대·크기·밝기) · 풀 흔들림 · 테두리 빛 · 외곽선(두께·이보다 큰 부위만) */
@@ -270,7 +291,7 @@ export const CONFIG = {
   /** 🌠 야영 미니게임 (별똥별 잡기): time초 · every초마다 하나 · 낙하 속도(화면 높이/초) · 목표 · 다음 지역 피해 ×buff */
   camp: { stars: { time: 10, every: 0.55, speed: [0.35, 0.6] as [number, number], goal: 8, buff: 1.06 } },
   /** 🎨 캐릭터 변형 (content/variants.ts) */
-  variants: { fire: { burn: 1.3 }, ice: { freeze: 1.25 }, warrior: { armor: 0.9 }, nova: { atk: 1.12 }, terra: { hp: 1.15 }, wind: { speed: 1.12 }, owl: { basic: 1.15 } },
+  variants: { fire: { burn: 1.3 }, ice: { freeze: 1.25 }, warrior: { armor: 0.9 }, nova: { atk: 1.12 }, terra: { hp: 1.15 }, wind: { speed: 1.12 }, owl: { basic: 1.15 }, octo: { wet: 1.5 } },
   /** 👑 보스 EX (어려움 모드·진엔딩 후): 체력 at 아래에서 first초 뒤부터 every초마다 EX 패턴. 예고 warn초 */
   bossEx: { on: true, at: 0.5, first: 2, every: 7, warn: 1.1, damage: 22, rain: 3, rainR: 1.4, rainSpread: 2.4, crossLen: 14, crossW: 1.6, novaR: 5.5, chaseR: 1.5, chaseGap: 0.7 },
   /** 💞 짝 숙련도: 함께 깬 지역 수가 tiers에 닿으면 [합체 궁극기 커짐, 합체 궁극기 무지개, 짝 꾸미기] */
@@ -304,6 +325,7 @@ export const CONFIG = {
     terra: { still: 0.6, mul: 0.75 }, // still초 제자리면 받는 피해 배율
     wind: { range: 7, speed: 1.12 }, // 산들 주변 range칸 안 동료(+산들) 이동 속도 배율
     owl: { charges: 3 }, // 짝이 스킬을 쓰면 부엉이의 다음 화살 charges발에 짝 원소가 실린다
+    octo: { mul: 1.15 }, // 말랑이 적신 적은 짝에게 맞을 때 피해 배율
   },
 
   // ── 상태이상 ──
@@ -317,6 +339,8 @@ export const CONFIG = {
     pressDamage: 1.25, // 압박 중 받는 피해 배율
     gustTime: 3, // 🌀 휩쓸림 유지 시간
     gustSlow: 0.85, // 휩쓸린 적 속도 배율
+    wetTime: 4, // 💧 젖음 유지 시간
+    wetSlow: 0.9, // 젖은 적 속도 배율
     burnTime: 3,
     burnDps: 6,
   },
@@ -355,6 +379,13 @@ export const CONFIG = {
     thunderhead: { damage: 14, radius: 3.4, stun: 0.6, gauge: 14 }, // 🌀+⚡ 뇌운: 주변 모두 감전
     sandstorm: { damage: 12, radius: 3.2, blind: 3, gauge: 14 }, // 🌀+🪨 모래 폭풍: 압박 + 앞을 못 봄
     tempest: { damage: 28, radius: 3, knock: 8, stun: 0.6, gauge: 14 }, // 🌀 휩쓸림 + 곰돌 강타
+    // 💧 물 반응
+    boil: { damage: 18, radius: 2.8, blind: 2.5, burn: 2, gauge: 14 }, // 💧+🔥 끓는 안개: 주변 화상 조금 + 앞을 못 봄
+    flashfreeze: { damage: 14, radius: 3.2, chill: 100, gauge: 14 }, // 💧+❄️ 순간 빙결: 반지름 안 젖은 적은 바로 언다 (chill = 냉기)
+    surge: { damage: 16, radius: 4.5, shock: 3, gauge: 14 }, // 💧+⚡ 물결 감전: 반지름 안 모두 감전 (젖은 적은 두 배)
+    mud: { damage: 14, radius: 3, stun: 1.2, press: 4, gauge: 14 }, // 💧+🪨 진흙탕: 기절 + 압박
+    squall: { damage: 12, radius: 3.4, knock: 5, wet: 3, gauge: 14 }, // 💧+🌀 소나기 폭풍: 주변 적을 적시고 밀어냄
+    splash: { damage: 26, radius: 2.8, knock: 6, stun: 0.5, gauge: 14 }, // 💧 젖음 + 강타
     unison: { damage: 40, radius: 5, pulses: 3, every: 0.5 }, // 불멍+빙냥 말고 다른 두 사람의 합체 궁극기
     lockout: 0.25, // 같은 적에게 반응이 연달아 터지지 않는 시간
   },
@@ -719,9 +750,10 @@ export const CONFIG = {
       nova: { mode: 'dodge', tiles: 4 },
       wind: { mode: 'dodge', tiles: 4 },
       owl: { mode: 'dodge', tiles: 4 },
+      octo: { mode: 'dodge', tiles: 4 },
     } as Record<string, { mode: 'dash' | 'dodge' | 'blink'; tiles: number }>,
     /** 몸으로 바람을 막는 캐릭터 (방패를 든 곰돌) */
-    bodyBlock: ['warrior', 'owl'] as string[],
+    bodyBlock: ['warrior', 'owl', 'octo'] as string[],
   },
   /** 이야기: 전투 말풍선과 관계 */
   /** 소리: 긴박감 */
@@ -1204,6 +1236,23 @@ export const CONFIG = {
       /** 9a 실린 화살이 맞은 자리 작은 원소 폭발 / 9b 실린 화살이 맞으면 짝 궁극기 게이지 */
       burst9: { radius: 1.6, damage: 12 }, ult9: 2,
       /** 10a 궁극기 피해 / 10b 궁극기 지속·발수 */
+      ult10: 1.4, long10: 1.5,
+    },
+    /** 🐙 문어: A 물대포(세게 꿰뚫기) · B 물결 (적시고 반응) */
+    octo: {
+      /** 3a 첫 스킬 피해 / 3b 물대포 한 줄 더 · 큰 물결 거리 */
+      power3: 1.5, more3: 1, far3: 1.4,
+      /** 4a 물보라: every번째 물방울이 맞은 자리에 작은 물보라 */
+      spray4: { every: 3, radius: 1.4, damage: 10 },
+      /** 6a 둘째 스킬 범위 / 6b 둘째 스킬 피해·시간 */
+      area6: 1.5, power6: 1.6,
+      /** 7a 물방울 한 발 더(사이 각도) / 7b 물방울 크기·피해 */
+      twin7: 0.14, big7: 1.35,
+      /** 8a 짝이 상태이상을 건 적에게 피해 / 8b 젖음 시간 */
+      mate8: 1.4, wet8: 1.6,
+      /** 9a 젖은 적에게 말랑 피해 / 9b 젖은 적을 짝이 때리면 말랑 궁극기 게이지 */
+      wet9: 1.3, ult9: 1.5,
+      /** 10a 궁극기 피해 / 10b 궁극기 지속·크기 */
       ult10: 1.4, long10: 1.5,
     },
   },

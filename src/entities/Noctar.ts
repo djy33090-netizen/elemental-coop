@@ -17,9 +17,9 @@ const NC = () => CONFIG.bosses.noctar;
 const TMPC = new THREE.Color();
 const BK = () => CONFIG.bosses.king;
 const ELS: Element[] = ['fire', 'ice', 'lightning', 'earth', 'wind', 'none'];
-const OPP: Record<Element, Element> = { fire: 'ice', ice: 'fire', lightning: 'earth', earth: 'lightning', wind: 'none', none: 'wind' };
-const COLOR: Record<Element, number> = { fire: 0xff6a20, ice: 0x7ad8ff, lightning: 0xd0a0ff, earth: 0xc8a060, wind: 0x80ffc0, none: 0xffe0a0 };
-const NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지', wind: '바람', none: '강타' };
+const OPP: Record<Element, Element> = { fire: 'ice', ice: 'fire', lightning: 'earth', earth: 'lightning', wind: 'none', water: 'fire', none: 'wind' };
+const COLOR: Record<Element, number> = { fire: 0xff6a20, ice: 0x7ad8ff, lightning: 0xd0a0ff, earth: 0xc8a060, wind: 0x80ffc0, water: 0x4aa8ff, none: 0xffe0a0 };
+const NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지', wind: '바람', water: '물', none: '강타' };
 const glowMat = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 /** 반응표(합체 궁극기 제외) → 녹타르 버전 공격 */
 const MIXES = REACTION_DEFS.filter((d) => d.kind !== 'fusion');
@@ -78,7 +78,7 @@ export class Noctar extends FloorBoss {
   private setEl(i: number, w: World | null) {
     this.elI = ((i % 6) + 6) % 6;
     const el = this.element, B = BK();
-    this.resist = { fire: 1, ice: 1, lightning: 1, earth: 1, wind: 1, none: 1 };
+    this.resist = { fire: 1, ice: 1, lightning: 1, earth: 1, wind: 1, water: 1, none: 1 };
     this.resist[el] = B.resistSame;
     this.resist[OPP[el]] = B.weakOpp;
     this.statusImmune = el === 'none' ? null : el;

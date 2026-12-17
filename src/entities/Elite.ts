@@ -8,8 +8,8 @@ import type { EnemySpawn } from '../core/World';
 
 const SPLITTABLE: EnemySpawn[] = ['slime', 'archer', 'spirit', 'golem', 'bomber', 'shaman', 'boar', 'shielder', 'warded'];
 const ABSORB: Element[] = ['fire', 'ice', 'lightning', 'earth', 'wind'];
-const EL_COLOR: Record<Element, number> = { fire: 0xff6020, ice: 0x80d8ff, lightning: 0xfff060, earth: 0xc09050, wind: 0x80ffc0, none: 0xffffff };
-const EL_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '땅', wind: '바람', none: '' };
+const EL_COLOR: Record<Element, number> = { fire: 0xff6020, ice: 0x80d8ff, lightning: 0xfff060, earth: 0xc09050, wind: 0x80ffc0, water: 0x4aa8ff, none: 0xffffff };
+const EL_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '땅', wind: '바람', water: '물', none: '' };
 
 /** 정예 적의 특성 (데이터만 추가하면 새 특성을 만들 수 있게) */
 export type Affix = 'swift' | 'armored' | 'frenzy' | 'split' | 'healer' | 'absorb' | 'ghost' | 'blast' | 'blink' | 'mortar' | 'thorns';

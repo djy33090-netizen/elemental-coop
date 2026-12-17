@@ -16,7 +16,7 @@ import { settings } from '../ui/Settings';
  *  6 짝 던지기 — 곰돌·토리가 짝을 적진으로 던진다
  * 판정(피해·버프)은 방장만, 그림(링·줄·빛 테두리)은 양쪽 화면이 같은 값으로 각자 그린다.
  */
-export const MARK_ELS: Element[] = ['fire', 'ice', 'lightning', 'earth', 'wind', 'none'];
+export const MARK_ELS: Element[] = ['fire', 'ice', 'lightning', 'earth', 'wind', 'none', 'water'];
 
 export function mechOn() { return CONFIG.coopMech.on && settings.coop !== false; }
 

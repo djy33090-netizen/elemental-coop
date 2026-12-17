@@ -125,7 +125,7 @@ function quad(x: number, z: number, a: Player, b: Player, mates: Part[], w: Worl
   for (let i = 0; i < R.quadPulses; i++) {
     const p = parts[i % parts.length];
     w.later(0.2 + i * C.every, () => {
-      const el = p.el, col = el === 'none' ? RES_EL_COLOR.strike : RES_EL_COLOR[el];
+      const el = p.el, col = el === 'none' ? RES_EL_COLOR.strike : el === 'water' ? ELEMENT_COLOR.water : RES_EL_COLOR[el];
       w.particles.ring(x, 0.2, z, col, R.quadRadius, 48);
       w.particles.burst(x, 1, z, col, 50, R.quadRadius * 1.4, 0.24, 0.9, 4);
       w.explode(x, z, R.quadRadius, C.damage * w.coop.fusionMult * R.quadMul, el, p.by, {

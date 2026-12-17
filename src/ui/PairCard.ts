@@ -5,9 +5,9 @@ import { REACTIONS, pairReactions, type IceHitter, type ReactionId } from '../co
 import type { Element } from '../status/Status';
 import { josa } from './josa';
 
-const ICON: Record<string, string> = { fire: '🔥', ice: '❄️', lightning: '⚡', earth: '🪨', wind: '🌀', heavy: '🛡️' };
+const ICON: Record<string, string> = { fire: '🔥', ice: '❄️', lightning: '⚡', earth: '🪨', wind: '🌀', water: '💧', heavy: '🛡️' };
 /** 원소마다 적에게 거는 상태이상 이름 */
-const STATUS: Record<string, string> = { fire: '화상', ice: '냉기', lightning: '감전', earth: '압박', wind: '휩쓸림' };
+const STATUS: Record<string, string> = { fire: '화상', ice: '냉기', lightning: '감전', earth: '압박', wind: '휩쓸림', water: '젖음' };
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -32,7 +32,7 @@ function howTo(id: ReactionId, a: { name: string; tag: IceHitter }, b: { name: s
 export function pairCardHtml(kinds: CharacterId[]) {
   if (kinds.length < 2) return '';
   const [A, B] = kinds.map((k) => charDef(k));
-  const tag = (id: CharacterId, el: Element): IceHitter => (id === 'warrior' ? 'heavy' : el);
+  const tag = (id: CharacterId, el: Element): IceHitter => (id === 'warrior' || id === 'owl' ? 'heavy' : el);
   const a = { name: A.name, tag: tag(A.id, A.element) }, b = { name: B.name, tag: tag(B.id, B.element) };
   const ids = pairReactions(a.tag, b.tag);
   if (!ids.length) return '';

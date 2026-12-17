@@ -114,6 +114,15 @@ export const TREES: Record<CharacterId, CharTree> = {
     ultUp: { name: '긴 화살비', desc: '화살비가 더 오래 내린다' },
     likes: ['st2', 'sk1'],
   },
+  octo: {
+    s1: 1, s2: 2,
+    up1: { name: '물대포 한 줄 더', desc: '물대포가 한 줄 더 나간다' },
+    up2: { name: '진한 먹물', desc: '먹물이 더 오래 간다' },
+    v1: [{ name: '물대포', desc: '꿰뚫는 굵은 물줄기' }, { name: '큰 물결', desc: '부채꼴로 밀어내는 물결' }],
+    v2: [{ name: '먹물', desc: '원 안 적이 앞을 못 본다' }, { name: '거품 감옥', desc: '원 안 적을 거품에 가둔다' }],
+    ultUp: { name: '큰 해일', desc: '해일이 더 넓어진다' },
+    likes: ['st2', 'sk1'],
+  },
 };
 
 const D = () => CONFIG.tree.duel;

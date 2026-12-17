@@ -53,7 +53,7 @@ export abstract class Enemy extends Actor {
   immune: Element | null = null; // 이 원소의 피해와 상태이상을 받지 않음
   statusImmune: Element | null = null; // 상태이상만 받지 않음 (보스)
   /** 원소별 받는 피해 배율 (보스) */
-  resist: Record<Element, number> = { fire: 1, ice: 1, lightning: 1, earth: 1, wind: 1, none: 1 };
+  resist: Record<Element, number> = { fire: 1, ice: 1, lightning: 1, earth: 1, wind: 1, water: 1, none: 1 };
   status = new Status();
   /** 받는 피해 배율 (0이면 무적: 보스가 땅속에 있거나 보호막) */
   dmgTaken = 1;

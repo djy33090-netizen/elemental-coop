@@ -16,6 +16,7 @@ export const VARIANTS: Record<CharacterId, VariantDef> = {
   nova: { name: '정전기', icon: '🔋', desc: `공격 속도 +${pc(V.nova.atk)} (과충전 대신)`, skin: sk('nova', -40, 1.3, 1.1), apply: (p) => { p.mods.attackSpeed *= V.nova.atk; } },
   terra: { name: '단단한 껍질', icon: '🥥', desc: `최대 체력 +${pc(V.terra.hp)} (뿌리 내리기 대신)`, skin: sk('terra', -60, 0.9, 0.85), apply: (p) => { p.maxHp = Math.round(p.maxHp * V.terra.hp); p.hp = p.maxHp; } },
   owl: { name: '밤눈', icon: '🌒', desc: `기본 화살 피해 +${pc(V.owl.basic)} (원소 깃 대신)`, skin: sk('owl', 220, 0.7, 0.7), apply: (p) => { p.mods.basic *= V.owl.basic; } },
+  octo: { name: '심해', icon: '🌑', desc: `젖음 시간 ×${V.octo.wet} (촉촉함 대신)`, skin: sk('octo', 230, 0.8, 0.65), apply: () => {} },
   wind: { name: '회오리 발', icon: '🌀', desc: `이동 속도 +${pc(V.wind.speed)} (순풍 대신, 나만)`, skin: sk('wind', 150, 0.9, 1), apply: (p) => { p.mods.speed *= V.wind.speed; } },
 };
 

@@ -37,11 +37,11 @@ export interface UltEvt {
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const elColor = (el: Element) => (el === 'none' ? 0xffd890 : ELEMENT_COLOR[el]);
-const BOOM: Record<Element, Sfx> = { fire: 'ultBoomFire', ice: 'ultBoomIce', lightning: 'ultBoomBolt', earth: 'ultBoomEarth', wind: 'ultBoomWind', none: 'ultBoomForce' };
+const BOOM: Record<Element, Sfx> = { fire: 'ultBoomFire', ice: 'ultBoomIce', lightning: 'ultBoomBolt', earth: 'ultBoomEarth', wind: 'ultBoomWind', water: 'ultBoomWater', none: 'ultBoomForce' };
 /** 시전자를 따라다니지 않는 '자기 주변' 궁극기 (둘 사이 가운데에 세운다) */
 const FIXED_SELF = new Set(['fort', 'fortress']);
 /** 궁극기 함수가 이미 예고·범위 원을 그려 친구 폰에도 보내는 것 (겹쳐 그리지 않는다) */
-const OWN_TG = new Set(['meteor', 'collapse', 'storm', 'eye', 'fort', 'fortress', 'arrowRain']);
+const OWN_TG = new Set(['meteor', 'collapse', 'storm', 'eye', 'fort', 'fortress', 'arrowRain', 'whirl']);
 
 /** 궁극기가 남는 시간과 터지는 시점 (수치는 config) */
 function timing(p: Player): { d: number; at: number } {
@@ -60,6 +60,8 @@ function timing(p: Player): { d: number; at: number } {
     case 'song': return { d: P.wind.song.time * L, at: pre };
     case 'arrowRain': return { d: CONFIG.owl.rain.duration * L * (p.has('L10b') ? P.owl.long10 : 1), at: pre };
     case 'moon': return { d: CONFIG.owl.moon.gap * CONFIG.owl.moon.shots, at: pre };
+    case 'tide': return { d: CONFIG.octo.tide.range / CONFIG.octo.tide.speed, at: pre };
+    case 'whirl': return { d: CONFIG.octo.whirl.duration * L * (p.has('L10b') ? P.octo.long10 : 1), at: pre };
     default: return { d: 0, at: pre };
   }
 }

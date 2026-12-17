@@ -182,7 +182,7 @@ export class FrostColossus extends FloorBoss {
     this.speed = this.C.speed;
     this.color = 0x9ad8f0;
     this.statusImmune = 'ice';
-    this.resist = { fire: this.C.weakFire, ice: this.C.resistIce, lightning: 1, earth: 1, wind: 1, none: 1 };
+    this.resist = { fire: this.C.weakFire, ice: this.C.resistIce, lightning: 1, earth: 1, wind: 1, water: 1, none: 1 };
     this.radius = 1.0;
     this.height = 2.8;
     const ice = 0xb8e4f8, dark = 0x5a98c0, rock = 0x58687a, glow = 0x7ae0ff;
@@ -424,7 +424,7 @@ export class MagmaLord extends FloorBoss {
     this.speed = this.C.speed;
     this.color = 0xff6a20;
     this.statusImmune = 'fire';
-    this.resist = { fire: this.C.resistFire, ice: this.C.weakIce, lightning: 1, earth: 1, wind: 1, none: 1 };
+    this.resist = { fire: this.C.resistFire, ice: this.C.weakIce, lightning: 1, earth: 1, wind: 1, water: 1, none: 1 };
     const rock = 0x2a1a16, dark = 0x1a100c, lava = 0xff6a20;
     const body: Box[] = [
       [0, 0.5, 0, 1.4, 1.0, 1.2, dark],

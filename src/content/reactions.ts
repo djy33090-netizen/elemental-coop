@@ -7,7 +7,8 @@ import type { Player } from '../players/Player';
 
 export type ReactionId = 'steam' | 'shatter' | 'frostbreak' | 'vapor' | 'crush' | 'fusion'
   | 'plasma' | 'lava' | 'conduct' | 'permafrost' | 'magnet' | 'overload' | 'rupture' | 'unison'
-  | 'firewhirl' | 'frostgale' | 'thunderhead' | 'sandstorm' | 'tempest';
+  | 'firewhirl' | 'frostgale' | 'thunderhead' | 'sandstorm' | 'tempest'
+  | 'boil' | 'flashfreeze' | 'surge' | 'mud' | 'squall' | 'splash';
 
 export interface ReactionDef {
   id: ReactionId;
@@ -63,6 +64,18 @@ export const REACTION_DEFS: ReactionDef[] = [
     desc: '휩쓸린 적에게 바위, 또는 압박받는 적에게 바람. 모래바람이 주변 적을 짓누르고 앞을 못 보게 한다' },
   { id: 'tempest', name: 'TEMPEST!', kr: '폭풍 강타', combo: '🌀 휩쓸림 + 🛡️ 강타', kind: 'detonate', color: 0xa0ffd0, cls: 'r-tempest', sfx: [['gust', 1], ['heavyHit', 0.8]], shake: 0.6, hitstop: 0.08,
     desc: '동료가 건 휩쓸림을 곰돌이 강타로 터뜨린다. 돌풍이 터지며 주변 적을 멀리 날려 버린다' },
+  { id: 'boil', name: 'BOILING MIST!', kr: '끓는 안개', combo: '💧 + 🔥', kind: 'element', color: 0xe8f0ff, cls: 'r-boil', sfx: [['steam', 0.9], ['splash', 0.6]], shake: 0.45, hitstop: 0.05,
+    desc: '젖은 적에게 불, 또는 화상 입은 적에게 물. 뜨거운 안개가 터져 주변 적을 데우고 앞을 못 보게 한다' },
+  { id: 'flashfreeze', name: 'FLASH FREEZE!', kr: '순간 빙결', combo: '💧 + ❄️', kind: 'element', color: 0xa8e8ff, cls: 'r-flashfreeze', sfx: [['freeze', 1], ['splash', 0.5]], shake: 0.5, hitstop: 0.07,
+    desc: '젖은 적에게 얼음, 또는 냉기 걸린 적에게 물. 물이 그대로 얼어 주변의 젖은 적까지 한 번에 얼어붙는다' },
+  { id: 'surge', name: 'WATER SURGE!', kr: '물결 감전', combo: '💧 + ⚡', kind: 'element', color: 0x70c8ff, cls: 'r-surge', sfx: [['thunder', 0.8], ['splash', 0.5]], shake: 0.5, hitstop: 0.06,
+    desc: '젖은 적에게 번개, 또는 감전된 적에게 물. 물을 타고 넓게 번진 전기가 주변 적 모두를 감전시킨다' },
+  { id: 'mud', name: 'MUDSLIDE!', kr: '진흙탕', combo: '💧 + 🪨', kind: 'element', color: 0x8a6a4a, cls: 'r-mud', sfx: [['rock', 0.8], ['splash', 0.7]], shake: 0.45, hitstop: 0.05,
+    desc: '젖은 적에게 바위, 또는 압박받는 적에게 물. 주변 땅이 진흙탕이 되어 적이 거의 움직이지 못한다' },
+  { id: 'squall', name: 'SQUALL!', kr: '소나기 폭풍', combo: '💧 + 🌀', kind: 'element', color: 0x9ad8f0, cls: 'r-squall', sfx: [['gust', 0.8], ['splash', 0.7]], shake: 0.45, hitstop: 0.05,
+    desc: '젖은 적에게 바람, 또는 휩쓸린 적에게 물. 비바람이 몰아쳐 주변 적을 모두 적시고 밀어낸다' },
+  { id: 'splash', name: 'BIG SPLASH!', kr: '물보라 강타', combo: '💧 젖음 + 🛡️ 강타', kind: 'detonate', color: 0x6ab8ff, cls: 'r-splash', sfx: [['splash', 1], ['heavyHit', 0.6]], shake: 0.55, hitstop: 0.07,
+    desc: '동료가 적신 적을 강타로 터뜨린다. 물보라가 튀며 주변 적을 넘어뜨린다' },
   { id: 'unison', name: 'UNISON BURST!', kr: '합체 궁극기', combo: '아무 두 동료 궁극기', kind: 'fusion', color: 0xffffff, cls: 'r-unison', sfx: [['explode', 1], ['charge', 0.6]], shake: 1, hitstop: 0.1,
     desc: '협동 게이지가 가득 찼을 때 붙어서 둘이 동시에 궁극기. 두 사람의 원소가 섞인 큰 폭발이 세 번 터진다' },
   { id: 'fusion', name: 'ABSOLUTE VORTEX!', kr: '극한의 소용돌이', combo: '🔥 불멍 + ❄️ 빙냥 궁극기', kind: 'fusion', color: 0xff80ff, cls: 'r-fusion', sfx: [], shake: 1, hitstop: 0.12,
@@ -111,6 +124,13 @@ export const RULES: { id: ReactionId; when(h: HitInfo): boolean }[] = [
   { id: 'frostgale', when: (h) => (h.element === 'ice' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && (h.s.chilled || h.s.frozen > 0) && h.other(h.s.frozen > 0 ? h.s.frozenBy : h.s.chillBy)) },
   { id: 'thunderhead', when: (h) => (h.element === 'lightning' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && h.s.shock > 0 && h.other(h.s.shockBy)) },
   { id: 'sandstorm', when: (h) => (h.element === 'earth' && h.s.gust > 0 && h.other(h.s.gustBy)) || (h.element === 'wind' && h.s.press > 0 && h.other(h.s.pressBy)) },
+  // 💧 물: 젖은 적에게 다른 원소 / 다른 상태이상 걸린 적에게 물 · 젖음 + 강타
+  { id: 'splash', when: (h) => h.heavy && h.s.wet > 0 && h.other(h.s.wetBy) },
+  { id: 'boil', when: (h) => (h.element === 'fire' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.burn > 0 && h.other(h.s.burnBy)) },
+  { id: 'flashfreeze', when: (h) => (h.element === 'ice' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.chilled && h.other(h.s.chillBy)) },
+  { id: 'surge', when: (h) => (h.element === 'lightning' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.shock > 0 && h.other(h.s.shockBy)) },
+  { id: 'mud', when: (h) => (h.element === 'earth' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.press > 0 && h.other(h.s.pressBy)) },
+  { id: 'squall', when: (h) => (h.element === 'wind' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.gust > 0 && h.other(h.s.gustBy)) },
 ];
 
 /** 반응을 일으키는 쪽: 원소 또는 곰돌의 강타 */
@@ -121,6 +141,7 @@ export const PAIR_REACTIONS: Record<string, ReactionId[]> = {
   'fire+ice': ['steam', 'shatter', 'vapor'], 'fire+lightning': ['plasma'], 'earth+fire': ['lava'], 'ice+lightning': ['conduct'], 'earth+ice': ['permafrost'], 'earth+lightning': ['magnet'],
   'fire+wind': ['firewhirl'], 'ice+wind': ['frostgale'], 'lightning+wind': ['thunderhead'], 'earth+wind': ['sandstorm'],
   'fire+heavy': ['crush'], 'heavy+ice': ['shatter', 'frostbreak'], 'heavy+lightning': ['overload'], 'earth+heavy': ['rupture'], 'heavy+wind': ['tempest'],
+  'fire+water': ['boil'], 'ice+water': ['flashfreeze'], 'lightning+water': ['surge'], 'earth+water': ['mud'], 'water+wind': ['squall'], 'heavy+water': ['splash'],
 };
 const pairKey = (a: IceHitter, b: IceHitter) => [a, b].sort().join('+');
 export function pairReactions(a: IceHitter, b: IceHitter): ReactionId[] { return PAIR_REACTIONS[pairKey(a, b)] ?? []; }

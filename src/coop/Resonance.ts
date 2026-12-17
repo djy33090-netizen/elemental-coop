@@ -11,7 +11,7 @@ import { RES_EL_COLOR, tripleById, tripleKey, type ResEl, type TripleDef } from 
 /** 이 타격이 공명에서 어떤 원소로 셈해지나 (곰돌의 원소 없는 타격·강타 = 강타) */
 export function resElOf(el: Element, o: DamageOpts): ResEl | null {
   if (o.by?.kind === 'warrior' && (el === 'none' || o.heavy)) return 'strike';
-  return el === 'none' ? null : el;
+  return el === 'none' || el === 'water' ? null : el; // 물은 삼중 공명 표에 없다 (보통 반응만)
 }
 
 interface Field { on: boolean; x: number; z: number; t: number; tick: number; def: TripleDef | null; by: Player | undefined; spin: number }

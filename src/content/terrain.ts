@@ -29,8 +29,8 @@ export function canPass(team: string[], o: Obstacle) {
 
 /** 장애물마다 캐릭터별 방법 (안내 문구) */
 export const HOW: Record<Obstacle, Partial<Record<string, string>>> = {
-  ice: { fire: '녹이기(빠름)', ice: '얼음 공명(느림)', warrior: '강타로 부수기', nova: '낙뢰로 균열', terra: '바위로 부수기', wind: '바람 칼날로 깎기(느림)', owl: '화살로 쪼기(느림)' },
-  liquid: { fire: '물 증발·대시로 건너기', ice: '얼려서 다리', warrior: '돌진으로 도약', nova: '점멸', terra: '징검돌', wind: '회피로 활공', owl: '날갯짓으로 건너기' },
-  torches: { fire: '점화', ice: '얼음벽으로 바람 막기', warrior: '앞에 서서 방패로 바람 막기', nova: '번개로 점화', terra: '바위 기둥으로 바람 막기', wind: '돌풍으로 불씨 옮기기', owl: '날개를 펴 바람 막기' },
+  ice: { fire: '녹이기(빠름)', ice: '얼음 공명(느림)', warrior: '강타로 부수기', nova: '낙뢰로 균열', terra: '바위로 부수기', wind: '바람 칼날로 깎기(느림)', owl: '화살로 쪼기(느림)', octo: '물줄기로 깎기(느림)' },
+  liquid: { fire: '물 증발·대시로 건너기', ice: '얼려서 다리', warrior: '돌진으로 도약', nova: '점멸', terra: '징검돌', wind: '회피로 활공', owl: '날갯짓으로 건너기', octo: '헤엄치듯 미끄러져 건너기' },
+  torches: { fire: '점화', ice: '얼음벽으로 바람 막기', warrior: '앞에 서서 방패로 바람 막기', nova: '번개로 점화', terra: '바위 기둥으로 바람 막기', wind: '돌풍으로 불씨 옮기기', owl: '날개를 펴 바람 막기', octo: '다리 여덟 개를 펴 바람 막기' },
   plates: {},
 };

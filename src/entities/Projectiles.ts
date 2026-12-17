@@ -12,7 +12,7 @@ import { STAFF_STATS } from '../content/staffs';
 
 const STAFF_BOUNCE_RANGE = STAFF_STATS.bounce.bounceRange;
 
-export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock' | 'blade' | 'feather' | 'featherG' | 'moonArrow';
+export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock' | 'blade' | 'feather' | 'featherG' | 'moonArrow' | 'bubble' | 'jet';
 
 export interface Proj {
   type: ProjType;
@@ -35,6 +35,7 @@ export interface Proj {
   shock?: number;
   press?: number;
   gust?: number;
+  wet?: number;
   /** 회오리: 이 반경 안의 적을 초당 pull만큼 끌어당긴다 */
   pull?: number;
   pullR?: number;
@@ -55,10 +56,12 @@ export interface Proj {
   /** 강타처럼 맞힌다 (짝의 상태이상을 터뜨림) · 상태이상을 건 사람 */
   heavy?: boolean;
   statusBy?: Player;
+  /** 맞힌 뒤 할 일 (문어 물보라 등, 방장만) */
+  onHit?: (e: Enemy, w: World) => void;
 }
 
 // 온라인 동기화가 순서 번호를 쓰므로 새 종류는 끝에 추가
-export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock', 'blade', 'feather', 'featherG', 'moonArrow'];
+export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock', 'blade', 'feather', 'featherG', 'moonArrow', 'bubble', 'jet'];
 
 const glow = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 
@@ -87,6 +90,8 @@ export class Projectiles {
       feather: { geo: box(0.08, 0.08, 0.66), mat: new THREE.MeshLambertMaterial({ color: 0xfff4dc, emissive: 0x403020 }), trail: 0xfff0d0, trailRate: 12 },
       featherG: { geo: box(0.12, 0.12, 0.72), mat: glow(0xfff0b0, 2.4), trail: 0xffffff, trailRate: 45 },
       moonArrow: { geo: box(0.16, 0.16, 1.2), mat: glow(0xe8f0ff, 2.8), trail: 0xc8d8ff, trailRate: 80 },
+      bubble: { geo: box(0.3, 0.3, 0.3), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6ac0ff).multiplyScalar(1.7), transparent: true, opacity: 0.8, depthWrite: false }), trail: 0xc8ecff, trailRate: 22 },
+      jet: { geo: box(0.5, 0.4, 1.1), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4aa8ff).multiplyScalar(1.8), transparent: true, opacity: 0.85, depthWrite: false }), trail: 0xd8f4ff, trailRate: 70 },
       rock: { geo: box(0.42, 0.38, 0.42), mat: new THREE.MeshLambertMaterial({ color: 0x8a6a4a, emissive: 0x201408 }), trail: 0x9a7a5a, trailRate: 18 },
       cyclone: { geo: new THREE.CylinderGeometry(0.9, 0.35, 1.3, 8, 1, true), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfeeff).multiplyScalar(1.3), transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), trail: 0xe8f8ff, trailRate: 40 },
     };
@@ -232,6 +237,7 @@ export class Projectiles {
             if (p.y < e.y - 0.2 || p.y > e.y + e.height + 0.6) continue;
             this.hitEnemy(p, e, w);
             if (p.carried) owlAfterHit(p, e, w);
+            p.onHit?.(e, w);
             if (p.bounces && this.bounce(p, e, w)) break;
             if (p.pierce) { p.pierce.add(e); continue; }
             alive = false;
@@ -293,7 +299,7 @@ export class Projectiles {
       // 폭발은 explodeFireball에서
     } else if (p.kind) {
       if (p.hit) p.hit.add(e);
-      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, shock: p.shock, press: p.press, gust: p.gust, stun: p.stun, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, heavy: p.heavy, statusBy: p.statusBy, fromX: p.x - p.vx, fromZ: p.z - p.vz });
+      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, shock: p.shock, press: p.press, gust: p.gust, wet: p.wet, stun: p.stun, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, heavy: p.heavy, statusBy: p.statusBy, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     }
   }
 

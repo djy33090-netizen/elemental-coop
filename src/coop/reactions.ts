@@ -5,7 +5,7 @@ import { sfx } from '../core/Audio';
 import type { World } from '../core/World';
 import type { Enemy } from '../entities/Enemy';
 import type { Player } from '../players/Player';
-import { applyChill, applyBurn, applyShock, applyPress, type Element } from '../status/Status';
+import { applyChill, applyBurn, applyShock, applyPress, applyWet, type Element } from '../status/Status';
 import { REACTIONS, RULES, type ReactionId } from '../content/reactions';
 import { codex } from '../progression/Codex';
 
@@ -229,6 +229,79 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     }
     trigger('tempest', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
     return { mult: 1.5, consumed: true };
+  },
+  // 💧 물 반응: 젖음을 쓰고 주변으로 번진다
+  boil: (e, _el, w, by) => {
+    const C = CONFIG.reactions.boil;
+    e.status.wet = 0;
+    w.particles.burst(e.x, 0.8, e.z, 0xf0f4ff, 30, 3.5, 0.28, 0.9, -1);
+    w.particles.ring(e.x, 0.2, e.z, 0xffc0a0, C.radius * rScale, 26);
+    for (const o of near(e, w, C.radius)) {
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'boil', noReact: true, big: o === e });
+      if (!o.dead) { o.status.blind = Math.max(o.status.blind, C.blind); applyBurn(o, w, null, C.burn); }
+    }
+    trigger('boil', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  flashfreeze: (e, _el, w, by) => {
+    const C = CONFIG.reactions.flashfreeze;
+    for (const o of near(e, w, C.radius)) {
+      if (o !== e && o.status.wet <= 0) continue;
+      o.status.wet = 0;
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'flashfreeze', noReact: true, big: o === e });
+      if (!o.dead) applyChill(o, w, null, C.chill);
+      w.particles.burst(o.x, o.y + o.height * 0.5, o.z, 0xd8f8ff, 10, 2.5, 0.12, 0.5, 2);
+    }
+    w.particles.ring(e.x, 0.15, e.z, 0xa8e8ff, C.radius * rScale, 28);
+    trigger('flashfreeze', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  surge: (e, _el, w, by) => {
+    const C = CONFIG.reactions.surge;
+    for (const o of near(e, w, C.radius)) {
+      const wet = o.status.wet > 0 || o === e;
+      if (o !== e) w.bolt(e.x, e.y + 0.6, e.z, o.x, o.y + 0.6, o.z, 0x70c8ff);
+      o.status.wet = 0;
+      w.damageEnemy(o, C.damage * (wet ? 2 : 1) * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'surge', noReact: true, big: o === e });
+      if (!o.dead) applyShock(o, w, null, C.shock);
+    }
+    w.particles.ring(e.x, 0.15, e.z, 0x70c8ff, C.radius * rScale, 30);
+    trigger('surge', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  mud: (e, _el, w, by) => {
+    const C = CONFIG.reactions.mud;
+    e.status.wet = 0;
+    w.particles.ring(e.x, 0.1, e.z, 0x6a4a2a, C.radius * rScale, 26);
+    w.particles.burst(e.x, 0.3, e.z, 0x7a5a3a, 24, 3, 0.18, 0.8, 8);
+    for (const o of near(e, w, C.radius)) {
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'mud', noReact: true, stun: C.stun, big: o === e });
+      if (!o.dead) applyPress(o, w, null, C.press);
+    }
+    trigger('mud', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  squall: (e, _el, w, by) => {
+    const C = CONFIG.reactions.squall;
+    e.status.gust = 0;
+    swirl(e, w, 0x9ad8f0, C.radius);
+    for (const o of near(e, w, C.radius)) {
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'squall', noReact: true, knock: o === e ? 0 : C.knock, fromX: e.x, fromZ: e.z, big: o === e });
+      if (!o.dead) applyWet(o, w, null, C.wet);
+    }
+    trigger('squall', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1, consumed: true };
+  },
+  splash: (e, _el, w, by) => {
+    const C = CONFIG.reactions.splash;
+    e.status.wet = 0;
+    w.particles.fx('water_big', e.x, 0.5, e.z, 1.4);
+    for (const o of near(e, w, C.radius)) {
+      if (o === e) continue;
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'splash', noReact: true, stun: C.stun, knock: C.knock, fromX: e.x, fromZ: e.z, big: true });
+    }
+    trigger('splash', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1.4, consumed: true };
   },
 };
 

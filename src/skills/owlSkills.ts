@@ -23,6 +23,7 @@ export function statusOf(el: Element, mul = 1): Partial<Proj> {
     case 'lightning': return { shock: S.shockTime * k };
     case 'earth': return { press: S.pressTime * k };
     case 'wind': return { gust: S.gustTime * k };
+    case 'water': return { wet: S.wetTime * k };
     default: return {};
   }
 }
@@ -106,7 +107,7 @@ export function owlHit(e: Enemy, o: DamageOpts, by: Player): number {
   let m = 1;
   const s = e.status;
   if (has(by, 'L8a') && o.kind !== undefined && String(o.kind).startsWith('owl')
-    && ((s.burn > 0 && s.burnBy !== by) || (s.chill > 0 && s.chillBy !== by) || (s.shock > 0 && s.shockBy !== by) || (s.press > 0 && s.pressBy !== by) || (s.gust > 0 && s.gustBy !== by))) m *= PO().mate8;
+    && ((s.burn > 0 && s.burnBy !== by) || (s.chill > 0 && s.chillBy !== by) || (s.shock > 0 && s.shockBy !== by) || (s.press > 0 && s.pressBy !== by) || (s.gust > 0 && s.gustBy !== by) || (s.wet > 0 && s.wetBy !== by))) m *= PO().mate8;
   return m;
 }
 

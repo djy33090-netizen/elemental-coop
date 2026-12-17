@@ -69,6 +69,16 @@ export const FX = {
     { n: 22, c: 0xd8ffe8, c2: 0x9ef0c0, sp: 1, sz: 0.1, life: 0.35, shape: 'ring', r: 1 },
   ],
   wind_trail: [{ n: 1, c: 0xffffff, c2: 0x9ef0c0, sp: 1, sz: 0.05, life: 0.25, drag: 2, st: 3 }],
+  // 💧 물: 튀는 물방울(떨어짐) + 파란 물보라 고리
+  water_hit: [
+    { n: 5, c: 0xd8f0ff, c2: 0x3a8ae0, sp: 3, up: 3, sz: 0.08, life: 0.4, g: 12, drag: 1 },
+  ],
+  water_big: [
+    { n: 20, c: 0xe8f8ff, c2: 0x2a7ad8, sp: 5, up: 5, sz: 0.12, life: 0.7, g: 14, drag: 1 },
+    { n: 10, c: 0xa8d8ff, c2: 0x4a90e0, sp: 1.4, up: 0.6, sz: 0.22, life: 0.6, drag: 2, grow: true },
+    { n: 24, c: 0x7ac0ff, c2: 0xd8f0ff, sp: 1, sz: 0.14, life: 0.4, shape: 'ring', r: 1 },
+  ],
+  water_trail: [{ n: 1, c: 0xd8f0ff, c2: 0x3a8ae0, sp: 0.4, up: 0.3, sz: 0.08, life: 0.35, g: 6 }],
   // 원소 없음(칼·방패): 하얀 불똥
   none_hit: [{ n: 3, c: 0xffffff, c2: 0xffd080, sp: 6, up: 2, sz: 0.06, life: 0.18, g: 10, st: 3 }],
   none_big: [

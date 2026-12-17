@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CHARACTERS } from '../content/characters';
 import { RULES, pairReactions, type IceHitter, type ReactionId } from '../content/reactions';
 import { elementalHit, reactionHasEffect } from '../coop/reactions';
-import { Status, applyBurn, applyChill, applyShock, applyPress, applyGust, type Element } from '../status/Status';
+import { Status, applyBurn, applyChill, applyShock, applyPress, applyGust, applyWet, type Element } from '../status/Status';
 import type { World } from '../core/World';
 import type { Enemy } from '../entities/Enemy';
 import type { Player } from '../players/Player';
@@ -48,6 +48,7 @@ function applyOf(el: Element, e: Enemy, w: World, by: Player, amount = 34) {
   else if (el === 'lightning') applyShock(e, w, by);
   else if (el === 'earth') applyPress(e, w, by);
   else if (el === 'wind') applyGust(e, w, by);
+  else if (el === 'water') applyWet(e, w, by);
 }
 
 export function runReactionTest() {
@@ -89,7 +90,7 @@ export function runReactionTest() {
     if (got !== 'shatter') fails.push(`빙결 + ${by}: ${got ?? '반응 없음'} (기대: shatter)`);
   }
   // 상태이상 두 개 + 세 번째 사람: 터진 반응이 맞힌 원소와 걸린 상태이상의 짝 반응이어야 한다
-  const els: Element[] = ['fire', 'ice', 'lightning', 'earth', 'wind'];
+  const els: Element[] = ['fire', 'ice', 'lightning', 'earth', 'wind', 'water'];
   for (let x = 0; x < els.length; x++) for (let y = x + 1; y < els.length; y++) for (const H of [...els.map((el) => ({ el, heavy: false })), { el: 'none' as Element, heavy: true }]) {
     if (H.el === els[x] || H.el === els[y]) continue;
     const e = dummy(w);

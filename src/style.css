@@ -239,7 +239,7 @@ canvas { display: block; }
 /* 반응 창: 원소 아이콘 + 남은 시간만큼 줄어드는 테두리 (짝이 이 안에 다른 원소로 맞히면 반응) */
 .rw { --p: 1; --c: #fff; position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; font-style: normal; font-size: 12px; border-radius: 50%;
   background: radial-gradient(circle, rgba(10,14,24,0.85) 58%, transparent 60%), conic-gradient(var(--c) calc(var(--p) * 360deg), rgba(255,255,255,0.12) 0); text-shadow: none; }
-.rw-fire { --c: #ff8a30; } .rw-ice { --c: #8ae0ff; } .rw-lightning { --c: #ffe860; } .rw-earth { --c: #d0a070; } .rw-wind { --c: #9ef0c0; }
+.rw-fire { --c: #ff8a30; } .rw-ice { --c: #8ae0ff; } .rw-lightning { --c: #ffe860; } .rw-earth { --c: #d0a070; } .rw-wind { --c: #9ef0c0; } .rw-water { --c: #6ab8ff; }
 .rx-plain { font-style: normal; font-size: 13px; }
 .touch .wlabel { font-size: 12px; }
 
@@ -683,6 +683,12 @@ canvas { display: block; }
 .r-thunderhead b { color: #fffbe0; -webkit-text-stroke: 1px #8a8a20; text-shadow: 0 0 8px #f0f080; }
 .r-sandstorm b { color: #fff4e0; -webkit-text-stroke: 1px #8a6a30; text-shadow: 0 0 8px #e0c080; }
 .r-tempest b { color: #f0fff8; -webkit-text-stroke: 1px #2a8a60; text-shadow: 0 0 8px #a0ffd0; }
+.r-boil b { color: #fff8f0; -webkit-text-stroke: 1px #c06040; text-shadow: 0 0 8px #ffc0a0; }
+.r-flashfreeze b { color: #f0fcff; -webkit-text-stroke: 1px #3a8ab0; text-shadow: 0 0 8px #a8e8ff; }
+.r-surge b { color: #f0f8ff; -webkit-text-stroke: 1px #2a6ac0; text-shadow: 0 0 8px #70c8ff; }
+.r-mud b { color: #f4e8d8; -webkit-text-stroke: 1px #5a3a1a; text-shadow: 0 0 8px #8a6a4a; }
+.r-squall b { color: #f0fcff; -webkit-text-stroke: 1px #3a7a90; text-shadow: 0 0 8px #9ad8f0; }
+.r-splash b { color: #f0f8ff; -webkit-text-stroke: 1px #2a6ab0; text-shadow: 0 0 8px #6ab8ff; }
 
 /* ✨ 패시브 */
 .cpass { font-size: 12px; color: #e8dcb0; margin-top: 4px; }

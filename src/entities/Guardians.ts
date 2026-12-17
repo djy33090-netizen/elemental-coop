@@ -39,7 +39,7 @@ export class Guardian extends Enemy {
     this.stepUp = 0.6;
     this.statusImmune = element;
     const weak = element === 'fire' ? 'ice' : 'fire';
-    this.resist = { fire: 1, ice: 1, lightning: 1, earth: 1, wind: 1, none: 1 };
+    this.resist = { fire: 1, ice: 1, lightning: 1, earth: 1, wind: 1, water: 1, none: 1 };
     this.resist[element] = B.resistMult;
     this.resist[weak] = B.weakMult;
     this.name = element === 'fire' ? '불의 수호자' : '얼음의 수호자';

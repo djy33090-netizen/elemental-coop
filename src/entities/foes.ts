@@ -13,8 +13,8 @@ import type { Element } from '../status/Status';
 // 👾 9단계 새 마물들. 모두 '마물이 된 주민' — 쓰러뜨리면 치유되어 원래대로 돌아간다.
 
 const glow = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
-const EL_COLOR: Record<Element, number> = { fire: 0xff6020, ice: 0x80d8ff, lightning: 0xfff060, earth: 0xc09050, wind: 0x80ffc0, none: 0xe0d0ff };
-const SHOT: Record<Element, 'flame' | 'frost' | 'spark' | 'orb'> = { fire: 'flame', ice: 'frost', lightning: 'spark', earth: 'orb', wind: 'orb', none: 'orb' };
+const EL_COLOR: Record<Element, number> = { fire: 0xff6020, ice: 0x80d8ff, lightning: 0xfff060, earth: 0xc09050, wind: 0x80ffc0, water: 0x4aa8ff, none: 0xe0d0ff };
+const SHOT: Record<Element, 'flame' | 'frost' | 'spark' | 'orb'> = { fire: 'flame', ice: 'frost', lightning: 'spark', earth: 'orb', wind: 'orb', water: 'orb', none: 'orb' };
 const angDiff = (a: number, b: number) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 
 /** 한 줄로 곧게 움직인다 (막히면 false: 돌진이 벽에 박혔다) */

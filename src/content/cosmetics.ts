@@ -17,6 +17,7 @@ export const SKINS: Record<CharacterId, SkinDef[]> = {
   terra: [S('terra-moss', '이끼 다람쥐', '🍀', 50, 1.1, 1, 0), S('terra-clay', '찰흙 다람쥐', '🏺', -30, 1, 1.1, 1), S('terra-gem', '보석 다람쥐', '💎', 180, 1.2, 1, 2)],
   wind: [S('wind-sky', '하늘 토끼', '☁️', 120, 0.9, 1.15, 0), S('wind-peach', '복숭아 토끼', '🍑', -90, 1, 1.15, 1), S('wind-night', '밤바람 토끼', '🌙', 160, 0.7, 0.75, 2)],
   owl: [S('owl-snow', '흰눈 부엉이', '🤍', 0, 0.15, 1.45, 0), S('owl-forest', '숲 부엉이', '🌲', 70, 1, 0.95, 1), S('owl-moon', '달밤 부엉이', '🌙', 200, 0.8, 0.8, 2)],
+  octo: [S('octo-coral', '산호 문어', '🪸', 20, 1.1, 1.1, 0), S('octo-deep', '심해 문어', '🌑', 200, 0.9, 0.7, 1), S('octo-pearl', '진주 문어', '🦪', 0, 0.2, 1.4, 2)],
 };
 /** 🛤️ 길 완주 꾸미기: 그 길로 완전 각성하면 처음 한 번 받는다 (살 수 없다) [A 길, B 길] */
 const PS = (id: string, name: string, icon: string, hue: number, sat: number, light: number): SkinDef => ({ id, name, icon, hue, sat, light, price: 0, path: true });
@@ -28,6 +29,7 @@ export const PATH_SKINS: Record<CharacterId, [SkinDef, SkinDef]> = {
   terra: [PS('terra-quake', '지진 다람쥐', '🌋', -40, 1.3, 0.8), PS('terra-root', '뿌리 다람쥐', '🌱', 80, 1.2, 1.05)],
   wind: [PS('wind-gale', '칼바람 토끼', '🌪️', 190, 1.2, 0.75), PS('wind-breeze', '순풍 토끼', '🍃', 60, 1.1, 1.15)],
   owl: [PS('owl-sniper', '명사수 부엉이', '🎯', -20, 1.3, 0.8), PS('owl-feather', '깃털 바람 부엉이', '🪶', 120, 0.8, 1.2)],
+  octo: [PS('octo-cannon', '물대포 문어', '🌊', 160, 1.3, 0.85), PS('octo-tide', '물결 문어', '🫧', 120, 0.8, 1.2)],
 };
 /** 💞 짝 숙련 25회 꾸미기: 금빛 (살 수 없다) */
 export const PAIR_SKINS: Record<CharacterId, SkinDef> = {
@@ -35,6 +37,7 @@ export const PAIR_SKINS: Record<CharacterId, SkinDef> = {
   warrior: PS('warrior-pair', '단짝 금빛 곰', '💛', 25, 1.3, 1.2), nova: PS('nova-pair', '단짝 금빛 여우', '💛', 25, 1.3, 1.2),
   terra: PS('terra-pair', '단짝 금빛 다람쥐', '💛', 25, 1.3, 1.2), wind: PS('wind-pair', '단짝 금빛 토끼', '💛', 25, 1.3, 1.2),
   owl: PS('owl-pair', '단짝 금빛 부엉이', '💛', 25, 1.3, 1.2),
+  octo: PS('octo-pair', '단짝 금빛 문어', '💛', 25, 1.3, 1.2),
 };
 /** 다른 곳에서 더하는 색 (🎨 캐릭터 변형) */
 export const EXTRA_SKINS: SkinDef[] = [];

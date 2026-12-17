@@ -12,8 +12,8 @@ import type { Element } from '../status/Status';
 
 const BC = CONFIG.bosses;
 const glowMat = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
-const EL_COLOR: Record<Element, number> = { fire: 0xff6a20, ice: 0x7ad8ff, lightning: 0xd0a0ff, earth: 0xc8a060, wind: 0x80ffc0, none: 0xf0e8d0 };
-const EL_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지', wind: '바람', none: '강타' };
+const EL_COLOR: Record<Element, number> = { fire: 0xff6a20, ice: 0x7ad8ff, lightning: 0xd0a0ff, earth: 0xc8a060, wind: 0x80ffc0, water: 0x4aa8ff, none: 0xf0e8d0 };
+const EL_NAME: Record<Element, string> = { fire: '불', ice: '얼음', lightning: '번개', earth: '대지', wind: '바람', water: '물', none: '강타' };
 const angDiff = (a: number, b: number) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 
 /* ───────────── 둘을 동시에 부숴야 하는 기둥 (덩굴 둥지 · 거울) ───────────── */
@@ -147,7 +147,7 @@ export class ThornMother extends FloorBoss implements PostOwner {
     super(BC.thorn.hp);
     this.speed = this.C.speed;
     this.color = 0x7ac040;
-    this.resist = { fire: 1.3, ice: 1, lightning: 1, earth: 0.8, wind: 1, none: 1 };
+    this.resist = { fire: 1.3, ice: 1, lightning: 1, earth: 0.8, wind: 1, water: 1, none: 1 };
     const leaf = 0x3a6a24, bark = 0x5a3a20, pink = 0xf0a0c0, white = 0xf8f0f0;
     this.body.add(part([
       [0, 0.6, 0, 1.6, 1.2, 1.4, bark], [0, 1.5, 0, 1.4, 0.8, 1.2, leaf],
@@ -252,7 +252,7 @@ export class SandQueen extends FloorBoss {
     this.color = 0xe0b060;
     this.radius = 1.0;
     this.height = 2.6;
-    this.resist = { fire: 1, ice: 1.2, lightning: 0.8, earth: 0.5, wind: 1.2, none: 1 };
+    this.resist = { fire: 1, ice: 1.2, lightning: 0.8, earth: 0.5, wind: 1.2, water: 1, none: 1 };
     const sand = 0xd0a050, dark = 0x8a6030, pink = 0xff9070;
     this.body.add(part([
       [0, 1.2, 0, 1.3, 2.4, 1.3, sand], [0, 2.3, 0.2, 1.4, 0.9, 1.2, sand],
@@ -658,7 +658,7 @@ export class Principal extends FloorBoss {
   private setEl(i: number, w: World | null) {
     this.elI = i % PR_ELS.length;
     const el = this.element;
-    this.resist = { fire: 1, ice: 1, lightning: 1, earth: 1, wind: 1, none: 1 };
+    this.resist = { fire: 1, ice: 1, lightning: 1, earth: 1, wind: 1, water: 1, none: 1 };
     if (el !== 'none') { this.resist[el] = 0.3; this.statusImmune = el; } else this.statusImmune = null;
     this.eyeMat.color.setHex(EL_COLOR[el]).multiplyScalar(2.4);
     if (w) { w.ui.floatText(`${EL_NAME[el]}의 핵 — ${EL_NAME[el]}은 잘 안 통한다`, this.x, this.y + this.height + 0.9, this.z, 'small'); sfx('charge', 0.6); }
