@@ -127,6 +127,12 @@ export class PauseMenu {
       cu.classList.add('prow');
       cu.innerHTML = cuTxt();
       (cu as HTMLElement & { nudge?: (d: number) => void }).nudge = () => setCu();
+      const co = btn('', () => setCo());
+      const coTxt = () => `<span>협동 장치</span><b>${settings.coop ? '켜짐' : '꺼짐'}</b>`;
+      const setCo = () => { settings.coop = !settings.coop; co.innerHTML = coTxt(); saveSettings(); };
+      co.classList.add('prow');
+      co.innerHTML = coTxt();
+      (co as HTMLElement & { nudge?: (d: number) => void }).nudge = () => setCo();
       const a = btn('', () => setA());
       const aTxt = () => `<span>연기·재 날림</span><b>${settings.ash ? '켜짐' : '꺼짐'}</b>`;
       const setA = () => { settings.ash = !settings.ash; a.innerHTML = aTxt(); saveSettings(); this.cb.apply(); };

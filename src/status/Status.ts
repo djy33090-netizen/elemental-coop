@@ -4,6 +4,7 @@ import { sfx } from '../core/Audio';
 import type { World } from '../core/World';
 import type { Enemy } from '../entities/Enemy';
 import type { Player } from '../players/Player';
+import { markStatus } from '../coop/CoopMech';
 
 export type Element = 'fire' | 'ice' | 'lightning' | 'earth' | 'wind' | 'none';
 
@@ -71,6 +72,11 @@ export class Status {
   gust = 0; // 🌀 휩쓸림 남은 시간: 조금 느려지고, 다른 원소를 맞으면 주변으로 퍼진다
   gustBy: Player | null = null;
   lock = 0; // 원소 반응 잠깐 잠금
+  /** 🤝 공명 타이밍 링: 누가 건 어떤 원소가 몇 초 남았나 */
+  markBy: Player | null = null;
+  markEl: Element = 'none';
+  markT = 0;
+  markMax = 0;
   private cube: THREE.Mesh | null = null;
   private crack = -1;
 
@@ -126,6 +132,7 @@ export function applyBurn(e: Enemy, w: World, by: Player | null, t = CONFIG.stat
   s.burn = Math.max(s.burn, t * w.coop.statusTime);
   s.burnBy = by;
   s.burnDps = (dps ?? CONFIG.status.burnDps) * (by?.mods.burnDmg ?? 1);
+  markStatus(e, by, 'fire', s.burn);
 }
 
 /** ⚡ 감전: 잠깐 경직(보스는 짧게) + 다시 번개를 맞으면 옆 적에게 튄다 */
@@ -134,6 +141,7 @@ export function applyShock(e: Enemy, w: World, by: Player | null, t = CONFIG.sta
   const s = e.status;
   s.shock = Math.max(s.shock, t * w.coop.statusTime);
   s.shockBy = by;
+  markStatus(e, by, 'lightning', s.shock);
   if (s.staggerCd <= 0) {
     e.stun = Math.max(e.stun, CONFIG.status.shockStagger * (e.boss ? 0.3 : 1));
     s.staggerCd = CONFIG.status.shockStaggerCd;
@@ -146,6 +154,7 @@ export function applyPress(e: Enemy, w: World, by: Player | null, t = CONFIG.sta
   const s = e.status;
   s.press = Math.max(s.press, t * w.coop.statusTime);
   s.pressBy = by;
+  markStatus(e, by, 'earth', s.press);
 }
 
 /** 🌀 휩쓸림: 조금 느려지고, 다른 원소 공격을 맞으면 주변으로 퍼지는 반응 */
@@ -154,6 +163,7 @@ export function applyGust(e: Enemy, w: World, by: Player | null, t = CONFIG.stat
   const s = e.status;
   s.gust = Math.max(s.gust, t * w.coop.statusTime);
   s.gustBy = by;
+  markStatus(e, by, 'wind', s.gust);
 }
 
 /** 냉기 게이지를 amount만큼 올린다. 100이 되면 빙결 (보스는 얼어붙은 약점) */
@@ -164,6 +174,7 @@ export function applyChill(e: Enemy, w: World, by: Player | null, amount: number
   s.chill = Math.min(CONFIG.chill.max, s.chill + amount);
   s.sinceChill = 0;
   s.chillBy = by;
+  markStatus(e, by, 'ice', CONFIG.coopMech.ring.max);
   if (s.chill >= CONFIG.chill.max) {
     if (e.boss) weaken(e, w);
     else freeze(e, w, by);

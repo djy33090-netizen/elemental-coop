@@ -88,7 +88,7 @@ export function unreachable(d: DungeonData, team: string[]): string[] {
   // 퍼즐 출구는 이 짝이 풀 수 있는 종류여야 한다
   for (const r of d.rooms) {
     if (r.type !== 'puzzle' || !r.gate) continue;
-    const need = r.gate === 'icewall' ? 'ice' : r.gate === 'liquid' ? 'liquid' : r.gate;
+    const need = r.gate === 'icewall' ? 'ice' : r.gate === 'liquid' ? 'liquid' : r.gate === 'split' ? 'plates' : r.gate;
     if (!canPass(team, need)) miss.push(`puzzle#${r.id}(${r.gate})`);
   }
   return miss;

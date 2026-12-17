@@ -17,6 +17,8 @@ import { makeFloorBoss } from '../entities/BossFactory';
 import { Post } from '../entities/Bosses2';
 import { PROJ_TYPES } from '../entities/Projectiles';
 import { Rubble, Pillar } from '../war/props';
+import { CONFIG } from '../config';
+import { MARK_ELS } from '../coop/CoopMech';
 
 /**
  * 온라인 협동 = 방장 권한 방식.
@@ -84,7 +86,7 @@ export function makeSnapshot(w: World) {
     e: w.enemies.filter((e) => !e.dead).map((e) => [
       e.id, ENEMY_KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.z), r2(e.facing), Math.round(e.hp), e.maxHp, r2(e.spawnT), r2(e.flash),
       r2(e.status.burn), Math.round(e.status.chill), r2(e.status.frozen), r2(e.stun), e.netFlag(), r2(e.status.weak), r2(e.status.freezeImmune + e.status.chillImmune), r2(e.status.shock), r2(e.status.press),
-      e.affix ? AFFIXES.indexOf(e.affix) : -1, r2(e.status.gust),
+      e.affix ? AFFIXES.indexOf(e.affix) : -1, r2(e.status.gust), r2(e.status.markT), MARK_ELS.indexOf(e.status.markEl),
     ]),
     pr: w.projectiles.list.map((p) => [PROJ_TYPES.indexOf(p.type), r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vz)]),
     g: Math.round(w.coopGauge),
@@ -184,6 +186,7 @@ export class SnapshotView {
         e.status.frozen = a[12];
         e.status.weak = a[15] ?? 0; e.status.freezeImmune = a[16] ?? 0;
         e.status.shock = a[17] ?? 0; e.status.press = a[18] ?? 0; e.status.gust = a[20] ?? 0;
+        { const mt = a[21] ?? 0; if (mt > e.status.markT + 0.15 || e.status.markMax <= 0) e.status.markMax = Math.max(mt, CONFIG.coopMech.ring.min); e.status.markT = mt; e.status.markEl = MARK_ELS[a[22] ?? 5] ?? 'none'; }
         if ((a[19] ?? -1) >= 0 && !e.elite) eliteLook(e, AFFIXES[a[19]]);
       }
       for (const [id, o] of this.byId) {

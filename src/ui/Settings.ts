@@ -15,12 +15,14 @@ export interface SettingsData {
   name: string;
   /** 💥 궁극기 컷인 (시전자 얼굴이 화면 위를 지나감) */
   cutin: boolean;
+  /** 🤝 협동 장치 (공명 링·짝 줄·등 맞대기·바통·던지기·핑) */
+  coop: boolean;
 }
 export type Light = 'base' | 'bright' | 'day';
 
 const KEY = 'ef-settings';
 const touch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, ui: 0.8, quality: touch ? 'mid' : 'high', shake: true, ash: true, light: 'day', name: '', cutin: true };
+const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, ui: 0.8, quality: touch ? 'mid' : 'high', shake: true, ash: true, light: 'day', name: '', cutin: true, coop: true };
 
 function load(): SettingsData {
   try {

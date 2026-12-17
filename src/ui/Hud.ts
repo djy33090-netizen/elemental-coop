@@ -242,10 +242,13 @@ export class Hud {
     this.addFloat(text, x, y, z, cls);
   }
 
+  /** 📍 핑 기호 (각자 화면에서만) */
+  ping(icon: string, x: number, y: number, z: number) { this.addFloat(icon, x, y, z, 'ping'); }
+
   private addFloat(text: string, x: number, y: number, z: number, cls: string) {
     const el = h('div', `float ${cls}`, text);
     this.root.append(el);
-    const long = cls.startsWith('r-') || cls === 'hint' || cls === 'fusion-call';
+    const long = cls.startsWith('r-') || cls === 'hint' || cls === 'fusion-call' || cls === 'ping';
     const F = CONFIG.feel, num = cls.includes('dmg') || cls.includes('weak') || cls.includes('resist');
     this.floats.push({ el, x, y, z, t: 0, life: long ? 1.6 : 0.9, rise: long ? 0.6 : 1.2, pop: num ? (cls.includes('big') ? F.numPop[1] : F.numPop[0]) : 1 });
     if (this.floats.length > 90) { const f = this.floats.shift()!; f.el.remove(); }

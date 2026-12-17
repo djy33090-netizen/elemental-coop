@@ -210,6 +210,23 @@ export const CONFIG = {
     pathB: { taken: 0.88, cd: 0.9 }, // 지킴의 길: 받는 피해·쿨다운
     ring: 0.14, slow: 0.4, evoFx: 1.5, // 단계마다 발밑 고리 굵기 · 진화 순간 느려짐(슬로우 설정이 꺼져 있으면 무시)
   },
+  /** 🤝 협동 장치 (끄려면 on:false, 설정 '협동 장치'로도 끈다)
+   *  ring: 짝이 건 상태이상 링 (길이 min~max초) · 마지막 perfect초 안에 반응 → 피해 ×mult · 협동 게이지 +gauge · 링 커짐 grow
+   *  baton: 짝 궁극기가 끝나고 window초 안에 이어 쓰면 두 번째 궁극기 동안 피해 ×mult (최소 min초)
+   *  tether: 둘 사이 min~max칸이면 원소 줄 · every초마다 · 줄 폭 · 적 하나당 perEnemy초에 한 번 · 피해 · 상태이상 시간 · 냉기
+   *  back: range칸 안 + 바라보는 방향 cos ≤ dot (반대쪽) 이 delay초 이어지면 받는 피해 ×taken
+   *  toss: 곰돌·토리가 range칸 안 짝을 dist칸 던진다 · 날아가는 시간 air · 높이 · 착지 반지름·피해 · 쿨다운 · near칸 안에 적이 있어야 */
+  coopMech: {
+    on: true,
+    ring: { on: true, min: 1.2, max: 3, perfect: 0.3, mult: 1.5, gauge: 8, grow: 1.4 },
+    baton: { on: true, window: 0.5, mult: 1.5, min: 2 },
+    tether: { on: true, min: 3, max: 6, every: 0.4, width: 0.45, perEnemy: 0.8, damage: 4, status: 1.2, chill: 18 },
+    back: { on: true, range: 1.6, dot: -0.3, delay: 1, taken: 0.7 },
+    toss: { on: true, kinds: ['warrior', 'terra'] as string[], range: 1.8, dist: 6, air: 0.55, height: 2.6, radius: 2.4, damage: 32, cd: 6, near: 12 },
+    ping: { life: 3, cd: 0.6 },
+    /** 갈라진 방(퍼즐): 출구 벽에서 wall칸 떨어진 곳에 가로벽 */
+    split: { on: true, wall: 4 },
+  },
   /** 📊 재미 기록: 최근 몇 판 · 판당 전투 수 · 웨이브 사이 빈틈(초) · 이보다 짧은 전투는 빼기 · 프레임 묶음(초) · 떨어짐 거리(칸) · 목표치 */
   telemetry: { keep: 20, maxSegs: 120, gap: 2.5, minFight: 3, window: 0.5, apart: 7,
     goal: { normal: [20, 40], raid: [60, 90], boss: [90, 150], fps: 50 } },

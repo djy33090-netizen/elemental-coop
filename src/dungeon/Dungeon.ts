@@ -41,6 +41,7 @@ const HINT: Record<string, string> = {
   liquid: '건너편으로! 얼리기·증발·징검돌·점멸·활공·돌진으로 건너거나, 강가의 통나무를 쓰러뜨려 다리를 놓자 — 둘 다 건너가 3초 버티면 문이 열린다',
   torches: '횃불 세 개에 모두 불을 붙여라 — 찬 바람이 불을 끈다. 불·번개로 붙이거나 돌풍으로 불씨를 날리고, 얼음벽·바위 기둥·곰돌의 방패로 바람을 막자',
   plates: '두 압력판을 함께 밟고 3초 버텨라 — 적이 밀어내려 한다',
+  split: '발판을 밟으면 창살이 열린다 — 한 명이 붙잡아 주고, 건너편 발판으로 짝을 불러오자',
 };
 
 /** 던전 1층 분량의 런타임 상태: 방 진행, 문, 퍼즐 장치, 보스 */
@@ -687,6 +688,17 @@ export class Dungeon {
       if (r.gate === 'plates') {
         const ps = this.plates.filter((p) => p.f.room === r.id);
         if (ps.length === 2) this.holdPuzzle(r, ps.every((p) => p.pressed), (ps[0].f.x + ps[1].f.x) / 2, (ps[0].f.z + ps[1].f.z) / 2, w, dt);
+      } else if (r.gate === 'split') {
+        const sp = this.data.splits?.find((q) => q.room === r.id);
+        if (sp) {
+          const ps = this.plates.filter((p) => p.f.room === r.id);
+          this.setDoorTiles({ tiles: sp.gate }, ps.some((p) => p.pressed));
+          const alive = w.players.filter((p) => p.alive());
+          const ok = alive.length > 0 && alive.every((p) => p.falling <= 0 && sp.cells.has(this.grid.idx(Math.round(p.x), Math.round(p.z))));
+          const c = alive[0];
+          if (c) this.holdPuzzle(r, ok, c.x, c.z, w, dt);
+          if ((r.state as string) === 'cleared') this.setDoorTiles({ tiles: sp.gate }, true);
+        }
       } else if (r.gate === 'icewall') {
         const g = this.data.iceGates.find((q) => q.room === r.id);
         if (g && g.cells.every((i) => this.grid.tiles[i] !== Tile.ICE)) this.solve(r, w);

@@ -32,6 +32,8 @@ import { Cutscene } from '../ui/Cutscene';
 import { portraits } from '../ui/Portraits';
 import { Town } from '../ui/Town';
 import { Together } from '../coop/Together';
+import { CoopMech, mechOn } from '../coop/CoopMech';
+import { PingWheel, PING_ICONS } from '../ui/PingWheel';
 import { auditScenes, allScenePlays } from '../story/Director';
 import { Pet } from '../coop/Pet';
 import { skinPlayer } from '../players/Skin';
@@ -329,10 +331,15 @@ export class Game {
     this.ultFx = new UltFx(this.scene, this.rig, container);
     this.blobs = new BlobShadows(this.scene);
     this.glows = new GlowPoints(this.scene);
+    this.world.mech = new CoopMech(this.scene);
+    this.pingWheel = new PingWheel(container, (k) => this.sendPing(k));
+    this.pingWheel.show(false);
+    this.world.onPerfect = () => this.tele.perfect();
     // 💥 궁극기 이벤트 하나로 통일: 방장이 발동 순간 보내고, 자기 화면에도 같은 함수로 재생
     this.world.onUlt = (p) => {
       if (this.role === 'guest') return;
       const e = ultEvent(p, this.world);
+      this.world.mech?.onUlt(p, this.world, e.at + e.d);
       if (this.role === 'host') this.net?.send({ t: 'ult', ...e });
       this.ultFx.play(this.world, e, this.isMine(e.p));
     };
@@ -1031,7 +1038,7 @@ export class Game {
     w.dungeon?.dispose();
     w.projectiles.clear();
     w.zones.clear();
-    this.ultFx.clear();
+    this.ultFx.clear(); w.mech?.reset();
     w.iceWalls.clear();
     w.healed.clear();
     w.allies.clear();
@@ -1547,6 +1554,10 @@ export class Game {
     audio.music(this.musicFor(), this.musicFlavor());
     this.updateTension();
     if (this.dev && this.role !== 'guest' && this.state !== 'title' && this.state !== 'lobby' && this.state !== 'select') this.devKeys();
+    // 📍 핑 (온라인일 때): 버튼 · 숫자 3~6
+    this.pingCd = Math.max(0, this.pingCd - dt);
+    this.pingWheel.show(!!this.role && this.state === 'play' && mechOn());
+    if (this.role && this.state === 'play') for (let k = 0; k < 4; k++) if (this.kb.wasPressed(`Digit${k + 3}`)) this.sendPing(k);
     this.kb.endFrame();
     this.mouse.endFrame();
     if (!frozen) this.updateTutorial(dt);
@@ -1675,6 +1686,7 @@ export class Game {
     if (this.revive.update(dt, w)) { this.gameOver(); return; }
     this.together.auto = !this.role && this.mode === 'solo';
     this.together.update(dt, w);
+    w.mech?.hostUpdate(dt, w);
     if (this.pet && w.players[0]) { const p0 = w.players[this.role ? 0 : this.mode === 'solo' ? this.active : 0]; this.pet.update(dt, p0.x, p0.z, p0.y); }
     // 엔딩: 마지막 보스를 쓰러뜨리고 잠시 뒤 (대화가 끝나면) 승리 화면
     this.storyBossPhases();
@@ -2038,6 +2050,7 @@ export class Game {
       w.particles.update(halted ? 0 : w.slowT > 0 && CONFIG.feel.slowMo ? dt * CONFIG.feel.finisher.scale : dt);
       this.ultFx.update(halted ? 0 : dt, w);
       this.evolveTick(w);
+      w.mech?.render(halted ? 0 : dt, w);
       // 🎨 가짜 그림자(실시간 그림자가 꺼졌을 때) · 가짜 빛번짐(블룸이 꺼졌을 때) · 풀 흔들림
       this.blobs.update(w, !this.renderer.shadowMap.enabled);
       this.glows.update(w, !this.bloom?.enabled && settings.quality !== 'low');
@@ -2368,6 +2381,42 @@ export class Game {
 
   /** 내 캐릭터 번호 (방장 0, 친구 1) */
   private get me() { return this.role === 'guest' ? 1 : 0; }
+
+  // 📍 핑 휠: 내 화면에 바로 그리고 친구에게 메시지 하나
+  private pingWheel!: PingWheel;
+  private pingCd = 0;
+  private sendPing(k: number) {
+    const w = this.world, p = w.players[this.me];
+    if (!p || this.state !== 'play' || this.pingCd > 0 || !mechOn()) return;
+    this.pingCd = CONFIG.coopMech.ping.cd;
+    let x = p.x, z = p.z, id = -1;
+    if (k === 0) { x = p.aimPoint.x; z = p.aimPoint.z; if (Math.hypot(x - p.x, z - p.z) < 1) { x = p.x + Math.sin(p.aimAngle) * 4; z = p.z + Math.cos(p.aimAngle) * 4; } }
+    if (k === 1) {
+      let best = 1e9;
+      for (const e of w.enemies) { if (e.dead || e.prop) continue; const d = Math.hypot(e.x - p.aimPoint.x, e.z - p.aimPoint.z) + p.dist(e) * 0.3; if (d < best) { best = d; id = e.id; x = e.x; z = e.z; } }
+    }
+    const m = { t: 'pg', k, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, e: id, p: this.me };
+    this.showPing(m);
+    this.net?.send(m);
+  }
+  private showPing(m: { k: number; x: number; z: number; e: number; p: number }) {
+    const w = this.world, P = w.players[m.p];
+    if (!P || !mechOn()) return;
+    const k = Math.max(0, Math.min(3, m.k | 0));
+    let x = m.x, z = m.z, y = 0;
+    const foe = m.e >= 0 ? w.enemies.find((e) => e.id === m.e) : undefined;
+    if (foe) { x = foe.x; z = foe.z; y = foe.y + foe.height; }
+    if (k >= 2) { x = P.x; z = P.z; y = P.y + 1.4; }
+    if (k === 0) y = w.grid.topHeight(Math.round(x), Math.round(z));
+    const col = [0x7dd8ff, 0xff6a50, 0xffe060, 0xd890ff][k];
+    const pr = w.particles.relay; w.particles.relay = null;
+    try {
+      w.particles.ring(x, (k === 0 ? y : (foe ? foe.y : P.y)) + 0.1, z, col, k === 1 ? 1.6 : 1.2, 22);
+      w.particles.burst(x, y + 0.6, z, col, 8, 2, 0.1, 0.5, 1);
+    } finally { w.particles.relay = pr; }
+    this.hud.ping(PING_ICONS[k], x, y + 1.6, z);
+    audio.playLocal(`ping${k}` as Sfx, 0.9);
+  }
   /** 이 플레이어가 이 화면 주인(사람)인가 — 궁극기 화면 신호를 진하게 */
   private isMine(i: number) { return this.role ? i === this.me : this.mode === 'solo' ? i === this.active : true; }
 
@@ -2667,6 +2716,7 @@ export class Game {
       case 'qd': if (this.role === 'guest') { this.hud.edgeGlow([0xffffff, 0xffe070, 0x9ef0c0]); sfx('quad'); } break;
       case 'asay': if (this.role === 'guest') w.allies.say(m.i as number, m.text as string); break;
       case 'unl': if (this.role === 'guest') { this.markRescued(m.floor as number); this.bossClearAt = this.world.stats.time; this.unlockAfterBoss(m.floor as number, (t, d) => this.hud.banner(t, d)); } break;
+      case 'pg': this.showPing(m as unknown as { k: number; x: number; z: number; e: number; p: number }); break;
       case 'rx': {
         const R = REACTIONS[m.id as ReactionId];
         if (!R || this.role !== 'guest') break;

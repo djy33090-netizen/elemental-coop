@@ -1000,3 +1000,11 @@ canvas { display: block; }
 .tcd.cc { top: 0; height: auto; background: conic-gradient(rgba(0,0,0,0.62) calc(var(--p, 0) * 1turn), transparent 0); }
 .tbtn.cdok { animation: cdOk 0.2s ease-out; }
 @keyframes cdOk { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.9); background: rgba(255,255,255,0.45); } 100% { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
+
+/* 📍 핑 휠 */
+.float.ping { font-size: 30px; filter: drop-shadow(0 0 6px rgba(255,255,255,0.7)); }
+.pingbtn { position: absolute; right: 84px; top: 36%; width: 46px; height: 46px; border-radius: 50%; background: rgba(20,24,40,0.55); border: 2px solid rgba(255,255,255,0.35); display: flex; align-items: center; justify-content: center; font-size: 22px; z-index: 30; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.pingbtn .pingwheel { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: none; }
+.pingbtn.open .pingwheel { display: block; }
+.pingbtn .pw-item { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; background: rgba(20,24,40,0.8); border: 2px solid rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center; font-size: 22px; transition: background 0.08s; }
+.pingbtn .pw-item.on { background: rgba(255,224,96,0.85); border-color: #fff; }

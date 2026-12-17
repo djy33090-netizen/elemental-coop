@@ -8,7 +8,7 @@ import { THEME_IDS, type ThemeId } from '../render/Themes';
 import { templatesFor, type RoomTemplate, type Side } from '../content/rooms';
 
 export type RoomType = 'start' | 'combat' | 'puzzle' | 'treasure' | 'boss';
-export type GatePuzzle = 'icewall' | 'liquid' | 'torches' | 'plates';
+export type GatePuzzle = 'icewall' | 'liquid' | 'torches' | 'plates' | 'split';
 
 export interface DoorDef {
   tiles: number[]; toRoom: number; dir: [number, number];
@@ -73,6 +73,8 @@ export interface DungeonData {
   winds: Wind[];
   iceGates: { room: number; cells: number[] }[]; // 녹여야 하는 얼음 벽
   goals: { room: number; cells: Set<number> }[]; // 액체 건너편 (모두 도착하면 해결)
+  /** 🤝 갈라진 방: 가운데 벽의 문 칸 · 발판 두 개(앞·뒤) 중 하나라도 밟으면 문이 열린다 · 출구 쪽 칸 (둘 다 오면 해결) */
+  splits?: { room: number; gate: number[]; cells: Set<number> }[];
   chests: Feature[];
   altars: Altar[];
   corridors: { x: number; z: number }[]; // 미니맵용 복도 타일
@@ -215,6 +217,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
   // 지형 호환표(content/terrain.ts)와 캐릭터 능력으로 '이 짝이 넘을 수 있는가'를 판단한다
   const canIce = canPass(team, 'ice'), canLiquid = canPass(team, 'liquid');
   const gates: GatePuzzle[] = ['plates'];
+  if (CONFIG.coopMech.on && CONFIG.coopMech.split.on) gates.push('split');
   if (canIce) gates.push('icewall');
   if (canLiquid) gates.push('liquid');
   if (canPass(team, 'torches')) gates.push('torches');
@@ -751,6 +754,24 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
       for (const u of [5, 6, 7]) { const [x, z] = L(u, vt); data.torches.push({ x, z, room: r.id }); }
       // 바람은 반대편 벽에서 횃불 쪽으로 분다
       data.winds.push({ room: r.id, dir: [side[0] * s, side[1] * s] });
+    } else if (r.gate === 'split') {
+      // 출구 쪽을 가로막는 벽 + 가운데 문(창살). 들어오는 쪽 발판·출구 쪽 발판 중 하나라도 밟으면 열린다
+      const uw = CONFIG.coopMech.split.wall;
+      const gate: number[] = [];
+      for (let v = -Math.floor(half); v <= Math.ceil(half); v++) {
+        const [x, z] = L(uw, v), i = grid.idx(x, z);
+        grid.obj[i] = 0; grid.level[i] = 0;
+        if (Math.abs(v) <= 1) { grid.set(x, z, Tile.DOOR); grid.open[i] = 0; gate.push(i); }
+        else grid.set(x, z, Tile.WALL);
+      }
+      const cells = new Set<number>();
+      for (let u = 1; u < uw; u++) for (let v = -half; v <= half; v++) { const [x, z] = L(u, v); cells.add(grid.idx(x, z)); }
+      const s = pick([-1, 1]);
+      const [ax, az] = L(uw + 3, s * (Math.floor(half) - 1));
+      const [bx, bz] = L(Math.max(1, uw - 2), -s * (Math.floor(half) - 1));
+      for (const [x, z] of [[ax, az], [bx, bz]]) { const i = grid.idx(x, z); grid.obj[i] = 0; grid.level[i] = 0; }
+      data.plates.push({ x: ax, z: az, room: r.id }, { x: bx, z: bz, room: r.id });
+      (data.splits ??= []).push({ room: r.id, gate, cells });
     } else {
       const u = Math.min(along - 3, 9);
       const [ax, az] = L(u, -(half - 1));

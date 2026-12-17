@@ -103,6 +103,14 @@ export abstract class Player extends Actor {
   /** 발밑 원소 고리: 성장 단계마다 두꺼워진다 */
   footRing: THREE.Mesh | null = null;
   evoStage = 0;
+  /** 🤝 협동 장치: 바통 터치 궁극기 남은 시간 · 등 맞대기 이어진 시간 · 던져져 날아가는 중 · 던지기 쿨다운 */
+  batonT = 0;
+  backT = 0;
+  tossT = 0;
+  tossDur = 0;
+  tossFrom = { x: 0, y: 0, z: 0 };
+  tossTo = { x: 0, z: 0 };
+  tossCd = 0;
   /** 🙂 얼굴 (표정) */
   face: Face | null = null;
   expr: Expr = 'normal';
@@ -479,6 +487,8 @@ export abstract class Player extends Actor {
     this.snareT = Math.max(0, this.snareT - dt);
     this.swing = Math.max(0, this.swing - dt * 5);
 
+    this.tossCd = Math.max(0, this.tossCd - dt);
+    if (this.tossT > 0) { this.aimMarker.visible = false; return; } // 🤝 던져져 날아가는 중 (CoopMech가 움직인다)
     if (this.downed) {
       this.physics(dt, w.grid, false);
       this.aimMarker.visible = false;

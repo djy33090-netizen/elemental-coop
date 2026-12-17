@@ -35,6 +35,7 @@ import type { ArtifactId } from '../content/artifacts';
 import { War } from '../war/War';
 import { Fusion } from '../coop/Fusion';
 import { elementalHit, type ReactionId } from '../coop/reactions';
+import { isPerfect, type CoopMech } from '../coop/CoopMech';
 import { REACTION_IDS } from '../content/reactions';
 import { applyBurn, applyChill, applyShock, applyPress, applyGust, ELEMENT_COLOR, type Element } from '../status/Status';
 import type { Hud } from '../ui/Hud';
@@ -208,6 +209,10 @@ export class World {
   onBond: (kind: 'revive' | 'fusion' | 'highFive') => void = () => {};
   /** 💥 궁극기가 실제로 발동한 순간 (방장: 이벤트로 두 화면에 같은 연출) */
   onUlt: (p: Player) => void = () => {};
+  /** 🤝 협동 장치 (Game이 만든다) */
+  mech: CoopMech | null = null;
+  /** 퍼펙트 공명이 터졌을 때 (기록) */
+  onPerfect: () => void = () => {};
   onFusionUlt: (x: number, z: number) => void = () => {};
   nextFloor: () => void = () => {};
 
@@ -313,6 +318,7 @@ export class World {
     // 😈 원소가 뒤집힌 사람의 공격은 통하지 않는다
     // 🙌 하이파이브 힘
     if (o.by && o.by.hfT > 0) amount *= CONFIG.together.hfDamage;
+    if (o.by && o.by.batonT > 0) amount *= CONFIG.coopMech.baton.mult; // 🤝 바통 터치 궁극기
     // ⚔️ 갈래 '곁에 있는 힘': 짝이 가까이 있으면
     if (o.by?.has('bond')) { const B = CONFIG.tree.duel.bond, by = o.by; if (this.players.some((q) => q !== by && q.alive() && by.dist(q) <= B.range)) amount *= B.damage; }
     if (o.by && o.by.invertT > 0) {
@@ -328,6 +334,7 @@ export class World {
     if (!o.noReact && !resonated && (el !== 'none' || o.heavy)) {
       // 🛤️ 불멍 8a 시동: 내가 불을 건 적에게 짝이 반응을 일으키면 더 아프다
       const burner = e.status.burn > 0 ? e.status.burnBy : null;
+      const perfectNow = CONFIG.coopMech.ring.on && isPerfect(e, o.by);
       const r = elementalHit(e, el, this, o.by, o.heavy);
       mult = r.mult; consumed = r.consumed; flat = r.flat;
       if (burner && burner !== o.by && isFireStarter(burner) && (consumed || flat !== undefined || mult > 1)) {
@@ -336,6 +343,20 @@ export class World {
       }
       // 🌱 Lv8 반응 각성: 반응 피해 +25%
       if (this.team.level >= CONFIG.growth.reactLv && (consumed || flat !== undefined || mult > 1)) { mult *= CONFIG.growth.reactDmg; if (flat !== undefined) flat *= CONFIG.growth.reactDmg; }
+      // 🤝 퍼펙트 공명: 짝이 건 링이 끝나기 직전에 반응
+      if ((consumed || flat !== undefined || mult > 1) && perfectNow) {
+        const R = CONFIG.coopMech.ring;
+        mult *= R.mult; if (flat !== undefined) flat *= R.mult;
+        this.addCoopGauge(R.gauge);
+        const col = ELEMENT_COLOR[e.status.markEl];
+        this.particles.ring(e.x, e.y + 0.15, e.z, 0xffffff, 3.6, 32);
+        this.particles.ring(e.x, e.y + 0.15, e.z, col, 2.6, 28);
+        this.particles.burst(e.x, e.y + e.height * 0.6, e.z, 0xffffff, 20, 6, 0.16, 0.6, 3);
+        this.punch = Math.max(this.punch, 0.5);
+        sfx('perfect');
+        this.onPerfect();
+      }
+      if (perfectNow) { e.status.markT = 0; e.status.markBy = null; }
       if (e.dead) return 0;
     }
     // 짝이 원소 반응을 일으키면 뒤집힌 원소가 돌아온다
@@ -561,7 +582,7 @@ export class World {
     const pm = pathHurtMul(p, fromX, fromZ, this);
     if (pm <= 0) { sfx('blocked', 0.5); this.ui.floatText('막음', p.x, p.y + 1.6, p.z, 'block'); return; }
     amount *= pm;
-    amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this) * (p.has('guard') ? CONFIG.tree.duel.guard : 1) * warmMul(p, this);
+    amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this) * (p.has('guard') ? CONFIG.tree.duel.guard : 1) * warmMul(p, this) * (this.mech?.takenMul(p) ?? 1);
     // 보호막이 먼저 막는다
     if (p.shield > 0) {
       const absorb = Math.min(p.shield, amount);
