@@ -34,6 +34,7 @@ import { Artifacts } from '../coop/Artifacts';
 import type { ArtifactId } from '../content/artifacts';
 import { War } from '../war/War';
 import { Fusion } from '../coop/Fusion';
+import { Merge } from '../coop/Merge';
 import { elementalHit, type ReactionId } from '../coop/reactions';
 import { isPerfect, type CoopMech } from '../coop/CoopMech';
 import { REACTION_IDS } from '../content/reactions';
@@ -121,6 +122,10 @@ export class World {
   iceWalls: IceWalls;
   pickups: Pickups;
   fusion = new Fusion();
+  /** 🤝 합체 변신 */
+  merge = new Merge();
+  /** 🤝 처음 해 본 합체 조합 → 합체 도감 */
+  mergeSeen(key: string) { if (worldSave.add('merges', key)) this.ui.banner(`📖 합체 도감에 새로 등록!`, 2.5); }
   /** ✨ 삼중 공명 */
   resonance = new Resonance();
   /** 🎒 아티팩트 효과 (샘·토템·정령 등) */
@@ -285,6 +290,7 @@ export class World {
   clearTimers() { this.timers = []; }
 
   addCoopGauge(n: number) {
+    if (this.merge.on || this.merge.cool > 0) return; // 🤝 합체 중·해제 뒤 잠깐은 안 찬다
     const max = CONFIG.fusion.gaugeMax;
     const was = this.coopGauge >= max;
     this.coopGauge = Math.min(max, this.coopGauge + n * this.coop.gaugeMult);
@@ -346,6 +352,7 @@ export class World {
     // 🙌 하이파이브 힘
     if (o.by && o.by.hfT > 0) amount *= CONFIG.together.hfDamage;
     if (o.by && o.by.batonT > 0) amount *= CONFIG.coopMech.baton.mult; // 🤝 바통 터치 궁극기
+    if (o.by && this.merge.soak && this.merge.body === o.by && e.status.wet > 0) amount *= 1 + CONFIG.merge.soak; // 🤝 물+물 합체 '흠뻑'
     if (o.by && this.bless === 'close') { const C = CONFIG.bless.v.close, by = o.by, q = this.players.find((x) => x !== by); if (q && q.alive()) { const d = by.dist(q); amount *= d <= C.near ? C.up : d >= C.far ? C.down : 1; } }
     // ⚔️ 갈래 '곁에 있는 힘': 짝이 가까이 있으면
     if (o.by?.has('bond')) { const B = CONFIG.tree.duel.bond, by = o.by; if (this.players.some((q) => q !== by && q.alive() && by.dist(q) <= B.range)) amount *= B.damage; }
@@ -369,7 +376,7 @@ export class World {
         const k = CONFIG.paths.fire.starter;
         mult *= k; if (flat !== undefined) flat *= k;
       }
-      if (o.by && (consumed || flat !== undefined || mult > 1)) { const a = (this.stats.rx ??= [0, 0]); a[o.by.index] = (a[o.by.index] ?? 0) + 1; }
+      if (o.by && (consumed || flat !== undefined || mult > 1)) { const a = (this.stats.rx ??= [0, 0]); a[o.by.index] = (a[o.by.index] ?? 0) + 1; if (this.merge.body === o.by) this.merge.onReact(); }
       // 🌱 Lv8 반응 각성: 반응 피해 +25%
       if (this.team.level >= CONFIG.growth.reactLv && (consumed || flat !== undefined || mult > 1)) { mult *= CONFIG.growth.reactDmg; if (flat !== undefined) flat *= CONFIG.growth.reactDmg; }
       // 🤝 퍼펙트 공명: 짝이 건 링이 끝나기 직전에 반응
@@ -625,12 +632,16 @@ export class World {
   }
 
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
+    if (p.riding) return; // 🤝 합체체에 탄 사람은 맞지 않는다 (몸이 대신 맞는다)
     if (p.alive() && p.iframes > 0 && !ignoreIframes) this.justDodge(p);
     if (!p.alive() || ((p.iframes > 0 || p.invulnT > 0) && !ignoreIframes)) return;
     const pm = pathHurtMul(p, fromX, fromZ, this);
     if (pm <= 0) { sfx('blocked', 0.5); this.ui.floatText('막음', p.x, p.y + 1.6, p.z, 'block'); return; }
     amount *= pm;
     amount *= p.armor * p.damageTakenMul() * this.curse * passiveDamageMul(p, this) * (p.has('guard') ? CONFIG.tree.duel.guard : 1) * warmMul(p, this) * (this.mech?.takenMul(p) ?? 1);
+    // 🤝 합체체: 막기·요새
+    const merged = this.merge.body === p;
+    if (merged) { amount = this.merge.hurt(amount, this); if (amount <= 0) return; }
     // 보호막이 먼저 막는다
     if (p.shield > 0) {
       const absorb = Math.min(p.shield, amount);
@@ -658,11 +669,12 @@ export class World {
     sfx('hurt');
     p.flash = CONFIG.feel.flashTime * 1.5;
     p.iframes = Math.max(p.iframes, 0.35);
-    if (fromX !== p.x || fromZ !== p.z) p.knock(p.x - fromX, p.z - fromZ, p.armor < 1 ? 2.5 : 5);
+    if ((fromX !== p.x || fromZ !== p.z) && !(merged && amount < CONFIG.merge.flinchUnder)) p.knock(p.x - fromX, p.z - fromZ, p.armor < 1 ? 2.5 : 5);
     this.shake(0.3);
     this.particles.burst(p.x, p.y + 0.6, p.z, 0xff4040, 8, 3, 0.1, 0.4, 2);
     this.ui.floatText(`-${Math.round(amount)}`, p.x, p.y + 1.6, p.z, 'hurt');
     passiveOnHurt(p, this);
+    if (p.hp <= 0 && merged) { this.merge.ko(this); return; }
     if (p.hp <= 0) {
       p.goDown(this);
       const mate = this.players.find((q) => q !== p && q.alive());

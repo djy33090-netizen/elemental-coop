@@ -457,6 +457,30 @@ export const CONFIG = {
     finalDamage: 140,
     pull: 7,
   },
+  /** 🤝 합체 변신: 합체 버튼으로 둘이 한 몸이 된다 (1P 몸 · 2P 막기·궁극기). 기술 모양은 content/merges.ts */
+  merge: {
+    time: 20, maxTime: 30, perReact: 1, // 지속 · 최대 · 반응 1번에 늘어나는 시간
+    hp: 1.2, damage: 1.6, speed: 1.2, taken: 0.8, scale: 1.35, radius: 1.15,
+    intro: 1.3, // 합체 연출 (이 동안 무적)
+    splitIframes: 1.5, koHp: 0.3, koStun: 1, // 해제 뒤 무적 · 쓰러져 풀릴 때 체력 비율 · 기절
+    unfuseHold: 1.5, // 1P가 합체 버튼을 이만큼 누르면 풀림
+    cooldown: 60, bossMax: 2, // 해제 뒤 게이지가 안 차는 시간 · 보스전 최대 횟수
+    skillCd: 6,
+    block: { time: 0.6, cut: 0.9, cd: 5, perfect: 0.2, perfectCd: 2, push: 2.2, pushForce: 4, strong: 2, stun: 0.6 },
+    flinchUnder: 25, // 이 피해보다 작은 공격에는 밀리지 않는다
+    soak: 0.5, // 물+물 '흠뻑': 젖은 적이 받는 피해 +50%
+    healMul: 0.5, // 토닥이 들어간 합체: 치유 방울 회복량 배율
+    /** 템플릿 기본 수치 (피해에는 damage 배율이 곱해진다) */
+    basic: {
+      shot: { cd: 0.32, damage: 9, speed: 18, range: 11 },
+      melee: { cd: 0.42, damage: 14, radius: 1.7, arc: 1.3 },
+      lob: { cd: 0.5, damage: 12, radius: 1.3, speed: 12, range: 9 },
+    },
+    skill: { damage: 30, radius: 2.6, range: 7, zoneTime: 3, tick: 0.5, dashTime: 0.28, dashDist: 5.5 },
+    ult: { damage: 42, radius: 6, hits: 12, time: 6, every: 0.45 },
+    rider: { blockNear: 2.4, ultAfter: 2.5, ultCrowd: 3, ultRange: 7 }, // 혼자 할 때 AI 2P
+    auraMax: 40,
+  },
 
   // ── 적 ──
   enemies: {

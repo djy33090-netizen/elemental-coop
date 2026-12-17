@@ -1082,3 +1082,12 @@ canvas { display: block; }
 .tbtn.fuse { --d: 50px; --r: 100px; --b: 172px; border-color: #ffe070 !important; background: radial-gradient(circle, rgba(255,224,112,0.45), rgba(60,40,90,0.75)); animation: ultglow 0.6s infinite alternate; }
 .tpad.solo .tbtn.fuse { --d: 52px; --r: 196px; --b: 182px; }
 .tbtn.fuse .ticon { font-size: calc(14px * var(--s, 1)); font-weight: 900; color: #fff6c8; }
+
+/* 🤝 합체 중 버튼: 탄 사람(2P)은 막기·궁극기 두 개만 크게, 몸(1P)은 둘째 스킬·궁극기 숨김 */
+.tpad.merge-rider .tbtn:not(.dodge):not(.ult) { display: none !important; }
+.tpad.merge-rider .tbtn.dodge { --d: 104px !important; --r: 170px !important; --b: 40px !important; border-color: #9ad8ff !important; }
+.tpad.merge-rider .tbtn.ult { --d: 104px !important; --r: 40px !important; --b: 40px !important; }
+.tpad.merge-rider .tbtn.dodge .ticon, .tpad.merge-rider .tbtn.ult .ticon { font-size: calc(40px * var(--s)); }
+.tpad.merge-rider { box-shadow: inset 0 0 40px rgba(255, 224, 112, 0.25); }
+.tpad.merge-body .tbtn.skill2, .tpad.merge-body:not(.merge-auto) .tbtn.ult, .tpad.merge-body .tbtn.swap { display: none !important; }
+.tpad.merge-body .tbtn.skill1 { border-color: #ffe070 !important; }

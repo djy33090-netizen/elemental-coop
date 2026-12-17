@@ -33,7 +33,8 @@ import { portraits } from '../ui/Portraits';
 import { Town } from '../ui/Town';
 import { Together } from '../coop/Together';
 import { CoopMech, mechOn } from '../coop/CoopMech';
-import { frozenWarmMesh } from '../status/Status';
+import { frozenWarmMesh, ELEMENT_COLOR, type Element } from '../status/Status';
+const elColorOf = (e: Element) => (e === 'none' ? 0xffe0a0 : ELEMENT_COLOR[e]);
 import { PingWheel, PING_ICONS } from '../ui/PingWheel';
 import { blessById, rollBlessings } from '../content/blessings';
 import { runTitles } from '../progression/Titles';
@@ -86,7 +87,7 @@ import { Telemetry, type FightKind } from '../progression/Telemetry';
 import { telemetryChart } from '../ui/TelemetryChart';
 import { UltFx, ultEvent, type UltEvt } from '../render/UltFx';
 import { InputPacker, RemoteSource, SnapshotView, makeSnapshot, SNAP_HZ, INPUT_HZ, type Snapshot } from '../net/Online';
-import { TouchPad, isTouchDevice } from '../ui/TouchControls';
+import { TouchPad, isTouchDevice, type MergeView } from '../ui/TouchControls';
 import { Revive } from '../coop/Revive';
 import { PartnerAI } from '../coop/Partner';
 import { applyLeash } from '../coop/Leash';
@@ -351,6 +352,15 @@ export class Game {
       if (this.role === 'host') this.net?.send({ t: 'ult', ...e });
       this.ultFx.play(this.world, e, this.isMine(e.p));
     };
+    // 🤝 합체 변신: 혼자면 조작 중인 캐릭터가 몸(AI가 막기·궁극기), 둘이면 1P(방장)가 몸
+    this.world.merge.pickBody = () => (this.mode === 'solo' && !this.role ? this.active : 0);
+    this.world.merge.riderAuto = () => this.mode === 'solo' && !this.role;
+    this.world.merge.onChange = (on) => {
+      const M = this.world.merge;
+      if (on && M.body && M.rider) this.hud.edgeGlow([elColorOf(M.body.element), elColorOf(M.rider.element)]);
+      if (this.role === 'host') this.net?.send({ t: 'mgc', on });
+    };
+    this.world.merge.onBlock = (perfect) => { if (this.role === 'host') this.net?.send({ t: 'mgb', perfect }); };
     this.world.onFusionUlt = (x, z) => {
       if (this.role === 'guest') return;
       if (this.role === 'host') this.net?.send({ t: 'ult', p: -1, id: 'fusion', x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
@@ -1030,6 +1040,7 @@ export class Game {
   buildFloor(seed?: number) {
     this.world.teamDirty = true;
     const w = this.world;
+    w.merge.reset(w); // 🤝 합체는 층이 바뀌면 풀린다
     this.clearFloor();
     this.seed = seed ?? (this.seed * 1103515245 + 12345) >>> 0;
     w.dungeon = new Dungeon(this.scene, this.seed, this.kinds, w.floor);
@@ -1708,7 +1719,7 @@ export class Game {
       return;
     }
     const me = w.players[this.active], other = w.players[1 - this.active];
-    if (!me || !other) return;
+    if (!me || !other || w.merge.on) return; // 🤝 합체 중에는 바꾸지 않는다
     const swapTo = () => {
       this.active = 1 - this.active;
       this.hud.banner(`${w.players[this.active].displayName} 조작`, 1.2);
@@ -1769,6 +1780,7 @@ export class Game {
     this.storyBossPhases();
     if (this.victoryT > 0 && !this.cutscene) { this.victoryT -= dt; if (this.victoryT <= 0) { this.gameOver(true); return; } }
     w.fusion.update(dt, w);
+    w.merge.update(dt, w);
     w.allies.update(dt);
     w.war.update(dt);
     w.resonance.update(dt, w);
@@ -2169,10 +2181,12 @@ export class Game {
       tickPassives(w, dt);
       this.hud.update(dt, w);
       this.fullMap.draw(w);
-      const fz = (p?: Player) => !!p && w.fusion.fusionPossible(p, w);
-      if (this.role) this.touchPads[0]?.sync(w.players[this.me], undefined, fz(w.players[this.me]));
-      else if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow', fz(w.players[this.active]));
-      else this.touchPads.forEach((t, i) => t.sync(w.players[i], undefined, fz(w.players[i])));
+      const fz = (p?: Player) => !!p && !w.merge.on && w.fusion.fusionPossible(p, w);
+      // 🤝 합체 중이면 몸/탄 사람에 맞춘 버튼
+      const M = w.merge, mv = (p?: Player): MergeView | null => !p || !M.on ? null : { role: M.body === p ? 'body' : 'rider', auto: this.mode === 'solo', skillCd: M.skillCd, blockCd: M.blockCd, ultUsed: M.ultUsed };
+      if (this.role) this.touchPads[0]?.sync(w.players[this.me], undefined, fz(w.players[this.me]), mv(w.players[this.me]));
+      else if (this.mode === 'solo') this.touchPads[0]?.sync(w.players[this.active], this.partner.mode === 'follow', fz(w.players[this.active]), mv(w.players[this.active]));
+      else this.touchPads.forEach((t, i) => t.sync(w.players[i], undefined, fz(w.players[i]), mv(w.players[i])));
       this.hud.setActive(this.mode === 'solo' ? this.active : -1);
       this.updateAmbience(dt);
     }

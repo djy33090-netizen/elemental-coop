@@ -83,24 +83,24 @@ export function clearRun() {
 /** 판을 넘어 남는 기록 (localStorage 'ef-world'): 구한 주민, 모은 단서 */
 const WKEY = 'ef-world';
 export const WORLD_VERSION = 1;
-interface WorldSave { v: number; rescued: string[]; clues: string[]; scenes: string[]; res: string[]; notes: string[]; foes: string[] }
+interface WorldSave { v: number; rescued: string[]; clues: string[]; scenes: string[]; res: string[]; notes: string[]; foes: string[]; merges: string[] }
 
 function loadWorld(): WorldSave {
   try {
     const s = JSON.parse(localStorage.getItem(WKEY) ?? 'null') as WorldSave | null;
-    if (s && s.v === WORLD_VERSION && Array.isArray(s.rescued) && Array.isArray(s.clues)) return { ...s, scenes: Array.isArray(s.scenes) ? s.scenes : [], res: Array.isArray(s.res) ? s.res : [], notes: Array.isArray(s.notes) ? s.notes : [], foes: Array.isArray(s.foes) ? s.foes : [] };
+    if (s && s.v === WORLD_VERSION && Array.isArray(s.rescued) && Array.isArray(s.clues)) return { ...s, scenes: Array.isArray(s.scenes) ? s.scenes : [], res: Array.isArray(s.res) ? s.res : [], notes: Array.isArray(s.notes) ? s.notes : [], foes: Array.isArray(s.foes) ? s.foes : [], merges: Array.isArray(s.merges) ? s.merges : [] };
   } catch { /* 깨진 기록은 새로 */ }
-  return { v: WORLD_VERSION, rescued: [], clues: [], scenes: [], res: [], notes: [], foes: [] };
+  return { v: WORLD_VERSION, rescued: [], clues: [], scenes: [], res: [], notes: [], foes: [], merges: [] };
 }
 
 export const worldSave = {
   data: loadWorld(),
-  add(kind: 'rescued' | 'clues' | 'scenes' | 'res' | 'notes' | 'foes', id: string) {
+  add(kind: 'rescued' | 'clues' | 'scenes' | 'res' | 'notes' | 'foes' | 'merges', id: string) {
     const list = this.data[kind];
     if (list.includes(id)) return false;
     list.push(id);
     try { localStorage.setItem(WKEY, JSON.stringify(this.data)); } catch { /* 무시 */ }
     return true;
   },
-  has(kind: 'rescued' | 'clues' | 'scenes' | 'res' | 'notes' | 'foes', id: string) { return this.data[kind].includes(id); },
+  has(kind: 'rescued' | 'clues' | 'scenes' | 'res' | 'notes' | 'foes' | 'merges', id: string) { return this.data[kind].includes(id); },
 };

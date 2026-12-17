@@ -181,7 +181,7 @@ export abstract class Player extends Actor {
     return c * this.pathCd;
   }
 
-  alive() { return !this.downed && !this.dead; }
+  alive() { return !this.downed && !this.dead && !this.riding; }
   /** 궁극기 지속·길이 배율 (빙냥·찌릿 10b, 곰돌 10a는 2배) */
   get ultLen() {
     const k = this.kind, long = (this.has('L10b') && (k === 'ice' || k === 'nova')) || (this.has('L10a') && k === 'warrior');
@@ -514,6 +514,15 @@ export abstract class Player extends Actor {
     this.swing = Math.max(0, this.swing - dt * 5);
 
     this.tossCd = Math.max(0, this.tossCd - dt);
+    // 🤝 합체체에 탄 사람: 몸을 따라다니며 막기·궁극기만 (Merge가 처리)
+    if (this.riding) { this.aimMarker.visible = false; w.merge.riderAct(cmd, w); return; }
+    if (this.stunT > 0 && !this.downed) {
+      this.stunT -= dt;
+      this.physics(dt, w.grid, false);
+      this.aimMarker.visible = false;
+      this.pose(dt);
+      return;
+    }
     if (this.tossT > 0) { this.aimMarker.visible = false; return; } // 🤝 던져져 날아가는 중 (CoopMech가 움직인다)
     if (this.downed) {
       this.physics(dt, w.grid, false);
@@ -583,7 +592,11 @@ export abstract class Player extends Actor {
     this.resolveAim(cmd, w);
     if (cmd.art1) w.artifacts.use(this, 0, w);
     if (cmd.art2) w.artifacts.use(this, 1, w);
-    if (this.dashT <= 0 && this.dodgeT <= 0) {
+    if (w.merge.body === this) {
+      // 🤝 합체체의 몸: 평타 · 합체 스킬 · 꾹 눌러 풀기
+      if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;
+      w.merge.bodyAct(this, cmd, dt, w);
+    } else if (this.dashT <= 0 && this.dodgeT <= 0) {
       // 조준 중이거나 쏘는 중이면 조준 방향을 본다
       if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;
       const cast = this.updateAimHold(cmd, dt, w);
@@ -692,6 +705,9 @@ export abstract class Player extends Actor {
   damageTakenMul() { return 1; }
   /** 도발 남은 시간: 0보다 크면 주변 적이 이 캐릭터만 노린다 */
   tauntT = 0;
+  /** 🤝 합체체에 타고 있다 (몸에 붙어 숨고, 적의 목표에서 빠진다) · 합체가 쓰러져 풀린 뒤 어지러운 시간 */
+  riding = false;
+  stunT = 0;
   /** 😈 녹타르의 뒤집는 파동: 남은 시간 동안 공격이 통하지 않는다 (짝이 반응을 일으키면 풀림) */
   invertT = 0;
   /** 보호막 (토리의 대지 갑옷): 피해를 먼저 흡수한다 */

@@ -343,7 +343,8 @@ export function elementalHit(e: Enemy, element: Element, w: World, by?: Player, 
   const s = e.status;
   if ((element === 'none' && !heavy) || s.lock > 0 || e.dead) return { mult: 1, consumed: false };
   // 같은 캐릭터 혼자서는 반응을 못 일으킨다: 상태이상을 건 쪽과 터뜨리는 쪽이 달라야 한다 (환경이 건 것은 누구나)
-  const other = (src: Player | null) => !src || !by || src !== by;
+  // 🤝 합체체는 두 시전자로 친다: 혼자서도 반응
+  const other = (src: Player | null) => !src || !by || src !== by || w.merge.body === by;
   const h = { s, element, heavy, other };
   for (const r of RULES) {
     const fx = EFFECTS[r.id];
