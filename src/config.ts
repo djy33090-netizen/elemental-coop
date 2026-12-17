@@ -938,7 +938,14 @@ export const CONFIG = {
   ending: { shots: [5.5, 6, 5.5, 5.5, 6.5], titleHold: 3.5 },
   /** ✨ 파티클 예산: [컴퓨터, 폰] 최대 개수 · 레시피 배율. 3단계 이상 품질을 낮추면 lowMul을 더 곱한다 */
   particles: { cap: [2000, 1100], mul: [1, 0.65], lowMul: 0.6, lowQ: 0.6 },
-  autoQuality: { slowFps: 45, hold: 3, pr: [1.2, 1.0], touchStart: 1, maxStep: 5,
+  /** 📉 자동 품질 (렉이 안 걸리는 게 먼저): 0.5초마다 재서 slowFps 아래이거나 spikeMs보다 긴 프레임이 spikes번 이상이면
+   *  hold초만 이어져도 한 단계 낮춘다 (다시 올리지 않는다). 단계: 1 그림자 2프레임에 한 번 · 2 해상도 pr[0] · 3 빛 번짐·AO 끔
+   *  · 4 해상도 pr[1] · 5 그림자 끔 · 6 해상도 pr[2]·파티클 더 줄임.
+   *  busy: 렉이 나기 전에 미리 — 살아 있는 적·파티클이 많아지면(레이드 등) 잠깐 busy.step단계로, calm초 동안 한가하면 되돌린다 */
+  autoQuality: { slowFps: 52, hold: 1, spikeMs: 45, spikes: 3, pr: [1.2, 1.0, 0.85], touchStart: 1, maxStep: 6,
+    busy: { enemies: [26, 14], particles: [1400, 600], step: 3, calm: 3 },
+    /** 새 지역·메뉴·품질 변경 직후 이만큼(초)은 끊겨도 렉으로 치지 않는다 (그리기 준비 끊김) */
+    grace: 1.5,
     /** 그래픽 품질별 해상도 배율 (화면 배율보다 커지지 않음). 폰 '중간'은 1.25 (1.5보다 GPU 약 27% 가벼움) */
     prBy: { touch: { low: 1, mid: 1.25, high: 1.5 }, desk: { low: 1, mid: 1.5, high: 2 } } },
   /** 🛤️ 두 갈래 길 스킬트리 (content/paths). fullNeed: Lv1~9에서 같은 길을 이만큼 고르면 Lv10이 '완전 각성' */

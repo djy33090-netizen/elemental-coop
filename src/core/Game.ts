@@ -532,11 +532,12 @@ export class Game {
     audio.applyVolumes();
     const q = settings.quality;
     const dpr = window.devicePixelRatio || 1;
-    const A = CONFIG.autoQuality, st = this.perfStep;
+    const A = CONFIG.autoQuality, st = Math.max(this.perfStep, this.busy ? A.busy.step : 0);
     const PR = CONFIG.autoQuality.prBy[this.touch ? 'touch' : 'desk'];
     let pr = Math.min(PR[q], dpr);
     if (st >= 2) pr = Math.min(pr, A.pr[0]);
     if (st >= 4) pr = Math.min(pr, A.pr[1]);
+    if (st >= 6) pr = Math.min(pr, A.pr[2]);
     if (this.renderer.getPixelRatio() !== pr) {
       this.renderer.setPixelRatio(pr);
       this.composer.setPixelRatio(pr);
@@ -561,7 +562,7 @@ export class Game {
     // 폰 화면은 촘촘해서 '중간'에선 가장자리 다듬기(FXAA) 없이도 깔끔하다 → GPU 약 1/4 절약
     if (this.fxaa) this.fxaa.enabled = q === 'high' || (q === 'mid' && !this.touch);
     const P = CONFIG.particles, k = this.touch ? 1 : 0;
-    const low = (st >= 3 ? P.lowMul : 1) * (q === 'low' ? P.lowQ : 1);
+    const low = (st >= 3 ? P.lowMul : 1) * (st >= 6 ? P.lowMul : 1) * (q === 'low' ? P.lowQ : 1);
     this.world?.particles.setBudget(Math.round(P.cap[k] * low), P.mul[k] * low);
     this.resizeFx();
   }
@@ -1985,10 +1986,16 @@ export class Game {
   private frameNo = 0;
   private perfStep = 0;
   readonly perfStats = { fps: 60, calls: 0, tris: 0, enemies: 0, projectiles: 0, particles: 0, step: 0, note: '' };
-  private perfAcc = { t: 0, n: 0, slow: 0 };
+  private perfAcc = { t: 0, n: 0, slow: 0, spikes: 0, calm: 0 };
+  /** 🚀 렉이 나기 전에 미리 낮춘 상태 (적·파티클이 많을 때) */
+  private busy = false;
+  private perfGrace = 0;
+  private perfState = '';
+  private perfDungeon: unknown = null;
   private perfFrame(dt: number) {
     const P = this.perfStats, A = CONFIG.autoQuality, w = this.world, acc = this.perfAcc;
     acc.t += dt; acc.n++;
+    if (dt * 1000 > A.spikeMs && dt < 0.5) acc.spikes++;
     if (acc.t < 0.5) return;
     P.fps = Math.round(acc.n / acc.t);
     P.calls = this.renderer.info.render.calls;
@@ -1998,18 +2005,36 @@ export class Game {
     P.particles = w.particles.count;
     P.step = this.perfStep;
     // 전투 화면에서만 판단 (메뉴·야영·마을은 제외), 탭이 가려졌다 돌아온 큰 dt는 무시
-    const judge = this.state === 'play' && !this.camp && !this.town && !this.pauseMenu.open && acc.t < 2;
-    if (judge && P.fps < A.slowFps) acc.slow += acc.t; else acc.slow = 0;
-    acc.t = 0; acc.n = 0;
+    // 상태가 바뀐 직후(새 지역 그리기 준비·메뉴 닫기)나 품질을 바꾼 직후의 잠깐 끊김은 렉으로 치지 않는다
+    if (this.state !== this.perfState || w.dungeon !== this.perfDungeon) { this.perfState = this.state; this.perfDungeon = w.dungeon; this.perfGrace = A.grace; }
+    this.perfGrace = Math.max(0, this.perfGrace - acc.t);
+    const judge = this.state === 'play' && !this.camp && !this.town && !this.pauseMenu.open && acc.t < 2 && this.perfGrace <= 0;
+    if (judge && (P.fps < A.slowFps || acc.spikes >= A.spikes)) acc.slow += acc.t; else acc.slow = 0;
+    // 🚀 미리 낮추기: 적·파티클이 많아지는 순간(레이드·큰 전투) 렉이 나기 전에 낮추고, 한가해지면 되돌린다
+    const B = A.busy, k = this.touch ? 1 : 0;
+    const heavy = this.state === 'play' && (P.enemies >= B.enemies[k] || P.particles >= B.particles[k]);
+    if (heavy) acc.calm = 0; else acc.calm += acc.t;
+    const wantBusy = heavy || (this.busy && acc.calm < B.calm);
+    if (wantBusy !== this.busy) {
+      this.busy = wantBusy;
+      if (this.perfStep < B.step) {
+        P.note = wantBusy ? `적 ${P.enemies}마리·파티클 ${P.particles}개 — 렉 나기 전에 잠깐 품질 ${B.step}단계로` : '한가해져서 품질을 되돌렸다';
+        if (this.dev) console.info('[성능]', P.note);
+        this.applySettings();
+        this.perfGrace = A.grace;
+      }
+    }
+    acc.t = 0; acc.n = 0; acc.spikes = 0;
     if (acc.slow < A.hold || this.perfStep >= A.maxStep) return;
     acc.slow = 0;
     this.perfStep++;
-    const what = ['', '그림자 갱신 절반', `해상도 ${A.pr[0]}배`, '빛 번짐·AO 끔', `해상도 ${A.pr[1]}배`, '그림자 끔'][this.perfStep];
+    const what = ['', '그림자 갱신 절반', `해상도 ${A.pr[0]}배`, '빛 번짐·AO 끔', `해상도 ${A.pr[1]}배`, '그림자 끔', `해상도 ${A.pr[2]}배·파티클 줄임`][this.perfStep];
     const why = P.calls > 400 ? `그리기 ${P.calls}번` : P.particles > 1200 ? `파티클 ${P.particles}개` : P.enemies > 40 ? `적 ${P.enemies}마리` : P.projectiles > 150 ? `투사체 ${P.projectiles}개` : '화면 그리기(GPU)';
-    P.note = `${P.fps}fps가 이어져 자동 품질 ${this.perfStep}단계: ${what} · 원인 추정: ${why}`;
+    P.note = `${P.fps}fps(끊김 포함)가 이어져 자동 품질 ${this.perfStep}단계: ${what} · 원인 추정: ${why}`;
     P.step = this.perfStep;
     if (this.dev) console.info('[성능]', P.note);
     this.applySettings();
+    this.perfGrace = A.grace;
   }
 
   /** 불 캐릭터의 조준선이 빙결된 적에 닿으면 주황색 조준선으로 알려 준다 (산산조각 기회) */
