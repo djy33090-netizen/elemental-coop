@@ -3,6 +3,7 @@ import { emptyCommand, type InputSource, type PlayerCommand } from '../core/Inpu
 import { CHARACTERS } from '../content/characters';
 import type { Player } from '../players/Player';
 import { CONFIG } from '../config';
+import { audio } from '../core/Audio';
 
 type BtnId = 'fire' | 'skill1' | 'skill2' | 'ult' | 'dodge' | 'swap' | 'follow' | 'art1' | 'art2';
 
@@ -16,7 +17,7 @@ class Stick {
   x = 0; y = 0;
   held = false;
   private ox = 0; private oy = 0;
-  constructor(zone: HTMLElement, private base: HTMLElement, private knob: HTMLElement, floating: boolean, private R = 55) {
+  constructor(zone: HTMLElement, private base: HTMLElement, private knob: HTMLElement, floating: boolean, private R = CONFIG.feel.stick.R) {
     const reset = (e: PointerEvent) => {
       if (e.pointerId !== this.id) return;
       this.id = null; this.x = this.y = 0; this.held = false;
@@ -52,8 +53,9 @@ class Stick {
     if (len > this.R) { dx = (dx / len) * this.R; dy = (dy / len) * this.R; }
     this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
     const k = Math.hypot(dx, dy) / this.R;
-    this.x = k < 0.2 ? 0 : dx / this.R;
-    this.y = k < 0.2 ? 0 : -dy / this.R;
+    const dead = CONFIG.feel.stick.dead;
+    this.x = k < dead ? 0 : dx / this.R;
+    this.y = k < dead ? 0 : -dy / this.R;
   }
   release() { this.id = null; this.x = this.y = 0; this.held = false; this.base.classList.remove('on'); this.knob.style.transform = ''; }
 }
@@ -165,7 +167,7 @@ export class TouchPad implements InputSource {
       const s = p.slots[i];
       if (b.icon.textContent !== s.def.icon) b.icon.textContent = s.def.icon;
       const tot = p.cooldownOf(i);
-      b.cd.style.height = `${tot > 0 && i > 0 ? (s.cd / tot) * 100 : 0}%`;
+      this.cdShow(id, b, tot > 0 && i > 0 ? s.cd / tot : 0);
       b.el.classList.toggle('locked', p.locked(i));
     }
     const u = this.btns.get('ult')!;
@@ -173,7 +175,7 @@ export class TouchPad implements InputSource {
     u.fill!.style.height = `${(p.ult / CONFIG.ult.max) * 100}%`;
     u.el.classList.toggle('ready', p.ultReady());
     u.el.classList.toggle('locked', !p.has('ult'));
-    this.btns.get('dodge')!.cd.style.height = `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`;
+    this.cdShow('dodge', this.btns.get('dodge')!, p.dodgeCd / CONFIG.dodge.cooldown);
     // 🎒 아티팩트 버튼: 아이콘 + 쿨타임 (빈 칸은 숨김)
     (['art1', 'art2'] as const).forEach((bid, j) => {
       const b = this.btns.get(bid)!, a = p.arts[j];
@@ -185,6 +187,22 @@ export class TouchPad implements InputSource {
     });
     const f = this.btns.get('follow');
     if (f) { const t = follow ? '함께' : '대기'; if (f.icon.textContent !== t) f.icon.textContent = t; f.el.classList.toggle('on', !!follow); }
+  }
+
+  /** ✋ 쿨다운은 버튼 자체에: 시계 방향으로 차오르고, 다 차면 0.2초 반짝 + 작은 '딩' (숫자 없음) */
+  private cdLeft = new Map<BtnId, number>();
+  private cdShow(id: BtnId, b: { el: HTMLElement; cd: HTMLElement }, k: number) {
+    k = Math.max(0, Math.min(1, k));
+    const prev = this.cdLeft.get(id) ?? 0;
+    if (Math.abs(prev - k) > 0.004 || (k === 0 && prev !== 0)) {
+      b.cd.classList.add('cc');
+      b.cd.style.setProperty('--p', k.toFixed(3));
+      this.cdLeft.set(id, k);
+      if (k === 0 && prev > 0.02) {
+        b.el.classList.remove('cdok'); void b.el.offsetWidth; b.el.classList.add('cdok');
+        audio.playLocal('cdReady', 0.6);
+      }
+    }
   }
 
   show(v: boolean) {

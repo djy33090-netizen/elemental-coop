@@ -228,7 +228,7 @@ export class Projectiles {
             if (!pl.alive() || pl.falling > 0) continue;
             const hr = pl.radius + p.radius;
             if ((pl.x - p.x) ** 2 + (pl.z - p.z) ** 2 > hr * hr) continue;
-            if (pl.iframes > 0) continue;
+            if (pl.iframes > 0) { w.justDodge(pl); continue; }
             if (pathProjImmune(pl, w)) { w.particles.burst(p.x, p.y, p.z, 0x9a7a5a, 5, 2, 0.08, 0.3, 1); alive = false; break; }
             w.damagePlayer(pl, p.dmg, p.x - p.vx * 0.05, p.z - p.vz * 0.05);
             alive = false;

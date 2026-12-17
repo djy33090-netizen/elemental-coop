@@ -2016,6 +2016,12 @@ export class Game {
       if (w.punch > 0) { this.rig.punch = Math.max(this.rig.punch, w.punch); w.punch = 0; }
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
       this.updateView(dt);
+      // ✋ 혼자·온라인: 내가 움직이는 쪽을 조금 더 보여 준다 (같은 화면 둘이 할 때는 가운데 그대로)
+      {
+        const mi = this.role ? this.me : this.mode === 'solo' ? this.active : -1, mp = mi >= 0 ? w.players[mi] : null;
+        const L = this.rig.leadDir;
+        if (mp && mp.moving && !mp.dead && this.state === 'play') { L.x = Math.sin(mp.facing); L.z = Math.cos(mp.facing); } else { L.x = 0; L.z = 0; }
+      }
       this.rig.follow(w.players, dt, settings.shake ? w.shakeT : 0);
       const f = this.rig.focus;
       this.sun.position.set(f.x - 14, f.y + 30, f.z + 6);

@@ -218,6 +218,14 @@ export abstract class Player extends Actor {
   ultLockT = 0;
   /** 친구 폰: 이번 프레임에 손을 뗀(쓴) 칸 — 시전 연출을 먼저 보여 주는 데 쓴다 */
   previewCast = 0;
+  /** ✋ 입력 저장 (스킬 칸·남은 시간 / 회피 남은 시간) */
+  private skillBuf = { i: 0, t: 0 };
+  private dodgeBuf = 0;
+  /** 저스트 회피 판정 남은 시간 (회피를 시작하면 켜진다), 이번 회피에 이미 터졌는지 */
+  justT = 0;
+  justUsed = false;
+  /** 마지막으로 때린 적 (짝의 빠른 시전 보정에 쓴다) */
+  hitTarget: import('../entities/Enemy').Enemy | null = null;
   addUlt(n: number, w: World) {
     if (!this.alive()) return;
     this.ult = Math.min(CONFIG.ult.max, this.ult + n * this.mods.ultCharge);
@@ -253,7 +261,9 @@ export abstract class Player extends Actor {
       return;
     }
     // 조준 입력이 없으면: 앞쪽의 가까운 적을 자동 조준
-    const t = this.assist(w, this.facing, 0.8);
+    let t: { x: number; z: number } | null = this.assist(w, this.facing, 0.8);
+    // ✋ 빠른 시전 보정: 앞에 없으면 짝이 때리던 적, 그다음 가까운 적
+    if (!t) t = this.quickTarget(w);
     if (t) {
       this.aimAngle = Math.atan2(t.x - this.x, t.z - this.z);
       this.aimPoint = { x: t.x, z: t.z };
@@ -261,6 +271,19 @@ export abstract class Player extends Actor {
       this.aimAngle = this.facing;
       this.aimPoint = { x: this.x + Math.sin(this.facing) * 5, z: this.z + Math.cos(this.facing) * 5 };
     }
+  }
+
+  private quickTarget(w: World): { x: number; z: number } | null {
+    const R = CONFIG.feel.assistRange, mate = w.players.find((q) => q !== this);
+    const m = mate?.hitTarget;
+    if (m && !m.dead && Math.hypot(m.x - this.x, m.z - this.z) <= R) return m;
+    let best: { x: number; z: number } | null = null, bd = R;
+    for (const e of w.enemies) {
+      if (e.dead || e.untargetable || e.spawnT > 0 || e.prop) continue;
+      const d = Math.hypot(e.x - this.x, e.z - this.z);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
   }
 
   /**
@@ -464,6 +487,10 @@ export abstract class Player extends Actor {
       return;
     }
 
+    // ✋ 입력 저장: 회피를 눌렀으면 잠깐 기억 (회피·대시가 끝나는 순간 바로)
+    if (cmd.dodge) this.dodgeBuf = CONFIG.feel.buffer; else if (this.dodgeBuf > 0) this.dodgeBuf -= dt;
+    if (this.skillBuf.t > 0) this.skillBuf.t -= dt;
+    if (this.justT > 0) this.justT -= dt;
     // 화면 기준 입력 → 월드 방향 (카메라 yaw 45°). 조준 장치 없이 조준 표시를 옮기는 중이면 제자리
     const still = this.aimHold?.free && this.aimHold.t >= CONFIG.aim.hold ? 0 : 1;
     const wx = (cmd.moveX - cmd.moveY) * S2 * still;
@@ -493,7 +520,9 @@ export abstract class Player extends Actor {
         this.facing = Math.atan2(wx, wz);
         this.moving = true;
       }
-      if (cmd.dodge && this.dodgeCd <= 0) {
+      if (this.dodgeBuf > 0 && this.dodgeCd <= 0) {
+        this.dodgeBuf = 0;
+        this.justT = CONFIG.feel.justWindow; this.justUsed = false;
         const dx = mag > 0.1 ? wx / mag : this.dirX();
         const dz = mag > 0.1 ? wz / mag : this.dirZ();
         this.dodgeX = dx; this.dodgeZ = dz;
@@ -512,8 +541,12 @@ export abstract class Player extends Actor {
       // 조준 중이거나 쏘는 중이면 조준 방향을 본다
       if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;
       const cast = this.updateAimHold(cmd, dt, w);
+      if (this.lock > 0 && (cast === 1 || cast === 2) && !this.castAimed && this.lock <= CONFIG.feel.buffer) this.skillBuf = { i: cast, t: CONFIG.feel.buffer };
       if (this.lock <= 0) {
         const want = [cmd.fire, cast === 1, cast === 2];
+        // ✋ 쿨다운이 곧 끝나는 스킬을 톡 눌렀으면 저장 → 끝나는 순간 발동
+        if ((cast === 1 || cast === 2) && !this.castAimed && this.slots[cast] && this.slots[cast].cd > 0 && this.slots[cast].cd <= CONFIG.feel.buffer) this.skillBuf = { i: cast, t: CONFIG.feel.buffer };
+        if (this.skillBuf.t > 0 && this.slots[this.skillBuf.i]?.cd <= 0) want[this.skillBuf.i] = true;
         const hold = this.slots[0]?.def.hold;
         if (hold) { this.basicBoost(() => hold(this, w, dt, cmd.fire)); want[0] = false; }
         for (let i = 0; i < this.slots.length; i++) {
@@ -525,6 +558,7 @@ export abstract class Player extends Actor {
           const ok = i === 0 ? this.basicBoost(() => s.def.execute(this, w)) : s.def.execute(this, w);
           this.endAimedCast(aimedCmd);
           if (ok) {
+            if (this.skillBuf.i === i) this.skillBuf.t = 0;
             s.cd = this.cooldownOf(i);
             treeAfterCast(this, w, i);
             this.lock = s.def.lock ?? 0;

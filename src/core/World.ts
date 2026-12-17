@@ -156,6 +156,8 @@ export class World {
     if (this.team.level >= CONFIG.mastery.max) this.team.xp = 0;
   }
   hitstopT = 0;
+  private hitCombo = 0;
+  private hitComboT = -9;
   /** 느린 화면 남은 시간 (실제 시간) */
   slowT = 0;
   /** 화면 당김 요청 (게임이 카메라에 전달) */
@@ -378,12 +380,22 @@ export class World {
     e.flash = CONFIG.feel.flashTime;
     if (o.knock && !e.heavy) e.knock(e.x - fx, e.z - fz, o.knock);
     if (this.hitSfxT <= 0) {
+      // ✋ 연타할수록 맞는 소리가 반음씩 올라간다
+      const CP = CONFIG.feel.comboPitch;
+      this.hitCombo = this.stats.time - this.hitComboT <= CP.window ? Math.min(CP.max, this.hitCombo + 1) : 0;
+      this.hitComboT = this.stats.time;
+      audio.pitch = Math.pow(2, this.hitCombo / 12);
       sfxAt(o.big ? 'heavyHit' : 'hit', e.x, e.z, o.quiet ? 0.3 : 0.55);
+      audio.pitch = 1;
       const layer = HIT_LAYER[el];
       if (layer) sfxAt(layer, e.x, e.z, o.quiet ? 0.5 : o.big ? 1 : 0.75);
       this.hitSfxT = 0.05;
     }
     if (!o.quiet) { this.hitstop(o.big ? CONFIG.feel.hitstop * 2 : CONFIG.feel.hitstop * 0.5); this.shake(o.big ? 0.3 : 0.05); }
+    // ✋ 맞은 적만 잠깐 멈춤 (세상은 그대로) + 살짝 밀림
+    if (!o.quiet || o.big) e.stopT = Math.max(e.stopT, o.big ? CONFIG.feel.stop.big : CONFIG.feel.stop.basic);
+    if (!o.quiet && !o.knock && !e.heavy && !e.boss && o.by) e.knock(e.x - fx, e.z - fz, CONFIG.feel.nudge);
+    if (o.by) o.by.hitTarget = e;
     // ✨ 맞은 자리: 원소마다 다른 입자 (불씨·얼음 조각·전기 줄무늬·돌가루·바람) + 몸 색 조각 조금
     this.particles.fx(`${el}_hit`, e.x, e.y + e.height * 0.55, e.z, o.big ? 1.6 : 1);
     if (!o.quiet) this.particles.burst(e.x, e.y + e.height * 0.5, e.z, e.color, o.big ? 3 : 1, 3, 0.1, 0.35, 2);
@@ -455,6 +467,7 @@ export class World {
       return;
     }
     this.stats.kills++;
+    sfxAt('killThud', e.x, e.z, e.boss ? 1 : 0.55); // ✋ 처치: 낮은 '퍽' 한 겹
     this.scene.remove(e.group);
     const big = e.boss;
     const frozen = e.status.frozen > 0;
@@ -529,7 +542,19 @@ export class World {
     }
   }
 
+  /** ✋ 저스트 회피: 회피 직후 무적 중에 공격을 피하면 잔상 + 반짝 소리 (회피 한 번에 한 번) */
+  justDodge(p: Player) {
+    if (p.justT <= 0 || p.justUsed) return;
+    p.justUsed = true;
+    const c = p.color;
+    for (let k = 0; k < 3; k++) this.particles.burst(p.x - p.dodgeX * k * 0.5, p.y + 0.6, p.z - p.dodgeZ * k * 0.5, c, 6, 0.6, 0.2, 0.35, 0.5);
+    this.particles.ring(p.x, p.y + 0.1, p.z, 0xffffff, 1.4, 20);
+    sfx('justDodge');
+    this.punch = Math.max(this.punch, 0.6);
+  }
+
   damagePlayer(p: Player, amount: number, fromX: number, fromZ: number, ignoreIframes = false) {
+    if (p.alive() && p.iframes > 0 && !ignoreIframes) this.justDodge(p);
     if (!p.alive() || ((p.iframes > 0 || p.invulnT > 0) && !ignoreIframes)) return;
     const pm = pathHurtMul(p, fromX, fromZ, this);
     if (pm <= 0) { sfx('blocked', 0.5); this.ui.floatText('막음', p.x, p.y + 1.6, p.z, 'block'); return; }

@@ -44,6 +44,9 @@ export class CameraRig {
   punch = 0;
   /** 💥 궁극기: 시전자 쪽으로 살짝 당겼다 돌아온다 (각자 화면에서만) */
   pull = { t: 0, x: 0, z: 0 };
+  /** ✋ 카메라 앞당기기: 내가 가는 방향(단위 벡터, 0이면 멈춤) — 화면 폭의 몇 %만큼 앞을 보여 준다 */
+  leadDir = { x: 0, z: 0 };
+  private lead = { x: 0, z: 0 };
   pullTo(x: number, z: number) { this.pull.t = CONFIG.ultFx.camTime; this.pull.x = x; this.pull.z = z; }
 
   follow(points: { x: number; y: number; z: number }[], dt: number, shake: number, instant = false) {
@@ -59,6 +62,11 @@ export class CameraRig {
     if (this.punch > 0) {
       wantH *= 1 - CONFIG.feel.finisher.punch * Math.min(1, this.punch);
       this.punch = Math.max(0, this.punch - dt * 1.2);
+    }
+    {
+      const F = CONFIG.feel, wv = this.viewH * this.camera.aspect * F.camLead, k2 = instant ? 1 : 1 - Math.exp(-F.camLeadLerp * dt);
+      this.lead.x += (this.leadDir.x * wv - this.lead.x) * k2; this.lead.z += (this.leadDir.z * wv - this.lead.z) * k2;
+      c.x += this.lead.x; c.z += this.lead.z;
     }
     if (this.pull.t > 0) {
       const U = CONFIG.ultFx, env = Math.sin(Math.PI * (1 - this.pull.t / U.camTime));

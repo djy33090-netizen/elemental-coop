@@ -63,6 +63,8 @@ export abstract class Enemy extends Actor {
   /** 맞힐 수 없음 (등장 중이거나 땅속) */
   get untargetable() { return this.spawnT > 0 || this.dmgTaken <= 0; }
   stun = 0;
+  /** ✋ 맞은 순간 멈춤 남은 시간 */
+  stopT = 0;
   cd = 0;
   state: 'chase' | 'windup' | 'attack' | 'recover' = 'chase';
   stateT = 0;
@@ -267,6 +269,8 @@ export abstract class Enemy extends Actor {
     this.showBarrier();
     updateStatus(this, dt, w);
     if (this.dead) return;
+    // ✋ 맞은 순간 잠깐 멈춤 (이 적만)
+    if (this.stopT > 0) { this.stopT -= dt; this.physics(0, w.grid, false); return; }
     const s = this.status;
     const slow = s.speedMul;
     this.cd -= dt * Math.max(0.3, slow);

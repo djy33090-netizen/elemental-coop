@@ -11,7 +11,7 @@ for (const [path, url] of Object.entries(import.meta.glob('../assets/music/*.mp3
 
 export const SFX_LIST = [
   'shard', 'swing', 'hit', 'heavyHit', 'blocked', 'place', 'wall', 'pull', 'slam', 'dash', 'launch', 'explode', 'enemyDie', 'hurt', 'down', 'revive', 'combo', 'door', 'solve', 'chest', 'pick', 'arrow', 'roar', 'bossSlam', 'gem', 'heal', 'buy', 'spike', 'fuse', 'magic', 'fall', 'ui', 'portal', 'dodge', 'fireBolt', 'iceShot', 'fireball', 'freeze', 'shatter', 'steam', 'meteor', 'blizzard', 'fusion', 'melt', 'ignite', 'nova', 'immune', 'iceWall', 'charge', 'spark', 'thunder', 'rock', 'quake', 'alarm', 'finale', 'hitFire', 'hitIce', 'hitBolt', 'hitEarth', 'hitWind', 'thump', 'gust', 'whirl', 'blade', 'timber', 'iceResonance', 'evaporate', 'frostBreak', 'levelUp', 'reroll', 'triple', 'quad', 'allyJoin', 'allyDown', 'bell', 'boom', 'shout', 'crumble', 'wardBreak', 'beam', 'dash', 'summon', 'block', 'bite', 'burrow', 'reflect', 'raccoon', 'revive', 'artifact', 'artGet', 'learn', 'search', 'rescue', 'core', 'hornBreak',
-  'ultRise', 'ultBoomFire', 'ultBoomIce', 'ultBoomBolt', 'ultBoomEarth', 'ultBoomWind', 'ultBoomForce', 'ultReady',
+  'ultRise', 'ultBoomFire', 'ultBoomIce', 'ultBoomBolt', 'ultBoomEarth', 'ultBoomWind', 'ultBoomForce', 'ultReady', 'justDodge', 'cdReady', 'killThud',
   'flameDash', 'meteorCall', 'emberShield', 'bonfire', 'phoenix', 'iceSpear', 'blizzardCall', 'frostLeap', 'icePrison', 'iceFort', 'shieldUp', 'shieldCharge', 'tauntShout', 'groundSplit', 'leapSlam', 'guardRoar', 'blinkZap', 'stormCall', 'trapSet', 'rodSet', 'fenceBuzz', 'fissure', 'stoneArmor', 'pillarRise', 'rockfallCall', 'stoneFort', 'windPath', 'featherUp', 'windSong', 'stormEye',
 ] as const;
 export type Sfx = typeof SFX_LIST[number];
@@ -370,6 +370,9 @@ export class AudioSys {
   }
 
   /** 내 화면에서만 (친구 폰으로 넘기지 않는 연출 소리) */
+  /** ✋ 다음 소리 음높이 배율 (연타 음높이) */
+  pitch = 1;
+
   playLocal(name: Sfx, vol = 1) {
     const r = this.relay;
     this.relay = null;
@@ -385,7 +388,7 @@ export class AudioSys {
     this.out = UI_SFX.has(name) ? this.uiBus : this.pans[Math.round((pan + 1) * 2)] ?? this.sfxBus;
     if (DUCK_SFX.has(name)) this.duck();
     const v = vol;
-    const r = 1 + (Math.random() - 0.5) * 0.08;
+    const r = (1 + (Math.random() - 0.5) * 0.08) * this.pitch;
     switch (name) {
       // 🎵 스킬마다 고유한 시전음
       case 'flameDash': this.hiss(0.3, { vol: 0.28 * v, freq: 500, type: 'bandpass', slide: 4, q: 1.2 }); for (let i = 0; i < 4; i++) this.hiss(0.04, { vol: 0.12 * v, freq: 3500, type: 'highpass', delay: 0.05 + i * 0.05 }); this.tone(110 * r, 0.25, { type: 'sawtooth', vol: 0.06 * v, slide: 1.8 }); break;
@@ -509,6 +512,9 @@ export class AudioSys {
       case 'ultBoomWind': this.hiss(1.1, { vol: 0.45 * v, freq: 400, type: 'bandpass', slide: 4, q: 2 }); this.hiss(1, { vol: 0.2 * v, freq: 2500, type: 'bandpass', slide: 0.4, q: 3, delay: 0.1 }); this.tone(70, 0.7, { type: 'sine', vol: 0.4 * v, slide: 0.6 }); break;
       case 'ultBoomForce': this.tone(45, 0.8, { type: 'sine', vol: 0.6 * v, slide: 0.55 }); this.tone(90 * r, 0.4, { type: 'sawtooth', vol: 0.12 * v, slide: 0.5 }); this.hiss(0.5, { vol: 0.4 * v, freq: 700, slide: 0.4 }); [523, 784].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.06 * v, delay: 0.08 + i * 0.06 })); break;
       case 'ultReady': this.tone(1568, 0.25, { type: 'sine', vol: 0.09 * v }); this.tone(2349, 0.3, { type: 'sine', vol: 0.06 * v, delay: 0.06 }); break;
+      case 'justDodge': this.hiss(0.18, { vol: 0.25 * v, freq: 6000, type: 'highpass' }); [1760, 2637].forEach((f, i) => this.tone(f * r, 0.18, { type: 'sine', vol: 0.07 * v, delay: i * 0.05 })); break;
+      case 'cdReady': this.tone(1318 * r, 0.12, { type: 'sine', vol: 0.05 * v }); break;
+      case 'killThud': this.tone(70 * r, 0.22, { type: 'sine', vol: 0.4 * v, slide: 0.5 }); this.hiss(0.08, { vol: 0.15 * v, freq: 400 }); break;
       case 'charge': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.15, { type: 'sine', vol: 0.08 * v, delay: i * 0.05 })); break;
       // ⚡ 번개: 짧고 날카로운 지직 / 천둥: 큰 노이즈 + 낮은 울림
       case 'spark': this.tone(1800, 0.06, { type: 'square', vol: 0.06 * v, slide: 0.4 }); this.hiss(0.08, { vol: 0.12 * v, freq: 6000, type: 'highpass' }); break;

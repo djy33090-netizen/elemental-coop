@@ -996,3 +996,7 @@ canvas { display: block; }
 .letterbox { position: absolute; inset: 0; pointer-events: none; z-index: 38; --lb: 0; }
 .letterbox i { position: absolute; left: 0; right: 0; height: calc(11vh * var(--lb)); background: #000; }
 .letterbox i:first-child { top: 0; } .letterbox i:last-child { bottom: 0; }
+/* ✋ 쿨다운: 버튼 위에서 시계 방향으로 차오름 · 다 차면 반짝 */
+.tcd.cc { top: 0; height: auto; background: conic-gradient(rgba(0,0,0,0.62) calc(var(--p, 0) * 1turn), transparent 0); }
+.tbtn.cdok { animation: cdOk 0.2s ease-out; }
+@keyframes cdOk { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.9); background: rgba(255,255,255,0.45); } 100% { box-shadow: 0 0 0 10px rgba(255,255,255,0); } }
