@@ -900,7 +900,9 @@ export const CONFIG = {
    *  maxAlive: 한꺼번에 살아 있는 최대 수 (휴대폰 렉 방지) · every/burst: 몇 초마다 몇 마리씩 입구에서 들어온다
    *  rest: 웨이브 사이 숨 돌리는 시간 · next: 남은 적이 이만큼 이하면 다음으로 */
   raid: {
-    waves: [20, 30, 40], elites: [0, 1, 3], chiefAt: [0, 1, 2], maxAlive: 40, every: 0.3, burst: 2, rest: 4, next: 3,
+    waves: [20, 30, 40], elites: [0, 1, 3], chiefAt: [0, 1, 2], maxAlive: 40,
+    /** 📱 폰: 한꺼번에 살아 있는 수 (그리기 부담). 레이드 졸개는 그림자를 그리지 않는다 */
+    maxAliveTouch: 28, every: 0.3, burst: 2, rest: 4, next: 3,
     reward: { xp: 40, coins: 30, heal: 0.4 },
     chief: {
       hp: [900, 1500], speed: 2.4, enrageSpeed: 1.3,

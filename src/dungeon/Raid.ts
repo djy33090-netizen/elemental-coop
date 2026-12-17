@@ -7,6 +7,9 @@ import type { BossBar } from '../entities/Bosses';
 import { regionOf, type Room } from './Generator';
 import type { World, EnemySpawn } from '../core/World';
 
+/** 터치 기기(폰)인가 — 한꺼번에 나오는 수를 줄인다 */
+const TOUCH = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
 /**
  * ⚔️ 레이드 방 진행 (방장·혼자 하기에서만 돈다)
  * 문이 닫히면 웨이브 3번: 사방 입구 넷에서 마물이 줄지어 들어온다.
@@ -90,13 +93,19 @@ export class Raid {
     if (this.t <= 0) {
       this.t = R.every;
       let alive = this.alive(w);
-      for (let k = 0; k < R.burst && this.queue.length && alive < R.maxAlive; k++) {
+      const cap = TOUCH ? R.maxAliveTouch : R.maxAlive;
+      for (let k = 0; k < R.burst && this.queue.length && alive < cap; k++) {
         const g = this.pickGate(w);
         const q = this.queue.shift()!;
         const s = w.findSolidNear(g.x + (Math.random() - 0.5) * 1.6, g.z + (Math.random() - 0.5) * 1.6);
         if (w.grid.room(Math.round(s.x), Math.round(s.z)) !== r.id) { this.queue.push(q); continue; }
         const pack = spawnPack(w, q.kind, s.x, s.z, r.id);
-        for (const e of pack) { e.spawnT = Math.min(e.spawnT, 0.35); if (q.elite) makeElite(e, w); }
+        for (const e of pack) {
+          e.spawnT = Math.min(e.spawnT, 0.35);
+          if (q.elite) makeElite(e, w);
+          // 🚀 렉 줄이기: 몰려오는 졸개는 그림자를 그리지 않는다 (마리당 그리기 4번 → 0번). 정예는 그대로
+          else e.group.traverse((o) => { o.castShadow = false; });
+        }
         alive += pack.length;
       }
       // 무리가 다 들어오면 대장
