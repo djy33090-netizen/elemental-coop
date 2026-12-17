@@ -4,11 +4,13 @@ import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
 import type { Player } from '../players/Player';
 import type { World } from '../core/World';
+import { owlOnMateSkill } from './owlSkills';
 
 const T = CONFIG.tree;
 
 export function treeAfterCast(p: Player, w: World, i: number) {
   if (p.echoing || i === 0) return;
+  owlOnMateSkill(p, w); // 🦉 원소 깃: 짝이 스킬을 쓰면 부엉이 화살에 그 원소
   const s1 = i === p.treeSlot('s1');
   const k = p.kind;
   // 같은 스킬 한 번 더: 화염구 2연발 · 낙뢰 2줄기 · 돌풍 2연타

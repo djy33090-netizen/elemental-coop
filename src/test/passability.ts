@@ -1,5 +1,5 @@
 // 🧪 자동 검사: 어떤 짝이든 던전에서 막히지 않는가.
-// 15개 짝 × 시드 N개로 던전을 만들고, 그 짝의 능력만으로 시작점에서 보스방·모든 보물방까지 갈 수 있는지 BFS로 확인한다.
+// 모든 짝 × 시드 N개로 던전을 만들고, 그 짝의 능력만으로 시작점에서 보스방·모든 보물방까지 갈 수 있는지 BFS로 확인한다.
 // 실행: npm test (tools/test.mjs) · 개발 화면 콘솔: game.debugPassTest()
 import { CONFIG } from '../config';
 import { CHARACTERS } from '../content/characters';
@@ -94,7 +94,7 @@ export function unreachable(d: DungeonData, team: string[]): string[] {
   return miss;
 }
 
-/** 15개 짝 × 시드 seeds개. 층은 시드마다 돌아가며 1~8층 */
+/** 모든 짝 × 시드 seeds개. 층은 시드마다 돌아가며 1~8층 */
 export function runPassabilityTest(seeds = 200): PassResult {
   const ids = CHARACTERS.map((c) => c.id);
   const fails: string[] = [];

@@ -7,6 +7,7 @@ import { ELEMENT_COLOR, applyChill, applyShock, applyPress, freeze } from '../st
 import { stillTime } from '../content/passives';
 import { iceSpear } from './iceSkills';
 import { fireAfterUlt } from './fireTree';
+import { owlMarkMul, owlHit } from './owlSkills';
 import type { SkillDef } from './Skill';
 import type { Player } from '../players/Player';
 import type { World, DamageOpts } from '../core/World';
@@ -459,8 +460,11 @@ export function pathHit(e: Enemy, o: DamageOpts, w: World, reacted: boolean): nu
   const s = e.status;
   // 얼음 감옥에 갇힌 적
   if (jails.some((j) => j.e === e)) m *= C().ice.prison.mul;
+  // 🦉 올빼미 눈 표식: 누구의 공격이든 더 아프다
+  m *= owlMarkMul(e, w);
   if (!by) return m;
   const k = by.kind;
+  if (k === 'owl') m *= owlHit(e, o, by);
   if (k === 'ice') {
     if (by.has('L4a') && (s.chill > 0 || s.frozen > 0)) m *= C().ice.crit;
     if (o.chill) o.chill *= iceChillMul(by, w);

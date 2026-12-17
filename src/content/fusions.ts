@@ -29,6 +29,12 @@ export const FUSIONS: FusionDef[] = [
   { pair: ['warrior', 'wind'], name: '폭풍 검무', reaction: 'unison' },
   { pair: ['nova', 'wind'], name: '뇌우', reaction: 'unison' },
   { pair: ['terra', 'wind'], name: '대사막의 바람', reaction: 'unison' },
+  { pair: ['fire', 'owl'], name: '불새 화살', reaction: 'unison' },
+  { pair: ['ice', 'owl'], name: '서리 깃 화살비', reaction: 'unison' },
+  { pair: ['warrior', 'owl'], name: '하늘과 땅', reaction: 'unison' },
+  { pair: ['nova', 'owl'], name: '번개 깃털', reaction: 'unison' },
+  { pair: ['terra', 'owl'], name: '바위 꿰뚫기', reaction: 'unison' },
+  { pair: ['wind', 'owl'], name: '깃털 폭풍', reaction: 'unison' },
 ];
 
 export function fusionFor(a: CharacterId, b: CharacterId): FusionDef {

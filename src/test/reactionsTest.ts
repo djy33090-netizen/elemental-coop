@@ -1,5 +1,5 @@
 // 🧪 자동 검사: 원소 반응이 실제로 터지는가 (더미 적 + 가짜 월드).
-// - 15개 짝 각각: A가 상태이상을 걸고 B가 맞히는 경우와 그 반대 순서, 곰돌 강타와의 조합
+// - 모든 짝 각각: A가 상태이상을 걸고 B가 맞히는 경우와 그 반대 순서, 곰돌 강타와의 조합
 // - 자기 혼자서는 반응이 안 터지는지
 // - 상태이상 두 개가 걸린 적: 터진 반응이 '맞힌 원소'와 '걸린 상태이상' 짝의 반응인지 (규칙 순서 점검)
 // - 반응표의 모든 규칙에 효과 함수가 있는지
@@ -58,12 +58,13 @@ export function runReactionTest() {
   const hit = (e: Enemy, el: Element, by: Player, heavy: boolean) => { fired.length = 0; e.status.lock = 0; elementalHit(e, el, w, by, heavy); return fired[0] ?? null; };
 
   // 캐릭터 → 원소(곰돌은 강타)
-  const chars = CHARACTERS.map((c) => ({ id: c.id, el: c.element as Element, heavy: c.id === 'warrior' }));
+  // 부엉이도 원소 없이 강타처럼 맞힌다 (짝의 원소는 실어 나를 뿐)
+  const chars = CHARACTERS.map((c) => ({ id: c.id, el: c.element as Element, heavy: c.id === 'warrior' || c.id === 'owl' }));
   const tag = (c: { el: Element; heavy: boolean }): IceHitter => (c.heavy ? 'heavy' : c.el);
   for (let i = 0; i < chars.length; i++) for (let j = 0; j < chars.length; j++) {
     if (i === j) continue;
     const A = chars[i], B = chars[j];
-    if (A.heavy) continue; // 곰돌은 상태이상을 걸지 않는다 (원소 입히기 없이) → B가 거는 경우에서 검사
+    if (A.heavy) continue; // 곰돌·부엉이는 상태이상을 걸지 않는다 (원소 입히기 없이) → B가 거는 경우에서 검사
     const want = pairReactions(tag(A), tag(B));
     const a = fakePlayer(A.id), b = fakePlayer(B.id);
     // A가 걸고 B가 맞힌다

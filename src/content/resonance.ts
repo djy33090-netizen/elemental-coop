@@ -83,6 +83,6 @@ export const ALLY_PLAN: Record<RegionId, AllyPlan> = {
   oasis: { mates: ['nova', 'wind'], max: 1, militia: [{ name: '미어캣 대상', color: 0xd0b080 }, { name: '의용대 낙타', color: 0xc09a60 }, { name: '미어캣 꼬마', color: 0xe0c090 }] },
   crystal: { mates: ['terra', 'warrior'], max: 1, militia: [{ name: '세공 제자 까치', color: 0x303848 }, { name: '의용대 족제비', color: 0xc8a070 }] },
   crow: { mates: ['nova', 'terra'], max: 1, militia: [{ name: '우체국 부엉이', color: 0x8a7050 }, { name: '의용대 까마귀', color: 0x2a2a34 }] },
-  school: { mates: ['fire', 'ice', 'warrior', 'nova', 'terra', 'wind'], max: 2, militia: [{ name: '학교 경비 거북', color: 0x6a8a5a }] },
+  school: { mates: ['fire', 'ice', 'warrior', 'nova', 'terra', 'wind', 'owl'], max: 2, militia: [{ name: '학교 경비 거북', color: 0x6a8a5a }] },
   gate: { mates: [], max: 0, militia: [] },
 };

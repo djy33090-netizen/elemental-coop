@@ -1,4 +1,5 @@
 import { pathProjEnd, pathProjImmune } from '../skills/pathSkills';
+import { carryTick, owlAfterHit } from '../skills/owlSkills';
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
@@ -11,7 +12,7 @@ import { STAFF_STATS } from '../content/staffs';
 
 const STAFF_BOUNCE_RANGE = STAFF_STATS.bounce.bounceRange;
 
-export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock' | 'blade';
+export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock' | 'blade' | 'feather' | 'featherG' | 'moonArrow';
 
 export interface Proj {
   type: ProjType;
@@ -48,10 +49,16 @@ export interface Proj {
   tick?: number;
   /** 🛤️ 불멍 7b: 짝을 스치면 이만큼 회복 (한 번) */
   healMate?: number;
+  /** 🦉 부엉이 화살: 짝과 이 거리 안을 지나면 짝의 원소를 싣는다 / 이미 실렸다 */
+  carry?: number;
+  carried?: boolean;
+  /** 강타처럼 맞힌다 (짝의 상태이상을 터뜨림) · 상태이상을 건 사람 */
+  heavy?: boolean;
+  statusBy?: Player;
 }
 
 // 온라인 동기화가 순서 번호를 쓰므로 새 종류는 끝에 추가
-export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock', 'blade'];
+export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock', 'blade', 'feather', 'featherG', 'moonArrow'];
 
 const glow = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 
@@ -77,6 +84,9 @@ export class Projectiles {
       frostBall: { geo: box(0.32, 0.32, 0.32), mat: glow(0xa8ecff, 2.0), trail: 0xe0f8ff, trailRate: 35 },
       spark: { geo: box(0.3, 0.3, 0.3), mat: glow(0xfff080, 2.6), trail: 0xffe860, trailRate: 45 },
       blade: { geo: box(0.7, 0.08, 0.22), mat: glow(0xa8ffd0, 2.2), trail: 0xd8fff0, trailRate: 40 },
+      feather: { geo: box(0.08, 0.08, 0.66), mat: new THREE.MeshLambertMaterial({ color: 0xfff4dc, emissive: 0x403020 }), trail: 0xfff0d0, trailRate: 12 },
+      featherG: { geo: box(0.12, 0.12, 0.72), mat: glow(0xfff0b0, 2.4), trail: 0xffffff, trailRate: 45 },
+      moonArrow: { geo: box(0.16, 0.16, 1.2), mat: glow(0xe8f0ff, 2.8), trail: 0xc8d8ff, trailRate: 80 },
       rock: { geo: box(0.42, 0.38, 0.42), mat: new THREE.MeshLambertMaterial({ color: 0x8a6a4a, emissive: 0x201408 }), trail: 0x9a7a5a, trailRate: 18 },
       cyclone: { geo: new THREE.CylinderGeometry(0.9, 0.35, 1.3, 8, 1, true), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfeeff).multiplyScalar(1.3), transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), trail: 0xe8f8ff, trailRate: 40 },
     };
@@ -95,6 +105,16 @@ export class Projectiles {
     p.mesh.visible = false;
     this.scene.remove(p.mesh);
     this.pools.get(p.type)!.push(p.mesh);
+  }
+
+  /** 🦉 날아가는 중에 모양을 바꾼다 (원소가 실린 화살) */
+  retype(p: Proj, type: ProjType) {
+    if (p.type === type) return;
+    this.release(p);
+    p.type = type;
+    p.mesh = this.take(type);
+    p.mesh.position.set(p.x, p.y, p.z);
+    p.mesh.rotation.y = Math.atan2(p.vx, p.vz);
   }
 
   /** 온라인 친구 화면: 방장이 보낸 투사체 목록으로 바꾼다 [종류, x, y, z, vx, vz] */
@@ -204,12 +224,14 @@ export class Projectiles {
           continue;
         }
         if (p.owner === 'player') {
+          if (p.carry !== undefined && !p.carried) carryTick(p, w);
           for (const e of w.enemies) {
             if (e.dead || e.untargetable || p.pierce?.has(e) || p.hit?.has(e)) continue; // 튕김: 이미 맞힌 적은 다시 안 맞는다
             const hr = e.radius + p.radius;
             if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 > hr * hr) continue;
             if (p.y < e.y - 0.2 || p.y > e.y + e.height + 0.6) continue;
             this.hitEnemy(p, e, w);
+            if (p.carried) owlAfterHit(p, e, w);
             if (p.bounces && this.bounce(p, e, w)) break;
             if (p.pierce) { p.pierce.add(e); continue; }
             alive = false;
@@ -271,7 +293,7 @@ export class Projectiles {
       // 폭발은 explodeFireball에서
     } else if (p.kind) {
       if (p.hit) p.hit.add(e);
-      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, shock: p.shock, press: p.press, gust: p.gust, stun: p.stun, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, fromX: p.x - p.vx, fromZ: p.z - p.vz });
+      w.damageEnemy(e, p.dmg, { by: p.by, element: p.element, kind: p.kind, burn: p.burn, chill: p.chill, shock: p.shock, press: p.press, gust: p.gust, stun: p.stun, knock: p.knock ?? 0.6, quiet: p.quiet, big: p.big, heavy: p.heavy, statusBy: p.statusBy, fromX: p.x - p.vx, fromZ: p.z - p.vz });
     }
   }
 

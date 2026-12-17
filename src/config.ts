@@ -195,6 +195,29 @@ export const CONFIG = {
     eye: { duration: 5, radius: 4.5, range: 9, every: 0.35, damage: 8, pull: 4.5 },
     ultPerDamage: 0.16,
   },
+  /** 🦉 부엉이 궁수: 원소가 없다. 화살이 짝 곁(carry.radius칸)을 지나가면 짝의 원소를 싣고 날아간다 (피해 ×carry.bonus) */
+  owl: {
+    hp: 80,
+    speed: 5.5,
+    color: 0xc89a5a,
+    /** 기본 공격 깃털 화살 */
+    arrow: { cooldown: 0.34, damage: 9, speed: 24, range: 12 },
+    /** 원소 싣기: 짝과 이 거리 안을 지나면 · 실린 화살 피해 배율 · 상태이상 시간 배율 */
+    carry: { radius: 1.6, bonus: 1.2, status: 1 },
+    /** 꿰뚫는 화살 (모아 쏘기): 줄 위 적을 모두 꿰뚫는다 */
+    pierce: { cooldown: 6, damage: 30, speed: 32, range: 16, width: 0.45, spread: 0.12 },
+    /** 세 갈래 화살: count발을 부채꼴로 */
+    volley: { cooldown: 5, count: 3, spread: 0.2, damage: 11, speed: 22, range: 10 },
+    /** 올빼미 눈: 원 안 적에 표식 (time초 동안 받는 피해 ×taken) */
+    mark: { cooldown: 9, radius: 2.6, range: 9, time: 5, taken: 1.3 },
+    /** 날개 도약: 뒤로 dist칸 뛰고 제자리에 깃털 count개 (radius 안 적에게 피해) */
+    leap: { cooldown: 7, dist: 3.5, time: 0.22, feathers: 3, radius: 1.4, damage: 16, delay: 0.5 },
+    /** 궁극기 달빛 저격: shots발, gap초마다 아주 센 관통 화살 */
+    moon: { shots: 3, gap: 0.4, damage: 70, speed: 36, range: 22, width: 0.6 },
+    /** 궁극기 화살비: duration초 동안 원 안에 every초마다 화살 하나 */
+    rain: { duration: 4, radius: 3.6, range: 9, every: 0.1, damage: 9, hit: 0.9 },
+    ultPerDamage: 0.17,
+  },
   /** lock: 궁극기를 쓰고 이 시간(× 궁극기 길이) 동안은 주는 피해로 게이지가 차지 않는다 (궁극기가 스스로 다시 채워 끝없이 이어지지 않게) */
   ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */, lock: 6 },
   /** 🎨 가볍게 예쁘게: 가짜 그림자(진하기·최대 수·캐릭터 반지름) · 빛 점(최대·크기·밝기) · 풀 흔들림 · 테두리 빛 · 외곽선(두께·이보다 큰 부위만) */
@@ -247,7 +270,7 @@ export const CONFIG = {
   /** 🌠 야영 미니게임 (별똥별 잡기): time초 · every초마다 하나 · 낙하 속도(화면 높이/초) · 목표 · 다음 지역 피해 ×buff */
   camp: { stars: { time: 10, every: 0.55, speed: [0.35, 0.6] as [number, number], goal: 8, buff: 1.06 } },
   /** 🎨 캐릭터 변형 (content/variants.ts) */
-  variants: { fire: { burn: 1.3 }, ice: { freeze: 1.25 }, warrior: { armor: 0.9 }, nova: { atk: 1.12 }, terra: { hp: 1.15 }, wind: { speed: 1.12 } },
+  variants: { fire: { burn: 1.3 }, ice: { freeze: 1.25 }, warrior: { armor: 0.9 }, nova: { atk: 1.12 }, terra: { hp: 1.15 }, wind: { speed: 1.12 }, owl: { basic: 1.15 } },
   /** 👑 보스 EX (어려움 모드·진엔딩 후): 체력 at 아래에서 first초 뒤부터 every초마다 EX 패턴. 예고 warn초 */
   bossEx: { on: true, at: 0.5, first: 2, every: 7, warn: 1.1, damage: 22, rain: 3, rainR: 1.4, rainSpread: 2.4, crossLen: 14, crossW: 1.6, novaR: 5.5, chaseR: 1.5, chaseGap: 0.7 },
   /** 💞 짝 숙련도: 함께 깬 지역 수가 tiers에 닿으면 [합체 궁극기 커짐, 합체 궁극기 무지개, 짝 꾸미기] */
@@ -280,6 +303,7 @@ export const CONFIG = {
     nova: { cut: 0.6 }, // 감전된 적이 쓰러질 때 찌릿 스킬 쿨타임 감소(초)
     terra: { still: 0.6, mul: 0.75 }, // still초 제자리면 받는 피해 배율
     wind: { range: 7, speed: 1.12 }, // 산들 주변 range칸 안 동료(+산들) 이동 속도 배율
+    owl: { charges: 3 }, // 짝이 스킬을 쓰면 부엉이의 다음 화살 charges발에 짝 원소가 실린다
   },
 
   // ── 상태이상 ──
@@ -694,9 +718,10 @@ export const CONFIG = {
       warrior: { mode: 'dodge', tiles: 2 },
       nova: { mode: 'dodge', tiles: 4 },
       wind: { mode: 'dodge', tiles: 4 },
+      owl: { mode: 'dodge', tiles: 4 },
     } as Record<string, { mode: 'dash' | 'dodge' | 'blink'; tiles: number }>,
     /** 몸으로 바람을 막는 캐릭터 (방패를 든 곰돌) */
-    bodyBlock: ['warrior'] as string[],
+    bodyBlock: ['warrior', 'owl'] as string[],
   },
   /** 이야기: 전투 말풍선과 관계 */
   /** 소리: 긴박감 */
@@ -1163,6 +1188,23 @@ export const CONFIG = {
       wave9: { radius: 5, damage: 24 }, pull9: 12,
       /** 10a 궁극기 범위 / 10b 궁극기 동안 동료 피해 / 완전 각성 B 부활 속도 */
       area10: 2, dmg10: 1.3, revive: 3,
+    },
+    /** 🦉 부엉이: A 명사수 · B 깃털 바람 */
+    owl: {
+      /** 3a 첫 스킬 피해 / 3b 화살 2발 더 */
+      power3: 1.5, more3: 2,
+      /** 4a 정조준: every번째 기본 화살이 치명타 ×crit */
+      aim4: { every: 4, crit: 2 },
+      /** 6a 둘째 스킬 범위 / 6b 둘째 스킬 효과(표식 피해·깃털 피해) */
+      area6: 1.5, power6: 1.6,
+      /** 7a 기본 화살 한 발 더(사이 각도) / 7b 튕김 횟수 */
+      twin7: 0.1, bounce7: 1,
+      /** 8a 짝이 상태이상을 건 적에게 화살 피해 / 8b 싣는 거리·실린 화살 피해 */
+      mate8: 1.4, carry8: { radius: 2, damage: 1.3 },
+      /** 9a 실린 화살이 맞은 자리 작은 원소 폭발 / 9b 실린 화살이 맞으면 짝 궁극기 게이지 */
+      burst9: { radius: 1.6, damage: 12 }, ult9: 2,
+      /** 10a 궁극기 피해 / 10b 궁극기 지속·발수 */
+      ult10: 1.4, long10: 1.5,
     },
   },
   /** 🎯 꾹 눌러 조준: hold초 넘게 누르면 조준 표시, 떼는 곳에 쓴다. range: 최대 거리, moveSpeed: 조준 장치가 없을 때(키보드 P2·패드 왼스틱) 표시 이동 속도

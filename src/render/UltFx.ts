@@ -41,7 +41,7 @@ const BOOM: Record<Element, Sfx> = { fire: 'ultBoomFire', ice: 'ultBoomIce', lig
 /** 시전자를 따라다니지 않는 '자기 주변' 궁극기 (둘 사이 가운데에 세운다) */
 const FIXED_SELF = new Set(['fort', 'fortress']);
 /** 궁극기 함수가 이미 예고·범위 원을 그려 친구 폰에도 보내는 것 (겹쳐 그리지 않는다) */
-const OWN_TG = new Set(['meteor', 'collapse', 'storm', 'eye', 'fort', 'fortress']);
+const OWN_TG = new Set(['meteor', 'collapse', 'storm', 'eye', 'fort', 'fortress', 'arrowRain']);
 
 /** 궁극기가 남는 시간과 터지는 시점 (수치는 config) */
 function timing(p: Player): { d: number; at: number } {
@@ -58,6 +58,8 @@ function timing(p: Player): { d: number; at: number } {
     case 'fortress': return { d: P.terra.fortress.time * L, at: pre };
     case 'roar': return { d: P.warrior.roar.time * L, at: pre };
     case 'song': return { d: P.wind.song.time * L, at: pre };
+    case 'arrowRain': return { d: CONFIG.owl.rain.duration * L * (p.has('L10b') ? P.owl.long10 : 1), at: pre };
+    case 'moon': return { d: CONFIG.owl.moon.gap * CONFIG.owl.moon.shots, at: pre };
     default: return { d: 0, at: pre };
   }
 }

@@ -97,6 +97,8 @@ export interface DamageOpts {
   quiet?: boolean; // 작은 소리/연출
   big?: boolean; // 큰 숫자
   heavy?: boolean; // 전사의 강타: 빙결 → 산산조각, 화상 → 화염 분쇄
+  /** 🦉 상태이상을 건 사람 (부엉이가 실어 나른 짝의 원소 → 짝이 건 것으로) */
+  statusBy?: Player;
   stun?: number; // 기절 시간
 }
 
@@ -450,11 +452,12 @@ export class World {
   }
 
   private applyHitStatus(e: Enemy, o: DamageOpts) {
-    if (o.burn) applyBurn(e, this, o.by ?? null, o.burn);
-    if (o.chill) applyChill(e, this, o.by ?? null, o.chill);
-    if (o.shock) applyShock(e, this, o.by ?? null, o.shock);
-    if (o.press) applyPress(e, this, o.by ?? null, o.press);
-    if (o.gust) applyGust(e, this, o.by ?? null, o.gust);
+    const by = o.statusBy ?? o.by ?? null;
+    if (o.burn) applyBurn(e, this, by, o.burn);
+    if (o.chill) applyChill(e, this, by, o.chill);
+    if (o.shock) applyShock(e, this, by, o.shock);
+    if (o.press) applyPress(e, this, by, o.press);
+    if (o.gust) applyGust(e, this, by, o.gust);
   }
 
   /** 번개 한 줄기가 from에서 가장 가까운 다른 적에게 튄다 */
@@ -670,13 +673,13 @@ export class World {
   }
 
   /** 범위 공격: 적 피해 + 지형 반응 (불: 얼음 녹이기·횃불 점화 / 얼음: 액체 얼리기) */
-  explode(x: number, z: number, r: number, dmg: number, element: Element, by: Player | undefined, o: { burn?: number; chill?: number; shock?: number; press?: number; gust?: number; stun?: number; knock?: number; kind: string; quiet?: boolean }) {
+  explode(x: number, z: number, r: number, dmg: number, element: Element, by: Player | undefined, o: { burn?: number; chill?: number; shock?: number; press?: number; gust?: number; stun?: number; knock?: number; kind: string; quiet?: boolean; statusBy?: Player; heavy?: boolean }) {
     // ✨ 원소마다 다른 폭발 모양 (content/fx.ts)
     this.particles.fx(o.quiet ? `${element}_hit` : `${element}_big`, x, 0.5, z, o.quiet ? 1 : r * 0.6);
     if (element === 'fire' && !o.quiet) this.shake(0.35);
     for (const e of [...this.enemies]) {
       if (e.dead || Math.hypot(e.x - x, e.z - z) > r + e.radius) continue;
-      this.damageEnemy(e, dmg * (by?.mods.damage ?? 1), { by, element, kind: o.kind, burn: o.burn, chill: o.chill, shock: o.shock, press: o.press, gust: o.gust, stun: o.stun, knock: o.knock, fromX: x, fromZ: z, quiet: o.quiet, big: !o.quiet });
+      this.damageEnemy(e, dmg * (by?.mods.damage ?? 1), { by, element, kind: o.kind, burn: o.burn, chill: o.chill, shock: o.shock, press: o.press, gust: o.gust, stun: o.stun, knock: o.knock, fromX: x, fromZ: z, quiet: o.quiet, big: !o.quiet, statusBy: o.statusBy, heavy: o.heavy });
     }
     const g = this.grid;
     for (let cz = Math.round(z - r); cz <= Math.round(z + r); cz++)

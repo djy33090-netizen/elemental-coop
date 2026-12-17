@@ -105,6 +105,15 @@ export const TREES: Record<CharacterId, CharTree> = {
     ultUp: { name: '긴 폭풍의 눈', desc: '폭풍의 눈이 2배 오래 간다' },
     likes: ['st2', 'st3'],
   },
+  owl: {
+    s1: 1, s2: 2,
+    up1: { name: '화살 더', desc: '세 갈래 화살이 2발 더' },
+    up2: { name: '깃털 더', desc: '날개 도약 깃털이 더 세게 터진다' },
+    v1: [{ name: '꿰뚫는 화살', desc: '화살이 줄 위 적을 모두 꿰뚫는다' }, { name: '정조준', desc: '4발마다 치명타' }],
+    v2: [{ name: '올빼미 눈', desc: '원 안 적이 더 아프게 맞는다' }, { name: '날개 도약', desc: '뒤로 뛰며 깃털을 남긴다' }],
+    ultUp: { name: '긴 화살비', desc: '화살비가 더 오래 내린다' },
+    likes: ['st2', 'sk1'],
+  },
 };
 
 const D = () => CONFIG.tree.duel;

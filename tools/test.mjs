@@ -15,7 +15,7 @@ try {
   const { runPassabilityTest } = await server.ssrLoadModule('/src/test/passability.ts');
   const t0 = Date.now();
   const r = runPassabilityTest(seeds);
-  console.log(`[지형] 15개 짝 × 시드 ${seeds}개 = 던전 ${r.checked}개 검사 (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
+  console.log(`[지형] 모든 짝 × 시드 ${seeds}개 = 던전 ${r.checked}개 검사 (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
   if (r.fails.length) {
     failed = true;
     console.log(`  ✗ 막힌 던전 ${r.fails.length}개`);

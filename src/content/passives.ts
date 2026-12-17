@@ -20,6 +20,7 @@ export const PASSIVES: Record<CharacterId, PassiveDef> = {
   nova: { name: '과충전', icon: '⚡', desc: `감전된 적이 쓰러질 때마다 찌릿의 스킬 쿨타임 -${P.nova.cut}초` },
   terra: { name: '뿌리 내리기', icon: '🌱', desc: `${P.terra.still}초 동안 제자리에 있으면 받는 피해 -${Math.round((1 - P.terra.mul) * 100)}%` },
   wind: { name: '순풍', icon: '🍃', desc: `산들과 가까이 있는 동료도 함께 이동 속도 +${Math.round((P.wind.speed - 1) * 100)}%` },
+  owl: { name: '원소 깃', icon: '🪶', desc: `짝이 스킬을 쓰면 콕콕의 다음 화살 ${P.owl.charges}발에 짝의 원소가 실린다` },
 };
 
 /** 제자리에 있은 시간 (토리). 방장·친구 화면 모두 위치 변화로 잰다 */
