@@ -94,6 +94,7 @@ export const healingSpring: SkillDef = {
       w.particles.burst(x, y + 0.2, z, i % 2 ? HEAL : WATER, 5, r * 0.8, 0.12, 0.6, -2.5);
     });
     w.particles.fx('heal', x, y + 0.2, z, r * 0.6);
+    w.particles.pillar(x, y, z, r * 0.8, 2, HEAL, 0.9);
     sfx('heal');
     return true;
   },
@@ -126,6 +127,7 @@ export const shellRoll: SkillDef = {
 /** 보호막 씌우기 */
 function giveShield(q: Player, amt: number, time: number, w: World) {
   q.shield = Math.max(q.shield, amt); q.shieldT = Math.max(q.shieldT, time); q.shieldKind = 'rock';
+  w.particles.dome(q.x, q.y, q.z, 1, WATER, 0.6);
   w.particles.ring(q.x, q.y + 0.2, q.z, WATER, 0.9, 16);
   w.particles.burst(q.x, q.y + 0.9, q.z, 0xd8f4ff, 8, 1.5, 0.12, 0.5, -1);
 }
@@ -183,6 +185,7 @@ export const lifeRain: SkillDef = {
       for (const e of inCircle(w, p.x, p.z, r)) w.damageEnemy(e, C.damage * k * p.mods.damage, { by: p, element: 'water', kind: 'lifeRain', wet: C.wet, quiet: true });
       w.particles.fx('heal', p.x, p.y + 0.2, p.z, r * 0.6);
       w.particles.ring(p.x, p.y + 0.15, p.z, HEAL, r, 30);
+      for (const q of w.players) if (q.alive() && Math.hypot(q.x - p.x, q.z - p.z) <= r) w.particles.pillar(q.x, q.y, q.z, 0.7, 2.8, HEAL, 0.8);
       sfx('revive');
     });
     sfx('ultBoomWater', 0.7);
@@ -202,6 +205,7 @@ export const turtleFort: SkillDef = {
       w.damageEnemy(e, C.damage * k * p.mods.damage, { by: p, element: 'water', kind: 'tFort', wet: C.wet, knock: C.knock, stun: e.boss ? C.stun * C.boss : C.stun, fromX: p.x, fromZ: p.z, big: true });
     w.particles.ring(p.x, p.y + 0.2, p.z, SHELL, r, 30);
     w.particles.ring(p.x, p.y + 0.8, p.z, WATER, r * 0.8, 24);
+    w.particles.dome(p.x, p.y, p.z, r, SHELL, 0.9);
     w.shake(0.3);
     sfx('stoneFort');
     sfx('ultBoomWater', 0.6);

@@ -96,6 +96,7 @@ export const bubbleTrap: SkillDef = {
       for (const e of inCircle(w, x, z, r)) {
         w.damageEnemy(e, dmg * p.mods.damage, { by: p, element: 'water', kind: 'octoBubble', wet: wetT(p, C.wet), stun: e.boss ? stun * C.boss : stun, big: true });
         w.particles.burst(e.x, e.y + e.height * 0.6, e.z, FOAM, 8, 1.2, 0.16, stun, -0.5);
+        w.particles.dome(e.x, e.y, e.z, e.radius + 0.5, FOAM, Math.min(1.2, stun));
       }
       w.particles.fx('water_big', x, y + 0.3, z, r * 0.7);
       w.particles.ring(x, y + 0.2, z, FOAM, r, 22);
@@ -176,6 +177,7 @@ export const tidalWave: SkillDef = {
         const lx = cx + cz * (j / 2) * half, lz = czz - sx * (j / 2) * half;
         w.particles.burst(lx, y0 + 0.4, lz, j % 2 ? FOAM : WATER, 2, 2.5, 0.2, 0.45, 4);
       }
+      if (i % 2 === 0) w.particles.beam(cx - cz * half, y0, czz + sx * half, a + Math.PI / 2, half * 2, 1.2, WATER, 0.3);
       for (const e of w.enemies) {
         if (e.dead || e.untargetable || hit.has(e)) continue;
         const dx = e.x - x0, dz = e.z - z0, along = dx * sx + dz * cz, side = Math.abs(dx * cz - dz * sx);

@@ -383,6 +383,7 @@ export class Game {
     this.world.telegraphs.relay = (a) => { if (this.role === 'host' && this.net) this.tgQueue.push(a.map((v) => Math.round(v * 100) / 100)); };
     audio.relay = (kind, a, b) => { if (this.role === 'host' && this.net) this.fxQueue.push(kind, a, Math.round(b * 100) / 100); };
     // 터지는 효과·피해 숫자도 친구 화면에 (한 번에 너무 많으면 넘치는 것은 버린다)
+    this.world.particles.camera = this.rig.camera;
     this.world.particles.relay = (a) => { if (this.role === 'host' && this.net && this.visQueue.length < CONFIG.net.maxFx) this.visQueue.push(a); };
     this.hud.relay = (text, x, y, z, cls) => { if (this.role === 'host' && this.net && this.textQueue.length < CONFIG.net.maxTexts) this.textQueue.push([text, Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(z * 100) / 100, cls]); };
     this.world.onFinisher = (big) => { if (this.role === 'host') this.net?.send({ t: 'fin', big }); };

@@ -16,6 +16,7 @@ import type { Element } from '../status/Status';
 import { TREES, type TreeFlag } from '../content/skilltree';
 import { treeAfterCast } from '../skills/treeFx';
 import { turtleTick } from '../skills/turtleSkills';
+import { castShape } from '../skills/castShape';
 import { hasPath, pathLocked, isFull } from '../content/paths';
 
 export interface PlayerMods {
@@ -581,6 +582,7 @@ export abstract class Player extends Actor {
           this.castX = this.x; this.castZ = this.z;
           const aimedCmd = this.beginAimedCast(cmd);
           const ok = i === 0 ? this.basicBoost(() => s.def.execute(this, w)) : s.def.execute(this, w);
+          if (ok && i > 0) castShape(this, s.def, w);
           this.endAimedCast(aimedCmd);
           if (ok) {
             if (this.skillBuf.i === i) this.skillBuf.t = 0;
@@ -737,6 +739,7 @@ export abstract class Player extends Actor {
     this.body.rotation.set(0, 0, 0);
     this.feel('happy', CONFIG.face.revive);
     w.particles.fx('heal', this.x, this.y + 0.2, this.z, 1.4);
+    w.particles.pillar(this.x, this.y, this.z, 0.8, 3, 0x9affc0, 0.9);
     sfx('revive');
     w.ui.floatText('부활!', this.x, this.y + 1.8, this.z, 'heal');
   }

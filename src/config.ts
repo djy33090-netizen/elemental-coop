@@ -283,6 +283,12 @@ export const CONFIG = {
   },
   /** lock: 궁극기를 쓰고 이 시간(× 궁극기 길이) 동안은 주는 피해로 게이지가 차지 않는다 (궁극기가 스스로 다시 채워 끝없이 이어지지 않게) */
   ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */, lock: 6 },
+  /** ✨ 부드러운 이펙트: 입자를 동그란 빛으로 · 모양 이펙트(고리·빔·부채꼴·반구·빛기둥)
+   *  size: 빛 크기 배율(큐브보다 가장자리가 흐려서 크게) · darkLum: 이보다 어두운 색은 보통 섞기(연기·먹물)
+   *  ringDots: 고리를 그릴 때 입자 수 배율 · flashMin: 이 개수 이상 터지면 바닥 번쩍 · poolPerKind: 모양마다 최대 개수 */
+  softFx: { soft: true, size: 1.9, darkLum: 0.22, ringDots: 0.45, flashMin: 10, ringLife: 0.45, poolPerKind: 24,
+    /** 스킬을 쓴 순간 보이는 조준 모양: 지속 · 줄 넓이 배율 · 돌진 줄 넓이 · 원 크기 배율 */
+    cast: { life: 0.35, lineWidth: 1.8, dashWidth: 0.9, circle: 0.9 } },
   /** 🎨 가볍게 예쁘게: 가짜 그림자(진하기·최대 수·캐릭터 반지름) · 빛 점(최대·크기·밝기) · 풀 흔들림 · 테두리 빛 · 외곽선(두께·이보다 큰 부위만) */
   cheapFx: { shadowAlpha: 0.42, shadowMax: 80, shadowPlayer: 0.42, glowMax: 120, glowSize: 1.6, glowGain: 0.7, sway: 0.25, rim: 0.55, outline: 0.035, outlineMin: 0.3,
     /** 폰: 실시간 그림자·진짜 블룸 대신 가짜 그림자·빛 점 (더 가볍다) */
