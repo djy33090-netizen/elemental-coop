@@ -42,6 +42,9 @@ export class CameraRig {
 
   /** 화면 당김 (1이면 기본 세기). 저절로 풀린다 */
   punch = 0;
+  /** 💥 궁극기: 시전자 쪽으로 살짝 당겼다 돌아온다 (각자 화면에서만) */
+  pull = { t: 0, x: 0, z: 0 };
+  pullTo(x: number, z: number) { this.pull.t = CONFIG.ultFx.camTime; this.pull.x = x; this.pull.z = z; }
 
   follow(points: { x: number; y: number; z: number }[], dt: number, shake: number, instant = false) {
     if (!points.length) return;
@@ -56,6 +59,12 @@ export class CameraRig {
     if (this.punch > 0) {
       wantH *= 1 - CONFIG.feel.finisher.punch * Math.min(1, this.punch);
       this.punch = Math.max(0, this.punch - dt * 1.2);
+    }
+    if (this.pull.t > 0) {
+      const U = CONFIG.ultFx, env = Math.sin(Math.PI * (1 - this.pull.t / U.camTime));
+      wantH *= 1 - U.camPull * env;
+      c.x += (this.pull.x - c.x) * U.camShift * env; c.z += (this.pull.z - c.z) * U.camShift * env;
+      this.pull.t = Math.max(0, this.pull.t - dt);
     }
     if (this.ov.t > 0) {
       this.ov.t -= dt;

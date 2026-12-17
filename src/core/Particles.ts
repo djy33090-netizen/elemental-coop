@@ -36,6 +36,11 @@ export class Particles {
   onBurst: ((x: number, y: number, z: number, color: number) => void) | null = null;
   /** 방장: 친구 화면에도 같은 효과를 그리도록 넘긴다 (온라인일 때만 설정) */
   relay: ((a: number[]) => void) | null = null;
+  /** 💥 궁극기 연출 중: 일반 파티클 수 배율 (궁극기 > 반응 > 일반) */
+  squeeze = 1;
+  /** 궁극기 연출이 직접 만드는 파티클은 줄이지 않는다 */
+  prio = false;
+  private sq(n: number) { return this.prio || this.squeeze >= 1 ? n : Math.max(1, Math.round(n * this.squeeze)); }
 
   constructor(scene: THREE.Scene) {
     const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -76,6 +81,7 @@ export class Particles {
   burst(x: number, y: number, z: number, color: number, count = 12, speed = 4, size = 0.14, life = 0.6, up = 3) {
     this.relay?.([0, q(x), q(y), q(z), color, count, q(speed), q(size), q(life), q(up)]);
     if (count >= 10) this.onBurst?.(x, y, z, color);
+    count = this.sq(count);
     this.c.setHex(color);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -117,7 +123,7 @@ export class Particles {
   private layer(L: FxLayer, x: number, y: number, z: number, scale: number) {
     const shape = L.shape ?? 'burst';
     // 큰 이펙트는 입자가 더 많게 (너무 많아지지 않게 제곱근)
-    const cnt = Math.max(1, Math.round(L.n * this.mul * (shape === 'ring' || shape === 'swirl' || shape === 'fall' ? Math.sqrt(Math.max(0.3, scale)) : Math.min(1.6, Math.sqrt(Math.max(0.3, scale))))));
+    const cnt = this.sq(Math.max(1, Math.round(L.n * this.mul * (shape === 'ring' || shape === 'swirl' || shape === 'fall' ? Math.sqrt(Math.max(0.3, scale)) : Math.min(1.6, Math.sqrt(Math.max(0.3, scale)))))));
     this.c.setHex(L.c); this.c2.setHex(L.c2 ?? L.c);
     const rad = (L.r ?? 0) * scale, grav = L.g ?? 0, drag = L.drag ?? 0, st = L.st ?? 0, grow = L.grow ? 1 : 0;
     const up = L.up ?? 0;

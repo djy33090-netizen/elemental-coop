@@ -216,11 +216,12 @@ export abstract class Player extends Actor {
 
   /** 궁극기를 쓴 뒤 남은 '피해로 충전 안 됨' 시간 */
   ultLockT = 0;
+  /** 친구 폰: 이번 프레임에 손을 뗀(쓴) 칸 — 시전 연출을 먼저 보여 주는 데 쓴다 */
+  previewCast = 0;
   addUlt(n: number, w: World) {
     if (!this.alive()) return;
-    const was = this.ultReady();
     this.ult = Math.min(CONFIG.ult.max, this.ult + n * this.mods.ultCharge);
-    if (!was && this.ultReady()) { sfx('charge', 0.6); w.ui.floatText('궁극기 준비!', this.x, this.y + 2, this.z, this.kind); }
+    // 💥 준비 알림은 이름표 옆 불꽃 + '딩' (Hud, 각자 화면에서)
   }
 
   setPosition(x: number, z: number, w: World) {
@@ -307,7 +308,7 @@ export abstract class Player extends Actor {
       } else if (!cast) cast = k;
     }
     this.showReticle(w);
-    if (preview) { this.castAimed = false; return 0; }
+    if (preview) { this.castAimed = false; this.previewCast = cast; return 0; }
     return cast;
   }
 

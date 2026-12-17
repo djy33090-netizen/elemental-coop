@@ -11,6 +11,7 @@ for (const [path, url] of Object.entries(import.meta.glob('../assets/music/*.mp3
 
 export const SFX_LIST = [
   'shard', 'swing', 'hit', 'heavyHit', 'blocked', 'place', 'wall', 'pull', 'slam', 'dash', 'launch', 'explode', 'enemyDie', 'hurt', 'down', 'revive', 'combo', 'door', 'solve', 'chest', 'pick', 'arrow', 'roar', 'bossSlam', 'gem', 'heal', 'buy', 'spike', 'fuse', 'magic', 'fall', 'ui', 'portal', 'dodge', 'fireBolt', 'iceShot', 'fireball', 'freeze', 'shatter', 'steam', 'meteor', 'blizzard', 'fusion', 'melt', 'ignite', 'nova', 'immune', 'iceWall', 'charge', 'spark', 'thunder', 'rock', 'quake', 'alarm', 'finale', 'hitFire', 'hitIce', 'hitBolt', 'hitEarth', 'hitWind', 'thump', 'gust', 'whirl', 'blade', 'timber', 'iceResonance', 'evaporate', 'frostBreak', 'levelUp', 'reroll', 'triple', 'quad', 'allyJoin', 'allyDown', 'bell', 'boom', 'shout', 'crumble', 'wardBreak', 'beam', 'dash', 'summon', 'block', 'bite', 'burrow', 'reflect', 'raccoon', 'revive', 'artifact', 'artGet', 'learn', 'search', 'rescue', 'core', 'hornBreak',
+  'ultRise', 'ultBoomFire', 'ultBoomIce', 'ultBoomBolt', 'ultBoomEarth', 'ultBoomWind', 'ultBoomForce', 'ultReady',
   'flameDash', 'meteorCall', 'emberShield', 'bonfire', 'phoenix', 'iceSpear', 'blizzardCall', 'frostLeap', 'icePrison', 'iceFort', 'shieldUp', 'shieldCharge', 'tauntShout', 'groundSplit', 'leapSlam', 'guardRoar', 'blinkZap', 'stormCall', 'trapSet', 'rodSet', 'fenceBuzz', 'fissure', 'stoneArmor', 'pillarRise', 'rockfallCall', 'stoneFort', 'windPath', 'featherUp', 'windSong', 'stormEye',
 ] as const;
 export type Sfx = typeof SFX_LIST[number];
@@ -368,6 +369,13 @@ export class AudioSys {
     g.setTargetAtTime(1, t + hold, CONFIG.audio.duck.release);
   }
 
+  /** 내 화면에서만 (친구 폰으로 넘기지 않는 연출 소리) */
+  playLocal(name: Sfx, vol = 1) {
+    const r = this.relay;
+    this.relay = null;
+    try { this.play(name, vol); } finally { this.relay = r; }
+  }
+
   play(name: Sfx, vol = 1, pan = 0) {
     if (name !== 'ui') this.relay?.('p', name, vol);
     if (!this.ctx || this.muted) return;
@@ -492,6 +500,15 @@ export class AudioSys {
       case 'nova': this.tone(900, 0.35, { type: 'sine', vol: 0.15 * v, slide: 0.3 }); this.hiss(0.4, { vol: 0.3 * v, freq: 4000, type: 'highpass', slide: 0.5 }); break;
       case 'immune': this.tone(220, 0.1, { type: 'square', vol: 0.06 * v }); this.tone(200, 0.12, { type: 'square', vol: 0.05 * v, delay: 0.06 }); break;
       case 'iceWall': [330, 440, 554].forEach((f, i) => this.tone(f * 2, 0.15, { type: 'triangle', vol: 0.1 * v, delay: i * 0.05 })); this.hiss(0.25, { vol: 0.15 * v, freq: 5000, type: 'highpass' }); break;
+      // 💥 궁극기 2단: 시전 '휘잉' → 원소별 발동 '쾅'
+      case 'ultRise': this.hiss(0.35, { vol: 0.3 * v, freq: 500, type: 'bandpass', slide: 6, q: 1.4 }); this.tone(180 * r, 0.32, { type: 'sawtooth', vol: 0.06 * v, slide: 3.2, attack: 0.05 }); this.tone(720 * r, 0.3, { type: 'sine', vol: 0.05 * v, slide: 2, delay: 0.05 }); break;
+      case 'ultBoomFire': this.tone(48, 0.9, { type: 'sine', vol: 0.55 * v, slide: 0.5 }); this.hiss(0.9, { vol: 0.45 * v, freq: 900, slide: 0.3 }); for (let i = 0; i < 6; i++) this.hiss(0.04, { vol: 0.14 * v, freq: 3000 + i * 400, type: 'highpass', delay: 0.15 + i * 0.08 }); break;
+      case 'ultBoomIce': this.tone(60, 0.7, { type: 'sine', vol: 0.45 * v, slide: 0.6 }); this.hiss(0.6, { vol: 0.3 * v, freq: 6000, type: 'highpass' }); [2093, 2637, 3136, 2349].forEach((f, i) => this.tone(f, 0.5, { type: 'sine', vol: 0.05 * v, delay: 0.05 + i * 0.07 })); break;
+      case 'ultBoomBolt': this.hiss(0.25, { vol: 0.5 * v, freq: 2500, type: 'highpass' }); this.tone(40, 0.8, { type: 'sawtooth', vol: 0.18 * v, slide: 0.6 }); for (let i = 0; i < 4; i++) this.tone(1800 + i * 500, 0.05, { type: 'square', vol: 0.06 * v, delay: 0.05 + i * 0.09 }); this.hiss(0.8, { vol: 0.25 * v, freq: 200, delay: 0.1, slide: 0.5 }); break;
+      case 'ultBoomEarth': for (let i = 0; i < 3; i++) this.tone(55 - i * 6, 0.5, { type: 'sine', vol: 0.5 * v, delay: i * 0.1, slide: 0.6 }); this.hiss(0.8, { vol: 0.4 * v, freq: 500, slide: 0.4 }); this.tone(110, 0.3, { type: 'triangle', vol: 0.2 * v, slide: 0.5 }); break;
+      case 'ultBoomWind': this.hiss(1.1, { vol: 0.45 * v, freq: 400, type: 'bandpass', slide: 4, q: 2 }); this.hiss(1, { vol: 0.2 * v, freq: 2500, type: 'bandpass', slide: 0.4, q: 3, delay: 0.1 }); this.tone(70, 0.7, { type: 'sine', vol: 0.4 * v, slide: 0.6 }); break;
+      case 'ultBoomForce': this.tone(45, 0.8, { type: 'sine', vol: 0.6 * v, slide: 0.55 }); this.tone(90 * r, 0.4, { type: 'sawtooth', vol: 0.12 * v, slide: 0.5 }); this.hiss(0.5, { vol: 0.4 * v, freq: 700, slide: 0.4 }); [523, 784].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.06 * v, delay: 0.08 + i * 0.06 })); break;
+      case 'ultReady': this.tone(1568, 0.25, { type: 'sine', vol: 0.09 * v }); this.tone(2349, 0.3, { type: 'sine', vol: 0.06 * v, delay: 0.06 }); break;
       case 'charge': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.15, { type: 'sine', vol: 0.08 * v, delay: i * 0.05 })); break;
       // ⚡ 번개: 짧고 날카로운 지직 / 천둥: 큰 노이즈 + 낮은 울림
       case 'spark': this.tone(1800, 0.06, { type: 'square', vol: 0.06 * v, slide: 0.4 }); this.hiss(0.08, { vol: 0.12 * v, freq: 6000, type: 'highpass' }); break;

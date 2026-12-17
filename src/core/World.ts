@@ -204,6 +204,9 @@ export class World {
   onBark: (ev: BarkEvent, who?: Player, force?: boolean) => void = () => {};
   /** 관계 점수가 오르는 일 (부활·합체 등) */
   onBond: (kind: 'revive' | 'fusion' | 'highFive') => void = () => {};
+  /** 💥 궁극기가 실제로 발동한 순간 (방장: 이벤트로 두 화면에 같은 연출) */
+  onUlt: (p: Player) => void = () => {};
+  onFusionUlt: (x: number, z: number) => void = () => {};
   nextFloor: () => void = () => {};
 
   constructor(readonly scene: THREE.Scene) {

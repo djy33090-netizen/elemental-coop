@@ -121,6 +121,12 @@ export class PauseMenu {
       s.classList.add('prow');
       s.innerHTML = `<span>화면 흔들림</span><b>${settings.shake ? '켜짐' : '꺼짐'}</b>`;
       (s as HTMLElement & { nudge?: (d: number) => void }).nudge = () => setS();
+      const cu = btn('', () => setCu());
+      const cuTxt = () => `<span>궁극기 컷인</span><b>${settings.cutin ? '켜짐' : '꺼짐'}</b>`;
+      const setCu = () => { settings.cutin = !settings.cutin; cu.innerHTML = cuTxt(); saveSettings(); };
+      cu.classList.add('prow');
+      cu.innerHTML = cuTxt();
+      (cu as HTMLElement & { nudge?: (d: number) => void }).nudge = () => setCu();
       const a = btn('', () => setA());
       const aTxt = () => `<span>연기·재 날림</span><b>${settings.ash ? '켜짐' : '꺼짐'}</b>`;
       const setA = () => { settings.ash = !settings.ash; a.innerHTML = aTxt(); saveSettings(); this.cb.apply(); };

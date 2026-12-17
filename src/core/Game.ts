@@ -71,6 +71,7 @@ import { worldSave } from '../progression/RunSave';
 import { Hud } from '../ui/Hud';
 import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, metaScreen, confirmBox, type Mode, type Kind } from '../ui/Menus';
 import { Net, type NetMsg } from '../net/Net';
+import { UltFx, ultEvent, type UltEvt } from '../render/UltFx';
 import { InputPacker, RemoteSource, SnapshotView, makeSnapshot, SNAP_HZ, INPUT_HZ, type Snapshot } from '../net/Online';
 import { TouchPad, isTouchDevice } from '../ui/TouchControls';
 import { Revive } from '../coop/Revive';
@@ -212,6 +213,8 @@ export class Game {
   role: 'host' | 'guest' | null = null;
   private remote = new RemoteSource();
   private packer = new InputPacker();
+  /** 💥 궁극기 연출 (두 화면 같은 함수) */
+  ultFx!: UltFx;
   private view = new SnapshotView();
   private lobby: Lobby | null = null;
   private snapT = 0;
@@ -313,6 +316,19 @@ export class Game {
     this.hud.touch = this.touch;
     this.hud.setCamera(this.rig.camera);
     this.world.ui = this.hud;
+    this.ultFx = new UltFx(this.scene, this.rig, container);
+    // 💥 궁극기 이벤트 하나로 통일: 방장이 발동 순간 보내고, 자기 화면에도 같은 함수로 재생
+    this.world.onUlt = (p) => {
+      if (this.role === 'guest') return;
+      const e = ultEvent(p, this.world);
+      if (this.role === 'host') this.net?.send({ t: 'ult', ...e });
+      this.ultFx.play(this.world, e, this.isMine(e.p));
+    };
+    this.world.onFusionUlt = (x, z) => {
+      if (this.role === 'guest') return;
+      if (this.role === 'host') this.net?.send({ t: 'ult', p: -1, id: 'fusion', x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
+      this.ultFx.fusion(this.world, x, z);
+    };
     this.menu = new UpgradeMenu(container);
     this.menu.onTool = (i, act, sel) => this.cardTool(i, act, sel);
     this.menu.onRebuilt = () => this.refreshCosts();
@@ -1001,6 +1017,7 @@ export class Game {
     w.dungeon?.dispose();
     w.projectiles.clear();
     w.zones.clear();
+    this.ultFx.clear();
     w.iceWalls.clear();
     w.healed.clear();
     w.allies.clear();
@@ -1947,6 +1964,7 @@ export class Game {
       audio.listen(lx / w.players.length, lz / w.players.length);
       const halted = w.hitstopT > 0 || (this.pauseMenu.open && !this.role);
       w.particles.update(halted ? 0 : w.slowT > 0 && CONFIG.feel.slowMo ? dt * CONFIG.feel.finisher.scale : dt);
+      this.ultFx.update(halted ? 0 : dt, w);
       if (w.punch > 0) { this.rig.punch = Math.max(this.rig.punch, w.punch); w.punch = 0; }
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
       this.updateView(dt);
@@ -2264,6 +2282,24 @@ export class Game {
 
   /** 내 캐릭터 번호 (방장 0, 친구 1) */
   private get me() { return this.role === 'guest' ? 1 : 0; }
+  /** 이 플레이어가 이 화면 주인(사람)인가 — 궁극기 화면 신호를 진하게 */
+  private isMine(i: number) { return this.role ? i === this.me : this.mode === 'solo' ? i === this.active : true; }
+
+  /** 🧪 궁극기 시험 (개발 모드): i번 플레이어를 kind로 바꾸고 Lv5 갈래 side 궁극기를 바로 쓴다 */
+  ultTest(i: number, side: 'a' | 'b', kind?: Kind) {
+    const w = this.world;
+    if (this.role === 'guest' || !w.players[i]) return null;
+    if (kind && w.players[i].kind !== kind) this.swapPlayer(i, kind);
+    const p = w.players[i];
+    if (hasPath(p.kind)) { p.tree.delete(flagOf(5, 'a')); p.tree.delete(flagOf(5, 'b')); p.tree.add(flagOf(5, side)); refreshLoadout(p); }
+    p.tree.add('ult');
+    if (w.team.level < 5) w.team.level = 5;
+    p.ult = CONFIG.ult.max; p.ultLockT = 0;
+    w.coopGauge = 0; w.fusion.pending = null;
+    w.teamDirty = true;
+    w.fusion.request(p, w);
+    return p.ultDef.id;
+  }
 
   private openLobby() {
     audio.unlock();
@@ -2408,7 +2444,12 @@ export class Game {
     if (this.state === 'play') {
       this.packer.add(c);
       // 🎯 꾹 눌러 조준 표시는 내 폰에서 바로 그린다 (쓰는 건 방장이)
-      if (w.dungeon) w.players[1]?.updateAimHold(c, dt, w, 'preview');
+      const gp = w.players[1];
+      if (w.dungeon && gp) {
+        gp.updateAimHold(c, dt, w, 'preview');
+        // 💥 궁극기를 누른 즉시 시전 연출을 먼저 (본 연출은 방장 이벤트로 — 입력 지연을 숨긴다)
+        if (gp.previewCast === 3 && gp.ultReady() && gp.alive()) this.ultFx.precast(w, 1);
+      }
       this.inT -= dt;
       if (this.inT <= 0) {
         this.inT = 1 / INPUT_HZ;
@@ -2521,6 +2562,10 @@ export class Game {
         if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
       case 'campEnd': if (this.role === 'guest') this.closeCamp(); break;
       case 'campMap': if (this.role === 'guest') this.camp?.showMap(); break;
+      case 'ult': if (this.role === 'guest' && w.dungeon) {
+        if (m.p === -1) this.ultFx.fusion(w, m.x as number, m.z as number);
+        else this.ultFx.play(w, m as unknown as UltEvt, m.p === this.me);
+      } break;
       case 'portal': if (this.role === 'guest') w.dungeon?.showPortal(m.x as number, m.z as number); break;
       case 'name': if (typeof m.n === 'string') this.remoteName = m.n.slice(0, 8); break;
       case 'swap': if (this.role === 'host' && this.camp && this.state === 'camp') { const msg = this.swapPlayer(1, m.k as Kind); if (msg) { this.reopenCamp(w.floor + 1); this.camp?.note(msg); } } break;

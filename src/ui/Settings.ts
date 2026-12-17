@@ -13,12 +13,14 @@ export interface SettingsData {
   light: Light;
   /** 🏷️ 내 이름 (머리 위 이름표 · 온라인 친구 화면에도). 비우면 캐릭터 이름 */
   name: string;
+  /** 💥 궁극기 컷인 (시전자 얼굴이 화면 위를 지나감) */
+  cutin: boolean;
 }
 export type Light = 'base' | 'bright' | 'day';
 
 const KEY = 'ef-settings';
 const touch = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, ui: 0.8, quality: touch ? 'mid' : 'high', shake: true, ash: true, light: 'day', name: '' };
+const DEFAULTS: SettingsData = { sfx: 0.9, music: 0.6, ui: 0.8, quality: touch ? 'mid' : 'high', shake: true, ash: true, light: 'day', name: '', cutin: true };
 
 function load(): SettingsData {
   try {

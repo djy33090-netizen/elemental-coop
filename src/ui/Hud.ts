@@ -13,7 +13,8 @@ import type { Enemy } from '../entities/Enemy';
 import type { BossBar } from '../entities/Bosses';
 import type { World } from '../core/World';
 import { Minimap } from './Minimap';
-import { reactionChips } from '../status/Status';
+import { reactionChips, ELEMENT_COLOR } from '../status/Status';
+import { audio } from '../core/Audio';
 
 interface Floating { el: HTMLElement; x: number; y: number; z: number; t: number; life: number; rise: number; pop: number }
 
@@ -60,7 +61,7 @@ export class Hud {
   private bosses: { e: BossBar; fill: HTMLElement; el: HTMLElement }[] = [];
   private arrows: HTMLElement[] = [];
   /** 🏷️ 캐릭터 머리 위 이름표: 이름 · 레벨 + 체력바 */
-  private plates: { el: HTMLElement; name: HTMLElement; fill: HTMLElement; key: string }[] = [];
+  private plates: { el: HTMLElement; name: HTMLElement; fill: HTMLElement; key: string; ult: boolean }[] = [];
   /** 칸마다 이름표에 쓸 이름과 내 캐릭터인지 (Game이 정한다) */
   plateInfo: (i: number) => { name: string; me: boolean } = () => ({ name: '', me: false });
   private revive: HTMLElement[] = [];
@@ -99,10 +100,10 @@ export class Hud {
       const a = h('div', `ally-arrow p${i}`, '▲');
       a.style.display = 'none';
       this.arrows.push(a);
-      const pl = h('div', `nameplate p${i}`, '<div class="np-name"></div><div class="np-hp"><i></i></div>');
+      const pl = h('div', `nameplate p${i}`, '<div class="np-row"><div class="np-name"></div><b class="np-ult"></b></div><div class="np-hp"><i></i></div>');
       pl.style.display = 'none';
       this.root.append(pl);
-      this.plates.push({ el: pl, name: pl.querySelector('.np-name') as HTMLElement, fill: pl.querySelector('.np-hp i') as HTMLElement, key: '' });
+      this.plates.push({ el: pl, name: pl.querySelector('.np-name') as HTMLElement, fill: pl.querySelector('.np-hp i') as HTMLElement, key: '', ult: false });
       const r = h('div', 'revive', '<div class="ring"></div><div class="txt"></div>');
       r.style.display = 'none';
       this.revive.push(r);
@@ -423,6 +424,14 @@ export class Hud {
         pl.name.innerHTML = `${info.me ? '▼ ' : ''}${esc(info.name || p.displayName)} <small>Lv ${w.team.level}</small>`;
         pl.el.classList.toggle('me', info.me);
         pl.el.classList.toggle('down', p.downed);
+        pl.el.style.setProperty('--uc', `#${(p.element === 'none' ? 0xffd890 : ELEMENT_COLOR[p.element]).toString(16).padStart(6, '0')}`);
+      }
+      // 💥 궁극기 준비: 이름표 옆 원소 색 불꽃 + 작은 '딩' (내 것·친구 것 모두, 각자 화면에서)
+      const ready = p.ultReady() && !p.downed;
+      if (ready !== pl.ult) {
+        pl.ult = ready;
+        pl.el.classList.toggle('ultok', ready);
+        if (ready) audio.playLocal('ultReady', 0.7);
       }
       sty(pl.fill, 'width', `${Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100)).toFixed(0)}%`);
       sty(pl.el, 'transform', `translate(-50%, -100%) translate(${s.x.toFixed(0)}px, ${s.y.toFixed(0)}px)`);

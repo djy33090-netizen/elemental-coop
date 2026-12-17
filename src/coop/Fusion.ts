@@ -46,6 +46,7 @@ export class Fusion {
       p.swing = 1;
       p.lock = 0.3;
       pathAfterUlt(p, w);
+      w.onUlt(p);
     }
   }
 
@@ -53,6 +54,7 @@ export class Fusion {
     const [a, b] = w.players;
     const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
     w.coopGauge = 0;
+    w.onFusionUlt(x, z);
     for (const p of w.players) { p.iframes = Math.max(p.iframes, 1.2); p.swing = 1; }
     const f = fusionFor(a.kind, b.kind);
     // 🌈 최종전 마지막 일격: 여섯 공명
