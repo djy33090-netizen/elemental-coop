@@ -68,6 +68,8 @@ export class Guardian extends Enemy {
       this.body.add(m);
     }
     this.cd = 1.5;
+    // 보스는 크게 (BossFactory.growBoss와 같은 배율, 서로 부르지 않게 여기서 직접)
+    this.sizeMul *= CONFIG.bosses.size; this.height *= CONFIG.bosses.size; this.radius *= CONFIG.bosses.sizeRadius;
   }
 
   /** 불 수호자는 불 마법사를, 얼음 수호자는 얼음 마법사를 노린다 (같은 원소끼리는 안 통하니 바꿔 잡아야 함) */

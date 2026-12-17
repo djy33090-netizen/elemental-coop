@@ -1,19 +1,32 @@
 import { FrostColossus, MagmaLord, StormWarden, type FloorBoss } from './Bosses';
 import { makeNewBoss, type NewBossKind } from './Bosses2';
 import { Noctar } from './Noctar';
+import { CONFIG } from '../config';
+import type { Enemy } from './Enemy';
 
 // 보스 만들기 (Bosses.ts ↔ Bosses2.ts가 서로 부르지 않게 따로 둔다)
 
 export type FloorBossKind = 'colossus' | 'magma' | 'warden' | 'king' | NewBossKind;
 export const FLOOR_BOSS_KINDS: FloorBossKind[] = ['colossus', 'magma', 'warden', 'king', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal'];
 export function makeFloorBoss(kind: FloorBossKind): FloorBoss {
-  switch (kind) {
-    case 'colossus': return new FrostColossus();
-    case 'magma': return new MagmaLord();
-    case 'warden': return new StormWarden();
-    case 'king': return new Noctar();
-    default: return makeNewBoss(kind);
-  }
+  const b = ((): FloorBoss => {
+    switch (kind) {
+      case 'colossus': return new FrostColossus();
+      case 'magma': return new MagmaLord();
+      case 'warden': return new StormWarden();
+      case 'king': return new Noctar();
+      default: return makeNewBoss(kind);
+    }
+  })();
+  growBoss(b);
+  return b;
+}
+
+/** 보스는 크게: 모습·높이는 config.bosses.size배, 몸 반지름은 sizeRadius배 */
+export function growBoss(b: Enemy) {
+  b.sizeMul *= CONFIG.bosses.size;
+  b.height *= CONFIG.bosses.size;
+  b.radius *= CONFIG.bosses.sizeRadius;
 }
 
 /** 보스방 문구 (🤝 = 둘이 나눠 맡는 협동 기믹) */
