@@ -71,6 +71,8 @@ import { worldSave } from '../progression/RunSave';
 import { Hud } from '../ui/Hud';
 import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, metaScreen, confirmBox, type Mode, type Kind } from '../ui/Menus';
 import { Net, type NetMsg } from '../net/Net';
+import { Telemetry, type FightKind } from '../progression/Telemetry';
+import { telemetryChart } from '../ui/TelemetryChart';
 import { UltFx, ultEvent, type UltEvt } from '../render/UltFx';
 import { InputPacker, RemoteSource, SnapshotView, makeSnapshot, SNAP_HZ, INPUT_HZ, type Snapshot } from '../net/Online';
 import { TouchPad, isTouchDevice } from '../ui/TouchControls';
@@ -215,6 +217,11 @@ export class Game {
   private packer = new InputPacker();
   /** 💥 궁극기 연출 (두 화면 같은 함수) */
   ultFx!: UltFx;
+  /** 📊 재미 기록 (전투 시간·피해·반응·프레임) */
+  tele = new Telemetry();
+  private teleHp: number[] = [];
+  /** 실제 프레임 시간 (자르지 않은 값, 기록용) */
+  private rawDt = 0;
   private view = new SnapshotView();
   private lobby: Lobby | null = null;
   private snapT = 0;
@@ -362,7 +369,7 @@ export class Game {
     this.world.onFinisher = (big) => { if (this.role === 'host') this.net?.send({ t: 'fin', big }); };
     this.world.onStreak = (n, c) => { if (this.role === 'host') this.net?.send({ t: 'stk', n, c }); };
     // 원소 반응: 친구 화면에도 이름을 띄우고 도감에 기록
-    this.world.onReaction = (id, x, y, z) => { if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
+    this.world.onReaction = (id, x, y, z) => { this.tele.reaction(); if (this.role === 'host') this.net?.send({ t: 'rx', id, x, y, z }); };
     // 층 보스 처치 → 캐릭터 해금 (기기마다 저장. 친구 기기에도 알린다)
     this.world.onArtifact = (x, y, z, id) => { if (this.role !== 'guest') this.gainArtifact(x, y, z, id); };
     this.world.onBossCleared = (floor) => {
@@ -933,6 +940,7 @@ export class Game {
     const w = this.world;
     w.floor = 1;
     w.stats = newStats();
+    this.tele.reset();
     w.coop = newCoop();
     w.coopGauge = 0;
     w.team = { level: 1, xp: 0 };
@@ -1449,6 +1457,7 @@ export class Game {
   private loop = (now: number) => {
     requestAnimationFrame(this.loop);
     const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.rawDt = Math.min(1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     this.hud.keyModes = this.touch ? ['touch', 'touch'] : this.mode === 'solo' ? ['mouse', 'mouse'] : ['mouse', this.pad.connected() ? 'pad' : 'keys'];
     this.updateMouseWorld();
@@ -1888,6 +1897,7 @@ export class Game {
     if (this.role !== 'guest') clearRun();
     if (cleared) this.world.stats.cleared = true;
     if (this.role === 'host') this.net?.send({ t: 'over', stats: this.world.stats, hard: this.world.hard });
+    this.tele.finish(cleared);
     this.state = 'result';
     this.cursor.visible = false;
     this.touchPads.forEach((t) => t.show(false));
@@ -1912,6 +1922,33 @@ export class Game {
     }, stars);
     achievements.check();
     if (wellLine) this.overlay.querySelector('h1, h2')?.after(Object.assign(document.createElement('div'), { className: 'well-result', innerHTML: wellLine.html }));
+    this.addTeleChart();
+  }
+
+  /** 📊 결과 화면 구석: 지역별 전투 시간·최저 프레임 */
+  private addTeleChart() {
+    const c = telemetryChart(this.tele.segs, this.dev);
+    if (c && this.overlay) this.overlay.appendChild(c);
+  }
+
+  /** 📊 지금 싸우는 중인가 (0 없음 · 1 일반 · 2 레이드 · 3 보스) */
+  private fightKind(): FightKind {
+    const w = this.world, d = w.dungeon;
+    if (!d || this.state !== 'play' || this.cutscene || this.film) return 0;
+    const alive = w.enemies.some((e) => !e.dead);
+    if (!alive) return 0;
+    if (w.enemies.some((e) => e.boss && !e.dead)) return 3;
+    if (d.raidOn) return 2;
+    return 1;
+  }
+
+  /** 📊 매 프레임 기록 */
+  private teleTick(dt: number) {
+    const w = this.world, ps = w.players;
+    let hurt = 0;
+    ps.forEach((p, i) => { const h = this.teleHp[i]; if (h !== undefined && p.hp < h) hurt += h - p.hp; this.teleHp[i] = p.hp; });
+    const dist = ps.length > 1 && ps[0].alive() && ps[1].alive() ? Math.hypot(ps[0].x - ps[1].x, ps[0].z - ps[1].z) : 0;
+    this.tele.tick(dt, this.fightKind(), w.floor, hurt, dist);
   }
 
   /** 🕳️ 깊은 우물 판의 끝: 보상 배율·기록·다음 단계 열기 */
@@ -1965,6 +2002,7 @@ export class Game {
       const halted = w.hitstopT > 0 || (this.pauseMenu.open && !this.role);
       w.particles.update(halted ? 0 : w.slowT > 0 && CONFIG.feel.slowMo ? dt * CONFIG.feel.finisher.scale : dt);
       this.ultFx.update(halted ? 0 : dt, w);
+      if (this.state === 'play' && !this.pauseMenu.open) this.teleTick(this.rawDt);
       if (w.punch > 0) { this.rig.punch = Math.max(this.rig.punch, w.punch); w.punch = 0; }
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
       this.updateView(dt);
@@ -2584,6 +2622,7 @@ export class Game {
       case 'rx': {
         const R = REACTIONS[m.id as ReactionId];
         if (!R || this.role !== 'guest') break;
+        this.tele.reaction();
         this.hud.reaction(R.name, R.kr, m.x as number, m.y as number, m.z as number, R.cls);
         codex.see(R.id);
         break;
@@ -2623,7 +2662,9 @@ export class Game {
         this.cursor.visible = false;
         this.touchPads.forEach((t) => t.show(false));
         this.overlay?.remove();
+        this.tele.finish(!!w.stats.cleared);
         this.overlay = resultScreen(this.container, w.stats, w.players, !!w.stats.cleared, this.touch, records.submit(w.stats), () => {}, meta.earn(w.stats, !!m.hard));
+        this.addTeleChart();
         { const st = this.overlay.querySelector('.start'); if (st) st.textContent = '방장이 다시 시작하면 함께 시작해요'; }
         break;
     }
@@ -2646,6 +2687,7 @@ export class Game {
     if (m.fresh) this.startTutorial();
     if (m.fresh || w.players.length !== kinds.length || kinds.some((k, i) => w.players[i].kind !== k || w.players[i].staffId !== (staffById(staffs[i])?.id ?? ''))) {
       w.stats = newStats();
+      this.tele.reset();
       w.coop = newCoop();
       w.players.forEach((p) => { this.scene.remove(p.group); this.scene.remove(p.aimMarker); if (p.streamFx) this.scene.remove(p.streamFx); });
       w.players = kinds.map((k, i) => this.makePlayer(k, i, staffs[i]));
