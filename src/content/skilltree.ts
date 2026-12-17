@@ -132,6 +132,15 @@ export const TREES: Record<CharacterId, CharTree> = {
     ultUp: { name: '큰 생명의 비', desc: '생명의 비가 더 넓게 내린다' },
     likes: ['st2', 'sk1'],
   },
+  raccoon: {
+    s1: 1, s2: 2,
+    up1: { name: '함정 하나 더', desc: '바나나 함정을 하나 더 놓는다' },
+    up2: { name: '큰 상자', desc: '깜짝 상자가 더 넓게 끌어당긴다' },
+    v1: [{ name: '바나나 함정', desc: '밟은 적이 미끄러져 기절' }, { name: '연막탄', desc: '원 안 적이 앞을 못 본다' }],
+    v2: [{ name: '깜짝 상자', desc: '적을 끌어당기고 터진다' }, { name: '재주넘기', desc: '뒤로 넘으며 폭죽을 남긴다' }],
+    ultUp: { name: '더 큰 불꽃놀이', desc: '폭죽이 더 많이 떨어진다' },
+    likes: ['st2', 'sk1'],
+  },
 };
 
 const D = () => CONFIG.tree.duel;

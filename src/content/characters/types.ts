@@ -5,7 +5,7 @@ import type { Element } from '../../status/Status';
 import type { AnimalLook } from '../../players/models';
 
 /** 캐릭터 id. 온라인 메시지·저장 데이터·지팡이·강화의 `for`에 그대로 쓰인다 */
-export type CharacterId = 'fire' | 'ice' | 'warrior' | 'nova' | 'terra' | 'wind' | 'owl' | 'octo' | 'turtle';
+export type CharacterId = 'fire' | 'ice' | 'warrior' | 'nova' | 'terra' | 'wind' | 'owl' | 'octo' | 'turtle' | 'raccoon';
 
 /**
  * 지형·퍼즐을 넘는 능력. 모든 캐릭터가 모든 장애물을 넘을 수 있고, 원소마다 방법과 속도만 다르다.

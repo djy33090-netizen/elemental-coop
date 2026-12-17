@@ -12,7 +12,7 @@ import { STAFF_STATS } from '../content/staffs';
 
 const STAFF_BOUNCE_RANGE = STAFF_STATS.bounce.bounceRange;
 
-export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock' | 'blade' | 'feather' | 'featherG' | 'moonArrow' | 'bubble' | 'jet';
+export type ProjType = 'bolt' | 'fireball' | 'iceArrow' | 'arrow' | 'flame' | 'frost' | 'orb' | 'spray' | 'snipe' | 'shard' | 'frostBall' | 'cyclone' | 'spark' | 'rock' | 'blade' | 'feather' | 'featherG' | 'moonArrow' | 'bubble' | 'jet' | 'cracker';
 
 export interface Proj {
   type: ProjType;
@@ -61,7 +61,7 @@ export interface Proj {
 }
 
 // 온라인 동기화가 순서 번호를 쓰므로 새 종류는 끝에 추가
-export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock', 'blade', 'feather', 'featherG', 'moonArrow', 'bubble', 'jet'];
+export const PROJ_TYPES: ProjType[] = ['bolt', 'fireball', 'iceArrow', 'arrow', 'flame', 'frost', 'orb', 'spray', 'snipe', 'shard', 'frostBall', 'cyclone', 'spark', 'rock', 'blade', 'feather', 'featherG', 'moonArrow', 'bubble', 'jet', 'cracker'];
 
 const glow = (c: number, k = 2) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
 
@@ -91,6 +91,7 @@ export class Projectiles {
       featherG: { geo: box(0.12, 0.12, 0.72), mat: glow(0xfff0b0, 2.4), trail: 0xffffff, trailRate: 45 },
       moonArrow: { geo: box(0.16, 0.16, 1.2), mat: glow(0xe8f0ff, 2.8), trail: 0xc8d8ff, trailRate: 80 },
       bubble: { geo: box(0.3, 0.3, 0.3), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6ac0ff).multiplyScalar(1.7), transparent: true, opacity: 0.8, depthWrite: false }), trail: 0xc8ecff, trailRate: 22 },
+      cracker: { geo: box(0.2, 0.2, 0.34), mat: glow(0xff6ab0, 2.4), trail: 0xffe060, trailRate: 40 },
       jet: { geo: box(0.5, 0.4, 1.1), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4aa8ff).multiplyScalar(1.8), transparent: true, opacity: 0.85, depthWrite: false }), trail: 0xd8f4ff, trailRate: 70 },
       rock: { geo: box(0.42, 0.38, 0.42), mat: new THREE.MeshLambertMaterial({ color: 0x8a6a4a, emissive: 0x201408 }), trail: 0x9a7a5a, trailRate: 18 },
       cyclone: { geo: new THREE.CylinderGeometry(0.9, 0.35, 1.3, 8, 1, true), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xbfeeff).multiplyScalar(1.3), transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), trail: 0xe8f8ff, trailRate: 40 },

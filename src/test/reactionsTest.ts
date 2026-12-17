@@ -60,7 +60,7 @@ export function runReactionTest() {
 
   // 캐릭터 → 원소(곰돌은 강타)
   // 부엉이도 원소 없이 강타처럼 맞힌다 (짝의 원소는 실어 나를 뿐)
-  const chars = CHARACTERS.map((c) => ({ id: c.id, el: c.element as Element, heavy: c.id === 'warrior' || c.id === 'owl' }));
+  const chars = CHARACTERS.map((c) => ({ id: c.id, el: c.element as Element, heavy: c.id === 'warrior' || c.id === 'owl' || c.id === 'raccoon' }));
   const tag = (c: { el: Element; heavy: boolean }): IceHitter => (c.heavy ? 'heavy' : c.el);
   for (let i = 0; i < chars.length; i++) for (let j = 0; j < chars.length; j++) {
     if (i === j) continue;

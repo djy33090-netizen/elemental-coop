@@ -19,6 +19,7 @@ export const SKINS: Record<CharacterId, SkinDef[]> = {
   owl: [S('owl-snow', '흰눈 부엉이', '🤍', 0, 0.15, 1.45, 0), S('owl-forest', '숲 부엉이', '🌲', 70, 1, 0.95, 1), S('owl-moon', '달밤 부엉이', '🌙', 200, 0.8, 0.8, 2)],
   octo: [S('octo-coral', '산호 문어', '🪸', 20, 1.1, 1.1, 0), S('octo-deep', '심해 문어', '🌑', 200, 0.9, 0.7, 1), S('octo-pearl', '진주 문어', '🦪', 0, 0.2, 1.4, 2)],
   turtle: [S('turtle-sea', '바다 거북', '🌊', 60, 1, 1, 0), S('turtle-sand', '모래 거북', '🏖️', -60, 0.7, 1.15, 1), S('turtle-jade', '옥 거북', '💚', 20, 1.3, 1.2, 2)],
+  raccoon: [S('raccoon-snow', '눈 너구리', '⛄', 0, 0.2, 1.4, 0), S('raccoon-red', '레서판다 너구리', '🍁', -20, 1.4, 1.05, 1), S('raccoon-party', '파티 너구리', '🥳', 280, 1.1, 1.05, 2)],
 };
 /** 🛤️ 길 완주 꾸미기: 그 길로 완전 각성하면 처음 한 번 받는다 (살 수 없다) [A 길, B 길] */
 const PS = (id: string, name: string, icon: string, hue: number, sat: number, light: number): SkinDef => ({ id, name, icon, hue, sat, light, price: 0, path: true });
@@ -32,6 +33,7 @@ export const PATH_SKINS: Record<CharacterId, [SkinDef, SkinDef]> = {
   owl: [PS('owl-sniper', '명사수 부엉이', '🎯', -20, 1.3, 0.8), PS('owl-feather', '깃털 바람 부엉이', '🪶', 120, 0.8, 1.2)],
   octo: [PS('octo-cannon', '물대포 문어', '🌊', 160, 1.3, 0.85), PS('octo-tide', '물결 문어', '🫧', 120, 0.8, 1.2)],
   turtle: [PS('turtle-spring', '샘물 거북', '⛲', 40, 1.2, 1.2), PS('turtle-shell', '등껍질 거북', '🐚', -40, 0.8, 0.85)],
+  raccoon: [PS('raccoon-trap', '함정꾼 너구리', '🍌', 40, 1.3, 1.05), PS('raccoon-cracker', '폭죽꾼 너구리', '🎆', 300, 1.2, 1)],
 };
 /** 💞 짝 숙련 25회 꾸미기: 금빛 (살 수 없다) */
 export const PAIR_SKINS: Record<CharacterId, SkinDef> = {
@@ -41,6 +43,7 @@ export const PAIR_SKINS: Record<CharacterId, SkinDef> = {
   owl: PS('owl-pair', '단짝 금빛 부엉이', '💛', 25, 1.3, 1.2),
   octo: PS('octo-pair', '단짝 금빛 문어', '💛', 25, 1.3, 1.2),
   turtle: PS('turtle-pair', '단짝 금빛 거북', '💛', 25, 1.3, 1.2),
+  raccoon: PS('raccoon-pair', '단짝 금빛 너구리', '💛', 25, 1.3, 1.2),
 };
 /** 다른 곳에서 더하는 색 (🎨 캐릭터 변형) */
 export const EXTRA_SKINS: SkinDef[] = [];

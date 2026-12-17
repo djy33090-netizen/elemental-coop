@@ -32,7 +32,7 @@ function howTo(id: ReactionId, a: { name: string; tag: IceHitter }, b: { name: s
 export function pairCardHtml(kinds: CharacterId[]) {
   if (kinds.length < 2) return '';
   const [A, B] = kinds.map((k) => charDef(k));
-  const tag = (id: CharacterId, el: Element): IceHitter => (id === 'warrior' || id === 'owl' ? 'heavy' : el);
+  const tag = (id: CharacterId, el: Element): IceHitter => (id === 'warrior' || id === 'owl' || id === 'raccoon' ? 'heavy' : el);
   const a = { name: A.name, tag: tag(A.id, A.element) }, b = { name: B.name, tag: tag(B.id, B.element) };
   const ids = pairReactions(a.tag, b.tag);
   if (!ids.length) return '';

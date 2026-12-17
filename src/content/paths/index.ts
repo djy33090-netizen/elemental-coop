@@ -17,6 +17,7 @@ import { WIND_PATH } from './wind';
 import { OWL_PATH } from './owl';
 import { OCTO_PATH } from './octo';
 import { TURTLE_PATH } from './turtle';
+import { RACCOON_PATH } from './raccoon';
 
 export type Side = 'a' | 'b';
 export type PathKind = 'skill' | 'upgrade' | 'passive' | 'ult' | 'basic' | 'pair' | 'resonance' | 'awaken';
@@ -48,7 +49,7 @@ export interface CharPath {
   derive(p: Player): TreeFlag[];
 }
 
-export const PATHS: Partial<Record<CharacterId, CharPath>> = { fire: FIRE_PATH, ice: ICE_PATH, warrior: WARRIOR_PATH, nova: NOVA_PATH, terra: TERRA_PATH, wind: WIND_PATH, owl: OWL_PATH, octo: OCTO_PATH, turtle: TURTLE_PATH };
+export const PATHS: Partial<Record<CharacterId, CharPath>> = { fire: FIRE_PATH, ice: ICE_PATH, warrior: WARRIOR_PATH, nova: NOVA_PATH, terra: TERRA_PATH, wind: WIND_PATH, owl: OWL_PATH, octo: OCTO_PATH, turtle: TURTLE_PATH, raccoon: RACCOON_PATH };
 export const hasPath = (k: CharacterId) => !!PATHS[k];
 
 /** refreshLoadout이 다시 계산하는 표시 (고른 것에서 나온다) */

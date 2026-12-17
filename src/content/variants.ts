@@ -17,6 +17,7 @@ export const VARIANTS: Record<CharacterId, VariantDef> = {
   terra: { name: '단단한 껍질', icon: '🥥', desc: `최대 체력 +${pc(V.terra.hp)} (뿌리 내리기 대신)`, skin: sk('terra', -60, 0.9, 0.85), apply: (p) => { p.maxHp = Math.round(p.maxHp * V.terra.hp); p.hp = p.maxHp; } },
   owl: { name: '밤눈', icon: '🌒', desc: `기본 화살 피해 +${pc(V.owl.basic)} (원소 깃 대신)`, skin: sk('owl', 220, 0.7, 0.7), apply: (p) => { p.mods.basic *= V.owl.basic; } },
   octo: { name: '심해', icon: '🌑', desc: `젖음 시간 ×${V.octo.wet} (촉촉함 대신)`, skin: sk('octo', 230, 0.8, 0.65), apply: () => {} },
+  raccoon: { name: '날쌘 꼬리', icon: '💨', desc: `이동 속도 +${pc(V.raccoon.speed)} (약 올리기 대신)`, skin: sk('raccoon', 30, 0.9, 1.1), apply: (p) => { p.mods.speed *= V.raccoon.speed; } },
   turtle: { name: '고목 거북', icon: '🪵', desc: `최대 체력 +${pc(V.turtle.hp)} (느긋한 곁 대신)`, skin: sk('turtle', -30, 0.6, 0.8), apply: (p) => { p.maxHp = Math.round(p.maxHp * V.turtle.hp); p.hp = Math.min(p.maxHp, Math.round(p.hp * V.turtle.hp)); } },
   wind: { name: '회오리 발', icon: '🌀', desc: `이동 속도 +${pc(V.wind.speed)} (순풍 대신, 나만)`, skin: sk('wind', 150, 0.9, 1), apply: (p) => { p.mods.speed *= V.wind.speed; } },
 };

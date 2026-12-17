@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { part, pivotPart, type Box } from '../core/Voxel';
 import type { Player } from './Player';
 
-export type AnimalKind = 'dog' | 'cat' | 'bear' | 'fox' | 'squirrel' | 'rabbit' | 'owl' | 'octopus' | 'turtle';
+export type AnimalKind = 'dog' | 'cat' | 'bear' | 'fox' | 'squirrel' | 'rabbit' | 'owl' | 'octopus' | 'turtle' | 'raccoon';
 /** 원소 장식 종류 (none = 전사의 뿔 투구) */
-export type Deco = 'fire' | 'ice' | 'lightning' | 'earth' | 'wind' | 'none' | 'owl' | 'water';
+export type Deco = 'fire' | 'ice' | 'lightning' | 'earth' | 'wind' | 'none' | 'owl' | 'water' | 'raccoon';
 
 /** 동물 캐릭터 모습: 털 색 + 원소 색 망토 + 빛나는 원소 장식 */
 export interface AnimalLook {
@@ -48,6 +48,8 @@ export function animalBoxes(c: AnimalLook, bw = c.kind === 'bear' ? 0.52 : 0.42)
     case 'fox': add([0, hy - 0.1, 0.29, 0.22, 0.12, 0.12, c.belly], [0, hy - 0.06, 0.36, 0.07, 0.05, 0.03, BLACK]); mir(0.2, hy - 0.08, 0.252, 0.14, 0.14, 0.02, c.belly); break;
     case 'owl': // 하트 모양 얼굴판 + 작은 부리
       mir(0.13, hy + 0.02, 0.252, 0.22, 0.3, 0.02, c.belly); add([0, hy - 0.08, 0.27, 0.08, 0.1, 0.06, 0xf0a030], [0, hy - 0.13, 0.29, 0.05, 0.05, 0.04, 0xd08020]); break;
+    case 'raccoon': // 눈가 검은 가면 + 흰 주둥이
+      mir(0.14, hy + 0.04, 0.253, 0.2, 0.12, 0.02, c.dark); add([0, hy - 0.09, 0.27, 0.2, 0.12, 0.08, c.belly], [0, hy - 0.05, 0.315, 0.07, 0.05, 0.03, BLACK]); mir(0.2, hy + 0.16, 0.252, 0.1, 0.04, 0.02, c.belly); break;
     case 'turtle': // 둥근 주둥이 + 작은 콧구멍
       add([0, hy - 0.1, 0.27, 0.24, 0.13, 0.08, c.belly]); mir(0.04, hy - 0.06, 0.312, 0.03, 0.02, 0.02, c.dark); break;
     case 'octopus': // 동그랗게 오므린 입
@@ -63,6 +65,7 @@ export function animalBoxes(c: AnimalLook, bw = c.kind === 'bear' ? 0.52 : 0.42)
     case 'squirrel': mir(0.18, top + 0.07, 0, 0.11, 0.16, 0.08, c.fur); mir(0.18, top + 0.18, -0.01, 0.06, 0.08, 0.06, c.dark); add([0, hy + 0.2, 0.252, 0.06, 0.1, 0.02, c.dark]); break;
     case 'rabbit': mir(0.12, top + 0.22, -0.02, 0.11, 0.46, 0.09, c.fur); mir(0.12, top + 0.22, 0.03, 0.05, 0.36, 0.02, PINK); break;
     case 'owl': mir(0.21, top + 0.04, 0, 0.12, 0.1, 0.1, c.fur); mir(0.25, top + 0.12, -0.01, 0.07, 0.1, 0.07, c.dark); break;
+    case 'raccoon': mir(0.2, top + 0.05, 0, 0.15, 0.12, 0.09, c.fur); mir(0.2, top + 0.06, 0.04, 0.08, 0.07, 0.02, c.belly); mir(0.2, top + 0.12, 0, 0.09, 0.04, 0.08, c.dark); break;
     case 'turtle': // 귀 대신 머리 위 작은 무늬
       add([0, top + 0.01, 0, 0.3, 0.04, 0.3, c.dark]); break;
     case 'octopus': // 귀 대신 뒤로 볼록한 둥근 머리 + 점박이
@@ -79,6 +82,9 @@ export function animalBoxes(c: AnimalLook, bw = c.kind === 'bear' ? 0.52 : 0.42)
     case 'squirrel': add([0, 0.36, -0.3, 0.22, 0.24, 0.2, c.fur], [0, 0.62, -0.4, 0.26, 0.32, 0.22, c.fur], [0, 0.88, -0.36, 0.24, 0.22, 0.2, c.fur], [0, 1.02, -0.26, 0.18, 0.12, 0.16, c.belly]); break;
     case 'rabbit': add([0, 0.32, -0.21, 0.15, 0.15, 0.1, WHITE]); break;
     case 'owl': add([0, 0.26, -0.22, 0.26, 0.08, 0.12, c.dark], [0, 0.22, -0.28, 0.2, 0.06, 0.1, c.fur]); break;
+    case 'raccoon': // 줄무늬 복슬 꼬리
+      add([0, 0.32, -0.28, 0.18, 0.18, 0.18, c.fur], [0, 0.42, -0.4, 0.22, 0.12, 0.22, c.dark], [0, 0.54, -0.46, 0.22, 0.14, 0.22, c.fur], [0, 0.68, -0.48, 0.2, 0.12, 0.2, c.dark], [0, 0.8, -0.46, 0.16, 0.12, 0.16, c.fur]);
+      break;
     case 'turtle': // 등껍질: 둥근 판 + 육각 무늬 + 테두리, 작은 꼬리
       add([0, 0.5, -0.25, 0.56, 0.5, 0.16, c.dark], [0, 0.52, -0.34, 0.44, 0.38, 0.06, c.dark], [0, 0.26, -0.24, 0.6, 0.05, 0.2, c.belly]);
       add([0, 0.56, -0.375, 0.16, 0.14, 0.02, c.fur], [0.15, 0.42, -0.36, 0.12, 0.1, 0.02, c.fur], [-0.15, 0.42, -0.36, 0.12, 0.1, 0.02, c.fur], [0.15, 0.66, -0.35, 0.1, 0.08, 0.02, c.fur], [-0.15, 0.66, -0.35, 0.1, 0.08, 0.02, c.fur]);
@@ -121,6 +127,12 @@ export function animalBoxes(c: AnimalLook, bw = c.kind === 'bear' ? 0.52 : 0.42)
       add([-0.14, 0.8, -0.22, 0.03, 0.12, 0.03, 0xfff4dc], [-0.07, 0.82, -0.2, 0.03, 0.14, 0.03, 0xfff4dc], [-0.1, 0.84, -0.25, 0.03, 0.1, 0.03, 0xfff4dc]);
       G([0, top + 0.06, 0.12, 0.06, 0.12, 0.04, c.glow], [0, top + 0.15, 0.11, 0.04, 0.07, 0.04, c.glow2]);
       break;
+    case 'raccoon': // 기울어진 고깔모자 + 등에 폭죽 주머니
+      add([0.08, top + 0.06, 0, 0.22, 0.08, 0.22, 0xff6ab0], [0.1, top + 0.14, 0, 0.16, 0.08, 0.16, 0x6ae0ff], [0.12, top + 0.22, 0, 0.1, 0.08, 0.1, 0xff6ab0]);
+      G([0.13, top + 0.3, 0, 0.07, 0.07, 0.07, c.glow]);
+      add([-0.1, 0.5, -0.22, 0.2, 0.22, 0.1, 0xb04a3a], [-0.14, 0.66, -0.22, 0.04, 0.1, 0.04, 0xff6ab0], [-0.06, 0.68, -0.22, 0.04, 0.12, 0.04, 0xffe060]);
+      G([-0.14, 0.73, -0.22, 0.03, 0.04, 0.03, c.glow2], [-0.06, 0.76, -0.22, 0.03, 0.04, 0.03, c.glow2]);
+      break;
     case 'water': { // 머리 위 물방울 왕관 + 떠다니는 물방울 (문어는 머리가 높다)
       const cy = c.kind === 'octopus' ? top : top - 0.22;
       G([0, cy + 0.36, -0.08, 0.1, 0.12, 0.1, c.glow], [0, cy + 0.46, -0.08, 0.06, 0.08, 0.06, c.glow2], [0.13, cy + 0.31, -0.06, 0.06, 0.07, 0.06, c.glow], [-0.13, cy + 0.31, -0.06, 0.06, 0.07, 0.06, c.glow]);
@@ -134,7 +146,7 @@ export function animalBoxes(c: AnimalLook, bw = c.kind === 'bear' ? 0.52 : 0.42)
       break;
   }
   // 가슴 원소 문양
-  if (c.deco !== 'none' && c.deco !== 'owl') G([0, 0.5, 0.185, 0.1, 0.1, 0.02, c.glow], [0, 0.5, 0.19, 0.05, 0.05, 0.02, c.glow2]);
+  if (c.deco !== 'none' && c.deco !== 'owl' && c.deco !== 'raccoon') G([0, 0.5, 0.185, 0.1, 0.1, 0.02, c.glow], [0, 0.5, 0.19, 0.05, 0.05, 0.02, c.glow2]);
   return [b, gl];
 }
 
@@ -273,6 +285,8 @@ export function buildAnimal(p: Player, c: AnimalLook) {
   if (c.kind === 'squirrel') staff.push([0, -0.2, 0.18, 0.05, 0.05, 0.6, 0x8a6a40], [0, -0.2, 0.5, 0.16, 0.14, 0.14, 0xa86a2a], [0, -0.12, 0.5, 0.18, 0.06, 0.16, 0x6a4422]);
   else if (c.kind === 'owl') // 활: 손잡이 + 위아래로 휜 활대 + 시위
     staff.push([0, -0.2, 0.2, 0.05, 0.12, 0.05, c.staff], [0, -0.04, 0.16, 0.04, 0.2, 0.04, c.staff], [0, 0.1, 0.1, 0.04, 0.12, 0.04, c.staff], [0, -0.36, 0.16, 0.04, 0.2, 0.04, c.staff], [0, -0.5, 0.1, 0.04, 0.12, 0.04, c.staff], [0, -0.2, 0.06, 0.01, 0.62, 0.01, 0xf4ecd8]);
+  else if (c.kind === 'raccoon') // 손에 든 폭죽 다발
+    staff.push([0, -0.22, 0.14, 0.06, 0.06, 0.22, 0xb04a3a], [0.04, -0.2, 0.26, 0.04, 0.04, 0.12, 0xff6ab0], [-0.04, -0.2, 0.26, 0.04, 0.04, 0.12, 0xffe060]);
   else if (c.kind === 'turtle') // 나무 지팡이 + 잎사귀
     staff.push([0, -0.2, 0.18, 0.06, 0.06, 0.62, c.staff], [0.06, -0.12, 0.42, 0.08, 0.04, 0.1, 0x6ac06a], [-0.06, -0.1, 0.46, 0.08, 0.04, 0.1, 0x6ac06a]);
   else if (c.kind === 'octopus') // 산호 지팡이: 굽은 가지
@@ -283,6 +297,7 @@ export function buildAnimal(p: Player, c: AnimalLook) {
   orb.position.set(0, -0.2, 0.54);
   if (c.kind === 'squirrel') orb.scale.setScalar(0.6); // 도토리 위의 작은 빛
   if (c.kind === 'owl') { orb.scale.set(0.35, 0.35, 0.9); orb.position.set(0, -0.2, 0.3); } // 메긴 화살 끝 빛
+  if (c.kind === 'raccoon') { orb.scale.setScalar(0.45); orb.position.set(0, -0.2, 0.36); } // 심지 불꽃
   p.armR.add(orb);
   p.orb = orb;
   b.add(p.armL, p.armR);
