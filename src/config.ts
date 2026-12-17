@@ -33,6 +33,8 @@ export const CONFIG = {
   },
   /** 시야: 가림 벽 반투명 · 안 가 본 방 어둡게 */
   view: {
+    /** 🏷️ 머리 위 이름표 높이 (캐릭터 발에서) */
+    plateY: 1.75,
     /** 미니어처 흐림: amount(픽셀 단위 흐림 세기), focus(또렷한 가로 띠 위치 0~1) */
     tilt: { amount: 2.2, focus: 0.5 },
     cutRadius: 1.7,

@@ -785,9 +785,7 @@ export class Dungeon {
 
     // 다음 층 포탈
     if (this.portal) {
-      const pm = this.portal.mesh;
-      pm.rotation.y += dt * 2;
-      pm.children.forEach((ch, i) => (ch.position.y = 0.3 + ((this.time * 1.5 + i * 0.15) % 2.5)));
+      this.animPortal(dt);
       const ok = w.players.every((p) => p.alive() && Math.hypot(p.x - this.portal!.x, p.z - this.portal!.z) < 1.8);
       if (ok) w.nextFloor();
     }
@@ -949,6 +947,21 @@ export class Dungeon {
   /** 친구 화면: 방장이 보낸 도전 남은 시간 */
   private remoteChallenge: { t: number; x: number; z: number } | null = null;
   setRemoteChallenge(a: number[] | null) { this.remoteChallenge = a ? { t: a[0], x: a[1], z: a[2] } : null; }
+
+  /** 포탈이 도는 모습 (친구 화면도 이것만 부른다) */
+  animPortal(dt: number) {
+    if (!this.portal) return;
+    if (!this.updatesLocally) this.time += dt;
+    const pm = this.portal.mesh;
+    pm.rotation.y += dt * 2;
+    pm.children.forEach((ch, i) => (ch.position.y = 0.3 + ((this.time * 1.5 + i * 0.15) % 2.5)));
+  }
+  /** 친구 화면: 방장이 알려 준 포탈을 세운다 */
+  showPortal(x: number, z: number) {
+    this.updatesLocally = false;
+    if (!this.portal) this.spawnPortal(x, z);
+  }
+  private updatesLocally = true;
 
   private spawnPortal(x: number, z: number) {
     const g = new THREE.Group();

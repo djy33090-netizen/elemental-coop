@@ -1,3 +1,4 @@
+import { settings, saveSettings } from './Settings';
 import { relations } from '../progression/Relations';
 import { pairBond, REL_REWARDS } from '../content/pairs';
 import { pairCardHtml } from './PairCard';
@@ -400,6 +401,7 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
   el.innerHTML = `
     <h1><span class="tf">불</span>과 <span class="ti">얼음</span></h1>
     <div class="sub">2인 협동 쿼터뷰 복셀 던전 액션 — 원소 영웅 ${CHARACTERS.filter((c) => unlocks.has(c.id)).length}/${CHARACTERS.length}명 중 둘을 골라 함께${CONFIG.unlockAll ? '' : ' · 보스를 쓰러뜨리면 새 동료가 합류한다'}</div>
+    <div class="namebox">✏️ 내 이름 <input class="name-in" maxlength="8" placeholder="이름을 적어 주세요" autocomplete="off"></div>
     ${save ? `<button class="mode continue">▶ 이어하기<small>${save.label} · ${save.pair} · ${save.mode} · ${fmtTime(save.time)}${touch ? '' : ' · C 키'}</small></button>` : ''}
     <div class="modes">
       <button class="mode solo">1인 플레이<small>${touch ? 'AI 동료와 함께' : 'K 키'}</small></button>
@@ -413,6 +415,12 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
       반응으로 협동 게이지를 채우고, 붙어서 <b>둘이 동시에 궁극기</b> → 합체 궁극기 <b>극한의 소용돌이</b></div>
     ${dev && !touch ? '<div class="tips dev">[개발 모드] Tab: 키보드+마우스가 조작할 캐릭터 전환 · F2: 방의 적 제거 · F3: 다음 방 · F4: 게이지 가득</div>' : ''}
 `;
+  // 🏷️ 이름: 적는 동안 게임 단축키가 눌리지 않게
+  const nameIn = el.querySelector('.name-in') as HTMLInputElement;
+  nameIn.value = settings.name;
+  nameIn.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') nameIn.blur(); });
+  nameIn.addEventListener('keyup', (e) => e.stopPropagation());
+  nameIn.addEventListener('input', () => { settings.name = nameIn.value.trim().slice(0, 8); saveSettings(); });
   el.querySelector('.continue')?.addEventListener('click', () => onStart('continue'));
   el.querySelector('.solo')!.addEventListener('click', () => onStart('solo'));
   el.querySelector('.duo')!.addEventListener('click', () => onStart('duo'));

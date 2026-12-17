@@ -961,3 +961,16 @@ canvas { display: block; }
 .op-title small { display: block; font-size: 0.24em; font-weight: 600; color: #ffe8d0; margin-top: 6px; letter-spacing: 0.2em; }
 .op-skip { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(9vh + 10px); padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35);
   background: rgba(0,0,0,0.45); color: #ddd; font-size: 13px; }
+
+/* 🏷️ 머리 위 이름표 */
+.nameplate { position: absolute; left: 0; top: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 2px; will-change: transform; }
+.nameplate .np-name { font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+.nameplate .np-name small { font-size: 10px; font-weight: 700; color: #ffe890; }
+.nameplate .np-hp { width: 46px; height: 5px; border-radius: 3px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.35); overflow: hidden; }
+.nameplate .np-hp i { display: block; height: 100%; width: 100%; background: linear-gradient(#8aff9a, #34c060); }
+.nameplate.p0 .np-name { color: #ffd0b0; }
+.nameplate.p1 .np-name { color: #c8e8ff; }
+.nameplate.me .np-name { color: #fff6a0; font-size: 13px; }
+.nameplate.down .np-hp i { background: #ff5050; }
+.namebox { margin: 4px auto 8px; font-size: 14px; font-weight: 700; color: #ffe8c0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.namebox .name-in { font: inherit; font-size: 15px; width: 150px; padding: 5px 10px; border-radius: 10px; border: 2px solid #ffb060; background: rgba(20,14,30,0.7); color: #fff; text-align: center; pointer-events: auto; }

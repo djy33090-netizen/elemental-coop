@@ -136,6 +136,10 @@ export class Game {
   private pet: Pet | null = null;
   /** 온라인: 상대가 입은 꾸미기 */
   private remoteSkin = '';
+  /** 🏷️ 온라인 친구가 정한 이름 */
+  private remoteName = '';
+  /** 포탈을 친구에게 알린 던전 */
+  private portalSent: unknown = null;
   pendingUpgrades = 0;
   /** 특별한 방 보상: 다음 강화 화면의 최소 등급 (순서대로) */
   private rewardQueue: Rarity[] = [];
@@ -295,6 +299,13 @@ export class Game {
     if (this.grade) this.grade.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
     this.applyTheme(0, true);
     this.hud = new Hud(container);
+    // 🏷️ 머리 위 이름표: 내 캐릭터는 내 이름, 온라인 친구는 친구 이름, 그 밖엔 캐릭터 이름
+    this.hud.plateInfo = (i) => {
+      const p = this.world.players[i], mine = settings.name, cn = p?.displayName ?? '';
+      if (this.role) { const me = i === this.me; return { name: (me ? mine : this.remoteName) || cn, me }; }
+      if (this.mode === 'solo') { const me = i === this.active; return { name: (me ? mine : '') || cn, me }; }
+      return { name: `P${i + 1} ${(i === 0 ? mine : '') || cn}`, me: false };
+    };
     this.tutorial = new Tutorial(container);
     this.fullMap = new FullMap(container);
     // 미니맵을 누르면 전체 지도 (휴대폰)
@@ -978,6 +989,7 @@ export class Game {
       this.gridSent = { tiles: g.tiles.slice(), open: g.open.slice(), fr: g.frozen.slice(), br: g.bridge.slice() };
       this.snapT = 0;
       this.net?.send({ t: 'floor', seed: this.seed, rs: getRunSeed(), floor: w.floor, kinds: this.kinds, staffs: this.staffs, skins: [cosmetics.skinFor(this.kinds[0]), this.remoteSkin], fresh: w.floor === 1 });
+      this.net?.send({ t: 'name', n: settings.name });
     }
   }
 
@@ -2355,6 +2367,7 @@ export class Game {
       w.dungeon.buildings.update(dt, w, false);
       w.dungeon.mesh.update();
       w.dungeon.liquids.update(dt);
+      w.dungeon.animPortal(dt);
       w.dungeon.features.updateLogs(dt);
       w.dungeon.markExplored(w);
     }
@@ -2375,6 +2388,9 @@ export class Game {
       if (this.snapT < 0) this.snapT = 0;
       this.net?.send(makeSnapshot(w));
     }
+    // 🌀 보스를 쓰러뜨려 생긴 포탈을 친구 화면에도 (방장만 만든다)
+    const pt = w.dungeon?.portal;
+    if (pt && this.portalSent !== w.dungeon) { this.portalSent = w.dungeon; this.net?.send({ t: 'portal', x: pt.x, z: pt.z }); }
     this.gridT -= dt;
     const last = this.gridSent;
     if (this.gridT > 0 || !last || !w.grid) return;
@@ -2449,6 +2465,8 @@ export class Game {
         if (this.role === 'guest') this.openCamp(m.kinds as Kind[], m.lv as number, m.floor as number, false); break;
       case 'campEnd': if (this.role === 'guest') this.closeCamp(); break;
       case 'campMap': if (this.role === 'guest') this.camp?.showMap(); break;
+      case 'portal': if (this.role === 'guest') w.dungeon?.showPortal(m.x as number, m.z as number); break;
+      case 'name': if (typeof m.n === 'string') this.remoteName = m.n.slice(0, 8); break;
       case 'swap': if (this.role === 'host' && this.camp && this.state === 'camp') { const msg = this.swapPlayer(1, m.k as Kind); if (msg) { this.reopenCamp(w.floor + 1); this.camp?.note(msg); } } break;
       case 'cu': if (this.role === 'host' && this.camp) { const msg = this.undoPick(1); this.camp.clearUndo(); if (msg) this.camp.note(msg); } break;
       case 'cud': if (this.role === 'guest' && this.camp) { this.camp.clearUndo(); this.camp.note(m.msg as string); } break;
@@ -2521,6 +2539,7 @@ export class Game {
     const kinds = m.kinds as Kind[];
     const staffs = (m.staffs as string[]) ?? ['', ''];
     this.remoteSkin = (m.skins as string[] | undefined)?.[0] ?? '';
+    this.net?.send({ t: 'name', n: settings.name });
     this.kinds = kinds;
     this.staffs = staffs;
     if (m.fresh) this.startTutorial();

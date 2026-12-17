@@ -51,6 +51,12 @@ export class LiquidRenderer {
     this.ice.receiveShadow = true;
     this.ice.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.ice.setColorAt(0, this.c);
+    // 보이는 범위(경계 구)는 처음 그릴 때 한 번 계산해 두고 다시 안 구한다.
+    // 칸 위치를 넣기 전에 계산되면 원점 근처만 보이는 범위가 되어, 다른 곳의 얼음이 화면에서 잘려 안 보인다
+    // (그리는 순서에 따라 방장·친구 중 한쪽 폰에서만 얼음이 안 보이던 원인). 그래서 미리 모든 칸 위치로 계산한다.
+    this.cells.forEach((i, k) => this.ice!.setMatrixAt(k, this.m.makeTranslation(i % grid.w, -0.1, Math.floor(i / grid.w))));
+    this.ice.computeBoundingSphere();
+    this.update(0);
     scene.add(this.ice);
   }
 

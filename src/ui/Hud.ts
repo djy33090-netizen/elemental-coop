@@ -41,6 +41,9 @@ function sty(el: HTMLElement, k: string, v: string) {
   if (m[k] !== v) { m[k] = v; (el.style as unknown as Record<string, string>)[k] = v; }
 }
 
+/** 사용자가 정한 이름을 HTML에 넣을 때 */
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export class Hud {
   root = h('div', 'hud');
   private panels: { el: HTMLElement; hp: HTMLElement; hpText: HTMLElement; skills: { el: HTMLElement; cd: HTMLElement; key: HTMLElement; lock: HTMLElement }[]; name: HTMLElement; ultFill: HTMLElement; pass: HTMLElement; ver: number; arts: { el: HTMLElement; icon: HTMLElement; cd: HTMLElement; key: HTMLElement; lv: HTMLElement; id: string }[] }[] = [];
@@ -56,6 +59,10 @@ export class Hud {
   private floorHtml = '';
   private bosses: { e: BossBar; fill: HTMLElement; el: HTMLElement }[] = [];
   private arrows: HTMLElement[] = [];
+  /** 🏷️ 캐릭터 머리 위 이름표: 이름 · 레벨 + 체력바 */
+  private plates: { el: HTMLElement; name: HTMLElement; fill: HTMLElement; key: string }[] = [];
+  /** 칸마다 이름표에 쓸 이름과 내 캐릭터인지 (Game이 정한다) */
+  plateInfo: (i: number) => { name: string; me: boolean } = () => ({ name: '', me: false });
   private revive: HTMLElement[] = [];
   private floorEl = h('div', 'floor');
   /** 위험할 때 화면 가장자리가 붉게 맥박 친다 */
@@ -92,6 +99,10 @@ export class Hud {
       const a = h('div', `ally-arrow p${i}`, '▲');
       a.style.display = 'none';
       this.arrows.push(a);
+      const pl = h('div', `nameplate p${i}`, '<div class="np-name"></div><div class="np-hp"><i></i></div>');
+      pl.style.display = 'none';
+      this.root.append(pl);
+      this.plates.push({ el: pl, name: pl.querySelector('.np-name') as HTMLElement, fill: pl.querySelector('.np-hp i') as HTMLElement, key: '' });
       const r = h('div', 'revive', '<div class="ring"></div><div class="txt"></div>');
       r.style.display = 'none';
       this.revive.push(r);
@@ -369,7 +380,8 @@ export class Hud {
     const cx = a && b ? (a.x + b.x) / 2 : a?.x ?? 0, cz = a && b ? (a.z + b.z) / 2 : a?.z ?? 0;
     const near = w.allies.nearCount(cx, cz), total = w.allies.list.filter((q) => q.state !== 'gone' && q.state !== 'leave').length;
     const quad = full && near >= 2;
-    const t = w.sixReady && full ? '🌈 여섯 공명! 둘이 동시에 궁극기' : quad ? '🌟 사중 합심기 가능! 붙어서 동시에 궁극기' : full ? (this.touch ? '합체 궁극기 가능! 붙어서 둘 다 궁극기' : '합체 궁극기 가능! 붙어서 동시에 궁극기') : '';
+    // 합체 궁극기 안내 글은 화면을 가려서 띄우지 않는다 (게이지가 빛나는 것으로 충분)
+    const t = '';
     if (lab.textContent !== t) { txt(lab, t); sty(lab, 'display', t ? '' : 'none'); }
     this.coopEl.classList.toggle('quad', quad || (w.sixReady && full));
     // 동료가 곁에 있을 때만
@@ -395,6 +407,25 @@ export class Hud {
       sty(f.el, 'transform', `translate(-50%, -50%) translate(${s.x}px, ${s.y}px)${k !== 1 ? ` scale(${k.toFixed(3)})` : ''}`);
       sty(f.el, 'opacity', String(Math.min(1, (f.life - f.t) * 4)));
       return true;
+    });
+    // 🏷️ 머리 위 이름표 (이름 · 레벨 · 체력바)
+    this.plates.forEach((pl, i) => {
+      const p = w.players[i];
+      if (!p || p.dead || !this.camera) { sty(pl.el, 'display', 'none'); return; }
+      const s = this.project(p.x, p.y + CONFIG.view.plateY, p.z);
+      const off = Math.abs(s.nx) > 1 || Math.abs(s.ny) > 1;
+      sty(pl.el, 'display', off ? 'none' : '');
+      if (off) return;
+      const info = this.plateInfo(i);
+      const key = `${info.name}|${w.team.level}|${info.me ? 1 : 0}|${p.downed ? 1 : 0}`;
+      if (key !== pl.key) {
+        pl.key = key;
+        pl.name.innerHTML = `${info.me ? '▼ ' : ''}${esc(info.name || p.displayName)} <small>Lv ${w.team.level}</small>`;
+        pl.el.classList.toggle('me', info.me);
+        pl.el.classList.toggle('down', p.downed);
+      }
+      sty(pl.fill, 'width', `${Math.max(0, Math.min(100, (p.hp / Math.max(1, p.maxHp)) * 100)).toFixed(0)}%`);
+      sty(pl.el, 'transform', `translate(-50%, -100%) translate(${s.x.toFixed(0)}px, ${s.y.toFixed(0)}px)`);
     });
     // 화면 밖 동료 화살표
     w.players.forEach((p, i) => {
