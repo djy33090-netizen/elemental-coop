@@ -216,6 +216,9 @@ export class World {
   /** 🍃 이번 판의 바람의 축복 ('' = 없음) · 🔁 교체 보너스 남은 방 */
   bless = '';
   swapBonus = false;
+  /** 🌠 야영 별똥별: 다음 지역에 힘 (starBuff: 받기로 함, starOn: 지금 켜짐) */
+  starBuff = false;
+  starOn = false;
   /** 퍼펙트 공명이 터졌을 때 (기록) */
   onPerfect: () => void = () => {};
   onFusionUlt: (x: number, z: number) => void = () => {};

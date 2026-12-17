@@ -1,4 +1,5 @@
 import { CONFIG, type FloorStyle } from '../config';
+import { EVENT_COUNT } from '../content/events';
 import { well } from '../progression/Well';
 import { REGIONS, MIDDLE_REGIONS, regionById, type RegionDef, type RegionId } from '../content/regions';
 import { canPass } from '../content/terrain';
@@ -46,13 +47,15 @@ export interface Room {
   theme: ThemeId;
   /** 특별한 방 (보물방 자리에 놓인다) */
   special?: SpecialRoom;
+  /** 🎲 이벤트 방 종류 (content/events.ts 번호) */
+  eventId?: number;
   /** ⚔️ 레이드 방 (지역마다 하나) */
   raid?: boolean;
   /** 👑 중간보스가 함께 나오는 전투방 (층마다 하나) */
   mid?: boolean;
 }
 
-export type SpecialRoom = 'challenge' | 'curse' | 'shop';
+export type SpecialRoom = 'challenge' | 'curse' | 'shop' | 'event';
 /** 제단: 특별한 방의 장치 (상점은 진열대 3개) */
 export interface Altar extends Feature { kind: SpecialRoom; slot: number }
 
@@ -531,7 +534,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     const kinds = shuffle([...S.kinds] as SpecialRoom[]);
     for (const r of rooms) {
       if (r.type !== 'treasure' || !kinds.length) continue;
-      if (rnd() < S.chance) r.special = kinds.shift();
+      if (rnd() < S.chance) { r.special = kinds.shift(); if (r.special === 'event') r.eventId = Math.floor(rnd() * EVENT_COUNT); }
     }
   }
 
@@ -673,6 +676,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
       chest: (u, q) => {
         const [x, z] = W(u, q);
         if (!r.special) { data.chests.push({ x, z, room: r.id }); return; }
+        if (r.special === 'event') { const g = CONFIG.specialRooms.eventGap / 2; for (const k of [0, 1]) { const [sx, sz] = W(u + (k ? g : -g), q); data.altars.push({ x: sx, z: sz, room: r.id, kind: 'event', slot: k }); } return; }
         if (r.special !== 'shop') { data.altars.push({ x, z, room: r.id, kind: r.special, slot: 0 }); return; }
         // 상점: 가운데 줄에 진열대 (물건 수만큼)
         const ns = CONFIG.specialRooms.shop.length;

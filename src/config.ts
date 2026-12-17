@@ -238,6 +238,18 @@ export const CONFIG = {
       flurry: { atk: 1.2, dmg: 0.95 }, charge: { ult: 1.4 }, multi: { shot: 1, dmg: 0.85 },
     },
   },
+  /** 🎲 이벤트 방 10종의 수치 (content/events.ts) */
+  events: {
+    chest: { coins: 30, curse: 1.2, heal: 0.3 }, captive: { xp: 3, coins: 10, heal: 0.4 }, mirror: { hp: 0.75 }, spring: { xp: 2 },
+    gamble: { bet: 15, win: 30, chance: 0.5 }, mushroom: { hp: 1.1, poison: 0.7, chance: 0.5, coins: 8 },
+    totem: { dmg: 1.08, taken: 1.08, guard: 0.92, weak: 0.96 }, sleeper: { elites: 2, coins: 25, xp: 1 }, shrine: { xp: 2 }, feather: { cost: 10, coins: 12 },
+  },
+  /** 🌠 야영 미니게임 (별똥별 잡기): time초 · every초마다 하나 · 낙하 속도(화면 높이/초) · 목표 · 다음 지역 피해 ×buff */
+  camp: { stars: { time: 10, every: 0.55, speed: [0.35, 0.6] as [number, number], goal: 8, buff: 1.06 } },
+  /** 🎨 캐릭터 변형 (content/variants.ts) */
+  variants: { fire: { burn: 1.3 }, ice: { freeze: 1.25 }, warrior: { armor: 0.9 }, nova: { atk: 1.12 }, terra: { hp: 1.15 }, wind: { speed: 1.12 } },
+  /** 👑 보스 EX (어려움 모드·진엔딩 후): 체력 at 아래에서 first초 뒤부터 every초마다 EX 패턴. 예고 warn초 */
+  bossEx: { on: true, at: 0.5, first: 2, every: 7, warn: 1.1, damage: 22, rain: 3, rainR: 1.4, rainSpread: 2.4, crossLen: 14, crossW: 1.6, novaR: 5.5, chaseR: 1.5, chaseGap: 0.7 },
   /** 💞 짝 숙련도: 함께 깬 지역 수가 tiers에 닿으면 [합체 궁극기 커짐, 합체 궁극기 무지개, 짝 꾸미기] */
   pairMastery: { tiers: [3, 10, 25], fxScale: 1.4 },
   /** 🔁 캠프에서 캐릭터를 바꾼 직후 첫 방: 반응 피해 ×mult */
@@ -762,7 +774,9 @@ export const CONFIG = {
   /** 특별한 방: 보물방이 chance 확률로 도전·저주·상점 중 하나가 된다 */
   specialRooms: {
     chance: 0.6,
-    kinds: ['challenge', 'curse', 'shop'],
+    kinds: ['challenge', 'curse', 'shop', 'event'],
+    /** 🎲 이벤트 방: 두 제단 사이 거리 */
+    eventGap: 3,
     /** 제단 위에 이만큼 서 있어야 작동 (초) */
     hold: 1.2,
     shopGap: 2.5,

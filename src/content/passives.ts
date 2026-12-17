@@ -36,7 +36,7 @@ export function tickPassives(w: World, dt: number) {
 
 /** 패시브가 지금 켜져 있는가 (화면 표시용, 늘 켜진 것은 false) */
 export function passiveActive(p: Player, w: World): boolean {
-  if (!p.alive() || !p.has('passive')) return false;
+  if (!p.alive() || !p.has('passive') || p.variant) return false;
   if (p.kind === 'warrior') return p.hp < p.maxHp * P.warrior.below;
   if (p.kind === 'terra') return (still.get(p)?.t ?? 0) >= P.terra.still;
   if (p.kind === 'wind') return w.players.some((q) => q !== p && q.alive() && Math.hypot(q.x - p.x, q.z - p.z) <= P.wind.range);
@@ -51,7 +51,7 @@ export function passiveDamageMul(p: Player, w: World): number {
 /** 이동 속도 배율: 산들 본인 + 가까운 동료 */
 export function passiveSpeedMul(p: Player, w: World): number {
   for (const q of w.players) {
-    if (q.kind !== 'wind' || !q.alive() || !q.has('passive')) continue;
+    if (q.kind !== 'wind' || !q.alive() || !q.has('passive') || q.variant) continue;
     if (q === p ? passiveActive(q, w) : Math.hypot(q.x - p.x, q.z - p.z) <= P.wind.range) return P.wind.speed;
   }
   return 1;
@@ -59,7 +59,7 @@ export function passiveSpeedMul(p: Player, w: World): number {
 
 /** 맞은 뒤 (빙냥: 주변 적에게 냉기) */
 export function passiveOnHurt(p: Player, w: World) {
-  if (p.kind !== 'ice' || !p.has('passive')) return;
+  if (p.kind !== 'ice' || !p.has('passive') || p.variant) return;
   let n = 0;
   for (const e of w.enemies) {
     if (e.dead || Math.hypot(e.x - p.x, e.z - p.z) > P.ice.radius + e.radius) continue;
@@ -75,7 +75,7 @@ export function passiveOnKill(e: Enemy, w: World) {
   igniteOnKill(e.x, e.z, burning, w);
   pathOnKill(w);
   for (const p of w.players) {
-    if (!p.alive() || !p.has('passive')) continue;
+    if (!p.alive() || !p.has('passive') || p.variant) continue;
     if (p.kind === 'fire' && burning) {
       for (const o of w.enemies) {
         if (o === e || o.dead || Math.hypot(o.x - e.x, o.z - e.z) > P.fire.radius + o.radius) continue;

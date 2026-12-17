@@ -7,6 +7,7 @@ import { createPlayer } from '../content/characters';
 import { regionOf } from '../dungeon/Generator';
 import { PASSIVES } from '../content/passives';
 import { defaultStaff, staffById, staffsFor } from '../content/staffs';
+import { VARIANTS, parseStaff } from '../content/variants';
 import { CHARACTERS, type CharacterId } from '../content/characters';
 import { sfx } from '../core/Audio';
 import { REACTION_DEFS } from '../content/reactions';
@@ -169,19 +170,22 @@ export class CharSelect {
   onLocalChange: (i: number, sel: number, done: boolean, staff: string) => void = () => {};
   /** 칸마다, 캐릭터마다 고른 지팡이 */
   staff: Record<string, string>[] = [0, 1].map(() => ({ fire: defaultStaff('fire'), ice: defaultStaff('ice') }));
+  /** 🎨 캐릭터 변형 (칸마다 캐릭터별 켜짐) */
+  variant: Record<string, boolean>[] = [{}, {}];
+  private vchips: HTMLElement[][] = [[], []];
   private chips: HTMLElement[][] = [[], []];
   private sdesc: HTMLElement[][] = [[], []];
 
   constructor(parent: HTMLElement, solo: boolean, keyHint: string[], prev?: Kind[], titles?: string[], prevStaffs?: string[]) {
     if (prev) this.sel = prev.map((k) => CHARACTERS.findIndex((c) => c.id === k));
-    prevStaffs?.forEach((id, i) => { const st = staffById(id); if (st) this.staff[i][st.for] = id; });
+    prevStaffs?.forEach((raw, i) => { const [id, v] = parseStaff(raw); const st = staffById(id); if (st) this.staff[i][st.for] = id; if (v && prev?.[i]) this.variant[i][prev[i]] = true; });
     this.el.innerHTML = `<h2>캐릭터 선택</h2><div class="sub">${solo ? '내 캐릭터를 고르고, 함께할 AI 동료를 고른다' : '서로 다른 캐릭터를 고른다'}</div>`;
     const row = h('div', 'up-row');
     this.cols = [0, 1].map((i) => {
       const col = h('div', `up-col sel-col p${i}`);
       col.append(h('div', 'up-title', titles ? titles[i] : solo ? (i ? 'AI 동료' : '나') : `P${i + 1}`), h('div', 'up-keys', keyHint[i]));
       const cards = CHARACTERS.map((c, k) => {
-        const card = h('div', `card char ${c.id}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.title} · ${c.role}</small></div><div class="cdesc">${c.desc}</div><div class="cpass">✨ 패시브 · <b>${PASSIVES[c.id].icon} ${PASSIVES[c.id].name}</b> — ${PASSIVES[c.id].desc}</div>${c.unlock ? `<div class="clock">🔒 ${c.unlock.text}</div>` : ''}</div>`);
+        const card = h('div', `card char ${c.id}`, `<div class="cicon">${c.icon}</div><div><div class="cname">${c.name} <small>${c.title} · ${c.role}</small></div><div class="cdesc">${c.desc}</div><div class="cpass">✨ 패시브 · <b>${PASSIVES[c.id].icon} ${PASSIVES[c.id].name}</b><span class="ptx"> — ${PASSIVES[c.id].desc}</span></div>${c.unlock ? `<div class="clock">🔒 ${c.unlock.text}</div>` : ''}</div>`);
         // 지팡이 고르기 (불·얼음 마법사)
         const staffs = staffsFor(c.id);
         if (staffs.length) {
@@ -204,6 +208,23 @@ export class CharSelect {
           const d = h('div', 'sdesc');
           this.sdesc[i].push(d);
           card.querySelector('.cdesc')!.after(row, d);
+        }
+        // 🎨 변형: 같은 동물·원소, 다른 패시브·색
+        const vd = VARIANTS[c.id as CharacterId];
+        if (vd) {
+          const vc = h('span', 'schip vchip', '🎨');
+          vc.dataset.k = c.id;
+          vc.title = `${vd.icon} ${vd.name} — ${vd.desc}`;
+          vc.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if ((this.localCol !== null && i !== this.localCol) || this.done[i]) return;
+            this.variant[i][c.id] = !this.variant[i][c.id];
+            sfx('ui');
+            this.render();
+            this.notify(i);
+          });
+          card.querySelector('.cpass')?.append(vc);
+          this.vchips[i].push(vc);
         }
         card.addEventListener('click', () => {
           if (this.localCol !== null && i !== this.localCol) return;
@@ -285,15 +306,18 @@ export class CharSelect {
   private notify(i: number) { if (this.localCol === i) this.onLocalChange(i, this.sel[i], this.done[i], this.chosenStaff(i)); }
 
   /** 이 칸이 고른 캐릭터의 지팡이 ('' = 지팡이 없는 캐릭터) */
-  chosenStaff(i: number) { return this.staff[i][CHARACTERS[this.sel[i]].id] ?? ''; }
+  chosenStaff(i: number) { const id = CHARACTERS[this.sel[i]].id; return (this.staff[i][id] ?? '') + (this.variant[i][id] ? '|v' : ''); }
   chosenStaffs() { return [0, 1].map((i) => this.chosenStaff(i)); }
 
   /** 온라인: 상대가 고른 것을 반영 */
   setRemote(i: number, sel: number, done: boolean, staff = '') {
     if (this.done[i]) return;
     this.sel[i] = sel;
-    const st = staffById(staff);
+    const [sid, v] = parseStaff(staff);
+    const st = staffById(sid);
     if (st) this.staff[i][st.for] = st.id;
+    const cid = CHARACTERS[sel]?.id;
+    if (cid) this.variant[i][cid] = v;
     if (done) this.confirm(i);
     else this.render();
   }
@@ -322,8 +346,18 @@ export class CharSelect {
         card.classList.toggle('locked', this.locked(i, k));
         card.classList.toggle('unlocked', !!CHARACTERS[k].unlock && !this.locked(i, k));
       });
-      const st = staffById(this.chosenStaff(i));
-      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].name}${st ? ` · ${st.title}` : ''}` : '';
+      const [sid, isV] = parseStaff(this.chosenStaff(i));
+      const st = staffById(sid);
+      c.status.textContent = this.done[i] ? `✔ ${CHARACTERS[this.sel[i]].name}${isV ? ' 🎨' : ''}${st ? ` · ${st.title}` : ''}` : '';
+      for (const vc of this.vchips[i]) {
+        const k = vc.dataset.k as CharacterId, on = !!this.variant[i][k];
+        vc.classList.toggle('on', on);
+        const pass = vc.closest('.cpass');
+        const b = pass?.querySelector('b');
+        if (b) b.textContent = on ? `${VARIANTS[k].icon} ${VARIANTS[k].name}` : `${PASSIVES[k].icon} ${PASSIVES[k].name}`;
+        const tx = pass?.querySelector('.ptx');
+        if (tx) tx.textContent = ` — ${on ? VARIANTS[k].desc : PASSIVES[k].desc}`;
+      }
       c.el.classList.toggle('done', this.done[i]);
       for (const chip of this.chips[i]) {
         const s2 = staffById(chip.dataset.s)!;

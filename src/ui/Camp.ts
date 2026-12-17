@@ -170,6 +170,15 @@ export class Camp {
     wrap.querySelectorAll<HTMLElement>('.swap-pick').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); cb(b.dataset.k as K); }));
     this.el.querySelector('.camp-bot')?.prepend(wrap);
   }
+  /** 아래 줄에 버튼 하나 (🌠 미니게임 등) */
+  addButton(label: string, cb: () => void) {
+    const b = document.createElement('button');
+    b.className = 'camp-undo camp-extra';
+    b.innerHTML = label;
+    b.addEventListener('click', (e) => { e.stopPropagation(); cb(); });
+    this.el.querySelector('.camp-bot')?.prepend(b);
+    return b;
+  }
   clearUndo() { this.el.querySelectorAll('.camp-undo').forEach((x) => x.remove()); }
 
   /** 잠깐 띄우는 안내 줄 */

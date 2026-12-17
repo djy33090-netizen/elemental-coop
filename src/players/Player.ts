@@ -105,6 +105,8 @@ export abstract class Player extends Actor {
   evoStage = 0;
   /** 🤝 협동 장치: 바통 터치 궁극기 남은 시간 · 등 맞대기 이어진 시간 · 던져져 날아가는 중 · 던지기 쿨다운 */
   batonT = 0;
+  /** 🎨 변형 캐릭터 (기본 패시브 대신 변형 패시브) */
+  variant = false;
   /** 🍃 축복 '서두르는 별': 회피를 못 한다 */
   noDodge = false;
   backT = 0;

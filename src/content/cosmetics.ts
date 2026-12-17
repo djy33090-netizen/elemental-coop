@@ -33,7 +33,9 @@ export const PAIR_SKINS: Record<CharacterId, SkinDef> = {
   warrior: PS('warrior-pair', '단짝 금빛 곰', '💛', 25, 1.3, 1.2), nova: PS('nova-pair', '단짝 금빛 여우', '💛', 25, 1.3, 1.2),
   terra: PS('terra-pair', '단짝 금빛 다람쥐', '💛', 25, 1.3, 1.2), wind: PS('wind-pair', '단짝 금빛 토끼', '💛', 25, 1.3, 1.2),
 };
-export const skinById = (id: string) => [...Object.values(SKINS), ...Object.values(PATH_SKINS)].flat().concat(Object.values(PAIR_SKINS)).find((s) => s.id === id);
+/** 다른 곳에서 더하는 색 (🎨 캐릭터 변형) */
+export const EXTRA_SKINS: SkinDef[] = [];
+export const skinById = (id: string) => [...Object.values(SKINS), ...Object.values(PATH_SKINS)].flat().concat(Object.values(PAIR_SKINS), EXTRA_SKINS).find((s) => s.id === id);
 
 export type PetId = 'chick' | 'turtle' | 'bee' | 'butterfly' | 'hedgehog';
 export interface PetDef { id: PetId; name: string; icon: string; color: number; desc: string; price: number }

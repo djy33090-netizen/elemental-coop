@@ -28,13 +28,14 @@ import type { World, EnemySpawn } from '../core/World';
 import { spawnPack } from '../entities/foes';
 import { Raid } from './Raid';
 import type { Enemy } from '../entities/Enemy';
+import { EVENTS } from '../content/events';
 
 interface PlateRt { f: Feature; mesh: THREE.Mesh; pressed: boolean }
 interface TorchRt { f: Feature; lit: boolean; windT: number; litT: number; flame: THREE.Group; glow: THREE.PointLight | null; shield: boolean }
 interface ChestRt { f: Feature; lid: THREE.Object3D; opened: boolean }
 /** 특별한 방의 제단 (도전·저주·상점 진열대) */
 export interface AltarRt { a: Altar; i: number; top: THREE.Object3D; used: boolean; hold: number; denied: boolean }
-const ALTAR_COLOR = { challenge: 0xff5050, curse: 0xb050ff, shop: 0xffd040 };
+const ALTAR_COLOR = { challenge: 0xff5050, curse: 0xb050ff, shop: 0xffd040, event: 0x60e0ff };
 
 const HINT: Record<string, string> = {
   icewall: '두꺼운 얼음이 출구를 막았다 — 누구나 깰 수 있다 (불은 빠르고 바람·얼음은 느리다). 두 원소를 함께 맞히면 한꺼번에 깨진다',
@@ -605,7 +606,7 @@ export class Dungeon {
           if (r.gate === 'icewall' && r.liquidKind) t += `\n${r.liquidKind === Liquid.LAVA ? '용암' : '물'}은 각자의 방법으로 건너자 — 강가의 통나무를 쓰러뜨려도 된다`;
           w.ui.banner(t, 6);
         }
-        if (r.type === 'treasure') w.ui.banner(r.special === 'shop' ? '상점방 — 동전으로 물건을 산다 (진열대 위에 서 있기)' : r.special === 'curse' ? '저주방 — 큰 힘에는 대가가 따른다' : r.special === 'challenge' ? '도전방 — 제단에 올라서면 시간 제한 전투' : '보물방!', 3);
+        if (r.type === 'treasure') w.ui.banner(r.special === 'shop' ? '상점방 — 동전으로 물건을 산다 (진열대 위에 서 있기)' : r.special === 'curse' ? '저주방 — 큰 힘에는 대가가 따른다' : r.special === 'challenge' ? '도전방 — 제단에 올라서면 시간 제한 전투' : r.special === 'event' ? `${EVENTS[r.eventId ?? 0]?.icon ?? '🎲'} 둘 중 하나!` : '보물방!', 3);
         if (r.type === 'combat') w.ui.banner(r.raid ? '⚔️ 레이드 방 — 둘 다 들어오면 문이 닫히고 웨이브 3번이 몰려온다!' : '전투방 — 둘 다 들어오면 문이 닫힌다', r.raid ? 3.5 : 2.5);
         if (r.type === 'boss') w.ui.banner('보스방 — 둘 다 들어오면 전투 시작', 3);
       }
@@ -908,6 +909,14 @@ export class Dungeon {
       else if (item.id === 'gauge') w.addCoopGauge(50);
       else if (item.id === 'feather') w.undoLeft++;
       else w.gainXp(CONFIG.tree.xp.shop);
+    } else if (al.a.kind === 'event') {
+      const ev = EVENTS[r.eventId ?? 0], opt = ev?.opts[al.a.slot];
+      if (opt) {
+        opt.apply({ w, x: al.a.x, z: al.a.z, fight: (elites) => { r.state = 'active'; this.clearDoorway(r, w); this.setRoomDoors(r, false); this.spawnCombat(r, w, elites); } });
+        sfx(opt.risk ? 'eventRisk' : 'eventSafe');
+        w.particles.ring(al.a.x, 0.2, al.a.z, opt.risk ? 0xff6080 : 0x80ffb0, 2.2, 26);
+        w.ui.floatText(opt.icon, al.a.x, 2.4, al.a.z, 'ping');
+      }
     } else if (al.a.kind === 'curse') {
       w.curse = S.curseDamage;
       sfx('roar', 0.6);
@@ -933,6 +942,8 @@ export class Dungeon {
     const al = this.altars[i];
     if (!al || al.used) return;
     al.used = true;
+    // 🎲 이벤트 방: 하나를 고르면 옆 제단도 꺼진다
+    if (al.a.kind === 'event') for (const o of this.altars) if (o !== al && o.a.room === al.a.room && !o.used) { o.used = true; ((o.top as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(0x40404a); }
     ((al.top as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(0x40404a);
     w.particles.burst(al.a.x, 1.3, al.a.z, ALTAR_COLOR[al.a.kind], 30, 3, 0.14, 0.7, 3);
   }
@@ -945,6 +956,7 @@ export class Dungeon {
       const it = S.shop[al.a.slot];
       return `${it.name} · 동전 ${it.cost}\n${it.desc}${w.stats.coins < it.cost ? ' (동전 부족)' : ''}${bar}`;
     }
+    if (al.a.kind === 'event') { const o = EVENTS[this.rooms[al.a.room]?.eventId ?? 0]?.opts[al.a.slot]; return o ? `${o.icon}\n${o.text}${bar}` : ''; }
     if (al.a.kind === 'curse') return `저주 제단 — 올라서면\n경험치 +${CONFIG.tree.xp.curse} · 다음 갈래 둘 다 + 이 지역에서 받는 피해 +${Math.round((S.curseDamage - 1) * 100)}%${bar}`;
     return `도전 제단 — 올라서면 시작\n${S.challengeTime}초 안에 모두 처치 → 경험치 +${CONFIG.tree.xp.challenge} + 동전 ${S.challengeCoins}${bar}`;
   }

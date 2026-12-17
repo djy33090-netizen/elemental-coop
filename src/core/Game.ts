@@ -38,6 +38,9 @@ import { blessById, rollBlessings } from '../content/blessings';
 import { runTitles } from '../progression/Titles';
 import { pairMastery } from '../progression/PairMastery';
 import { trueEnd } from '../progression/TrueEnd';
+import { BossEx } from '../entities/BossEx';
+import { StarCatch } from '../ui/StarCatch';
+import { VARIANTS, parseStaff } from '../content/variants';
 import { auditScenes, allScenePlays } from '../story/Director';
 import { Pet } from '../coop/Pet';
 import { skinPlayer } from '../players/Skin';
@@ -793,7 +796,7 @@ export class Game {
     for (const p of w.players) { p.maxHp = Math.round(p.maxHp * B.hp * well.m.maxHp); p.hp = p.maxHp; p.mods.damage *= B.damage; }
     this.upLog = [];
     this.applyPerks();
-    w.bless = ''; w.swapBonus = false;
+    w.bless = ''; w.swapBonus = false; w.starBuff = w.starOn = false; this.campStarDone = -1;
     if (s.bless) this.applyBless(s.bless, false);
     this.rescued = (s.rescued ?? []).slice();
     // 🌳 레벨·스킬트리
@@ -1300,6 +1303,7 @@ export class Game {
     this.campUndo(c, control);
     this.campSwap(c, kinds, floor, control);
     this.campRoute(c, floor, control);
+    this.campStars(c);
     if (!control) return;
     this.state = 'camp';
     c.onLeave = () => {
@@ -1365,6 +1369,24 @@ export class Game {
         this.camp?.note(msg);
       });
     }
+  }
+  /** 🌠 야영 미니게임: 별똥별 잡기 (각자 화면) → 성공하면 다음 지역 동안 피해 +6% (둘 다) */
+  private stars: StarCatch | null = null;
+  private campStarDone = -1;
+  private campStars(c: Camp) {
+    if (this.campStarDone === this.world.floor) return;
+    const b = c.addButton('🌠', () => {
+      if (this.stars || this.campStarDone === this.world.floor) return;
+      b.remove();
+      this.stars = new StarCatch(this.container, (_n, ok) => {
+        this.stars = null;
+        this.campStarDone = this.world.floor;
+        if (!ok) return;
+        if (this.role === 'guest') this.net?.send({ t: 'mg' });
+        else this.world.starBuff = true;
+        this.camp?.note('🌠 ⭐');
+      });
+    });
   }
   /** 🗺️ 진엔딩 후: 다음 지역을 두 곳 중에서 고른다 (방장·혼자) */
   private campRoute(c: Camp, floor: number, control: boolean) {
@@ -1458,6 +1480,7 @@ export class Game {
   }
 
   private closeCamp() {
+    this.stars?.close(); this.stars = null;
     const c = this.camp;
     if (!c) return;
     c.onLeave = () => {};
@@ -1471,6 +1494,10 @@ export class Game {
     w.floor++;
     w.stats.floor = w.floor;
     for (const p of w.players) { if (p.downed) p.revive(w, 0.5); else p.heal(p.maxHp * 0.5, w); }
+    // 🌠 별똥별 힘: 지난 지역 것은 빼고, 이번 야영에서 잡았으면 이번 지역 동안
+    const SB = CONFIG.camp.stars.buff;
+    if (w.starOn) { for (const p of w.players) p.mods.damage /= SB; w.starOn = false; }
+    if (w.starBuff) { for (const p of w.players) p.mods.damage *= SB; w.starOn = true; w.starBuff = false; }
     this.buildFloor();
     this.saveNow();
     sfx('portal');
@@ -1730,6 +1757,7 @@ export class Game {
     this.together.auto = !this.role && this.mode === 'solo';
     this.together.update(dt, w);
     w.mech?.hostUpdate(dt, w);
+    this.bossEx.update(dt, w, w.hard || trueEnd.seen());
     if (this.pet && w.players[0]) { const p0 = w.players[this.role ? 0 : this.mode === 'solo' ? this.active : 0]; this.pet.update(dt, p0.x, p0.z, p0.y); }
     // 엔딩: 마지막 보스를 쓰러뜨리고 잠시 뒤 (대화가 끝나면) 승리 화면
     this.storyBossPhases();
@@ -2344,8 +2372,12 @@ export class Game {
 
   private makePlayer(k: Kind, i: number, staffId: string) {
     const p = createPlayer(k, i);
+    const [sid, isVar] = parseStaff(staffId);
+    staffId = sid;
     const sk = this.skinFor(i, k);
     if (sk) skinPlayer(p, sk);
+    else if (isVar) skinPlayer(p, VARIANTS[k].skin.id);
+    if (isVar) { p.variant = true; VARIANTS[k].apply(p); }
     stylizePlayer(p);
     addSilhouette(p.group, CONFIG.view.silhouette[i] ?? 0xffffff);
     const st = staffById(staffId) ?? staffById(defaultStaff(k));
@@ -2481,6 +2513,7 @@ export class Game {
 
   // 📍 핑 휠: 내 화면에 바로 그리고 친구에게 메시지 하나
   private pingWheel!: PingWheel;
+  private bossEx = new BossEx();
   private pingCd = 0;
   private sendPing(k: number) {
     const w = this.world, p = w.players[this.me];
@@ -2817,6 +2850,7 @@ export class Game {
       case 'blc': if (this.role === 'guest') this.showBlessCards(m.c as string[], false); break;
       case 'bl': if (this.role === 'guest') this.applyBless(m.id as string, true); break;
       case 'ro': if (this.role === 'guest') setRunOrder(m.o as RegionId[]); break;
+      case 'mg': if (this.role === 'host') this.world.starBuff = true; break;
       case 'pg': this.showPing(m as unknown as { k: number; x: number; z: number; e: number; p: number }); break;
       case 'rx': {
         const R = REACTIONS[m.id as ReactionId];
@@ -2884,7 +2918,7 @@ export class Game {
     this.kinds = kinds;
     this.staffs = staffs;
     if (m.fresh) this.startTutorial();
-    if (m.fresh || w.players.length !== kinds.length || kinds.some((k, i) => w.players[i].kind !== k || w.players[i].staffId !== (staffById(staffs[i])?.id ?? ''))) {
+    if (m.fresh || w.players.length !== kinds.length || kinds.some((k, i) => w.players[i].kind !== k || w.players[i].staffId !== (staffById(parseStaff(staffs[i])[0])?.id ?? '') || w.players[i].variant !== parseStaff(staffs[i])[1])) {
       w.stats = newStats();
       this.tele.reset();
       w.coop = newCoop();
