@@ -239,6 +239,27 @@ export const CONFIG = {
     whirl: { duration: 4, radius: 3.4, range: 9, every: 0.4, damage: 10, pull: 5, wet: 4 },
     ultPerDamage: 0.17,
   },
+  /** 🐢 토닥 (거북이 치유사): 💧 물 원소. 짝을 낫게 하고 지켜 준다 */
+  turtle: {
+    hp: 115,
+    speed: 4.9,
+    color: 0x5aa86a,
+    /** 기본 공격 치유 방울: 적은 적시고, 지나가다 짝을 스치면 heal만큼 회복 (radius) */
+    shot: { cooldown: 0.42, damage: 8, speed: 15, range: 9, wet: 2.5, heal: 4, radius: 1.3 },
+    /** 치유의 샘: time초 동안 원 안 동료 초당 heal 회복, 적은 every초마다 피해 */
+    spring: { cooldown: 10, radius: 2.4, range: 8, time: 5, heal: 6, every: 0.5, damage: 6, wet: 2 },
+    /** 등껍질 굴리기: 앞으로 dist칸 굴러가며 부딪힌 적 피해·밀기 */
+    roll: { cooldown: 6, dist: 5, time: 0.35, damage: 22, radius: 1, knock: 5, wet: 3 },
+    /** 물 방패: 나와 range칸 안 짝에게 보호막 (time초) */
+    guard: { cooldown: 11, shield: 30, time: 6, range: 8 },
+    /** 등껍질 숨기: 나에게 큰 보호막 + 주변 적 밀어내기 */
+    hide: { cooldown: 9, shield: 55, time: 4, radius: 2.2, knock: 6, damage: 12, wet: 2 },
+    /** 궁극기 생명의 비: 원 안 동료 크게 회복 + 쓰러진 동료 일으키기 */
+    rain: { radius: 5, heal: 60, revive: 0.5, wet: 4, damage: 20 },
+    /** 궁극기 거북 요새: 모든 동료 보호막 + 주변 적 밀어내기·기절 */
+    fort: { shield: 60, time: 6, radius: 3.5, knock: 8, stun: 1.2, damage: 24, wet: 3, boss: 0.3 }, // boss: 보스 기절 배율
+    ultPerDamage: 0.2,
+  },
   /** lock: 궁극기를 쓰고 이 시간(× 궁극기 길이) 동안은 주는 피해로 게이지가 차지 않는다 (궁극기가 스스로 다시 채워 끝없이 이어지지 않게) */
   ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */, lock: 6 },
   /** 🎨 가볍게 예쁘게: 가짜 그림자(진하기·최대 수·캐릭터 반지름) · 빛 점(최대·크기·밝기) · 풀 흔들림 · 테두리 빛 · 외곽선(두께·이보다 큰 부위만) */
@@ -291,7 +312,7 @@ export const CONFIG = {
   /** 🌠 야영 미니게임 (별똥별 잡기): time초 · every초마다 하나 · 낙하 속도(화면 높이/초) · 목표 · 다음 지역 피해 ×buff */
   camp: { stars: { time: 10, every: 0.55, speed: [0.35, 0.6] as [number, number], goal: 8, buff: 1.06 } },
   /** 🎨 캐릭터 변형 (content/variants.ts) */
-  variants: { fire: { burn: 1.3 }, ice: { freeze: 1.25 }, warrior: { armor: 0.9 }, nova: { atk: 1.12 }, terra: { hp: 1.15 }, wind: { speed: 1.12 }, owl: { basic: 1.15 }, octo: { wet: 1.5 } },
+  variants: { fire: { burn: 1.3 }, ice: { freeze: 1.25 }, warrior: { armor: 0.9 }, nova: { atk: 1.12 }, terra: { hp: 1.15 }, wind: { speed: 1.12 }, owl: { basic: 1.15 }, octo: { wet: 1.5 }, turtle: { hp: 1.15 } },
   /** 👑 보스 EX (어려움 모드·진엔딩 후): 체력 at 아래에서 first초 뒤부터 every초마다 EX 패턴. 예고 warn초 */
   bossEx: { on: true, at: 0.5, first: 2, every: 7, warn: 1.1, damage: 22, rain: 3, rainR: 1.4, rainSpread: 2.4, crossLen: 14, crossW: 1.6, novaR: 5.5, chaseR: 1.5, chaseGap: 0.7 },
   /** 💞 짝 숙련도: 함께 깬 지역 수가 tiers에 닿으면 [합체 궁극기 커짐, 합체 궁극기 무지개, 짝 꾸미기] */
@@ -325,7 +346,9 @@ export const CONFIG = {
     terra: { still: 0.6, mul: 0.75 }, // still초 제자리면 받는 피해 배율
     wind: { range: 7, speed: 1.12 }, // 산들 주변 range칸 안 동료(+산들) 이동 속도 배율
     owl: { charges: 3 }, // 짝이 스킬을 쓰면 부엉이의 다음 화살 charges발에 짝 원소가 실린다
-    octo: { mul: 1.15 }, // 말랑이 적신 적은 짝에게 맞을 때 피해 배율
+    octo: { mul: 1.15 },
+    turtle: { range: 4, heal: 1.5 }, // 토닥 range칸 안 짝은 초당 heal 회복
+ // 말랑이 적신 적은 짝에게 맞을 때 피해 배율
   },
 
   // ── 상태이상 ──
@@ -386,6 +409,7 @@ export const CONFIG = {
     mud: { damage: 14, radius: 3, stun: 1.2, press: 4, gauge: 14 }, // 💧+🪨 진흙탕: 기절 + 압박
     squall: { damage: 12, radius: 3.4, knock: 5, wet: 3, gauge: 14 }, // 💧+🌀 소나기 폭풍: 주변 적을 적시고 밀어냄
     splash: { damage: 26, radius: 2.8, knock: 6, stun: 0.5, gauge: 14 }, // 💧 젖음 + 강타
+    deluge: { damage: 20, radius: 3.2, knock: 5, wet: 6, gauge: 14 }, // 💧+💧 큰 물난리: 주변 적을 쓸어내고 오래 적심
     unison: { damage: 40, radius: 5, pulses: 3, every: 0.5 }, // 불멍+빙냥 말고 다른 두 사람의 합체 궁극기
     lockout: 0.25, // 같은 적에게 반응이 연달아 터지지 않는 시간
   },
@@ -751,9 +775,10 @@ export const CONFIG = {
       wind: { mode: 'dodge', tiles: 4 },
       owl: { mode: 'dodge', tiles: 4 },
       octo: { mode: 'dodge', tiles: 4 },
+      turtle: { mode: 'dodge', tiles: 3 },
     } as Record<string, { mode: 'dash' | 'dodge' | 'blink'; tiles: number }>,
     /** 몸으로 바람을 막는 캐릭터 (방패를 든 곰돌) */
-    bodyBlock: ['warrior', 'owl', 'octo'] as string[],
+    bodyBlock: ['warrior', 'owl', 'octo', 'turtle'] as string[],
   },
   /** 이야기: 전투 말풍선과 관계 */
   /** 소리: 긴박감 */
@@ -1253,6 +1278,23 @@ export const CONFIG = {
       /** 9a 젖은 적에게 말랑 피해 / 9b 젖은 적을 짝이 때리면 말랑 궁극기 게이지 */
       wet9: 1.3, ult9: 1.5,
       /** 10a 궁극기 피해 / 10b 궁극기 지속·크기 */
+      ult10: 1.4, long10: 1.5,
+    },
+    /** 🐢 거북이: A 샘물(낫게 하기) · B 등껍질(지켜 주기) */
+    turtle: {
+      /** 3a 첫 스킬 효과(샘 회복·굴리기 피해) / 3b 첫 스킬 크기(샘 반지름·굴리는 거리) */
+      power3: 1.5, big3: 1.4,
+      /** 4a 치유 방울 회복량 */
+      heal4: 1.8,
+      /** 6a 보호막 양 / 6b 보호막 시간·밀어내기 피해 */
+      shield6: 1.5, power6: 1.6,
+      /** 7a 방울 한 발 더(사이 각도) / 7b 방울이 짝을 스치는 거리 */
+      twin7: 0.16, reach7: 1.8,
+      /** 8a 짝이 상태이상을 건 적에게 피해 / 8b 회복받은 짝 피해 (time초) */
+      mate8: 1.4, cheer8: { mul: 1.2, time: 4 },
+      /** 9a 젖은 적에게 피해 / 9b 짝을 회복시키면 궁극기 게이지 (회복 1당) */
+      wet9: 1.3, ult9: 0.15,
+      /** 10a 궁극기 효과 / 10b 궁극기 크기·지속 */
       ult10: 1.4, long10: 1.5,
     },
   },

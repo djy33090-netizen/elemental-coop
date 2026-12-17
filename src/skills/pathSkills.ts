@@ -9,6 +9,7 @@ import { iceSpear } from './iceSkills';
 import { fireAfterUlt } from './fireTree';
 import { owlMarkMul, owlHit } from './owlSkills';
 import { octoHit } from './octoSkills';
+import { turtleHit } from './turtleSkills';
 import type { SkillDef } from './Skill';
 import type { Player } from '../players/Player';
 import type { World, DamageOpts } from '../core/World';
@@ -467,6 +468,7 @@ export function pathHit(e: Enemy, o: DamageOpts, w: World, reacted: boolean): nu
   const k = by.kind;
   if (k === 'owl') m *= owlHit(e, o, by);
   m *= octoHit(e, o, by, w);
+  m *= turtleHit(e, o, by, w);
   if (k === 'ice') {
     if (by.has('L4a') && (s.chill > 0 || s.frozen > 0)) m *= C().ice.crit;
     if (o.chill) o.chill *= iceChillMul(by, w);

@@ -15,6 +15,7 @@ import type { CharacterDef, CharacterId } from '../content/characters/types';
 import type { Element } from '../status/Status';
 import { TREES, type TreeFlag } from '../content/skilltree';
 import { treeAfterCast } from '../skills/treeFx';
+import { turtleTick } from '../skills/turtleSkills';
 import { hasPath, pathLocked, isFull } from '../content/paths';
 
 export interface PlayerMods {
@@ -502,6 +503,7 @@ export abstract class Player extends Actor {
     this.addUlt(CONFIG.ult.passive * dt, w);
     if (this.ultLockT > 0) this.ultLockT -= dt;
     if (this.mods.regen) this.hp = Math.min(this.maxHp, this.hp + this.mods.regen * dt);
+    if (this.kind === 'turtle') turtleTick(this, w, dt); // 🐢 느긋한 곁
     if (this.falling > 0) {
       this.falling -= dt;
       this.y -= dt * 9;

@@ -6,13 +6,14 @@ import { terra } from './terra';
 import { sylph } from './sylph';
 import { owl } from './owl';
 import { octo } from './octo';
+import { turtle } from './turtle';
 import { Hero } from '../../players/Hero';
 import type { CharacterDef, CharacterId } from './types';
 
 export type { CharacterDef, CharacterId, Ability } from './types';
 
 /** 선택 화면에 나오는 순서 */
-export const CHARACTERS: CharacterDef[] = [luca, ciel, warrior, nova, terra, sylph, owl, octo];
+export const CHARACTERS: CharacterDef[] = [luca, ciel, warrior, nova, terra, sylph, owl, octo, turtle];
 
 export const characterById = (id: string) => CHARACTERS.find((c) => c.id === id);
 export const charDef = (id: CharacterId) => characterById(id)!;

@@ -60,6 +60,8 @@ function timing(p: Player): { d: number; at: number } {
     case 'song': return { d: P.wind.song.time * L, at: pre };
     case 'arrowRain': return { d: CONFIG.owl.rain.duration * L * (p.has('L10b') ? P.owl.long10 : 1), at: pre };
     case 'moon': return { d: CONFIG.owl.moon.gap * CONFIG.owl.moon.shots, at: pre };
+    case 'tFort': return { d: CONFIG.turtle.fort.time * L * (p.has('L10b') ? P.turtle.long10 : 1), at: pre };
+    case 'lifeRain': return { d: 0, at: 0.5 };
     case 'tide': return { d: CONFIG.octo.tide.range / CONFIG.octo.tide.speed, at: pre };
     case 'whirl': return { d: CONFIG.octo.whirl.duration * L * (p.has('L10b') ? P.octo.long10 : 1), at: pre };
     default: return { d: 0, at: pre };

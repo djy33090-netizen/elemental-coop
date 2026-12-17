@@ -8,7 +8,7 @@ import type { Player } from '../players/Player';
 export type ReactionId = 'steam' | 'shatter' | 'frostbreak' | 'vapor' | 'crush' | 'fusion'
   | 'plasma' | 'lava' | 'conduct' | 'permafrost' | 'magnet' | 'overload' | 'rupture' | 'unison'
   | 'firewhirl' | 'frostgale' | 'thunderhead' | 'sandstorm' | 'tempest'
-  | 'boil' | 'flashfreeze' | 'surge' | 'mud' | 'squall' | 'splash';
+  | 'boil' | 'flashfreeze' | 'surge' | 'mud' | 'squall' | 'splash' | 'deluge';
 
 export interface ReactionDef {
   id: ReactionId;
@@ -76,6 +76,8 @@ export const REACTION_DEFS: ReactionDef[] = [
     desc: '젖은 적에게 바람, 또는 휩쓸린 적에게 물. 비바람이 몰아쳐 주변 적을 모두 적시고 밀어낸다' },
   { id: 'splash', name: 'BIG SPLASH!', kr: '물보라 강타', combo: '💧 젖음 + 🛡️ 강타', kind: 'detonate', color: 0x6ab8ff, cls: 'r-splash', sfx: [['splash', 1], ['heavyHit', 0.6]], shake: 0.55, hitstop: 0.07,
     desc: '동료가 적신 적을 강타로 터뜨린다. 물보라가 튀며 주변 적을 넘어뜨린다' },
+  { id: 'deluge', name: 'DELUGE!', kr: '큰 물난리', combo: '💧 + 💧', kind: 'element', color: 0x3a88e8, cls: 'r-deluge', sfx: [['splash', 1], ['octoWave', 0.6]], shake: 0.5, hitstop: 0.05,
+    desc: '짝이 적신 적에게 또 물. 물이 넘쳐 주변 적을 모두 쓸어내고 흠뻑 적신다' },
   { id: 'unison', name: 'UNISON BURST!', kr: '합체 궁극기', combo: '아무 두 동료 궁극기', kind: 'fusion', color: 0xffffff, cls: 'r-unison', sfx: [['explode', 1], ['charge', 0.6]], shake: 1, hitstop: 0.1,
     desc: '협동 게이지가 가득 찼을 때 붙어서 둘이 동시에 궁극기. 두 사람의 원소가 섞인 큰 폭발이 세 번 터진다' },
   { id: 'fusion', name: 'ABSOLUTE VORTEX!', kr: '극한의 소용돌이', combo: '🔥 불멍 + ❄️ 빙냥 궁극기', kind: 'fusion', color: 0xff80ff, cls: 'r-fusion', sfx: [], shake: 1, hitstop: 0.12,
@@ -130,6 +132,7 @@ export const RULES: { id: ReactionId; when(h: HitInfo): boolean }[] = [
   { id: 'flashfreeze', when: (h) => (h.element === 'ice' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.chilled && h.other(h.s.chillBy)) },
   { id: 'surge', when: (h) => (h.element === 'lightning' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.shock > 0 && h.other(h.s.shockBy)) },
   { id: 'mud', when: (h) => (h.element === 'earth' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.press > 0 && h.other(h.s.pressBy)) },
+  { id: 'deluge', when: (h) => h.element === 'water' && h.s.wet > 0 && h.other(h.s.wetBy) },
   { id: 'squall', when: (h) => (h.element === 'wind' && h.s.wet > 0 && h.other(h.s.wetBy)) || (h.element === 'water' && h.s.gust > 0 && h.other(h.s.gustBy)) },
 ];
 
@@ -141,7 +144,7 @@ export const PAIR_REACTIONS: Record<string, ReactionId[]> = {
   'fire+ice': ['steam', 'shatter', 'vapor'], 'fire+lightning': ['plasma'], 'earth+fire': ['lava'], 'ice+lightning': ['conduct'], 'earth+ice': ['permafrost'], 'earth+lightning': ['magnet'],
   'fire+wind': ['firewhirl'], 'ice+wind': ['frostgale'], 'lightning+wind': ['thunderhead'], 'earth+wind': ['sandstorm'],
   'fire+heavy': ['crush'], 'heavy+ice': ['shatter', 'frostbreak'], 'heavy+lightning': ['overload'], 'earth+heavy': ['rupture'], 'heavy+wind': ['tempest'],
-  'fire+water': ['boil'], 'ice+water': ['flashfreeze'], 'lightning+water': ['surge'], 'earth+water': ['mud'], 'water+wind': ['squall'], 'heavy+water': ['splash'],
+  'fire+water': ['boil'], 'ice+water': ['flashfreeze'], 'lightning+water': ['surge'], 'earth+water': ['mud'], 'water+wind': ['squall'], 'heavy+water': ['splash'], 'water+water': ['deluge'],
 };
 const pairKey = (a: IceHitter, b: IceHitter) => [a, b].sort().join('+');
 export function pairReactions(a: IceHitter, b: IceHitter): ReactionId[] { return PAIR_REACTIONS[pairKey(a, b)] ?? []; }

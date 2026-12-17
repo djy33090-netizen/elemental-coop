@@ -688,6 +688,7 @@ canvas { display: block; }
 .r-surge b { color: #f0f8ff; -webkit-text-stroke: 1px #2a6ac0; text-shadow: 0 0 8px #70c8ff; }
 .r-mud b { color: #f4e8d8; -webkit-text-stroke: 1px #5a3a1a; text-shadow: 0 0 8px #8a6a4a; }
 .r-squall b { color: #f0fcff; -webkit-text-stroke: 1px #3a7a90; text-shadow: 0 0 8px #9ad8f0; }
+.r-deluge b { color: #f0f8ff; -webkit-text-stroke: 1px #1a4a9a; text-shadow: 0 0 8px #3a88e8; }
 .r-splash b { color: #f0f8ff; -webkit-text-stroke: 1px #2a6ab0; text-shadow: 0 0 8px #6ab8ff; }
 
 /* ✨ 패시브 */

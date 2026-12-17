@@ -42,6 +42,14 @@ export const FUSIONS: FusionDef[] = [
   { pair: ['octo', 'terra'], name: '대홍수', reaction: 'unison' },
   { pair: ['octo', 'wind'], name: '태풍', reaction: 'unison' },
   { pair: ['octo', 'owl'], name: '물방울 화살비', reaction: 'unison' },
+  { pair: ['fire', 'turtle'], name: '따뜻한 온천', reaction: 'unison' },
+  { pair: ['ice', 'turtle'], name: '얼음 등껍질', reaction: 'unison' },
+  { pair: ['turtle', 'warrior'], name: '철벽 형제', reaction: 'unison' },
+  { pair: ['nova', 'turtle'], name: '번개 샘물', reaction: 'unison' },
+  { pair: ['terra', 'turtle'], name: '숲의 샘', reaction: 'unison' },
+  { pair: ['turtle', 'wind'], name: '단비 바람', reaction: 'unison' },
+  { pair: ['owl', 'turtle'], name: '등에 탄 사수', reaction: 'unison' },
+  { pair: ['octo', 'turtle'], name: '바다 친구', reaction: 'unison' },
 ];
 
 export function fusionFor(a: CharacterId, b: CharacterId): FusionDef {

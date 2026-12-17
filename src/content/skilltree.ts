@@ -123,6 +123,15 @@ export const TREES: Record<CharacterId, CharTree> = {
     ultUp: { name: '큰 해일', desc: '해일이 더 넓어진다' },
     likes: ['st2', 'sk1'],
   },
+  turtle: {
+    s1: 1, s2: 2,
+    up1: { name: '넓은 샘', desc: '치유의 샘이 더 넓어진다' },
+    up2: { name: '두꺼운 방패', desc: '물 방패가 더 많이 막는다' },
+    v1: [{ name: '치유의 샘', desc: '원 안 동료가 낫는다' }, { name: '등껍질 굴리기', desc: '굴러가며 적을 밀어낸다' }],
+    v2: [{ name: '물 방패', desc: '나와 짝에게 보호막' }, { name: '등껍질 숨기', desc: '나에게 큰 보호막' }],
+    ultUp: { name: '큰 생명의 비', desc: '생명의 비가 더 넓게 내린다' },
+    likes: ['st2', 'sk1'],
+  },
 };
 
 const D = () => CONFIG.tree.duel;

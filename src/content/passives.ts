@@ -21,6 +21,7 @@ export const PASSIVES: Record<CharacterId, PassiveDef> = {
   terra: { name: '뿌리 내리기', icon: '🌱', desc: `${P.terra.still}초 동안 제자리에 있으면 받는 피해 -${Math.round((1 - P.terra.mul) * 100)}%` },
   wind: { name: '순풍', icon: '🍃', desc: `산들과 가까이 있는 동료도 함께 이동 속도 +${Math.round((P.wind.speed - 1) * 100)}%` },
   octo: { name: '촉촉함', icon: '💧', desc: `말랑이 적신 적은 짝에게 맞을 때 피해 +${Math.round((P.octo.mul - 1) * 100)}%` },
+  turtle: { name: '느긋한 곁', icon: '🌿', desc: `토닥 ${P.turtle.range}칸 안 짝은 초당 ${P.turtle.heal}씩 체력이 찬다` },
   owl: { name: '원소 깃', icon: '🪶', desc: `짝이 스킬을 쓰면 콕콕의 다음 화살 ${P.owl.charges}발에 짝의 원소가 실린다` },
 };
 

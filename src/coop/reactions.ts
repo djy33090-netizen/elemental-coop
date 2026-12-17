@@ -287,10 +287,21 @@ const EFFECTS: Partial<Record<ReactionId, (e: Enemy, element: Element, w: World,
     swirl(e, w, 0x9ad8f0, C.radius);
     for (const o of near(e, w, C.radius)) {
       w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'squall', noReact: true, knock: o === e ? 0 : C.knock, fromX: e.x, fromZ: e.z, big: o === e });
-      if (!o.dead) applyWet(o, w, null, C.wet);
+      if (!o.dead) applyWet(o, w, by ?? null, C.wet);
     }
     trigger('squall', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
     return { mult: 1, consumed: true };
+  },
+  deluge: (e, _el, w, by) => {
+    const C = CONFIG.reactions.deluge;
+    w.particles.fx('water_big', e.x, 0.5, e.z, 1.6);
+    w.particles.ring(e.x, 0.15, e.z, 0x3a88e8, C.radius * rScale, 28);
+    for (const o of near(e, w, C.radius)) {
+      w.damageEnemy(o, C.damage * (by?.mods.damage ?? 1), { by, element: 'none', kind: 'deluge', noReact: true, knock: o === e ? 0 : C.knock, fromX: e.x, fromZ: e.z, big: o === e });
+      if (!o.dead) applyWet(o, w, by ?? null, C.wet);
+    }
+    trigger('deluge', e.x, e.y + e.height + 0.6, e.z, w, C.gauge);
+    return { mult: 1.2, consumed: true };
   },
   splash: (e, _el, w, by) => {
     const C = CONFIG.reactions.splash;
