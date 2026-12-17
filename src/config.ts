@@ -32,7 +32,7 @@ export const CONFIG = {
     bossOverview: 2.2,
   },
   /** 시야: 가림 벽 반투명 · 안 가 본 방 어둡게 */
-  view: {
+  view: { wipe: 0.7, letterbox: 0.6, 
     /** 🏷️ 머리 위 이름표 높이 (캐릭터 발에서) */
     plateY: 1.75,
     /** 미니어처 흐림: amount(픽셀 단위 흐림 세기), focus(또렷한 가로 띠 위치 0~1) */
@@ -181,6 +181,10 @@ export const CONFIG = {
   },
   /** lock: 궁극기를 쓰고 이 시간(× 궁극기 길이) 동안은 주는 피해로 게이지가 차지 않는다 (궁극기가 스스로 다시 채워 끝없이 이어지지 않게) */
   ult: { max: 100, passive: 1.2 /* 초당 자연 충전 */, lock: 6 },
+  /** 🎨 가볍게 예쁘게: 가짜 그림자(진하기·최대 수·캐릭터 반지름) · 빛 점(최대·크기·밝기) · 풀 흔들림 · 테두리 빛 · 외곽선(두께·이보다 큰 부위만) */
+  cheapFx: { shadowAlpha: 0.42, shadowMax: 80, shadowPlayer: 0.42, glowMax: 120, glowSize: 1.6, glowGain: 0.7, sway: 0.25, rim: 0.55, outline: 0.035, outlineMin: 0.3,
+    /** 폰: 실시간 그림자·진짜 블룸 대신 가짜 그림자·빛 점 (더 가볍다) */
+    touchCheap: true },
   /** 📊 재미 기록: 최근 몇 판 · 판당 전투 수 · 웨이브 사이 빈틈(초) · 이보다 짧은 전투는 빼기 · 프레임 묶음(초) · 떨어짐 거리(칸) · 목표치 */
   telemetry: { keep: 20, maxSegs: 120, gap: 2.5, minFight: 3, window: 0.5, apart: 7,
     goal: { normal: [20, 40], raid: [60, 90], boss: [90, 150], fps: 50 } },
@@ -955,7 +959,7 @@ export const CONFIG = {
   /** 🎬 엔딩: 장면별 길이(초) · 마지막 제목 머무는 시간 */
   ending: { shots: [5.5, 6, 5.5, 5.5, 6.5], titleHold: 3.5 },
   /** ✨ 파티클 예산: [컴퓨터, 폰] 최대 개수 · 레시피 배율. 3단계 이상 품질을 낮추면 lowMul을 더 곱한다 */
-  particles: { cap: [2000, 1100], mul: [1, 0.65], lowMul: 0.6, lowQ: 0.6 },
+  particles: { cap: [2000, 400], mul: [1, 0.65], lowMul: 0.6, lowQ: 0.6 },
   /** 📉 자동 품질 (렉이 안 걸리는 게 먼저): 0.5초마다 재서 slowFps 아래이거나 spikeMs보다 긴 프레임이 spikes번 이상이면
    *  hold초만 이어져도 한 단계 낮춘다 (다시 올리지 않는다). 단계: 1 그림자 2프레임에 한 번 · 2 해상도 pr[0] · 3 빛 번짐·AO 끔
    *  · 4 해상도 pr[1] · 5 그림자 끔 · 6 해상도 pr[2]·파티클 더 줄임.

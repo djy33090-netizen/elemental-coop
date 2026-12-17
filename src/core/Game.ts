@@ -71,6 +71,7 @@ import { worldSave } from '../progression/RunSave';
 import { Hud } from '../ui/Hud';
 import { UpgradeMenu, CharSelect, Lobby, titleScreen, resultScreen, metaScreen, confirmBox, type Mode, type Kind } from '../ui/Menus';
 import { Net, type NetMsg } from '../net/Net';
+import { BlobShadows, GlowPoints, stylizePlayer, swayTime } from '../render/CheapFx';
 import { Telemetry, type FightKind } from '../progression/Telemetry';
 import { telemetryChart } from '../ui/TelemetryChart';
 import { UltFx, ultEvent, type UltEvt } from '../render/UltFx';
@@ -219,6 +220,8 @@ export class Game {
   ultFx!: UltFx;
   /** 📊 재미 기록 (전투 시간·피해·반응·프레임) */
   tele = new Telemetry();
+  private blobs!: BlobShadows;
+  private glows!: GlowPoints;
   private teleHp: number[] = [];
   /** 실제 프레임 시간 (자르지 않은 값, 기록용) */
   private rawDt = 0;
@@ -324,6 +327,8 @@ export class Game {
     this.hud.setCamera(this.rig.camera);
     this.world.ui = this.hud;
     this.ultFx = new UltFx(this.scene, this.rig, container);
+    this.blobs = new BlobShadows(this.scene);
+    this.glows = new GlowPoints(this.scene);
     // 💥 궁극기 이벤트 하나로 통일: 방장이 발동 순간 보내고, 자기 화면에도 같은 함수로 재생
     this.world.onUlt = (p) => {
       if (this.role === 'guest') return;
@@ -567,7 +572,8 @@ export class Game {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
       this.composer.setSize(window.innerWidth, window.innerHeight);
     }
-    const shadows = q !== 'low' && st < 5;
+    const cheap = this.touch && CONFIG.cheapFx.touchCheap;
+    const shadows = q !== 'low' && st < 5 && !cheap;
     // 1단계부터 그림자는 두 프레임에 한 번만 다시 그린다 (render에서 needsUpdate)
     this.renderer.shadowMap.autoUpdate = st < 1;
     if (this.renderer.shadowMap.enabled !== shadows) {
@@ -579,7 +585,7 @@ export class Game {
       });
     }
     if (this.ao) this.ao.enabled = q === 'high' && st < 3;
-    if (this.bloom) this.bloom.enabled = q !== 'low' && st < 3;
+    if (this.bloom) this.bloom.enabled = q !== 'low' && st < 3 && !cheap;
     if (this.tiltH) this.tiltH.enabled = q === 'high';
     if (this.tiltV) this.tiltV.enabled = q === 'high';
     // 폰 화면은 촘촘해서 '중간'에선 가장자리 다듬기(FXAA) 없이도 깔끔하다 → GPU 약 1/4 절약
@@ -2002,6 +2008,10 @@ export class Game {
       const halted = w.hitstopT > 0 || (this.pauseMenu.open && !this.role);
       w.particles.update(halted ? 0 : w.slowT > 0 && CONFIG.feel.slowMo ? dt * CONFIG.feel.finisher.scale : dt);
       this.ultFx.update(halted ? 0 : dt, w);
+      // 🎨 가짜 그림자(실시간 그림자가 꺼졌을 때) · 가짜 빛번짐(블룸이 꺼졌을 때) · 풀 흔들림
+      this.blobs.update(w, !this.renderer.shadowMap.enabled);
+      this.glows.update(w, !this.bloom?.enabled && settings.quality !== 'low');
+      swayTime.value += halted ? 0 : dt;
       if (this.state === 'play' && !this.pauseMenu.open) this.teleTick(this.rawDt);
       if (w.punch > 0) { this.rig.punch = Math.max(this.rig.punch, w.punch); w.punch = 0; }
       w.shakeT = Math.max(0, w.shakeT - dt * CONFIG.feel.shakeDecay * 0.3);
@@ -2222,6 +2232,7 @@ export class Game {
       w.dungeon.bossIntro = null;
       const span = Math.max(b.x1 - b.x0, b.z1 - b.z0) + 4;
       this.rig.overview(b.cx, b.cz, span * 0.62, CONFIG.camera.bossOverview);
+      this.hud.letterbox(Math.max(CONFIG.view.letterbox, CONFIG.camera.bossOverview));
     }
     const u = worldFx.uniforms;
     u.uCam.value.copy(this.rig.camera.position);
@@ -2235,6 +2246,7 @@ export class Game {
     const p = createPlayer(k, i);
     const sk = this.skinFor(i, k);
     if (sk) skinPlayer(p, sk);
+    stylizePlayer(p);
     addSilhouette(p.group, CONFIG.view.silhouette[i] ?? 0xffffff);
     const st = staffById(staffId) ?? staffById(defaultStaff(k));
     if (st && st.for === k) { p.slots[0] = slot(st); p.staffId = st.id; }

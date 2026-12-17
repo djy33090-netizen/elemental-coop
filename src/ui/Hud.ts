@@ -177,12 +177,30 @@ export class Hud {
   regionTitle(name: string, area: string, sub: string) {
     const el = this.regionEl ?? (this.regionEl = Object.assign(document.createElement('div'), { className: 'region-title' }));
     if (!el.parentElement) this.root.appendChild(el);
-    el.innerHTML = `<div class="rt-name">${name}</div><div class="rt-area">${area}</div><div class="rt-sub">${sub}</div>`;
+    void area; void sub; // 🎨 글자는 지역 이름 한 줄만
+    el.innerHTML = `<div class="rt-name">${name}</div>`;
+    // 원형 와이프: 까만 화면이 가운데부터 동그랗게 열린다
+    const wp = document.createElement('div');
+    wp.className = 'region-wipe';
+    this.root.appendChild(wp);
+    wp.animate?.([{ transform: 'translate(-50%,-50%) scale(0)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: CONFIG.view.wipe * 1000, easing: 'ease-in' }).finished.then(() => wp.remove(), () => wp.remove());
+    if (!wp.animate) wp.remove();
     el.classList.remove('show');
     void el.offsetWidth;
     el.classList.add('show');
   }
   private regionEl: HTMLDivElement | null = null;
+
+  /** 🎬 보스 등장: 위아래 검은 띠 (t초) */
+  letterbox(t: number) {
+    const el = document.createElement('div');
+    el.className = 'letterbox';
+    el.innerHTML = '<i></i><i></i>';
+    this.root.appendChild(el);
+    const k = Math.min(0.45, 0.3 / t);
+    el.animate?.([{ opacity: 1, '--lb': '0' } as Keyframe, { '--lb': '1', offset: k } as Keyframe, { '--lb': '1', offset: 1 - k } as Keyframe, { '--lb': '0' } as Keyframe], { duration: t * 1000 }).finished.then(() => el.remove(), () => el.remove());
+    if (!el.animate) setTimeout(() => el.remove(), t * 1000);
+  }
 
   banner(text: string, dur = 3) {
     this.bannerEl.innerHTML = text.replace(/\n/g, '<br>');

@@ -990,3 +990,9 @@ canvas { display: block; }
 /* 📊 결과 화면 구석 기록 그래프 */
 .telemetry { position: absolute; right: 10px; bottom: 10px; padding: 6px; border-radius: 8px; background: rgba(0,0,0,0.45); pointer-events: none; }
 .telemetry pre { margin: 4px 0 0; max-height: 30vh; overflow: auto; font-size: 10px; color: #dfe; text-align: left; pointer-events: auto; }
+/* 🎨 지역 입장 원형 와이프 · 보스 등장 레터박스 */
+.region-wipe { position: absolute; left: 50%; top: 50%; width: 260vmax; height: 260vmax; border-radius: 50%; box-shadow: 0 0 0 200vmax #000; pointer-events: none; z-index: 60; transform: translate(-50%,-50%) scale(1); }
+@property --lb { syntax: '<number>'; inherits: true; initial-value: 0; }
+.letterbox { position: absolute; inset: 0; pointer-events: none; z-index: 38; --lb: 0; }
+.letterbox i { position: absolute; left: 0; right: 0; height: calc(11vh * var(--lb)); background: #000; }
+.letterbox i:first-child { top: 0; } .letterbox i:last-child { bottom: 0; }

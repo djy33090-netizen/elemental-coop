@@ -1,5 +1,6 @@
 import { patchWorldMaterial } from '../render/WorldFx';
 import * as THREE from 'three';
+import { addSway } from '../render/CheapFx';
 import { boxesGeometry, type Box } from '../core/Voxel';
 import { Grid, Tile } from './Grid';
 import type { Room } from './Generator';
@@ -47,7 +48,10 @@ export class Decor {
     this.nature(grid, rooms, avoid, used, solid, flames, plants);
     if (plants.length) {
       // 풀·덩굴은 그림자를 드리우지 않는다 (가볍게)
-      const m = new THREE.Mesh(boxesGeometry(plants), patchWorldMaterial(new THREE.MeshLambertMaterial({ vertexColors: true })));
+      // 🌿 바람에 흔들리게 (셰이더만 — CPU 비용 없음)
+      const pg = boxesGeometry(plants), pm = patchWorldMaterial(new THREE.MeshLambertMaterial({ vertexColors: true }));
+      addSway(pg, plants.map((b) => ({ y: b[1], h: b[4] })), pm);
+      const m = new THREE.Mesh(pg, pm);
       m.receiveShadow = true;
       this.group.add(m);
     }

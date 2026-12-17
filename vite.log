@@ -4,3 +4,10 @@
 
   ➜  Local:   http://localhost:5180/
   ➜  Network: http://192.0.2.2:5180/  eth0
+5:42:30 AM [vite] (client) page reload src/config.ts
+5:42:30 AM [vite] (client) page reload src/core/Game.ts
+5:42:30 AM [vite] (client) page reload src/dungeon/Decor.ts
+5:43:11 AM [vite] (client) page reload src/ui/Hud.ts
+5:43:11 AM [vite] (client) page reload src/core/Game.ts
+5:43:11 AM [vite] (client) page reload src/config.ts
+5:43:11 AM [vite] (client) hmr update /src/style.css
