@@ -48,6 +48,7 @@ export function skillTreeHtml(players: Player[], level: number, preview = false)
     ];
     return `<div class="st-col ${p.kind}"><div class="st-name">${d.icon} ${p.displayName}</div>${rows.join('<div class="st-link"></div>')}</div>`;
   });
-  const lvText = level >= MAX_LEVEL ? `팀 레벨 ${level} ⭐ — 스킬트리 완성! 이제 레벨이 오를 때마다 숙련 강화(공격력·평타·스킬 충전 등)를 골라요` : `팀 레벨 ${level} — 다음: Lv ${level + 1}`;
+  const pu = CONFIG.autoGrow.pickUntil;
+  const lvText = level >= pu ? `팀 레벨 ${level} 🎓 — Lv${pu} 스킬 마스터! 이제 고르지 않아도 레벨마다 체력·피해·범위가 저절로 오르고, Lv6~10 갈래는 더 많이 고른 길로 저절로 배워요 (Lv7 스킬 충전 · Lv9 발사 개수 +1 · Lv11 평타 강화 …)` : `팀 레벨 ${level} — 다음: Lv ${level + 1} (Lv${pu}까지 갈래를 골라요)`;
   return `<div class="st-head">${lvText}</div><div class="st-cols">${cols.join('')}</div>`;
 }

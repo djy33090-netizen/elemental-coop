@@ -6,8 +6,8 @@ import type { CharacterId } from './characters/types';
 import type { UpgradeDef } from './types';
 import type { Player } from '../players/Player';
 
-export type MasteryId = 'power' | 'basic' | 'charge' | 'cdr' | 'hp' | 'ultq' | 'area';
-export const MASTERY_IDS: MasteryId[] = ['power', 'basic', 'charge', 'cdr', 'hp', 'ultq', 'area'];
+export type MasteryId = 'power' | 'basic' | 'charge' | 'cdr' | 'hp' | 'ultq' | 'area' | 'count';
+export const MASTERY_IDS: MasteryId[] = ['power', 'basic', 'charge', 'cdr', 'hp', 'ultq', 'area', 'count'];
 
 const M = () => CONFIG.mastery;
 const pc = (m: number) => `${Math.round(Math.abs(m - 1) * 100)}%`;
@@ -20,7 +20,11 @@ const TEXT: Record<MasteryId, () => { name: string; desc: string }> = {
   hp: () => ({ name: '❤️ 체력 강화', desc: `최대 체력 +${pc(M().hp)} (바로 회복)` }),
   ultq: () => ({ name: '🌟 궁극기 충전', desc: `궁극기 게이지가 ${pc(M().ultq)} 빨리 찬다` }),
   area: () => ({ name: '🌀 범위 강화', desc: `스킬 범위 +${pc(M().area)}` }),
+  count: () => ({ name: '✳️ 발사 개수 +1', desc: '기본 공격이 한 갈래 더 나간다' }),
 };
+
+/** 숙련 효과를 바로 적용 (레벨업 자동 성장도 이것을 쓴다). 돌려주는 값: 화면에 띄울 이름 */
+export function applyMastery(p: Player, id: MasteryId): string { apply(p, id); return TEXT[id]().name; }
 
 function apply(p: Player, id: MasteryId) {
   const C = M(), m = p.mods;
@@ -32,6 +36,7 @@ function apply(p: Player, id: MasteryId) {
     case 'hp': { const add = Math.round(p.maxHp * (C.hp - 1)); p.maxHp += add; p.hp = p.maxHp; break; }
     case 'ultq': m.ultCharge *= C.ultq; break;
     case 'area': m.areaMul *= C.area; break;
+    case 'count': m.multiShot += C.count; break;
   }
 }
 
@@ -39,6 +44,7 @@ function apply(p: Player, id: MasteryId) {
 function open(p: Player, id: MasteryId) {
   if (id === 'charge') return p.mods.charges <= 0;
   if (id === 'cdr') return p.mods.cdAll > M().cdFloor + 0.001;
+  if (id === 'count') return false; // 고르는 카드로는 안 나온다 (자동 성장 전용)
   return true;
 }
 

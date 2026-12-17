@@ -7,12 +7,12 @@ import { Guardian } from '../entities/Guardians';
 import { makeFloorBoss, type FloorBossKind } from '../entities/BossFactory';
 import { audio, sfx, type Sfx, type Track } from './Audio';
 import { tickPassives, PASSIVES } from '../content/passives';
-import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, pickOf, lastPathLv, flagOf, pathName, isFull } from '../content/paths';
+import { hasPath, nextPathLv, pathCard, setPathRoster, refreshLoadout, aiSide, pickOf, lastPathLv, flagOf, pathName, isFull, PATHS, PATH_MAX } from '../content/paths';
 import { pathLog } from '../progression/PathLog';
 import { resetFireTree, updateFireTree } from '../skills/fireTree';
 import { resetPathFx, updatePathFx } from '../skills/pathSkills';
 import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, MAX_LEVEL, type TreeFlag } from '../content/skilltree';
-import { masteryCard, masteryChoices } from '../content/mastery';
+import { applyMastery, type MasteryId } from '../content/mastery';
 import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
 import { noteById } from '../content/buildings';
@@ -759,7 +759,7 @@ export class Game {
     w.curseBoth = !!s.curseBoth;
     this.pathNoted.clear();
     this.notePaths(false); // 이미 Lv10을 고른 저장이면 다시 세지 않는다
-    for (const p of w.players) { refreshLoadout(p); for (let l = 2; l <= w.team.level; l++) this.grow(p); }
+    for (const p of w.players) { refreshLoadout(p); for (let l = 2; l <= w.team.level; l++) this.grow(p, l); }
     // 예전 저장: 아직 안 고른 길 레벨이 있으면 다시 고르게
     if (!this.treeQueue.length && w.players.some((p) => nextPathLv(p, w.team.level))) this.treeQueue.push(w.team.level);
     this.cardUse = s.cardUse ? { ...s.cardUse } : { reroll: 0, ban: 0 };
@@ -1334,7 +1334,7 @@ export class Game {
     this.staffs[i] = np.staffId;
     setPathRoster(w.players);
     refreshLoadout(np);
-    for (let l = 2; l <= w.team.level; l++) this.grow(np);
+    for (let l = 2; l <= w.team.level; l++) this.grow(np, l);
     // 고른 강화 기록: 갈래·숙련은 새 캐릭터 이름으로 옮겨 다시 적용, 전 캐릭터 전용 카드는 버린다
     this.upLog = this.upLog.flatMap(([j, id, r]): [number, string, Rarity][] => {
       if (j !== i) return [[j, id, r]];
@@ -1691,8 +1691,6 @@ export class Game {
     const cards = ps.map((p, i) => {
       // 🛤️ 길 캐릭터: 아직 안 고른 가장 낮은 레벨의 A·B
       if (hasPath(p.kind) && pathLv[i]) return (['a', 'b'] as const).map((s) => ({ ...pathCard(p, pathLv[i], s), rarity: 'common' as Rarity, have: 0 }));
-      // ⭐ 스킬트리를 다 채운 뒤: 숙련 강화 둘 중 하나
-      if (lv > MAX_LEVEL) return masteryChoices(p, lv, seed).map((id) => ({ ...masteryCard(p.kind, id), rarity: 'common' as Rarity, have: 0 }));
       if (hasPath(p.kind)) return [];
       const d = lv >= 2 ? nextDuel(p, seed) : null;
       return d ? [d.a, d.b].map((f) => ({ ...treeCard(p.kind, f), rarity: 'common' as Rarity, have: 0 })) : [];
@@ -1717,7 +1715,7 @@ export class Game {
     // 1인 모드: 조작하지 않는 AI 짝은 스스로 고른다 (플레이어 길의 반대쪽 위주)
     ps.forEach((p, i) => {
       if (this.role === 'guest') return;
-      const ai = this.mode === 'solo' && i !== this.active && ((hasPath(p.kind) && pathLv[i]) || lv > MAX_LEVEL);
+      const ai = this.mode === 'solo' && i !== this.active && hasPath(p.kind) && pathLv[i];
       if (!skip[i] && !ai) return;
       if (ai) this.menu.sel[i] = pathLv[i] ? (aiSide(p, ps[this.active], pathLv[i]) === 'a' ? 0 : 1) : 0;
       this.menu.confirm(i);
@@ -1725,10 +1723,33 @@ export class Game {
   }
 
   /** 📈 레벨업 자동 성장 (config.level): 최대 체력·피해가 조금씩 */
-  private grow(p: Player) {
+  private grow(p: Player, lv: number): string[] {
     const L = CONFIG.level, add = Math.round(p.maxHp * L.hp);
     p.maxHp += add; p.hp += add;
     p.mods.damage *= L.damage;
+    // 🎓 스킬 마스터(Lv5) 뒤: 고르지 않고 저절로 더 강해진다
+    const A = CONFIG.autoGrow;
+    if (lv <= A.pickUntil) return [];
+    const extra = Math.round(p.maxHp * (A.perLv.hp - 1));
+    p.maxHp += extra; p.hp += extra;
+    p.mods.damage *= A.perLv.damage;
+    p.mods.areaMul *= A.perLv.area;
+    const got = [`❤️ 체력 +${Math.round((A.perLv.hp - 1 + L.hp) * 100)}% · 💥 피해 +${Math.round((A.perLv.damage * L.damage - 1) * 100)}% · 🌀 범위 +${Math.round((A.perLv.area - 1) * 100)}%`];
+    const big = A.milestones[lv] ?? (lv > A.after && (lv - A.after) % A.every === 0 ? A.cycle[((lv - A.after) / A.every - 1) % A.cycle.length] : null);
+    if (big) got.push(applyMastery(p, big as MasteryId));
+    return got;
+  }
+
+  /** 🎓 Lv6~10 갈래: 1~5에서 더 많이 고른 길로 저절로 (같으면 5레벨에 고른 쪽) */
+  private autoPath(p: Player, lv: number): string | null {
+    const P = PATHS[p.kind];
+    if (!P || lv > PATH_MAX || pickOf(p, lv)) return null;
+    let a = 0, b = 0;
+    for (let l = 1; l <= CONFIG.autoGrow.pickUntil; l++) { if (pickOf(p, l) === 'a') a++; else if (pickOf(p, l) === 'b') b++; }
+    const side: 'a' | 'b' = a > b ? 'a' : b > a ? 'b' : pickOf(p, CONFIG.autoGrow.pickUntil) ?? P.ally;
+    p.tree.add(flagOf(lv, side));
+    refreshLoadout(p);
+    return P.opt(lv, side, p).name;
   }
 
   /** 레벨이 올랐다: 두 사람 모두 같은 단계를 배운다 (방장·혼자 하기에서만 불린다) */
@@ -1747,8 +1768,18 @@ export class Game {
       for (let k = 0; k < 4; k++) w.particles.burst(p.x, p.y + 0.3 + k * 0.7, p.z, k % 2 ? 0xfff2a0 : 0xffffff, 10, 1.2, 0.14, 0.9, -3);
       w.particles.ring(p.x, p.y + 0.1, p.z, 0xffe070, 1.6, 24);
     }
-    for (const p of w.players) this.grow(p);
-    if (lv > MAX_LEVEL || w.players.some((p) => (hasPath(p.kind) ? nextPathLv(p, lv) : nextDuel(p, getRunSeed())))) { this.treeQueue.push(lv); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('⚔️ 갈래를 고를 수 있어요!'); }
+    // 🎓 Lv6부터는 고르지 않는다: 갈래는 저절로, 능력치도 저절로
+    const auto = lv > CONFIG.autoGrow.pickUntil;
+    for (const p of w.players) {
+      const g = this.grow(p, lv);
+      if (!auto) continue;
+      const path = this.autoPath(p, lv);
+      const parts = [path ? `🌳 ${path}` : '', ...g.slice(1)].filter(Boolean);
+      if (parts.length) got.push(`${p.displayName}: ${parts.join(' · ')}`);
+      if (p === w.players[0]) got.unshift(g[0]);
+    }
+    if (auto) { sfx('learn'); }
+    else if (w.players.some((p) => (hasPath(p.kind) ? nextPathLv(p, lv) : nextDuel(p, getRunSeed())))) { this.treeQueue.push(lv); this.upgradeDelay = Math.max(this.upgradeDelay, 1.2); got.push('⚔️ 갈래를 고를 수 있어요!'); }
     w.slowT = Math.max(w.slowT, CONFIG.tree.slow);
     w.teamDirty = true;
     for (const p of w.players) p.feel('happy', CONFIG.face.happy);
