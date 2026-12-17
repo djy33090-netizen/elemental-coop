@@ -20,6 +20,8 @@ import { FOES, FOE_IDS, bossSeenKey } from '../content/foes';
 import { BOSS_TEXT } from '../entities/BossFactory';
 import { TRIPLES, RES_EL_COLOR, RES_EL_NAME } from '../content/resonance';
 import { MID_INFO, MID_KINDS } from '../content/midbosses';
+import { MERGES, mergeKey } from '../content/merges';
+import { charDef } from '../content/characters';
 
 /** 🔎 토리의 관찰 일지: 단서 8개 · 구한 주민 · 주민별 사연 (판을 넘어 쌓인다) */
 function journalHtml() {
@@ -38,6 +40,20 @@ function journalHtml() {
   const notes = found.map((n) => `<div class="jcard note"><div class="jnum">📜 ${n.title}</div><div class="cdesc">${n.text}</div></div>`).join('');
   return `<div class="sub">토리가 적은 일지. 단서 ${clues} / ${list.length} · 구한 주민 ${saved} / ${list.length}</div><div class="cgrid jgrid">${items}</div>
     <div class="sub">📜 건물에서 찾은 쪽지 ${found.length} / ${NOTES.length}</div><div class="cgrid jgrid">${notes || '<div class="cdesc">아직 없다 — 마을 집 안의 서랍·상자·책장을 조사해 보자</div>'}</div>`;
+}
+
+/** 🤝 합체 도감: 처음 합체해 본 조합만 이름·모습·기술이 보인다 */
+function mergesHtml() {
+  const seen = worldSave.data.merges;
+  const got = MERGES.filter((m) => seen.includes(mergeKey(m.pair[0], m.pair[1]))).length;
+  const cards = MERGES.map((m) => {
+    const [a, b] = m.pair.map((k) => charDef(k));
+    const who = `${a.icon} ${a.name} + ${b.icon} ${b.name}`;
+    if (!seen.includes(mergeKey(m.pair[0], m.pair[1]))) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">${who}</div><div class="cdesc">아직 합체해 보지 않은 조합</div></div>`;
+    return `<div class="ccard"><div class="cname">🤝 ${m.name}</div><div class="ccombo">${who}</div><div class="cdesc">${m.look}</div>
+      <div class="cdesc">👊 ${m.basic.desc}<br>✨ ${m.skill.name} — ${m.skill.desc}<br>🌟 ${m.ult.name} — ${m.ult.desc}</div></div>`;
+  }).join('');
+  return `<div class="sub">협동 게이지가 차면 🤝 합체! 둘이 한 몸이 되어 싸운다. 발견 ${got} / ${MERGES.length}</div><div class="cgrid">${cards}</div>`;
 }
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
@@ -133,10 +149,11 @@ export function codexScreen(parent: HTMLElement, onClose: () => void) {
     if (!codex.has(d.id)) return `<div class="ccard unseen"><div class="cname">???</div><div class="ccombo">? + ?</div><div class="cdesc">아직 일으킨 적 없는 반응</div></div>`;
     return `<div class="ccard" style="--c:${hex(d.color)}"><div class="cname">${d.kr} <small>${d.name}</small></div><div class="ccombo">${d.combo}</div><div class="cdesc">${d.desc}</div></div>`;
   }).join('');
-  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="fo">👾 마물 <small>${FOE_IDS.filter((i) => worldSave.data.foes.includes(i)).length} / ${FOE_IDS.length}</small></button><button class="ctab" data-t="ar">🎒 아티팩트 <small>${armory.owned().length} / ${ARTIFACT_IDS.length}</small></button><button class="ctab" data-t="ac">📜 업적 <small>${achievements.data.got.length} / ${ACHIEVEMENTS.length}</small></button><button class="ctab" data-t="pa">🛤️ 길 <small>${pathLog.data.full.length} / ${CHARACTERS.length * 2}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
+  el.innerHTML = `<div class="ctabs"><button class="ctab on" data-t="rx">📖 반응 도감 <small>${codex.count} / ${REACTION_DEFS.length}</small></button><button class="ctab" data-t="rs">✨ 공명 <small>${worldSave.data.res.length} / ${TRIPLES.length}</small></button><button class="ctab" data-t="mg">🤝 합체 <small>${MERGES.filter((m) => worldSave.data.merges.includes(mergeKey(m.pair[0], m.pair[1]))).length} / ${MERGES.length}</small></button><button class="ctab" data-t="fo">👾 마물 <small>${FOE_IDS.filter((i) => worldSave.data.foes.includes(i)).length} / ${FOE_IDS.length}</small></button><button class="ctab" data-t="ar">🎒 아티팩트 <small>${armory.owned().length} / ${ARTIFACT_IDS.length}</small></button><button class="ctab" data-t="ac">📜 업적 <small>${achievements.data.got.length} / ${ACHIEVEMENTS.length}</small></button><button class="ctab" data-t="pa">🛤️ 길 <small>${pathLog.data.full.length} / ${CHARACTERS.length * 2}</small></button><button class="ctab" data-t="jr">🔎 토리의 관찰 일지</button></div>
     <div class="cpage" data-p="rx"><div class="sub">서로 다른 두 캐릭터의 원소가 만나면 반응이 일어난다. 혼자서는 일으킬 수 없다</div>
     <div class="cgrid">${cards}</div></div>
     <div class="cpage" data-p="rs" style="display:none">${resonanceHtml()}</div>
+    <div class="cpage" data-p="mg" style="display:none">${mergesHtml()}</div>
  <div class="cpage" data-p="fo" style="display:none">${foesHtml()}</div>
     <div class="cpage" data-p="ar" style="display:none">${artsHtml()}</div>
     <div class="cpage" data-p="ac" style="display:none">${achHtml()}</div>

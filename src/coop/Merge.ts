@@ -8,6 +8,7 @@ import { ELEMENT_COLOR, type Element } from '../status/Status';
 import { mergeFor, mergeElements, mergeKey, type MergeDef } from '../content/merges';
 import { mergeBasic, mergeMove, statusOf, type MergeCtx, type MZone } from './mergeMoves';
 import type { Player } from '../players/Player';
+import { wearMerge, shedMerge } from '../players/mergeLook';
 import type { PlayerCommand } from '../core/Input';
 import type { World } from '../core/World';
 
@@ -106,6 +107,7 @@ export class Merge {
     sfx('fusion');
     w.shake(0.5);
     w.mergeSeen(mergeKey(body.kind, rider.kind));
+    wearMerge(body, rider, def);
     this.onChange(true);
     return true;
   }
@@ -131,6 +133,7 @@ export class Merge {
     body.iframes = Math.max(body.iframes, M().splitIframes);
     rider.iframes = Math.max(rider.iframes, M().splitIframes);
     body.tauntT = 0;
+    shedMerge(body);
     this.body = this.rider = this.def = null;
     this.saved = null;
     this.zones.length = 0;
@@ -220,7 +223,7 @@ export class Merge {
     if (!this.on) return;
     const body = this.body!, rider = this.rider!;
     // 둘 중 누가 사라졌으면(층 이동·캐릭터 교체) 바로 푼다
-    if (!w.players.includes(body) || !w.players.includes(rider)) { this.body = this.rider = null; this.saved = null; return; }
+    if (!w.players.includes(body) || !w.players.includes(rider)) { shedMerge(body); this.body = this.rider = null; this.saved = null; return; }
     this.intro = Math.max(0, this.intro - dt);
     this.basicCd = Math.max(0, this.basicCd - dt);
     this.skillCd = Math.max(0, this.skillCd - dt);
@@ -340,6 +343,7 @@ export class Merge {
       if (!this.on) return;
       const r = this.rider!;
       r.riding = false; r.group.visible = true;
+      shedMerge(this.body!);
       this.body = this.rider = this.def = null;
       this.onChange(false);
       return;
@@ -352,6 +356,7 @@ export class Merge {
       this.els = mergeElements(body.element, rider.element).els;
       rider.riding = true; rider.group.visible = false;
       w.mergeSeen(mergeKey(body.kind, rider.kind));
+      wearMerge(body, rider, this.def);
       this.onChange(true);
     }
     this.t = a[1]; this.blockCd = a[2]; this.ultUsed = a[3] === 1; this.blockT = a[4] ? 0.1 : 0; this.skillCd = a[5];
