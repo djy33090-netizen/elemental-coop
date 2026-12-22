@@ -154,6 +154,19 @@ export function mergeMove(c: MergeCtx, m: MergeMove, w: World, ult: boolean) {
   w.particles.dome(p.x, p.y, p.z, ult ? 3 : 1.6, COL(elB), ult ? 0.8 : 0.45);
   w.particles.shock(p.x, p.y, p.z, COL(elB), ult ? 7 : 3.2, ult ? 0.8 : 0.5);
   w.particles.fx(`${el0}_big`, p.x, p.y + 0.6, p.z, ult ? 2.4 : 1.2);
+  // 🎯 떨어지는 자리도 크게 표시 (합체 기술이 어디에 쓰였는지 잘 보이게)
+  if (Math.hypot(at.x - p.x, at.z - p.z) > 0.5) {
+    const gy = w.grid.levelAt(Math.round(at.x), Math.round(at.z)) + 0.05;
+    w.particles.flash(at.x, gy, at.z, COL(el0), R, 0.7);
+    w.particles.shock(at.x, gy, at.z, 0xffffff, R * 1.15, 0.7);
+    w.particles.pillar(at.x, gy, at.z, R * 0.45, ult ? 8 : 5, COL(elB), 0.6);
+  } else if (m.t === 'line' || m.t === 'beam' || m.t === 'cone') {
+    w.particles.beam(p.x, p.y + 0.06, p.z, a, K.range * (m.r ?? 1) * (ult ? 1.5 : 1), 1.4, COL(el0), 0.6);
+    w.particles.beam(p.x, p.y + 0.08, p.z, a, K.range * (m.r ?? 1) * (ult ? 1.5 : 1), 0.45, 0xffffff, 0.45);
+  } else {
+    w.particles.flash(p.x, p.y + 0.05, p.z, COL(el0), R, 0.7);
+    w.particles.shock(p.x, p.y + 0.05, p.z, 0xffffff, R * 1.15, 0.7);
+  }
   if (ult) { w.shake(0.7); w.particles.fx(`${elB}_big`, p.x, p.y + 0.6, p.z, 2.4); }
   else w.shake(0.2);
   if (m.heal) c.heal(CONFIG.turtle.shot.heal * (ult ? 6 : 2.5) * CONFIG.merge.healMul);

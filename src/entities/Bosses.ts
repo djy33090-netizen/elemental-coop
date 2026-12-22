@@ -215,7 +215,8 @@ export class FrostColossus extends FloorBoss {
     if (this.crackedT > 0) {
       let main: Player | null = null, best = -1;
       for (const [p, n] of this.crackers) if (n > best) { best = n; main = p; }
-      if (o?.heavy || el === 'lightning' || (o?.by && o.by !== main)) {
+      // 🤝 합체체는 둘이니 '짝이 깨기'도 혼자 한다
+      if (o?.heavy || el === 'lightning' || (o?.by && (o.by !== main || w.merge.body === o.by))) {
         this.armored = false;
         this.brokenT = A.broken;
         this.crackedT = 0;
@@ -454,7 +455,7 @@ export class MagmaLord extends FloorBoss {
     const g = super.guard(w, el, amount, reacted, fx, fz, o);
     if (g <= 0) return g;
     const H = CONFIG.bosses.heart, by = o?.by ?? null;
-    if (this.coolT > 0 && by && by !== this.cooler) return g * H.hitMult;
+    if (this.coolT > 0 && by && (by !== this.cooler || w.merge.body === by)) return g * H.hitMult; // 🤝 합체체는 식히고 때리기를 혼자
     if (el !== 'fire' && by && (this.coolT <= 0 || by === this.cooler)) {
       if (this.coolT <= 0) w.ui.floatText('심장이 식었다! 짝이 때려라', this.x, this.y + this.height + 0.8, this.z, 'hint');
       this.coolT = H.coolT;

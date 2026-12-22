@@ -99,7 +99,7 @@ export class Warded extends Enemy {
     if (!this.ward) return g * (this.brokenT > 0 ? this.C.brokenMul : 1);
     // 🤝 협공: 다른 사람이 duoWindow초 안에 이어서 때렸다
     const by = o?.by ?? null, now = w.stats.time;
-    const duo = !!by && !!this.lastBy && by !== this.lastBy && now - this.lastT < this.C.duoWindow;
+    const duo = (!!by && w.merge.body === by) || (!!by && !!this.lastBy && by !== this.lastBy && now - this.lastT < this.C.duoWindow); // 🤝 합체체는 혼자서도 협공
     if (by) { this.lastBy = by; this.lastT = now; }
     if (reacted || duo) {
       this.ward = false;

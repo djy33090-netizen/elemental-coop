@@ -460,14 +460,15 @@ export const CONFIG = {
   /** 🤝 합체 변신: 합체 버튼으로 둘이 한 몸이 된다 (1P 몸 · 2P 막기·궁극기). 기술 모양은 content/merges.ts */
   merge: {
     /** 합체체가 보스에게 주는 피해 배율 (반응 포함) */
-    bossTaken: 0.8,
+    bossTaken: 0.85,
     time: 20, maxTime: 30, perReact: 1, // 지속 · 최대 · 반응 1번에 늘어나는 시간
-    hp: 1.2, damage: 1.6, speed: 1.2, taken: 0.8, scale: 1.35, radius: 1.15,
+    /** 둘이 하나가 되니 피해는 둘 몫보다 조금 더 (합체할 이유가 있게) */
+    hp: 1.3, damage: 2.8, speed: 1.2, taken: 0.65, scale: 1.35, radius: 1.15,
     intro: 1.3, // 합체 연출 (이 동안 무적)
     splitIframes: 1.5, koHp: 0.3, koStun: 1, // 해제 뒤 무적 · 쓰러져 풀릴 때 체력 비율 · 기절
     unfuseHold: 1.5, // 1P가 합체 버튼을 이만큼 누르면 풀림
     cooldown: 60, bossMax: 2, // 해제 뒤 게이지가 안 차는 시간 · 보스전 최대 횟수
-    skillCd: 6,
+    skillCd: 4,
     block: { time: 0.6, cut: 0.9, cd: 5, perfect: 0.2, perfectCd: 2, push: 2.2, pushForce: 4, strong: 2, stun: 0.6 },
     flinchUnder: 25, // 이 피해보다 작은 공격에는 밀리지 않는다
     soak: 0.5, // 물+물 '흠뻑': 젖은 적이 받는 피해 +50%
