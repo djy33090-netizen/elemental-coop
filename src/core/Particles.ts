@@ -182,7 +182,7 @@ export class Particles {
   flash(x: number, y: number, z: number, color: number, radius: number, life = 0.3) {
     if (!this.soft || radius <= 0) return;
     this.relay?.([5, q(x), q(y), q(z), color, q(radius), q(life)]);
-    this.start(this.take('flash'), x, y + 0.06, z, color, life, radius * 0.7, radius, 0.8);
+    this.start(this.take('flash'), x, y + 0.06, z, color, life, radius * 0.7, radius, 0.95);
   }
   /** 바닥을 따라 뻗는 빛줄기 (물대포·관통 화살·해일 등). angle: 게임 조준 각도 */
   beam(x: number, y: number, z: number, angle: number, length: number, width: number, color: number, life = 0.35) {
@@ -196,7 +196,7 @@ export class Particles {
   fan(x: number, y: number, z: number, angle: number, arc: number, range: number, color: number, life = 0.4) {
     if (!this.soft || range <= 0) return;
     this.relay?.([7, q(x), q(y), q(z), q(angle), q(arc), q(range), color, q(life)]);
-    const s = this.start(this.take('fan'), x, y + 0.12, z, color, life, range * 0.35, range, 0.55);
+    const s = this.start(this.take('fan'), x, y + 0.12, z, color, life, range * 0.35, range, 0.75);
     // 부채꼴 모양을 각도에 맞게 다시 만들지 않고, 기본 1라디안 부채꼴을 가로로 늘인다
     s.mesh.rotation.y = angle; s.w0 = Math.max(0.2, (arc * 2) / 1);
   }
@@ -204,13 +204,13 @@ export class Particles {
   dome(x: number, y: number, z: number, radius: number, color: number, life = 0.7) {
     if (!this.soft || radius <= 0) return;
     this.relay?.([8, q(x), q(y), q(z), q(radius), color, q(life)]);
-    this.start(this.take('dome'), x, y, z, color, life, radius * 0.6, radius, 0.4);
+    this.start(this.take('dome'), x, y, z, color, life, radius * 0.6, radius, 0.55);
   }
   /** 위로 솟는 빛기둥 (회복·부활·낙뢰) */
   pillar(x: number, y: number, z: number, radius: number, height: number, color: number, life = 0.6) {
     if (!this.soft || radius <= 0) return;
     this.relay?.([9, q(x), q(y), q(z), q(radius), q(height), color, q(life)]);
-    const s = this.start(this.take('pillar'), x, y, z, color, life, radius, radius * 0.4, 0.75);
+    const s = this.start(this.take('pillar'), x, y, z, color, life, radius, radius * 0.4, 0.9);
     s.len = height;
   }
   private updateShapes(dt: number) {
@@ -221,7 +221,8 @@ export class Particles {
       if (k >= 1) { s.on = false; s.mesh.visible = false; continue; }
       const ease = 1 - (1 - k) * (1 - k); // 처음에 빨리 퍼지고 천천히 멈춘다
       const r = s.r0 + (s.r1 - s.r0) * ease;
-      const fade = s.a0 * (1 - k) * (1 - k * 0.3);
+      // 앞 절반은 밝게 버티다가 뒤에서 사라진다 (잘 보이게)
+      const fade = s.a0 * (1 - k * k) * (1 - k * 0.35);
       s.mat.opacity = fade;
       switch (s.kind) {
         case 'ring': case 'flash': s.mesh.scale.set(r, 1, r); break;

@@ -293,7 +293,7 @@ export const CONFIG = {
     /** 타격에 저절로 붙는 고리·번쩍임 동시 최대 수 (폰·렉 줄이기 단계에선 파티클 배율만큼 더 줄어든다) */
     autoMax: 14,
     /** 스킬을 쓴 순간 보이는 조준 모양: 지속 · 줄 넓이 배율 · 돌진 줄 넓이 · 원 크기 배율 */
-    cast: { life: 0.35, lineWidth: 1.8, dashWidth: 0.9, circle: 0.9 } },
+    cast: { life: 0.55, lineWidth: 1.8, dashWidth: 0.9, circle: 0.9, core: 0.35, burst: 0.9 } },
   /** 🎨 가볍게 예쁘게: 가짜 그림자(진하기·최대 수·캐릭터 반지름) · 빛 점(최대·크기·밝기) · 풀 흔들림 · 테두리 빛 · 외곽선(두께·이보다 큰 부위만) */
   cheapFx: { shadowAlpha: 0.42, shadowMax: 80, shadowPlayer: 0.42, glowMax: 120, glowSize: 1.6, glowGain: 0.7, sway: 0.25, rim: 0.55, outline: 0.035, outlineMin: 0.3,
     /** 폰: 실시간 그림자·진짜 블룸 대신 가짜 그림자·빛 점 (더 가볍다) */

@@ -12,16 +12,26 @@ export function castShape(p: Player, def: SkillDef, w: World) {
   const C = CONFIG.softFx.cast;
   const col = p.element === 'none' ? p.def.ui.cursor : ELEMENT_COLOR[p.element];
   const y = p.y + 0.04;
+  // 쓴 사람 발밑: 짧은 빛 솟구침 (누가 썼는지 바로 보이게)
+  w.particles.pillar(p.x, p.y, p.z, C.burst * 0.6, 1.8, col, 0.35);
+  w.particles.shock(p.x, y, p.z, col, C.burst * 1.4, 0.35);
   switch (a.kind) {
-    case 'line': w.particles.beam(p.x, y, p.z, p.aimAngle, a.range, Math.max(0.5, (a.width ?? 0.6) * C.lineWidth), col, C.life); break;
+    case 'line': {
+      const wd = Math.max(0.5, (a.width ?? 0.6) * C.lineWidth);
+      w.particles.beam(p.x, y, p.z, p.aimAngle, a.range, wd, col, C.life);
+      w.particles.beam(p.x, y + 0.02, p.z, p.aimAngle, a.range, wd * C.core, 0xffffff, C.life * 0.7); // 흰 심
+      break;
+    }
     case 'dash': w.particles.beam(p.castX, y, p.castZ, p.aimAngle, a.range, C.dashWidth, col, C.life); break;
-    case 'cone': w.particles.fan(p.x, y, p.z, p.aimAngle, a.arc ?? 0.6, a.range, col, C.life + 0.1); break;
-    case 'self': w.particles.shock(p.x, y, p.z, col, a.radius ?? 2); break;
+    case 'cone': w.particles.fan(p.x, y, p.z, p.aimAngle, a.arc ?? 0.6, a.range, col, C.life + 0.1); w.particles.fan(p.x, y + 0.02, p.z, p.aimAngle, (a.arc ?? 0.6) * 0.5, a.range * 0.8, 0xffffff, C.life * 0.6); break;
+    case 'self': w.particles.shock(p.x, y, p.z, col, a.radius ?? 2, C.life); w.particles.flash(p.x, y, p.z, col, (a.radius ?? 2) * 0.9, C.life * 0.8); break;
     case 'circle': {
       let { x, z } = p.aimPoint;
       const d = Math.hypot(x - p.x, z - p.z);
       if (d > a.range) { x = p.x + ((x - p.x) / d) * a.range; z = p.z + ((z - p.z) / d) * a.range; }
-      w.particles.flash(x, w.grid.levelAt(Math.round(x), Math.round(z)) + 0.04, z, col, (a.radius ?? 1.5) * C.circle, C.life);
+      const gy = w.grid.levelAt(Math.round(x), Math.round(z)) + 0.04, R = (a.radius ?? 1.5) * C.circle;
+      w.particles.flash(x, gy, z, col, R, C.life);
+      w.particles.shock(x, gy, z, 0xffffff, R * 1.1, C.life); // 떨어질 자리 흰 테두리
       break;
     }
     case 'ally': {

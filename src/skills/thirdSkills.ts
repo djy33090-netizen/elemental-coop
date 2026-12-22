@@ -24,7 +24,7 @@ const dmgOf = (p: Player, n: number) => n * p.mods.damage;
 
 /** 🔥 불멍: 불기둥 — 고른 자리에 잠깐 뒤 거대한 불기둥이 솟는다 */
 export const flamePillar: SkillDef = {
-  id: 's3fire', name: '불기둥', icon: '🌋', cooldown: S().fire.cooldown, lock: 0.15,
+  id: 's3fire', name: '불기둥', icon: '☀️', cooldown: S().fire.cooldown, lock: 0.15,
   aim: { kind: 'circle', range: S().fire.range, radius: S().fire.radius },
   execute(p, w) {
     const C = S().fire, { x, z } = aimAt(p, C.range), r = C.radius * p.mods.areaMul, y = yAt(w, x, z);
