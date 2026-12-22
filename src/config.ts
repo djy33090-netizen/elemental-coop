@@ -27,8 +27,8 @@ export const CONFIG = {
     yawDeg: 45,
     pitchDeg: 55, // 위에서 내려다보는 각도
     fovDeg: 30, // 원근 카메라 시야각 (작을수록 평평함)
-    /** 세로 below px보다 짧은 화면은 보이는 범위 × mul (캐릭터가 더 크게) */
-    smallScreen: { below: 520, mul: 0.86 },
+    /** 세로 below px보다 짧은 화면(가로 폰)은 보이는 범위 × mul (1보다 크면 더 멀리·넓게) */
+    smallScreen: { below: 520, mul: 1.12 },
     baseViewHeight: 12, // 두 캐릭터가 붙어 있을 때 초점 높이에서 화면 세로에 보이는 월드 단위
     maxViewHeight: 17.5,
     zoomPerDistance: 0.6,
