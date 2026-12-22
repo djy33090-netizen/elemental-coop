@@ -819,6 +819,38 @@ export class Dungeon {
     }
   }
 
+  /** 📡 방장 → 친구: 상자(0 닫힘·1 열림·2 숨김) · 횃불(0/1) · 발판(0/1) 상태를 한 줄로 */
+  visState(): string {
+    return this.chests.map((c) => (!c.g.visible ? 2 : c.opened ? 1 : 0)).join('') + '|' + this.torches.map((t) => (t.lit ? 1 : 0)).join('') + '|' + this.plates.map((p) => (p.pressed ? 1 : 0)).join('');
+  }
+  /** 친구 화면: 받은 상태대로 그린다 (새로 열리거나 켜진 것은 소리·불꽃도) */
+  applyVis(s: string, w: World) {
+    const [cs = '', ts = '', ps = ''] = s.split('|');
+    this.chests.forEach((c, i) => {
+      const v = cs[i];
+      if (v === '2') { c.opened = true; c.g.visible = false; }
+      else if (v === '1' && !c.opened) {
+        c.opened = true;
+        sfx('chest');
+        w.particles.burst(c.f.x, 0.8, c.f.z, 0xf2c14e, 40, 4, 0.14, 1, 5);
+      }
+    });
+    this.torches.forEach((t, i) => {
+      const on = ts[i] === '1';
+      if (on && !t.lit) { sfx('ignite'); w.particles.burst(t.f.x, 1.1, t.f.z, 0xffa030, 18, 2.5, 0.14, 0.6, 3); }
+      t.lit = on; t.flame.visible = on;
+    });
+    this.plates.forEach((p, i) => {
+      p.pressed = ps[i] === '1';
+      p.mesh.position.y = p.pressed ? 0.02 : 0.06;
+      (p.mesh.material as THREE.MeshLambertMaterial).emissive.setHex(p.pressed ? 0x606000 : 0x201000);
+    });
+  }
+  /** 친구 화면: 열린 상자 뚜껑이 부드럽게 열린다 (방장 쪽 update와 같은 움직임) */
+  animChests(dt: number) {
+    for (const c of this.chests) if (c.opened) c.lid.rotation.x = Math.max(-1.9, c.lid.rotation.x - dt * 6);
+  }
+
   /** 친구 화면: 미믹이 나타난 자리의 상자를 숨긴다 */
   hideChestNear(x: number, z: number) {
     for (const c of this.chests) if (Math.hypot(c.f.x - x, c.f.z - z) < 1.5) { c.opened = true; c.g.visible = false; }

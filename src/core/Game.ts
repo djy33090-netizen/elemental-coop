@@ -155,6 +155,8 @@ export class Game {
   private remoteName = '';
   /** 포탈을 친구에게 알린 던전 */
   private portalSent: unknown = null;
+  /** 📡 마지막으로 보낸 상자·횃불·발판 상태 */
+  private visSent = '';
   pendingUpgrades = 0;
   /** 특별한 방 보상: 다음 강화 화면의 최소 등급 (순서대로) */
   private rewardQueue: Rarity[] = [];
@@ -2786,6 +2788,7 @@ export class Game {
       w.dungeon.liquids.update(dt);
       w.dungeon.animPortal(dt);
       w.dungeon.features.updateLogs(dt);
+      w.dungeon.animChests(dt);
       w.dungeon.markExplored(w);
     }
   }
@@ -2808,6 +2811,9 @@ export class Game {
     // 🌀 보스를 쓰러뜨려 생긴 포탈을 친구 화면에도 (방장만 만든다)
     const pt = w.dungeon?.portal;
     if (pt && this.portalSent !== w.dungeon) { this.portalSent = w.dungeon; this.net?.send({ t: 'portal', x: pt.x, z: pt.z }); }
+    // 📦 상자 열림·횃불·발판: 바뀔 때만
+    const vis = w.dungeon?.visState();
+    if (vis !== undefined && vis !== this.visSent) { this.visSent = vis; this.net?.send({ t: 'dv', s: vis }); }
     this.gridT -= dt;
     const last = this.gridSent;
     if (this.gridT > 0 || !last || !w.grid) return;
@@ -2887,6 +2893,7 @@ export class Game {
         else this.ultFx.play(w, m as unknown as UltEvt, m.p === this.me);
       } break;
       case 'portal': if (this.role === 'guest') w.dungeon?.showPortal(m.x as number, m.z as number); break;
+      case 'dv': if (this.role === 'guest') w.dungeon?.applyVis(m.s as string, w); break;
       case 'name': if (typeof m.n === 'string') this.remoteName = m.n.slice(0, 8); break;
       case 'dly': if (typeof m.day === 'number' && m.day === dailySeed()) friendDaily.set(m.day, Number(m.best) || 0, this.remoteName || '친구'); break;
       case 'swap': if (this.role === 'host' && this.camp && this.state === 'camp') { const msg = this.swapPlayer(1, m.k as Kind); if (msg) { this.reopenCamp(w.floor + 1); this.camp?.note(msg); } } break;
