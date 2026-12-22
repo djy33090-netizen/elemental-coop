@@ -20,7 +20,9 @@ function ringTexture(size = 128) {
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1, r = Math.sqrt(dx * dx + dy * dy);
-    const edge = Math.max(0, 1 - Math.abs(r - 0.86) / 0.14), fill = r < 0.86 ? 0.18 * (r / 0.86) ** 2 : 0;
+    // 또렷한 테두리 선 + 둘레의 부드러운 번짐 + 안쪽은 옅게 차오름
+    const crisp = Math.max(0, 1 - Math.abs(r - 0.86) / 0.05), halo = Math.max(0, 1 - Math.abs(r - 0.86) / 0.2) ** 2 * 0.55;
+    const edge = Math.max(crisp, halo), fill = r < 0.86 ? 0.2 * (r / 0.86) ** 2 : 0;
     const i = (y * size + x) * 4;
     data[i] = 255; data[i + 1] = 255; data[i + 2] = 255; data[i + 3] = Math.round(255 * Math.min(1, edge ** 1.5 + fill));
   }
@@ -52,6 +54,35 @@ function columnTexture(w = 4, h = 64) {
   const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
   t.needsUpdate = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter;
   return t;
+}
+
+/** 부채꼴: 가운데는 옅고 앞쪽 호가 밝게 빛나고 바깥으로 부드럽게 사라진다 (색 = 흰색 × 알파) */
+function fanGeometry(seg = 28) {
+  const rings = [[0, 0.12], [0.55, 0.35], [0.88, 1], [1, 0]];
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  for (const [r, a] of rings) for (let i = 0; i <= seg; i++) {
+    const t = -Math.PI / 2 - 0.5 + (i / seg);
+    pos.push(Math.cos(t) * r, 0, -Math.sin(t) * r);
+    col.push(1, 1, 1, a);
+  }
+  const W = seg + 1;
+  for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < seg; i++) {
+    const a = k * W + i, b = a + 1, c = a + W, d = c + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  return g;
+}
+/** 반구: 테두리(바닥 쪽)가 밝고 꼭대기는 옅게 — 보호막 경계가 또렷하게 */
+function domeGeometry() {
+  const g = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const p = g.getAttribute('position'), col: number[] = [];
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); col.push(1, 1, 1, 0.25 + 0.75 * Math.pow(1 - y, 2.2)); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  return g;
 }
 
 /** ✨ 모양 이펙트 하나 (풀링): 퍼지는 고리 · 번쩍 원 · 빔 · 부채꼴 물결 · 반구 · 빛기둥 */
@@ -139,8 +170,8 @@ export class Particles {
     switch (kind) {
       case 'ring': case 'flash': geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); break;
       case 'beam': geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5); break;
-      case 'fan': geo = new THREE.CircleGeometry(1, 24, -Math.PI / 2 - 0.5, 1).rotateX(-Math.PI / 2); break;
-      case 'dome': geo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2); break;
+      case 'fan': geo = fanGeometry(); break;
+      case 'dome': geo = domeGeometry(); break;
       default: geo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0);
     }
     return (this.geo[kind] = geo);
@@ -154,7 +185,7 @@ export class Particles {
       else {
         const map = kind === 'ring' ? (this.tex.ring ??= ringTexture()) : kind === 'beam' ? (this.tex.band ??= bandTexture()) : kind === 'pillar' ? (this.tex.col ??= columnTexture()) : (this.tex.soft ??= softTexture());
         const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-        if (kind === 'fan' || kind === 'dome') mat.map = null;
+        if (kind === 'fan' || kind === 'dome') { mat.map = null; mat.vertexColors = true; }
         const mesh = new THREE.Mesh(this.shapeGeo(kind), mat);
         mesh.frustumCulled = false; mesh.renderOrder = 4;
         free = { kind, mesh, mat, t: 0, life: 1, r0: 0, r1: 1, a0: 1, on: false };
@@ -234,7 +265,8 @@ export class Particles {
       const ease = 1 - (1 - k) * (1 - k); // 처음에 빨리 퍼지고 천천히 멈춘다
       const r = s.r0 + (s.r1 - s.r0) * ease;
       // 앞 절반은 밝게 버티다가 뒤에서 사라진다 (잘 보이게)
-      const fade = s.a0 * (1 - k * k) * (1 - k * 0.35);
+      // 처음엔 짧게 스며들고(툭 튀지 않게), 앞 절반은 밝게 버티다가 뒤에서 사라진다
+      const fade = s.a0 * Math.min(1, s.t / Math.max(0.001, s.life * CONFIG.softFx.fadeIn)) * (1 - k * k) * (1 - k * 0.35);
       s.mat.opacity = fade;
       switch (s.kind) {
         case 'ring': case 'flash': s.mesh.scale.set(r, 1, r); break;

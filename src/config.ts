@@ -295,7 +295,7 @@ export const CONFIG = {
   /** ✨ 부드러운 이펙트: 입자를 동그란 빛으로 · 모양 이펙트(고리·빔·부채꼴·반구·빛기둥)
    *  size: 빛 크기 배율(큐브보다 가장자리가 흐려서 크게) · darkLum: 이보다 어두운 색은 보통 섞기(연기·먹물)
    *  ringDots: 고리를 그릴 때 입자 수 배율 · flashMin: 이 개수 이상 터지면 바닥 번쩍 · poolPerKind: 모양마다 최대 개수 */
-  softFx: { soft: true, size: 1.9, darkLum: 0.22, ringDots: 0.45, flashMin: 10, ringLife: 0.45, poolPerKind: 24,
+  softFx: { soft: true, fadeIn: 0.08, size: 1.9, darkLum: 0.22, ringDots: 0.45, flashMin: 10, ringLife: 0.45, poolPerKind: 24,
     /** 타격에 저절로 붙는 고리·번쩍임 동시 최대 수 (폰·렉 줄이기 단계에선 파티클 배율만큼 더 줄어든다) */
     autoMax: 14,
     /** 스킬을 쓴 순간 보이는 조준 모양: 지속 · 줄 넓이 배율 · 돌진 줄 넓이 · 원 크기 배율 */
