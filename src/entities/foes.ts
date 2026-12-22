@@ -6,7 +6,7 @@ import { HOLE_LIMIT } from '../dungeon/Grid';
 import { canOccupy } from './Actor';
 import { Enemy } from './Enemy';
 import { NATIVES, type NativeKind } from '../content/foes';
-import type { World, EnemySpawn } from '../core/World';
+import type { World, EnemySpawn, DamageOpts } from '../core/World';
 import type { Player } from '../players/Player';
 import type { Element } from '../status/Status';
 
@@ -65,7 +65,8 @@ class Tip {
 
 /* ───────────── 반응을 요구하는 마물 ───────────── */
 
-/** 원소 보호막병: 원소 반응·공명이 일어나야만 보호막이 깨진다 */
+/** 원소 보호막병: 원소 반응·공명이 일어나거나, 두 사람이 짧은 사이에 번갈아 때리면(협공) 보호막이 깨진다.
+ *  협공은 원소 없는 곰돌·부엉이·너구리 짝도 깰 수 있게 (반응이 어렵다는 말에) */
 export class Warded extends Enemy {
   readonly kind = 'warded' as const;
   private C = CONFIG.enemies.warded;
@@ -90,11 +91,17 @@ export class Warded extends Enemy {
     this.shell.position.y = 0.7;
     this.group.add(this.shell);
   }
-  guard(w: World, el: Element, amount: number, reacted: boolean, fx: number, fz: number) {
+  private lastBy: Player | null = null;
+  private lastT = -99;
+  guard(w: World, el: Element, amount: number, reacted: boolean, fx: number, fz: number, o?: DamageOpts) {
     const g = super.guard(w, el, amount, reacted, fx, fz);
     if (g <= 0) return g;
     if (!this.ward) return g * (this.brokenT > 0 ? this.C.brokenMul : 1);
-    if (reacted) {
+    // 🤝 협공: 다른 사람이 duoWindow초 안에 이어서 때렸다
+    const by = o?.by ?? null, now = w.stats.time;
+    const duo = !!by && !!this.lastBy && by !== this.lastBy && now - this.lastT < this.C.duoWindow;
+    if (by) { this.lastBy = by; this.lastT = now; }
+    if (reacted || duo) {
       this.ward = false;
       this.brokenT = this.C.broken;
       w.ui.floatText('보호막 깨짐!', this.x, this.y + this.height + 0.6, this.z, 'hint');
@@ -102,7 +109,7 @@ export class Warded extends Enemy {
       sfx('wardBreak', 0.8);
       return g * this.C.brokenMul;
     }
-    if (this.tip.show(w, this, '반응으로만 깨진다!', 'fail')) sfx('block', 0.5);
+    if (this.tip.show(w, this, '반응 또는 둘이 번갈아 때려야 깨진다!', 'fail')) sfx('block', 0.5);
     w.particles.burst(this.x, this.y + 0.8, this.z, 0xa0c0ff, 3, 2, 0.08, 0.3, 1);
     return -1; // 피해는 없고 원소는 묻는다 (다음 원소로 반응을 일으키게)
   }

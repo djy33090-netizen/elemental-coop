@@ -460,7 +460,7 @@ export const CONFIG = {
   /** 🤝 합체 변신: 합체 버튼으로 둘이 한 몸이 된다 (1P 몸 · 2P 막기·궁극기). 기술 모양은 content/merges.ts */
   merge: {
     /** 합체체가 보스에게 주는 피해 배율 (반응 포함) */
-    bossTaken: 0.65,
+    bossTaken: 0.8,
     time: 20, maxTime: 30, perReact: 1, // 지속 · 최대 · 반응 1번에 늘어나는 시간
     hp: 1.2, damage: 1.6, speed: 1.2, taken: 0.8, scale: 1.35, radius: 1.15,
     intro: 1.3, // 합체 연출 (이 동안 무적)
@@ -497,7 +497,7 @@ export const CONFIG = {
     /** 공격 예고 시간 (슬라임 몸통 박치기) */
     slimeWarn: 0.45,
     /** 원소 보호막병: 원소 반응이 일어나야만 보호막이 깨진다. 깨지면 broken초 동안 받는 피해 brokenMul배 */
-    warded: { hp: 46, speed: 2.2, damage: 11, attackRange: 1.2, cooldown: 1.6, warn: 0.55, broken: 6, brokenMul: 1.4, regrow: 9 },
+    warded: { duoWindow: 1.2, hp: 46, speed: 2.2, damage: 11, attackRange: 1.2, cooldown: 1.6, warn: 0.55, broken: 6, brokenMul: 1.4, regrow: 9 },
     /** 쌍둥이 망령: 하나가 쓰러져도 window초 안에 다른 하나를 못 잡으면 revive 비율로 되살아난다 */
     twin: { hp: 30, speed: 2.6, damage: 9, keepDistance: 5, cooldown: 2.4, shotSpeed: 6.5, window: 3, revive: 0.6 },
     /** 연결 수호병: 둘 사이 광선 (닿으면 beamDamage/초). 이어진 동안 받는 피해 linkedMul배. 빙결·감전되면 끊긴다 */
@@ -981,6 +981,9 @@ export const CONFIG = {
     hpCurve: 1.1,
     hpPerFloor: 0.3,
     dmgPerFloor: 0.16,
+    /** 팀 레벨 1당 적 체력·피해 배율 (곱해짐). 플레이어는 레벨당 약 ×1.05 피해라 조금만 앞선다 */
+    levelHp: 1.07,
+    levelDmg: 1.04,
   },
   /** 지역 규칙 (src/dungeon/Hazards.ts) */
   hazards: {
@@ -1127,19 +1130,19 @@ export const CONFIG = {
    *  need: Lv10→11에 필요한 경험치, step: 숙련 레벨마다 더 필요한 양. 효과는 배율 (cdr은 줄어드는 비율, cdFloor는 쿨타임 바닥) */
   mastery: {
     max: 40, need: 64, step: 6,
-    count: 1, power: 1.12, basicDmg: 1.25, basicRate: 1.1, cdr: 0.1, cdFloor: 0.5, hp: 1.15, ultq: 1.2, area: 1.1,
+    count: 1, power: 1.06, basicDmg: 1.12, basicRate: 1.05, cdr: 0.08, cdFloor: 0.5, hp: 1.15, ultq: 1.2, area: 1.1,
     /** 선택지에 나올 비중 */
     weights: { power: 1.3, basic: 1.3, charge: 1.2, cdr: 1, hp: 0.8, ultq: 0.8, area: 0.8, count: 0 },
   },
   /** 📈 레벨업 자동 성장 (모든 캐릭터): 레벨이 오를 때마다 최대 체력 +hp(비율), 주는 피해 ×damage */
-  level: { hp: 0.05, damage: 1.04 },
+  level: { hp: 0.04, damage: 1.03 },
   /** 🎓 스킬 마스터: pickUntil 레벨까지만 갈래를 고르고, 그 뒤로는 고르지 않고 저절로 강해진다 (롤처럼).
    *  Lv6~10 갈래는 1~5에서 더 많이 고른 길로 저절로. 레벨마다 체력·피해·범위가 더 오르고(perLv),
    *  정해진 레벨(milestones)엔 큰 강화. 그 뒤로는 every레벨마다 cycle 순서로 */
   autoGrow: {
     pickUntil: 5,
-    perLv: { hp: 1.06, damage: 1.06, area: 1.025 },
-    milestones: { 7: 'charge', 9: 'count', 11: 'basic', 13: 'cdr', 15: 'count', 17: 'power' } as Record<number, string>,
+    perLv: { hp: 1.03, damage: 1.02, area: 1.02 },
+    milestones: { 7: 'charge', 9: 'count', 11: 'basic', 13: 'cdr', 15: 'hp', 17: 'power' } as Record<number, string>,
     after: 18, every: 2, cycle: ['power', 'basic', 'cdr', 'area', 'hp', 'ultq'],
   },
   /** ⚔️ 레이드 방: 지역마다 큰 전투방 하나. 둘 다 들어오면 문이 닫히고 사방 입구에서 웨이브 3번

@@ -30,7 +30,7 @@ export const FOES: Record<string, FoeInfo> = {
   golem: { name: '서리돌 마물', icon: '🧊', group: '주민', desc: '얼음 창고지기. 얼음에 면역, 느리지만 주변을 내려찍는다' },
   bomber: { name: '폭죽 딱정 마물', icon: '💣', group: '주민', desc: '축제 불꽃놀이 담당. 심지를 태우고 터진다 — 무리 속에서 먼저 잡으면 적이 다친다' },
   shaman: { name: '주술 마물', icon: '🪄', group: '주민', desc: '마을 약사. 동료에게 보호막을 씌운다 — 먼저 노리자' },
-  warded: { name: '원소 보호막병', icon: '🛡️', group: '반응', desc: '보통 공격은 막힌다. 둘이 원소 반응을 일으켜야 보호막이 깨진다' },
+  warded: { name: '원소 보호막병', icon: '🛡️', group: '반응', desc: '보통 공격은 막힌다. 둘이 원소 반응을 일으키거나, 1초 안에 번갈아 때리면(협공) 보호막이 깨진다' },
   twin: { name: '쌍둥이 망령', icon: '👻', group: '반응', desc: '둘이 한 쌍. 하나만 쓰러뜨리면 3초 뒤 되살아난다 — 둘을 동시에!' },
   linker: { name: '연결 수호병', icon: '🔗', group: '반응', desc: '둘 사이에 광선이 이어져 거의 다치지 않는다. 얼리거나 감전시키면 광선이 끊긴다' },
   boar: { name: '돌격 멧돼지', icon: '🐗', group: '행동', desc: '땅을 긁으며 예고한 뒤 곧장 돌진. 벽에 박으면 한동안 기절한다' },

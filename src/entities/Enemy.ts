@@ -91,9 +91,11 @@ export abstract class Enemy extends Actor {
   setup(x: number, z: number, w: World, room: number) {
     this.x = x; this.z = z; this.room = room;
     this.y = w.grid.solid(Math.round(x), Math.round(z)) ? w.grid.topHeight(Math.round(x), Math.round(z)) : 0;
-    const s = CONFIG.scaling.hp * (w.hard ? CONFIG.hard.hp : 1) * Math.pow(CONFIG.scaling.hpCurve, w.floor - 1);
+    // 📈 레벨을 따라 적도 단단해진다 (레벨이 너무 오르면 보스가 한 방에 녹는다는 말에)
+    const lv = Math.max(0, (w.team?.level ?? 1) - 1);
+    const s = CONFIG.scaling.hp * (w.hard ? CONFIG.hard.hp : 1) * Math.pow(CONFIG.scaling.hpCurve, w.floor - 1) * Math.pow(CONFIG.scaling.levelHp, lv);
     this.hp = this.maxHp = Math.round(this.maxHp * s * well.m.hp);
-    this.dmgMul = CONFIG.scaling.damage * (w.hard ? CONFIG.hard.damage : 1) * (1 + (w.floor - 1) * CONFIG.scaling.dmgPerFloor) * well.m.dmg;
+    this.dmgMul = CONFIG.scaling.damage * (w.hard ? CONFIG.hard.damage : 1) * (1 + (w.floor - 1) * CONFIG.scaling.dmgPerFloor) * Math.pow(CONFIG.scaling.levelDmg, lv) * well.m.dmg;
     this.speedMul *= well.m.speed;
     this.group.position.set(this.x, this.y, this.z);
     this.group.scale.setScalar(0.01);
