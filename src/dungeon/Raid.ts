@@ -26,6 +26,7 @@ export class Raid {
   private queue: { kind: EnemySpawn; elite: boolean }[] = [];
   private chiefTier = 0;
   private chief: RaidChief | null = null;
+  private glowT = 0;
 
   /** 이 방이 아직 레이드 중인가 (방 클리어를 막는다) */
   holds(rid: number) { return this.room?.id === rid && (this.phase === 'spawn' || this.phase === 'rest'); }
@@ -84,6 +85,11 @@ export class Raid {
     if (!r || !this.on) return;
     const R = CONFIG.raid;
     this.t -= dt;
+    // 사방 입구 넷을 붉게 빛내 '사방에서 온다'를 보여 준다 (입자라 친구 화면에도 간다)
+    if ((this.glowT -= dt) <= 0) {
+      this.glowT = 0.7;
+      for (const g of this.gates) { w.particles.flash(g.x, 0.05, g.z, 0xff4030, 1.4, 0.8); w.particles.shock(g.x, 0.05, g.z, 0xff6040, 1.8, 0.7); }
+    }
     if (this.chief?.dead) { this.chief = null; w.ui.setBosses([]); }
     if (this.phase === 'rest') {
       if (this.t <= 0) this.nextWave(w);

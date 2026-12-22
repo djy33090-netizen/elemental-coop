@@ -31,8 +31,10 @@ interface WarEv {
   /** 이 일로 줄어드는 '대피 못 한 주민' 수 */
   saves: number;
   radioed: boolean;
+  /** 🛡 방어선: 바리케이드 줄 반 길이 (가운데 nx,nz · 마물 문 sx,sz) */
+  half: number;
 }
-interface Vis { barricade: THREE.Group | null; npc: Militia | null; npcColor: number }
+interface Vis { barricade: THREE.Group | null; npc: Militia | null; npcColor: number; bar?: THREE.Mesh; gate?: THREE.Group; fx?: number }
 
 export class War {
   active = false;
@@ -73,8 +75,9 @@ export class War {
       const ev: WarEv = {
         kind, room, state: 'wait', t: 0, waveT: 0, hp: CONFIG.war.barricadeHp, who: plan.who[i % plan.who.length],
         nx: kind === 'escort' ? corner.x : c.x, nz: kind === 'escort' ? corner.z : c.z, npcOn: kind === 'escort',
-        sx: prev.cx, sz: prev.cz, props: [], saves: kind === 'escort' || kind === 'rescue' ? per : 0, radioed: false,
+        sx: prev.cx, sz: prev.cz, props: [], saves: kind === 'escort' || kind === 'rescue' ? per : 0, radioed: false, half: 0,
       };
+      if (kind === 'defense') this.layLine(ev, prev.cx, prev.cz);
       this.events.push(ev);
     });
     // 남은 주민을 이벤트에 고루 나눈 뒤 나머지는 보스를 치유하면 돌아온다
@@ -154,11 +157,12 @@ export class War {
       if (ev.state === 'wait' && r.state === 'active') { begin(); ev.t = C.defenseTime; ev.waveT = 3; ev.hp = C.barricadeHp; }
       if (ev.state !== 'run') return;
       ev.t -= dt; ev.waveT -= dt;
-      if (ev.waveT <= 0) { ev.waveT = C.defenseWave; this.spawnAround(r, C.defenseCount + Math.floor(w.floor * 0.5), r.id); }
-      // 바리케이드에 붙은 마물이 부순다
-      for (const e of w.enemies) if (!e.dead && !e.prop && e.spawnT <= 0 && Math.hypot(e.x - ev.nx, e.z - ev.nz) < 1.6 + e.radius) ev.hp -= C.barricadeDps * dt;
-      if (ev.hp <= 0) { ev.state = 'fail'; this.front = 'broken'; w.ui.banner(T.fail, 3); sfx('rock', 1); w.shake(0.6); }
-      else if (ev.t <= 0) { ev.state = 'done'; this.reward(ev); }
+      if (ev.waveT <= 0) { ev.waveT = C.defenseWave; this.spawnGate(ev, C.defenseCount + Math.floor(w.floor * 0.5)); }
+      // 바리케이드 줄에 붙은 마물이 부순다
+      for (const e of w.enemies) if (!e.dead && !e.prop && e.spawnT <= 0 && this.lineDist(ev, e.x, e.z) < C.line.hit + e.radius) ev.hp -= C.barricadeDps * dt;
+      const over = () => { for (const e of ev.props) e.goal = null; ev.props = []; };
+      if (ev.hp <= 0) { ev.state = 'fail'; this.front = 'broken'; w.ui.banner(T.fail, 3); sfx('rock', 1); w.shake(0.6); over(); }
+      else if (ev.t <= 0) { ev.state = 'done'; this.reward(ev); over(); }
     } else if (ev.kind === 'rescue') {
       if (ev.state === 'wait' && r.state === 'active') {
         begin();
@@ -255,6 +259,47 @@ export class War {
     w.onBark('defense');
   }
 
+  /** 🛡 방어선 놓기: 들어온 쪽 반대편 벽에 마물 문, 방 가운데를 가로질러 바리케이드 줄 */
+  private layLine(ev: WarEv, fromX: number, fromZ: number) {
+    const w = this.w, r = ev.room, M = CONFIG.war.line.margin;
+    const alongX = Math.abs(r.cx - fromX) < Math.abs(r.cz - fromZ); // 앞뒤(z)로 들어왔으면 줄은 가로(x)
+    const c = w.findSolidNear(Math.round(r.cx), Math.round(r.cz));
+    ev.nx = c.x; ev.nz = c.z;
+    const g = alongX
+      ? { x: r.cx, z: r.cz > fromZ ? r.z1 - 1 : r.z0 + 1 }
+      : { x: r.cx > fromX ? r.x1 - 1 : r.x0 + 1, z: r.cz };
+    const gs = w.findSolidNear(Math.round(g.x), Math.round(g.z));
+    ev.sx = gs.x; ev.sz = gs.z;
+    ev.half = Math.max(1.5, (alongX ? r.x1 - r.x0 : r.z1 - r.z0) / 2 - M);
+  }
+  /** 줄 방향 (가운데 → 문의 수직) */
+  private lineDir(cx: number, cz: number, gx: number, gz: number) {
+    const dx = gx - cx, dz = gz - cz, d = Math.hypot(dx, dz) || 1;
+    return { nx: dx / d, nz: dz / d, ax: -dz / d, az: dx / d };
+  }
+  private lineDist(ev: WarEv, x: number, z: number) {
+    const D = this.lineDir(ev.nx, ev.nz, ev.sx, ev.sz);
+    const rx = x - ev.nx, rz = z - ev.nz;
+    const along = Math.max(-ev.half, Math.min(ev.half, rx * D.ax + rz * D.az));
+    return Math.hypot(rx - D.ax * along, rz - D.az * along);
+  }
+  /** 마물 문 하나에서만 나와 바리케이드 줄로 행군 */
+  private spawnGate(ev: WarEv, n: number) {
+    const w = this.w, r = ev.room, D = this.lineDir(ev.nx, ev.nz, ev.sx, ev.sz);
+    const kinds: EnemySpawn[] = ['slime', 'archer', 'spirit', 'golem'];
+    for (let i = 0; i < n; i++) {
+      const j = (Math.random() - 0.5) * 3;
+      const q = w.findSolidNear(Math.round(ev.sx + D.ax * j - D.nx * Math.random()), Math.round(ev.sz + D.az * j - D.nz * Math.random()));
+      const e = w.spawnEnemy(kinds[Math.floor(Math.random() * kinds.length)], q.x, q.z, r.id);
+      if (!e) continue;
+      const k = (Math.random() * 2 - 1) * ev.half * 0.9, off = CONFIG.war.line.stop + 0.3;
+      e.goal = { x: ev.nx + D.ax * k + D.nx * off, z: ev.nz + D.az * k + D.nz * off };
+      ev.props.push(e);
+    }
+    w.particles.pillar(ev.sx, 0, ev.sz, 1.2, 5, 0xff4030, 0.8);
+    sfx('roar', 0.5);
+  }
+
   private spawnAround(r: Room, n: number, roomId: number) {
     const w = this.w;
     const kinds: EnemySpawn[] = ['slime', 'archer', 'spirit', 'golem'];
@@ -288,7 +333,7 @@ export class War {
 
   // ───────── 모습 (양쪽 공통) ─────────
   private data(): number[][] {
-    return this.events.map((e) => [KINDS.indexOf(e.kind), EV_STATES.indexOf(e.state), Math.round(e.nx * 100) / 100, Math.round(e.nz * 100) / 100, e.npcOn ? 1 : 0, Math.round((e.hp / CONFIG.war.barricadeHp) * 100), Math.round(e.t), Math.round(e.sx), Math.round(e.sz)]);
+    return this.events.map((e) => [KINDS.indexOf(e.kind), EV_STATES.indexOf(e.state), Math.round(e.nx * 100) / 100, Math.round(e.nz * 100) / 100, e.npcOn ? 1 : 0, Math.round((e.hp / CONFIG.war.barricadeHp) * 100), Math.round(e.t), Math.round(e.sx * 100) / 100, Math.round(e.sz * 100) / 100, Math.round(e.half * 10) / 10]);
   }
   private render(dt: number) { this.draw(this.active ? this.data() : this.netEv, dt); }
 
@@ -299,11 +344,19 @@ export class War {
       const kind = KINDS[a[0]], st = EV_STATES[a[1]];
       // 바리케이드: 방어전 중에만
       const showBar = kind === 'defense' && st === 'run';
-      if (showBar && !v.barricade) v.barricade = this.makeBarricade(a[2], a[3]);
+      if (showBar && !v.barricade) this.makeLine(v, a[2], a[3], a[7], a[8], a[9] || 2);
       if (v.barricade) {
         v.barricade.visible = showBar;
-        const k = a[5] / 100;
-        v.barricade.scale.y = 0.35 + k * 0.65;
+        if (v.gate) v.gate.visible = showBar;
+        const k = Math.max(0, a[5] / 100);
+        // 부서질수록 낮아지고, 위에 뜬 체력 막대가 줄어든다 (초록 → 빨강)
+        for (const c of v.barricade.children) if (c.userData.seg) c.scale.y = 0.35 + k * 0.65;
+        if (v.bar) { v.bar.scale.x = Math.max(0.001, k); (v.bar.material as THREE.MeshBasicMaterial).color.setHSL(0.33 * k, 0.9, 0.5); }
+        if (showBar && v.gate) {
+          v.gate.rotation.y += dt * 1.5;
+          v.fx = (v.fx ?? 0) - dt;
+          if (v.fx <= 0) { v.fx = 0.6; this.w.particles.burst(a[7], 0.6, a[8], 0xff5030, 3, 1.5, 0.14, 0.7, 2.5); }
+        }
       }
       const showNpc = a[4] === 1 && st !== 'done';
       if (showNpc && !v.npc) { v.npc = new Militia(v.npcColor); w.scene.add(v.npc.group); }
@@ -320,6 +373,44 @@ export class War {
       }
     });
   }
+  /** 🛡 방어선 모습: 줄을 따라 나무 바리케이드 여러 칸 + 위에 체력 막대 + 마물 문(붉은 고리) */
+  private makeLine(v: Vis, cx: number, cz: number, gx: number, gz: number, half: number) {
+    const w = this.w, D = this.lineDir(cx, cz, gx, gz);
+    const top = (x: number, z: number) => (w.grid ? w.grid.topHeight(Math.round(x), Math.round(z)) : 0);
+    const g = new THREE.Group();
+    const wood = new THREE.MeshLambertMaterial({ color: 0x9a6a34 }), dark = new THREE.MeshLambertMaterial({ color: 0x5a3a20 }), iron = new THREE.MeshLambertMaterial({ color: 0x6a7078 });
+    const n = Math.max(2, Math.round((half * 2) / 1.6)), step = (half * 2) / n;
+    const yaw = Math.atan2(D.ax, D.az);
+    for (let i = 0; i < n; i++) {
+      const k = -half + step * (i + 0.5), x = cx + D.ax * k, z = cz + D.az * k;
+      const seg = new THREE.Group();
+      seg.userData.seg = true;
+      for (const s of [-0.6, 0.6]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.5, 0.2), dark); post.position.set(0, 0.75, s * step * 0.5); seg.add(post); }
+      for (const y of [0.4, 0.85, 1.25]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, step * 0.98), wood); b.position.set(0.05, y, 0); b.rotation.x = (y - 0.8) * 0.12; seg.add(b); }
+      // 마물 쪽으로 뾰족한 말뚝
+      for (const s of [-0.3, 0.3]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.12), iron); sp.position.set(0.35, 0.6, s * step); sp.rotation.z = -0.5; seg.add(sp); }
+      seg.position.set(x, top(x, z), z);
+      seg.rotation.y = yaw - Math.PI / 2;
+      g.add(seg);
+    }
+    // 체력 막대 (가운데 위)
+    const bg = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.22, 0.05), new THREE.MeshBasicMaterial({ color: 0x201810 }));
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0x40e060 }));
+    bar.geometry.translate(1.15, 0, 0); bar.position.x = -1.15;
+    const holder = new THREE.Group(); holder.add(bg, bar);
+    holder.position.set(cx, top(cx, cz) + 2.2, cz);
+    holder.rotation.x = -0.7; // 위에서 내려다보는 카메라 쪽으로 기울인다
+    g.add(holder);
+    w.scene.add(g);
+    v.barricade = g; v.bar = bar;
+    // 마물 문: 바닥의 붉은 고리 둘
+    const gate = new THREE.Group();
+    const rm = new THREE.MeshBasicMaterial({ color: 0xff4030, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
+    for (const [r0, r1] of [[1.0, 1.25], [1.5, 1.62]]) { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 6), rm); m.rotation.x = -Math.PI / 2; gate.add(m); }
+    gate.position.set(gx, top(gx, gz) + 0.06, gz);
+    w.scene.add(gate);
+    v.gate = gate;
+  }
   private makeBarricade(x: number, z: number) {
     const g = new THREE.Group();
     const wood = new THREE.MeshLambertMaterial({ color: 0x8a6030 }), dark = new THREE.MeshLambertMaterial({ color: 0x5a3a20 });
@@ -335,6 +426,7 @@ export class War {
   }
   private dropVis(v: Vis) {
     if (v.barricade) this.w.scene.remove(v.barricade);
+    if (v.gate) this.w.scene.remove(v.gate);
     if (v.npc) this.w.scene.remove(v.npc.group);
   }
 

@@ -1048,6 +1048,8 @@ export const CONFIG = {
     defenseCount: 3,
     barricadeHp: 400,
     barricadeDps: 6, // 바리케이드에 붙은 마물 하나가 초당 깎는 양
+    /** 🛡 방어선 맵: 문 하나에서만 마물이 나와 바리케이드 줄로 행군한다 */
+    line: { aggro: 3.2, stop: 1.1, hit: 1.3, margin: 1.5 },
     rubbleHp: 60,
     rubbleCount: 3,
     pillarHp: 260,

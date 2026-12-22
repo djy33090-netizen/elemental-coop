@@ -28,7 +28,7 @@ export const WAR_PLAN: Record<RegionId, WarPlan> = {
 };
 
 export const WAR_TEXT: Record<WarEventKind, { start: string; radio: string; done: string; fail: string }> = {
-  defense: { start: '🛡 방어전! 바리케이드를 지켜라', radio: '서쪽 방어선 뚫렸어!', done: '🛡 방어선을 지켜 냈다!', fail: '방어선이 무너졌다… 그래도 앞으로!' },
+  defense: { start: '🛡 방어선! 붉은 문에서 오는 마물을 바리케이드 앞에서 막아라', radio: '서쪽 방어선 뚫렸어!', done: '🛡 방어선을 지켜 냈다!', fail: '방어선이 무너졌다… 그래도 앞으로!' },
   escort: { start: '🏠 숨어 있던 주민이 있다 — 안전한 곳까지 데려가자', radio: '아이들이 아직 안에 있어!', done: '🏠 주민을 안전한 곳에 데려다줬다!', fail: '' },
   rescue: { start: '🧱 무너진 곳에 주민이 갇혔다 — 잔해를 부수자', radio: '여기야! 깔렸어!', done: '🧱 갇힌 주민을 꺼냈다!', fail: '' },
   pillar: { start: '⏳ 역공명 기둥! 다 차기 전에 부숴라', radio: '저 기둥이 다 차면 터져!', done: '⏳ 역공명 기둥을 부쉈다!', fail: '역공명 기둥이 터졌다! 마물이 몰려온다' },

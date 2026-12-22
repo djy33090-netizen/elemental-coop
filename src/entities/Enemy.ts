@@ -70,6 +70,8 @@ export abstract class Enemy extends Actor {
   stateT = 0;
   spawnT = 0.6;
   target: Player | null = null;
+  /** 🛡 방어선: 플레이어가 가까이 없으면 이 점(바리케이드)을 향해 행군한다 */
+  goal: { x: number; z: number } | null = null;
   dmgMul = 1;
   color = 0xffffff; // 파티클 색
   speed = 2;
@@ -288,9 +290,20 @@ export abstract class Enemy extends Actor {
       if (this.state !== 'chase') this.setState('chase', 0);
     } else {
       this.body.rotation.z = 0;
+      const g = this.goal;
+      const nearP = g && w.players.some((p) => p.alive() && this.dist(p) < CONFIG.war.line.aggro);
+      if (g && !nearP && Math.hypot(g.x - this.x, g.z - this.z) > CONFIG.war.line.stop) {
+        // 바리케이드까지 걸어간다 (가는 길에 플레이어를 만나면 싸운다)
+        this.facing = Math.atan2(g.x - this.x, g.z - this.z);
+        this.moveToward(g.x, g.z, this.speed * Math.max(0.35, slow), dt, w);
+        if (this.state !== 'chase') this.setState('chase', 0);
+      } else if (g && !nearP) {
+        this.facing = Math.atan2(g.x - this.x, g.z - this.z); // 바리케이드에 붙어 부순다
+      } else {
       if (!this.target || !this.target.alive()) this.pickTarget(w);
       else if (this.target.tauntT <= 0 && Math.random() < dt * 0.5) this.pickTarget(w);
       if (this.target) this.think(dt * Math.max(0.35, slow), w, this.target);
+      }
     }
     // 적끼리 겹치지 않게
     for (const o of w.enemies) {
