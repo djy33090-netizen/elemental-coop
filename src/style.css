@@ -626,7 +626,10 @@ canvas { display: block; }
   .touch .pausebtn { right: calc(146px + env(safe-area-inset-right)); top: calc(4px + env(safe-area-inset-top)); font-size: 11px; padding: 3px 7px; min-height: 24px; }
   .touch .tutorial { top: calc(52px + env(safe-area-inset-top)); padding: 4px 10px; }
   .touch .tutorial .tut-text { font-size: 12px; margin: 0 0 2px; }
-  .touch .streak { font-size: 11px; } .touch .streak b { font-size: 22px; }
+  .touch .streak { font-size: 11px; right: calc(150px + env(safe-area-inset-right)); top: 30%; } .touch .streak b { font-size: 22px; }
+  /* 패시브 표시: 좁은 칸에서 이름을 가리지 않게 칸 아래 작은 꼬리표로, 아직 안 열린 것은 숨김 */
+  .touch .ppass { top: auto; bottom: -13px; right: 4px; background: rgba(10,12,20,0.75); }
+  .touch .ppass.locked { display: none; }
   .touch .bosses { width: 40vw; }
   .touch .boss-name { font-size: 11px; margin-bottom: 2px; }
   .touch .boss-bar { height: 12px; }

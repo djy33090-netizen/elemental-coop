@@ -22,7 +22,7 @@ function ringTexture(size = 128) {
     const dx = (x + 0.5) / size * 2 - 1, dy = (y + 0.5) / size * 2 - 1, r = Math.sqrt(dx * dx + dy * dy);
     // 또렷한 테두리 선 + 둘레의 부드러운 번짐 + 안쪽은 옅게 차오름
     const crisp = Math.max(0, 1 - Math.abs(r - 0.86) / 0.05), halo = Math.max(0, 1 - Math.abs(r - 0.86) / 0.2) ** 2 * 0.55;
-    const edge = Math.max(crisp, halo), fill = r < 0.86 ? 0.2 * (r / 0.86) ** 2 : 0;
+    const edge = Math.max(crisp * 0.72, halo), fill = r < 0.86 ? 0.2 * (r / 0.86) ** 2 : 0;
     const i = (y * size + x) * 4;
     data[i] = 255; data[i + 1] = 255; data[i + 2] = 255; data[i + 3] = Math.round(255 * Math.min(1, edge ** 1.5 + fill));
   }

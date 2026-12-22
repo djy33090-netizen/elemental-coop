@@ -16,9 +16,9 @@ export class Minimap {
     if (!d) return;
     const W = this.canvas.width, H = this.canvas.height;
     c.clearRect(0, 0, W, H);
-    c.fillStyle = 'rgba(10,12,20,0.7)';
+    c.fillStyle = 'rgba(10,12,20,0.5)';
     c.fillRect(0, 0, W, H);
-    const s = 2.4; // 타일당 픽셀
+    const s = 3.8; // 타일당 픽셀 (작은 폰 화면에서도 방 모양이 보이게)
     const mx = w.players.reduce((a, p) => a + p.x, 0) / Math.max(1, w.players.length);
     const mz = w.players.reduce((a, p) => a + p.z, 0) / Math.max(1, w.players.length);
     // 화면이 45° 돌아가 있으므로 미니맵도 같은 방향으로 돌린다 (플레이어 중심)
