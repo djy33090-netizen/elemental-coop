@@ -72,6 +72,8 @@ export interface Ally {
   ai: PartnerAI | null;
   /** 친구 화면이 부드럽게 따라갈 목표 */
   tx: number; ty: number; tz: number;
+  /** 벽에 막힘 검사: 마지막 위치·멈춘 시간·안 보인 시간 */
+  sx?: number; sz?: number; stuckT?: number; hideT?: number;
 }
 
 const actor = (a: Ally): Actor => (a.p ?? a.m)!;
@@ -257,9 +259,13 @@ export class Allies {
         w.onBark('allyJoin');
       }
       // 너무 멀어지면 (문 건너편 등) 따라온 것으로 친다
-      if (a.state === 'follow' && lead && lead.dist(o) > 16) {
+      // 🧱 벽에 막혀 못 따라오면 (멈춘 채 멀거나, 오래 안 보이면) 곁으로 옮긴다
+      if (a.state === 'follow' && lead && this.stuck(a, o, lead, dt)) {
         const pos = w.findSolidNear(Math.round(lead.x - Math.sin(lead.facing) * 1.5), Math.round(lead.z - Math.cos(lead.facing) * 1.5));
-        if (a.p) a.p.setPosition(pos.x, pos.z, w); else { o.x = pos.x; o.z = pos.z; }
+        w.particles.burst(o.x, o.y + 0.8, o.z, 0xffffff, 14, 2, 0.12, 0.5, -1);
+        if (a.p) a.p.setPosition(pos.x, pos.z, w); else { o.x = pos.x; o.z = pos.z; o.y = w.grid.topHeight(Math.round(pos.x), Math.round(pos.z)); }
+        w.particles.burst(o.x, o.y + 0.8, o.z, 0xffffff, 14, 2, 0.12, 0.5, -1);
+        a.sx = o.x; a.sz = o.z; a.stuckT = 0; a.hideT = 0;
       }
       if (a.p) {
         const c = a.ai!.read();
@@ -287,6 +293,18 @@ export class Allies {
         }
       }
     });
+  }
+
+  /** 따라오는 동료가 벽에 막혔나: 0.5초마다 얼마나 움직였는지 보고, 멀리서 거의 제자리면 막힌 것 */
+  private stuck(a: Ally, o: Actor, lead: Player, dt: number) {
+    const A = CONFIG.allies, d = lead.dist(o);
+    if (d > A.warpDist) return true;
+    if (d <= A.catchUp) { a.stuckT = 0; a.hideT = 0; a.sx = o.x; a.sz = o.z; return false; }
+    a.hideT = this.w.lineOfSight(o.x, o.z, lead.x, lead.z, 0.8) ? 0 : (a.hideT ?? 0) + dt;
+    a.stuckT = (a.stuckT ?? 0) + dt;
+    if (a.sx === undefined || Math.hypot(o.x - a.sx, o.z - (a.sz ?? 0)) > A.stuckMove) { a.sx = o.x; a.sz = o.z; a.stuckT = 0; }
+    // 싸우느라 서 있는 건 막힌 게 아니다: 안 보이거나 많이 멀 때만
+    return (a.stuckT >= A.stuckTime && (a.hideT > 0 || d > A.catchUp * 2)) || a.hideT >= A.farTime;
   }
 
   private militia(a: Ally, dt: number, lead: Player | undefined) {

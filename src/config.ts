@@ -1045,6 +1045,8 @@ export const CONFIG = {
   /** 🤝 동료 NPC: 새싹반 친구(캐릭터 그대로 + AI) · 의용대(약한 근접) */
   allies: {
     joinDist: 5, // 플레이어가 이만큼 가까이 오면 합류
+    /** 따라오다 벽에 막히면: catchUp칸보다 멀고 stuckTime초 동안 거의 못 움직였거나, 시야가 farTime초 넘게 막혔으면 곁으로 옮긴다 */
+    catchUp: 5, stuckTime: 1.5, stuckMove: 0.6, farTime: 3, warpDist: 16,
     guardRoom: 1, // 처음 방어선이 있는 방 (출발 방 다음)
     mateHp: 0.8, // 새싹반 친구 체력 배율 (캐릭터 기본 체력 기준)
     mateDamage: 0.7, // 새싹반 친구 피해 배율
