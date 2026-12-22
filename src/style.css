@@ -57,8 +57,9 @@ canvas { display: block; }
 .bosses { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 54vw; display: flex; gap: 14px; }
 .boss { flex: 1; text-align: center; transition: opacity 0.4s; }
 .boss-name { font-weight: 800; font-size: 14px; text-shadow: 0 1px 3px #000; margin-bottom: 4px; }
-.boss-bar { height: 14px; border: 2px solid; border-radius: 4px; overflow: hidden; background: #1a1420; }
-.boss-fill { height: 100%; transition: width 0.2s; }
+.boss-bar { height: 14px; border: 2px solid #ff5a5a; border-radius: 4px; overflow: hidden; background: #1a1420; box-shadow: 0 0 6px rgba(0,0,0,0.7); }
+/* 기본 보스 체력 색 (색을 따로 정하지 않은 보스도 보이게: 1층 가시덩굴 어미 등) */
+.boss-fill { height: 100%; transition: width 0.2s; background: linear-gradient(#ff8080, #c01a2a); }
 .boss.fire .boss-name { color: #ffb070; } .boss.fire .boss-bar { border-color: #ff7a3a; } .boss.fire .boss-fill { background: linear-gradient(#ffa050, #c83a10); }
 .boss.ice .boss-name { color: #9ad8ff; } .boss.ice .boss-bar { border-color: #4ab8ff; } .boss.ice .boss-fill { background: linear-gradient(#a0e0ff, #2a7ad6); }
 .boss.dead { opacity: 0.3; }
@@ -626,9 +627,9 @@ canvas { display: block; }
   .touch .tutorial { top: calc(52px + env(safe-area-inset-top)); padding: 4px 10px; }
   .touch .tutorial .tut-text { font-size: 12px; margin: 0 0 2px; }
   .touch .streak { font-size: 11px; } .touch .streak b { font-size: 22px; }
-  .touch .bosses { width: 30vw; }
+  .touch .bosses { width: 40vw; }
   .touch .boss-name { font-size: 11px; margin-bottom: 2px; }
-  .touch .boss-bar { height: 9px; }
+  .touch .boss-bar { height: 12px; }
   /* 대화창 */
   .cutscene { padding-bottom: max(6px, env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(4,6,12,0.6), transparent 45%); }
   .cs-box { width: min(620px, 100%); padding: 6px 10px; gap: 10px; border-radius: 10px; }
