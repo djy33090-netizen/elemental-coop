@@ -195,9 +195,11 @@ export class TouchPad implements InputSource {
       if (!b) continue;
       const s = p.slots[i];
       if (b.icon.textContent !== s.def.icon) b.icon.textContent = s.def.icon;
-      const tot = p.cooldownOf(i);
-      this.cdShow(id, b, tot > 0 && i > 0 ? s.cd / tot : 0, i > 0 ? s.cd : 0);
-      b.el.classList.toggle('locked', p.locked(i));
+      const tot = p.cooldownOf(i), lk = p.locked(i);
+      b.el.classList.toggle('locked', lk);
+      // 🔒 아직 안 배운 스킬: 몇 레벨에 배우는지 버튼 위에 (궁극기와 같은 모양)
+      if (lk) { const t = `🔒Lv${p.lockLv(i)}`; if (b.num.textContent !== t) b.num.textContent = t; }
+      else this.cdShow(id, b, tot > 0 && i > 0 ? s.cd / tot : 0, i > 0 ? s.cd : 0);
     }
     const u = this.btns.get('ult')!;
     if (u.icon.textContent !== p.ultDef.icon) u.icon.textContent = p.ultDef.icon;
