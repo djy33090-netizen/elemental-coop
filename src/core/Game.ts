@@ -2765,7 +2765,7 @@ export class Game {
       if (w.dungeon && gp) {
         gp.updateAimHold(c, dt, w, 'preview');
         // 💥 궁극기를 누른 즉시 시전 연출을 먼저 (본 연출은 방장 이벤트로 — 입력 지연을 숨긴다)
-        if (gp.previewCast === 3 && gp.ultReady() && gp.alive()) this.ultFx.precast(w, 1);
+        if (gp.previewCast === 4 && gp.ultReady() && gp.alive()) this.ultFx.precast(w, 1);
       }
       this.inT -= dt;
       if (this.inT <= 0) {

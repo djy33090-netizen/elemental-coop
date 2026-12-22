@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { Warrior, cleave, charge, taunt, groundSplit } from '../../players/Warrior';
+import { whirlCleave } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const W = CONFIG.warrior;
@@ -14,7 +15,7 @@ export const warrior: CharacterDef = {
   desc: '3연속 대검 베기 · 방패 돌진 · 도발 · 대지 가르기<br>동료의 불길·눈보라에 들어가면 대검에 원소가 붙는다. 강타로 빙결은 산산조각, 화상은 화염 분쇄',
   element: 'none',
   stats: { hp: W.hp, speed: W.speed, color: W.color, ultPerDamage: W.ultPerDamage, armor: W.armor },
-  skills: [cleave, charge, taunt],
+  skills: [cleave, charge, taunt, whirlCleave],
   ult: groundSplit,
   create: (i) => new Warrior(i, warrior),
   ai: {

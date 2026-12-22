@@ -21,8 +21,8 @@ export interface AiView {
   td: number;
   /** 3칸 안에 있는 적 수 */
   near: number;
-  /** 스킬 1·2 쿨타임이 끝났는가 */
-  ready: [boolean, boolean];
+  /** 스킬 1·2·3 쿨타임이 끝났는가 */
+  ready: [boolean, boolean, boolean?];
 }
 
 export interface CharacterAi {
@@ -45,8 +45,8 @@ export interface CharacterDef {
   element: Element;
   /** 능력치는 config에서 가져온다 */
   stats: { hp: number; speed: number; color: number; ultPerDamage: number; armor?: number };
-  /** [기본 공격, 스킬1, 스킬2] + 궁극기 */
-  skills: [SkillDef, SkillDef, SkillDef];
+  /** [기본 공격, 스킬1, 스킬2, 스킬3] + 궁극기 (롤의 Q·E·C + R) */
+  skills: [SkillDef, SkillDef, SkillDef, SkillDef];
   ult: SkillDef;
   /** 동물 모양 (기본 모델). 고유 모델·동작이 있는 캐릭터는 create로 직접 만든다 */
   look?: AnimalLook;

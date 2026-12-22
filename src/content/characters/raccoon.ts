@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { crackerShot, smokeBomb, flipFlop, fireworks } from '../../skills/raccoonSkills';
+import { spinFireworks } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const R = CONFIG.raccoon;
@@ -14,7 +15,7 @@ export const raccoon: CharacterDef = {
   desc: '폭죽 · 바나나 함정 · 연막탄 · 깜짝 상자 · 불꽃놀이<br>폭죽이 짝이 건 화상·냉기·감전·젖음을 펑 터뜨린다! 기절하거나 앞을 못 보는 적은 더 아프게',
   element: 'none',
   stats: { hp: R.hp, speed: R.speed, color: R.color, ultPerDamage: R.ultPerDamage },
-  skills: [crackerShot, smokeBomb, flipFlop],
+  skills: [crackerShot, smokeBomb, flipFlop, spinFireworks],
   ult: fireworks,
   look: {
     kind: 'raccoon', deco: 'raccoon', fur: 0x9a8a7a, dark: 0x3a3230, belly: 0xf0ece4, cape: 0x6a3a8a, trim: 0xffd060, glow: 0xffe060, glow2: 0xfff6c0, orb: 0xffb040, staff: 0xb04a3a,

@@ -20,11 +20,14 @@ interface Floating { el: HTMLElement; x: number; y: number; z: number; t: number
 
 export type KeyMode = 'mouse' | 'pad' | 'keys' | 'touch';
 const KEYS: Record<KeyMode, string[]> = {
-  mouse: ['클릭', 'Q', 'E', 'R', 'Space', '1', '2'],
-  keys: ['1', '2', '3', '5', '0', '4', '6'],
-  pad: ['RT', 'LB', 'RB', 'Y', 'A', 'LT', 'B'],
-  touch: ['', '', '', '', '', '', ''],
+  mouse: ['클릭', 'Q', 'E', 'C', 'R', 'Space', '1', '2'],
+  keys: ['1', '2', '3', '6', '5', '0', '4', '7'],
+  pad: ['RT', 'LB', 'RB', 'X', 'Y', 'A', 'LT', 'B'],
+  touch: ['', '', '', '', '', '', '', ''],
 };
+
+/** HUD 칸 순서: 기본 공격·스킬1·스킬2·스킬3 → 궁극기 → 회피 */
+const ULT_I = 4;
 
 const h = (tag: string, cls = '', html = '') => {
   const e = document.createElement(tag);
@@ -143,12 +146,12 @@ export class Hud {
       let ultFill = h('div');
       const defs = [...p.slots.map((s) => s.def), p.ultDef, { name: '회피', icon: '↯' }];
       const skills = defs.map((d, k) => {
-        const s = h('div', `skill${k === 3 ? ' ult' : ''}`);
+        const s = h('div', `skill${k === ULT_I ? ' ult' : ''}`);
         const icon = h('div', 'icon', d.icon);
         const cd = h('div', 'cd');
         const key = h('div', 'key');
         const label = h('div', 'label', d.name);
-        if (k === 3) { ultFill = h('div', 'ultfill'); s.append(ultFill); }
+        if (k === ULT_I) { ultFill = h('div', 'ultfill'); s.append(ultFill); }
         const lock = h('div', 'lock');
         s.append(icon, cd, key, label, lock);
         row.append(s);
@@ -366,15 +369,15 @@ export class Hud {
         P.skills[k].el.classList.toggle('over', k === 0 && p.frost.over > 0 && s.def.id === 'stream');
         txt(P.skills[k].key, keys[k]);
       });
-      const ult = P.skills[3];
+      const ult = P.skills[ULT_I];
       sty(P.ultFill, 'height', `${(p.ult / CONFIG.ult.max) * 100}%`);
       ult.el.classList.toggle('ready', p.ultReady());
       ult.el.classList.toggle('locked', !p.has('ult'));
       if (!p.has('ult')) txt(ult.lock, 'Lv 5');
-      txt(ult.key, keys[3]);
-      const dk = P.skills[4];
+      txt(ult.key, keys[ULT_I]);
+      const dk = P.skills[ULT_I + 1];
       sty(dk.cd, 'height', `${(p.dodgeCd / CONFIG.dodge.cooldown) * 100}%`);
-      txt(dk.key, keys[4]);
+      txt(dk.key, keys[ULT_I + 1]);
       P.arts.forEach((A, j) => {
         const a = p.arts[j];
         const id = a?.id ?? '';
@@ -387,7 +390,7 @@ export class Hud {
         }
         txt(A.lv, id ? `Lv${a.lv}` : '');
         sty(A.cd, 'height', `${id ? Math.min(1, a.cd / artCd(id as ArtifactId)) * 100 : 0}%`);
-        txt(A.key, keys[5 + j] ?? '');
+        txt(A.key, keys[ULT_I + 2 + j] ?? '');
       });
     });
     // 🌳 팀 레벨 · 경험치

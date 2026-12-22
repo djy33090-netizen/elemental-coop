@@ -143,6 +143,11 @@ export class PartnerAI implements InputSource {
       if (this.skillT <= 0) {
         const use = ai.skill({ td, near, ready: [me.slots[1].cd <= 0 && !me.locked(1), me.slots[2].cd <= 0 && !me.locked(2)] });
         if (use) { if (use[0] === 1) c.skill1 = true; else c.skill2 = true; this.skillT = use[1]; }
+        // 🆕 세 번째 스킬: 적이 둘 이상 가깝거나 보스면 (자기 주변형은 가까울 때만)
+        else if (me.slots[3] && me.slots[3].cd <= 0 && !me.locked(3)) {
+          const sh = me.slots[3].def.aim, self = sh?.kind === 'self';
+          if ((self ? td < (sh?.radius ?? 3) : td < (sh?.range ?? 8)) && (near >= 2 || tgt.boss)) { c.skill3 = true; this.skillT = 1.2; }
+        }
       }
       // 궁극기: 적이 모여 있거나 보스
       if (me.ultReady() && !w.fusion.fusionPossible(me, w)) {

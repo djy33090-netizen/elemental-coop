@@ -253,7 +253,7 @@ export class Merge {
     if (p.dashT > 0 || this.intro > 0.4) return;
     const c = this.ctx(w);
     if (cmd.fire && this.basicCd <= 0 && p.lock <= 0) { this.basicCd = mergeBasic(c, this.def!.basic, w); p.swing = 1; }
-    if ((cmd.skill1 || cmd.skill2) && p.lock <= 0) {
+    if ((cmd.skill1 || cmd.skill2 || cmd.skill3) && p.lock <= 0) {
       if (this.skillCd > 0) w.ui.floatText(`${Math.ceil(this.skillCd)}`, p.x, p.y + 2, p.z, 'fail');
       else { mergeMove(c, this.def!.skill, w, false); this.skillCd = M().skillCd; p.lock = 0.2; p.swing = 1; }
     }
@@ -264,7 +264,7 @@ export class Merge {
   /** 탄 사람(2P)의 입력: 막기 · 합체 궁극기 */
   riderAct(cmd: PlayerCommand, w: World) {
     if (this.riderAuto()) return;
-    if (cmd.dodge || cmd.skill1 || cmd.skill2) this.block(w);
+    if (cmd.dodge || cmd.skill1 || cmd.skill2 || cmd.skill3) this.block(w);
     if (cmd.ult) this.ult(w);
   }
 

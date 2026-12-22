@@ -13,6 +13,8 @@ export interface PlayerCommand {
   fire: boolean; // 누르고 있는 동안
   skill1: boolean; // 이번 프레임에 눌림
   skill2: boolean;
+  /** 🆕 세 번째 스킬 (C) */
+  skill3?: boolean;
   ult: boolean;
   dodge: boolean;
   interact: boolean; // 누르고 있는 동안 (부활)
@@ -35,6 +37,7 @@ export interface PlayerCommand {
   /** 🎯 스킬1·스킬2·궁극기 버튼을 지금 누르고 있는가 (꾹 눌러 조준). 없으면 누르는 즉시 쓴다 */
   hold1?: boolean;
   hold2?: boolean;
+  hold3?: boolean;
   holdU?: boolean;
 }
 
@@ -103,8 +106,9 @@ export class P1Source implements InputSource {
     c.fire = this.mouse.left || k.isDown('KeyJ');
     c.skill1 = k.wasPressed('KeyQ');
     c.skill2 = k.wasPressed('KeyE');
+    c.skill3 = k.wasPressed('KeyC');
     c.ult = k.wasPressed('KeyR');
-    c.hold1 = k.isDown('KeyQ'); c.hold2 = k.isDown('KeyE'); c.holdU = k.isDown('KeyR');
+    c.hold1 = k.isDown('KeyQ'); c.hold2 = k.isDown('KeyE'); c.hold3 = k.isDown('KeyC'); c.holdU = k.isDown('KeyR');
     c.dodge = k.wasPressed('Space');
     c.interact = k.isDown('KeyF');
     c.menuLeft = k.wasPressed('KeyA');
@@ -122,7 +126,7 @@ export class P1Source implements InputSource {
   }
 }
 
-/** P2 키보드: 방향키 이동(조준은 이동 방향 자동) · 넘패드 1 발사 · 2/3 스킬 · 5 궁극기 · 0 회피 · Enter 부활 */
+/** P2 키보드: 방향키 이동(조준은 이동 방향 자동) · 넘패드 1 발사 · 2/3/6 스킬 · 5 궁극기 · 0 회피 · Enter 부활 */
 export class P2KeySource implements InputSource {
   readonly label = 'Keyboard Arrows';
   constructor(private kb: Keyboard) {}
@@ -138,15 +142,16 @@ export class P2KeySource implements InputSource {
     c.fire = k.isDown('Numpad1', 'Comma');
     c.skill1 = k.wasPressed('Numpad2', 'Period');
     c.skill2 = k.wasPressed('Numpad3', 'Slash');
+    c.skill3 = k.wasPressed('Numpad6', 'Quote');
     c.ult = k.wasPressed('Numpad5', 'Semicolon');
-    c.hold1 = k.isDown('Numpad2', 'Period'); c.hold2 = k.isDown('Numpad3', 'Slash'); c.holdU = k.isDown('Numpad5', 'Semicolon');
+    c.hold1 = k.isDown('Numpad2', 'Period'); c.hold2 = k.isDown('Numpad3', 'Slash'); c.hold3 = k.isDown('Numpad6', 'Quote'); c.holdU = k.isDown('Numpad5', 'Semicolon');
     c.dodge = k.wasPressed('Numpad0', 'ShiftRight');
     c.interact = k.isDown('NumpadEnter', 'Enter', 'NumpadAdd');
     c.menuLeft = k.wasPressed('ArrowLeft');
     c.menuRight = k.wasPressed('ArrowRight');
     c.confirm = k.wasPressed('Numpad1', 'Comma', 'NumpadEnter');
     c.art1 = k.wasPressed('Numpad4', 'BracketLeft');
-    c.art2 = k.wasPressed('Numpad6', 'BracketRight');
+    c.art2 = k.wasPressed('Numpad7', 'BracketRight');
     return c;
   }
 }
@@ -178,10 +183,11 @@ export class GamepadSource implements InputSource {
     cmd.fire = btn(7);
     cmd.skill1 = edge(4);
     cmd.skill2 = edge(5);
+    cmd.skill3 = edge(2);
     cmd.ult = edge(3);
-    cmd.hold1 = btn(4); cmd.hold2 = btn(5); cmd.holdU = btn(3);
+    cmd.hold1 = btn(4); cmd.hold2 = btn(5); cmd.hold3 = btn(2); cmd.holdU = btn(3);
     cmd.dodge = edge(0);
-    cmd.interact = btn(2);
+    cmd.interact = btn(2) || btn(7); // 발사(RT)를 누르고 있어도 부활 (X는 세 번째 스킬과 같이 쓴다)
     const sx = mx < -0.6 ? -1 : mx > 0.6 ? 1 : 0;
     cmd.menuLeft = sx === -1 && this.prevStickX !== -1;
     cmd.menuRight = sx === 1 && this.prevStickX !== 1;
@@ -207,12 +213,12 @@ export class MergedSource implements InputSource {
       if (Math.hypot(c.moveX, c.moveY) > Math.hypot(out.moveX, out.moveY)) { out.moveX = c.moveX; out.moveY = c.moveY; }
       if (Math.hypot(c.aimX, c.aimY) > Math.hypot(out.aimX, out.aimY)) { out.aimX = c.aimX; out.aimY = c.aimY; }
       if (!out.aimWorld && c.aimWorld) out.aimWorld = c.aimWorld;
-      out.fire ||= c.fire; out.skill1 ||= c.skill1; out.skill2 ||= c.skill2; out.ult ||= c.ult;
+      out.fire ||= c.fire; out.skill1 ||= c.skill1; out.skill2 ||= c.skill2; out.skill3 ||= !!c.skill3; out.ult ||= c.ult;
       out.dodge ||= c.dodge; out.interact ||= c.interact; out.menuLeft ||= c.menuLeft;
       out.menuRight ||= c.menuRight; out.confirm ||= c.confirm;
       out.swap ||= c.swap; out.follow ||= c.follow; out.map ||= c.map;
       out.art1 ||= c.art1; out.art2 ||= c.art2; out.fuse ||= c.fuse; out.fuseHeld ||= c.fuseHeld; out.merge ||= c.merge; out.mergeHeld ||= c.mergeHeld;
-      out.hold1 ||= c.hold1; out.hold2 ||= c.hold2; out.holdU ||= c.holdU;
+      out.hold1 ||= c.hold1; out.hold2 ||= c.hold2; out.hold3 ||= c.hold3; out.holdU ||= c.holdU;
     }
     return out;
   }

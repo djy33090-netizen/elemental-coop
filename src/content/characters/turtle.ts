@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { healShot, healingSpring, waterGuard, lifeRain } from '../../skills/turtleSkills';
+import { shellBlessing } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const T = CONFIG.turtle;
@@ -14,7 +15,7 @@ export const turtle: CharacterDef = {
   desc: '치유 방울 · 치유의 샘 · 물 방패 · 생명의 비<br>방울이 짝을 스치면 회복! 적은 젖게 해서 짝의 원소와 물 반응을 터뜨린다',
   element: 'water',
   stats: { hp: T.hp, speed: T.speed, color: T.color, ultPerDamage: T.ultPerDamage },
-  skills: [healShot, healingSpring, waterGuard],
+  skills: [healShot, healingSpring, waterGuard, shellBlessing],
   ult: lifeRain,
   look: {
     kind: 'turtle', deco: 'water', fur: 0x7ac88a, dark: 0x4a8a5a, belly: 0xf0e8b0, cape: 0x3a7a9a, trim: 0xa8e8ff, glow: 0x8af0d0, glow2: 0xe0fff4, orb: 0x9af0c0, staff: 0x8a6a40,

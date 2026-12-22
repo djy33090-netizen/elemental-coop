@@ -158,7 +158,7 @@ canvas { display: block; }
 .tbtn.attack { --d: 82px; --r: 22px; --b: 22px; }
 .tbtn.skill1 { --d: 60px; --r: 116px; --b: 18px; }
 .tbtn.skill2 { --d: 60px; --r: 106px; --b: 92px; }
-.tbtn.skill3 { --d: 60px; --r: 34px; --b: 118px; }
+.tbtn.skill3 { --d: 54px; --r: 40px; --b: 188px; }
 .tbtn.dodge { --d: 50px; --r: 190px; --b: 14px; }
 .tbtn.swap { --d: 50px; --r: 22px; --b: 192px; font-size: 18px; }
 .tbtn.follow { --d: 50px; --r: 86px; --b: 170px; }
@@ -282,11 +282,12 @@ canvas { display: block; }
 .tpad.ice .tbase.fixed.on { background: rgba(80,190,255,0.18); }
 .tlabel { position: absolute; left: 0; right: 0; bottom: -20px; font-size: 11px; color: rgba(255,255,255,0.45); text-align: center; }
 .tpad.solo .tbtn.skill1 { --d: 60px; --r: 196px; --b: 20px; }
-.tpad.solo .tbtn.skill2 { --d: 60px; --r: 182px; --b: 100px; }
-.tpad.solo .tbtn.ult { --d: 66px; --r: 120px; --b: 172px; }
+.tpad.solo .tbtn.skill2 { --d: 60px; --r: 190px; --b: 96px; }
+.tpad.solo .tbtn.skill3 { --d: 58px; --r: 156px; --b: 164px; }
+.tpad.solo .tbtn.ult { --d: 66px; --r: 88px; --b: 200px; }
 .tpad.solo .tbtn.dodge { --d: 50px; --r: 266px; --b: 16px; }
-.tpad.solo .tbtn.swap { --d: 50px; --r: 30px; --b: 196px; }
-.tpad.solo .tbtn.follow { --d: 50px; --r: 30px; --b: 256px; }
+.tpad.solo .tbtn.swap { --d: 50px; --r: 22px; --b: 204px; }
+.tpad.solo .tbtn.follow { --d: 50px; --r: 22px; --b: 262px; }
 .tbtn.fire { --d: 82px; --r: 22px; --b: 22px; }
 .tbtn.ult { --d: 62px; --r: 34px; --b: 118px; }
 .tfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; opacity: 0.45; }
@@ -300,8 +301,8 @@ canvas { display: block; }
 .touch .floor { top: calc(84px + env(safe-area-inset-top)); }
 .touch .banner { top: calc(100px + env(safe-area-inset-top)); }
 @media (max-height: 500px) {
-  .tpad.solo .tbtn.swap { --r: 30px; --b: 196px; }
-  .tpad.solo .tbtn.follow { --r: 30px; --b: 256px; }
+  .tpad.solo .tbtn.swap { --r: 22px; --b: 204px; }
+  .tpad.solo .tbtn.follow { --r: 22px; --b: 262px; }
   .taim { --s: 0.82; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
@@ -638,7 +639,6 @@ canvas { display: block; }
   .cs-text { font-size: 13px; line-height: 1.4; }
   .cs-hint { margin-top: 3px; font-size: 10px; gap: 8px; }
   .cs-skip { font-size: 11px; padding: 2px 8px; }
-  .tpad.solo .tbtn.follow { --r: 98px; --b: 236px; }
 }
 /* 어둠의 숲 */
 .darkness { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
@@ -1083,11 +1083,11 @@ canvas { display: block; }
 .tbtn.ult.locked .tnum { font-size: calc(11px * var(--s, 1)); color: #fff2a0; }
 /* 🤝 합체 버튼: 협동 게이지가 가득 차고 둘이 가까우면 나타난다 (한 명만 눌러도 둘이 함께) */
 .tbtn.fuse { --d: 50px; --r: 100px; --b: 172px; border-color: #ffe070 !important; background: radial-gradient(circle, rgba(255,224,112,0.45), rgba(60,40,90,0.75)); animation: ultglow 0.6s infinite alternate; }
-.tpad.solo .tbtn.fuse { --d: 52px; --r: 196px; --b: 182px; }
+.tpad.solo .tbtn.fuse { --d: 52px; --r: 172px; --b: 240px; }
 .tbtn.fuse .ticon { font-size: calc(13px * var(--s, 1)); font-weight: 900; color: #fff6c8; }
 /* 🤝 합체 변신 버튼: 같이궁 버튼 왼쪽 (합체 중엔 그 자리에서 '꾹 풀기') */
 .tbtn.merge { --d: 50px; --r: 158px; --b: 172px; border-color: #ffb0e0 !important; background: radial-gradient(circle, rgba(255,150,220,0.45), rgba(60,30,90,0.75)); animation: ultglow 0.6s infinite alternate; }
-.tpad.solo .tbtn.merge { --d: 52px; --r: 256px; --b: 182px; }
+.tpad.solo .tbtn.merge { --d: 52px; --r: 232px; --b: 240px; }
 .tbtn.merge .ticon { font-size: calc(13px * var(--s, 1)); font-weight: 900; color: #fff0fa; }
 
 /* 🤝 합체 중 버튼: 탄 사람(2P)은 막기·궁극기 두 개만 크게, 몸(1P)은 둘째 스킬·궁극기 숨김 */
@@ -1096,5 +1096,5 @@ canvas { display: block; }
 .tpad.merge-rider .tbtn.ult { --d: 104px !important; --r: 40px !important; --b: 40px !important; }
 .tpad.merge-rider .tbtn.dodge .ticon, .tpad.merge-rider .tbtn.ult .ticon { font-size: calc(40px * var(--s)); }
 .tpad.merge-rider { box-shadow: inset 0 0 40px rgba(255, 224, 112, 0.25); }
-.tpad.merge-body .tbtn.skill2, .tpad.merge-body:not(.merge-auto) .tbtn.ult, .tpad.merge-body .tbtn.swap { display: none !important; }
+.tpad.merge-body .tbtn.skill2, .tpad.merge-body .tbtn.skill3, .tpad.merge-body:not(.merge-auto) .tbtn.ult, .tpad.merge-body .tbtn.swap { display: none !important; }
 .tpad.merge-body .tbtn.skill1 { border-color: #ffe070 !important; }

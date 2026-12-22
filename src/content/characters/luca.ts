@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { fireBolt, fireball, flameDash, meteor } from '../../skills/fireSkills';
+import { flamePillar } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const F = CONFIG.fire;
@@ -14,7 +15,7 @@ export const luca: CharacterDef = {
   desc: '불꽃탄 연사 · 화염구 · 불길 대시 · 메테오<br>화상을 건다. 체력이 낮다',
   element: 'fire',
   stats: { hp: F.hp, speed: F.speed, color: F.color, ultPerDamage: F.ultPerDamage },
-  skills: [fireBolt, fireball, flameDash],
+  skills: [fireBolt, fireball, flameDash, flamePillar],
   ult: meteor,
   look: {
     kind: 'dog', deco: 'fire', fur: 0xe08a3c, dark: 0xb8662a, belly: 0xfff0dc, cape: 0xc0392b, trim: 0xf2a03a, glow: 0xff6a1a, glow2: 0xffd040, orb: 0xff7a2a, staff: 0xd8c8a0,

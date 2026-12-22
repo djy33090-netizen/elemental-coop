@@ -11,11 +11,11 @@ const h = (tag: string, cls: string, html = '') => { const e = document.createEl
 
 const KEY_HELP = `
 <div class="kh-col"><b>키보드 + 마우스</b>
-WASD 이동 · 클릭 기본 공격 · 마우스 조준<br>Q / E 스킬 · R 궁극기 · T 같이 궁 · Y 합체 변신(꾹: 풀기)<br>Space 회피 · F 꾹 눌러 부활 · Tab 캐릭터 전환(1인)<br>1 / 2 🎒 아티팩트<br>M 지도 · N 소리 · ESC 일시정지<br>🎯 Q·E·R 꾹 누르면 마우스로 위치를 정하고 떼면 쓴다</div>
+WASD 이동 · 클릭 기본 공격 · 마우스 조준<br>Q / E / C 스킬 · R 궁극기 · T 같이 궁 · Y 합체 변신(꾹: 풀기)<br>Space 회피 · F 꾹 눌러 부활 · Tab 캐릭터 전환(1인)<br>1 / 2 🎒 아티팩트<br>M 지도 · N 소리 · ESC 일시정지<br>🎯 Q·E·C·R 꾹 누르면 마우스로 위치를 정하고 떼면 쓴다</div>
 <div class="kh-col"><b>2P 키보드</b>
-방향키 이동 · 넘패드 1 기본 공격<br>넘패드 2 / 3 스킬 · 5 궁극기 · 0 회피<br>넘패드 4 / 6 🎒 아티팩트 (노트북: [ / ])<br>🎯 스킬 꾹 누른 채 방향키로 위치 옮기기</div>
+방향키 이동 · 넘패드 1 기본 공격<br>넘패드 2 / 3 / 6 스킬 · 5 궁극기 · 0 회피<br>넘패드 4 / 7 🎒 아티팩트 (노트북: [ / ])<br>🎯 스킬 꾹 누른 채 방향키로 위치 옮기기</div>
 <div class="kh-col"><b>게임패드</b>
-왼스틱 이동 · 오른스틱 조준 · RT 공격<br>LB / RB 스킬 · Y 궁극기 · A 회피 · X 부활<br>LT / B 🎒 아티팩트<br>Back 지도 · Start 일시정지<br>🎯 LB·RB·Y 꾹 누른 채 오른스틱으로 위치 정하기</div>
+왼스틱 이동 · 오른스틱 조준 · RT 공격<br>LB / RB / X 스킬 · Y 궁극기 · A 회피 · RT·X 꾹 부활<br>LT / B 🎒 아티팩트<br>Back 지도 · Start 일시정지<br>🎯 LB·RB·X·Y 꾹 누른 채 오른스틱으로 위치 정하기</div>
 <div class="kh-col"><b>터치</b>
 왼쪽 조이스틱 이동 · 오른쪽 버튼으로 공격·스킬<br>⇄ 캐릭터 전환 · ⏸ 일시정지<br>금색 테두리 작은 버튼 = 🎒 아티팩트<br>🎯 스킬 버튼을 누른 채 끌면 그 방향·거리에 쓴다</div>`;
 

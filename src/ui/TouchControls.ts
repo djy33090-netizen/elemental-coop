@@ -8,7 +8,7 @@ import { audio } from '../core/Audio';
 
 /** 🤝 합체 중 버튼 모양 */
 export interface MergeView { role: 'body' | 'rider'; auto: boolean; skillCd: number; blockCd: number; ultUsed: boolean }
-type BtnId = 'fire' | 'skill1' | 'skill2' | 'ult' | 'dodge' | 'swap' | 'follow' | 'art1' | 'art2' | 'fuse' | 'merge';
+type BtnId = 'fire' | 'skill1' | 'skill2' | 'skill3' | 'ult' | 'dodge' | 'swap' | 'follow' | 'art1' | 'art2' | 'fuse' | 'merge';
 
 export function isTouchDevice() {
   return matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -92,7 +92,7 @@ export class TouchPad implements InputSource {
       div('tlabel', ab).textContent = '조준';
       this.aim = new Stick(az, ab, ak, false, 50);
     }
-    const ids: BtnId[] = layout === 'solo' ? ['skill1', 'skill2', 'ult', 'dodge', 'swap', 'follow', 'art1', 'art2', 'fuse', 'merge'] : ['fire', 'skill1', 'skill2', 'ult', 'dodge', 'art1', 'art2', 'fuse', 'merge'];
+    const ids: BtnId[] = layout === 'solo' ? ['skill1', 'skill2', 'skill3', 'ult', 'dodge', 'swap', 'follow', 'art1', 'art2', 'fuse', 'merge'] : ['fire', 'skill1', 'skill2', 'skill3', 'ult', 'dodge', 'art1', 'art2', 'fuse', 'merge'];
     for (const id of ids) {
       const b = div(`tbtn ${id}`, this.el);
       const fill = id === 'ult' ? div('tfill', b) : undefined;
@@ -113,7 +113,7 @@ export class TouchPad implements InputSource {
   }
 
   private bindButton(b: HTMLElement, id: BtnId) {
-    const aimable = id === 'skill1' || id === 'skill2' || id === 'ult';
+    const aimable = id === 'skill1' || id === 'skill2' || id === 'skill3' || id === 'ult';
     const sa = this.skillAim;
     const up = () => {
       this.held.delete(id); b.classList.remove('down', 'aiming');
@@ -151,8 +151,9 @@ export class TouchPad implements InputSource {
     c.interact = c.fire; // 발사를 누르고 있으면 부활
     c.skill1 = this.pressed.has('skill1');
     c.skill2 = this.pressed.has('skill2');
+    c.skill3 = this.pressed.has('skill3');
     c.ult = this.pressed.has('ult');
-    c.hold1 = this.held.has('skill1'); c.hold2 = this.held.has('skill2'); c.holdU = this.held.has('ult');
+    c.hold1 = this.held.has('skill1'); c.hold2 = this.held.has('skill2'); c.hold3 = this.held.has('skill3'); c.holdU = this.held.has('ult');
     // 스킬 버튼을 끌고 있으면 그게 조준 (조준 스틱보다 먼저)
     const sa = this.skillAim;
     if (sa.id && Math.hypot(sa.x, sa.y) > CONFIG.aim.touchDead) { c.aimX = sa.x; c.aimY = sa.y; }
@@ -188,7 +189,7 @@ export class TouchPad implements InputSource {
     this.el.classList.toggle('merge-rider', mv?.role === 'rider');
     this.el.classList.toggle('merge-auto', !!mv?.auto);
     if (mv) { this.syncMerge(mv); return; }
-    const map: [BtnId, number][] = [['fire', 0], ['skill1', 1], ['skill2', 2]];
+    const map: [BtnId, number][] = [['fire', 0], ['skill1', 1], ['skill2', 2], ['skill3', 3]];
     for (const [id, i] of map) {
       const b = this.btns.get(id);
       if (!b) continue;

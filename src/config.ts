@@ -1134,6 +1134,21 @@ export const CONFIG = {
     /** 선택지에 나올 비중 */
     weights: { power: 1.3, basic: 1.3, charge: 1.2, cdr: 1, hp: 0.8, ultq: 0.8, area: 0.8, count: 0 },
   },
+  /** 🆕 세 번째 스킬 (C키 · 폰 세 번째 스킬 버튼). Lv3에 열린다. src/skills/thirdSkills.ts
+   *  마법사(불·얼음·번개·물·바람)는 크게 한 방, 탱커(곰돌·토리)는 도발·버티기, 치유사(토닥)는 회복·보호, 궁수(콕콕)는 관통 저격 */
+  skill3: {
+    unlockLv: 3,
+    fire: { cooldown: 8, range: 9, radius: 2.2, delay: 0.55, damage: 62, burn: 4 },
+    ice: { cooldown: 9, radius: 3.4, damage: 34, chill: 90 },
+    nova: { cooldown: 9, range: 9, radius: 2.8, time: 3, every: 0.3, damage: 12 },
+    octo: { cooldown: 9, range: 9, radius: 2.8, time: 3, every: 0.35, damage: 8, pull: 0.55, wet: 4 },
+    wind: { cooldown: 7, range: 6, arc: 0.75, damage: 40, knock: 8 },
+    terra: { cooldown: 10, radius: 3.6, time: 4, shield: 50, damage: 16, stun: 0.6 },
+    warrior: { cooldown: 7, radius: 2.4, spins: 3, gap: 0.22, damage: 18, lifesteal: 0.25 },
+    turtle: { cooldown: 12, radius: 6, heal: 28, shield: 30, time: 6, cleanse: true },
+    owl: { cooldown: 8, range: 16, width: 0.7, delay: 0.35, damage: 70 },
+    raccoon: { cooldown: 9, range: 8, radius: 3.2, time: 3, every: 0.5, damage: 10, stun: 0.5 },
+  },
   /** 📈 레벨업 자동 성장 (모든 캐릭터): 레벨이 오를 때마다 최대 체력 +hp(비율), 주는 피해 ×damage */
   level: { hp: 0.04, damage: 1.03 },
   /** 🎓 스킬 마스터: pickUntil 레벨까지만 갈래를 고르고, 그 뒤로는 고르지 않고 저절로 강해진다 (롤처럼).

@@ -16,7 +16,7 @@ export class Revive {
       const helper = w.players[1 - i];
       if (!p.downed || !helper) { this.progress[i] = 0; w.ui.reviveMarker(i, null, 0, false); continue; }
       const near = helper.alive() && helper.dist(p) < CONFIG.coop.reviveRange;
-      const c = p.cmd, act = !!c && (c.fire || c.skill1 || c.skill2 || c.dodge || c.interact || c.ult);
+      const c = p.cmd, act = !!c && (c.fire || c.skill1 || c.skill2 || c.skill3 || c.dodge || c.interact || c.ult);
       const mash = act && !this.prevAct[i];
       this.prevAct[i] = act;
       if (near && helper.cmd?.interact) {

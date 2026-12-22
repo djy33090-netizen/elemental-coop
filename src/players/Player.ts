@@ -49,6 +49,9 @@ export type PlayerKind = CharacterId;
 /** 🌱 진화하면 오래 가는 궁극기 (강화판이 따로 없는 B 궁극기) */
 const EVO_LONG = new Set(['phoenix', 'fort', 'fence', 'fortress', 'roar', 'song']);
 
+/** 조준·발동 번호에서 궁극기 (1·2·3은 스킬 칸) */
+export const ULT_K = 4;
+
 export abstract class Player extends Actor {
   readonly kind: PlayerKind;
   readonly displayName: string;
@@ -142,8 +145,8 @@ export abstract class Player extends Actor {
   /** 🌳 스킬트리에서 배운 것 (레벨은 팀이 함께: World.team) */
   tree = new Set<TreeFlag>();
   /** 두 번 쓰기: 칸마다 덤 한 번이 준비됐는가, 다시 채워질 때까지 남은 시간 */
-  extraReady = [true, true, true];
-  extraT = [0, 0, 0];
+  extraReady = [true, true, true, true];
+  extraT = [0, 0, 0, 0];
   /** 같은 스킬 한 번 더 (미리 만들어 둔 칸을 돌려 쓴다) */
   echoes = [{ t: 0, i: 0, da: 0 }, { t: 0, i: 0, da: 0 }, { t: 0, i: 0, da: 0 }];
   echoing = false;
@@ -201,10 +204,11 @@ export abstract class Player extends Actor {
   /** 아직 배우지 않아 못 쓰는 칸인가 (스킬2는 2레벨에) */
   locked(i: number) {
     if (hasPath(this.kind)) return pathLocked(this, i);
+    if (i === 3) return !this.tree.has('L3a' as TreeFlag) && !this.tree.has('L3b' as TreeFlag) && !this.tree.has('up1' as TreeFlag);
     return i > 0 && i === this.treeSlot('s2') && !this.has('skill2');
   }
   /** 잠긴 칸을 배우는 레벨 */
-  lockLv(i: number) { return hasPath(this.kind) && i === this.treeSlot('s1') ? 1 : 2; }
+  lockLv(i: number) { return i === 3 ? CONFIG.skill3.unlockLv : hasPath(this.kind) && i === this.treeSlot('s1') ? 1 : 2; }
   lockHint = 0;
   /** ⭐ 숙련 평타 강화: 기본 공격을 쓰는 동안만 피해 배율을 올린다 */
   private basicBoost<T>(f: () => T): T {
@@ -217,7 +221,7 @@ export abstract class Player extends Actor {
   private tickTree(dt: number, w: World) {
     this.lockHint = Math.max(0, this.lockHint - dt);
     this.invulnT = Math.max(0, this.invulnT - dt);
-    for (let i = 0; i < 3; i++) if (!this.extraReady[i] && (this.extraT[i] -= dt) <= 0) this.extraReady[i] = true;
+    for (let i = 0; i < 4; i++) if (!this.extraReady[i] && (this.extraT[i] -= dt) <= 0) this.extraReady[i] = true;
     for (const e of this.echoes) {
       if (e.t <= 0 || (e.t -= dt) > 0) continue;
       e.t = 0;
@@ -315,13 +319,13 @@ export abstract class Player extends Actor {
    * 🎯 꾹 눌러 조준: 스킬·궁극기 버튼을 누르면 바로 쓰지 않고 기다린다.
    * 짧게 눌렀다 떼면(톡) 지금처럼 바로, CONFIG.aim.hold초 넘게 누르면 조준 표시가 뜨고 손을 떼는 곳에 쓴다.
    * 누르고 있는지 알려 주지 않는 조작(AI 동료·예전 입력)은 누르는 즉시 쓴다.
-   * 돌려주는 값: 이번 프레임에 쓸 칸 (1·2 스킬, 3 궁극기, 0 없음).
+   * 돌려주는 값: 이번 프레임에 쓸 칸 (1·2·3 스킬, 4 궁극기, 0 없음).
    * mode 'wait': 대시·회피 중 — 떼도 끝날 때까지 기다렸다 쓴다 / 'preview': 쓰지 않고 표시만 (온라인 친구 폰)
    */
   updateAimHold(cmd: PlayerCommand, dt: number, w: World, mode: 'cast' | 'wait' | 'preview' = 'cast'): number {
     const preview = mode === 'preview';
     const A = CONFIG.aim;
-    const press = [false, cmd.skill1, cmd.skill2, cmd.ult], held = [false, !!cmd.hold1, !!cmd.hold2, !!cmd.holdU];
+    const press = [false, cmd.skill1, cmd.skill2, !!cmd.skill3, cmd.ult], held = [false, !!cmd.hold1, !!cmd.hold2, !!cmd.hold3, !!cmd.holdU];
     let cast = 0;
     const h = this.aimHold;
     if (h) {
@@ -348,7 +352,7 @@ export abstract class Player extends Actor {
         this.aimHold = null;
       }
     }
-    for (let k = 1; k <= 3; k++) {
+    for (let k = 1; k <= ULT_K; k++) {
       if (mode === 'wait' || !press[k] || cast === k || this.aimHold) continue;
       if (held[k]) {
         const d = Math.hypot(this.aimPoint.x - this.x, this.aimPoint.z - this.z), m = d > A.range ? A.range / d : 1;
@@ -377,7 +381,7 @@ export abstract class Player extends Actor {
 
   /** 지금 꾹 누르고 있는 칸의 조준 모양 (스킬마다 다르다) */
   aimShape(k: number): AimShape {
-    const d = k === 3 ? this.ultDef : this.slots[k]?.def;
+    const d = k === ULT_K ? this.ultDef : this.slots[k]?.def;
     return d?.aim ?? { kind: 'circle', range: CONFIG.aim.range, radius: CONFIG.aim.ring };
   }
 
@@ -600,11 +604,11 @@ export abstract class Player extends Actor {
       // 조준 중이거나 쏘는 중이면 조준 방향을 본다
       if (this.aimed || cmd.fire || this.lock > 0) this.facing = this.aimAngle;
       const cast = this.updateAimHold(cmd, dt, w);
-      if (this.lock > 0 && (cast === 1 || cast === 2) && !this.castAimed && this.lock <= CONFIG.feel.buffer) this.skillBuf = { i: cast, t: CONFIG.feel.buffer };
+      if (this.lock > 0 && (cast >= 1 && cast <= 3) && !this.castAimed && this.lock <= CONFIG.feel.buffer) this.skillBuf = { i: cast, t: CONFIG.feel.buffer };
       if (this.lock <= 0) {
-        const want = [cmd.fire, cast === 1, cast === 2];
+        const want = [cmd.fire, cast === 1, cast === 2, cast === 3];
         // ✋ 쿨다운이 곧 끝나는 스킬을 톡 눌렀으면 저장 → 끝나는 순간 발동
-        if ((cast === 1 || cast === 2) && !this.castAimed && this.slots[cast] && this.slots[cast].cd > 0 && this.slots[cast].cd <= CONFIG.feel.buffer) this.skillBuf = { i: cast, t: CONFIG.feel.buffer };
+        if ((cast >= 1 && cast <= 3) && !this.castAimed && this.slots[cast] && this.slots[cast].cd > 0 && this.slots[cast].cd <= CONFIG.feel.buffer) this.skillBuf = { i: cast, t: CONFIG.feel.buffer };
         if (this.skillBuf.t > 0 && this.slots[this.skillBuf.i]?.cd <= 0) want[this.skillBuf.i] = true;
         const hold = this.slots[0]?.def.hold;
         if (hold) { this.basicBoost(() => hold(this, w, dt, cmd.fire)); want[0] = false; }
@@ -627,7 +631,7 @@ export abstract class Player extends Actor {
           } else if (i > 0) w.ui.floatText('X', this.x, this.y + 1.8, this.z, 'fail');
         }
       }
-      if (cast === 3) { const c0 = this.beginAimedCast(cmd); w.fusion.request(this, w); this.endAimedCast(c0); }
+      if (cast === ULT_K) { const c0 = this.beginAimedCast(cmd); w.fusion.request(this, w); this.endAimedCast(c0); }
       else if (cmd.fuse) w.fusion.together(this, w);
       else if (cmd.merge) w.fusion.mergeStart(this, w);
     } else this.updateAimHold(cmd, dt, w, 'wait');

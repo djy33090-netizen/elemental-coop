@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { featherArrow, tripleVolley, wingLeap, arrowRain } from '../../skills/owlSkills';
+import { pierceSnipe } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const O = CONFIG.owl;
@@ -14,7 +15,7 @@ export const owl: CharacterDef = {
   desc: '멀리 나는 깃털 화살 · 세 갈래 화살 · 날개 도약 · 화살비<br>원소 싣기: 화살이 짝 곁을 스쳐 가면 짝의 불·얼음·번개·바위·바람을 싣고 날아가 반응을 터뜨린다',
   element: 'none',
   stats: { hp: O.hp, speed: O.speed, color: O.color, ultPerDamage: O.ultPerDamage },
-  skills: [featherArrow, tripleVolley, wingLeap],
+  skills: [featherArrow, tripleVolley, wingLeap, pierceSnipe],
   ult: arrowRain,
   look: {
     kind: 'owl', deco: 'owl', fur: 0xb88a5a, dark: 0x7a5636, belly: 0xf4e4c4, cape: 0x3a5a7a, trim: 0xf0d890, glow: 0xffe080, glow2: 0xfff6d0, orb: 0xfff0b0, staff: 0x8a5a30,

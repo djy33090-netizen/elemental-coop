@@ -425,12 +425,12 @@ export function titleScreen(parent: HTMLElement, dev: boolean, touch: boolean, o
     </div>` : `
     <div class="ctl">
       <div class="c fire"><b>P1 (키보드 + 마우스)</b><br>
-        이동 WASD · 마우스 조준 · 좌클릭 기본 공격 · Q / E 스킬 · R 궁극기 · T 같이 궁(한 명만 눌러도 함께) · Y 합체 변신(합체 중 꾹 누르면 풀기) · Space 회피 · F 부활(누르기)<br>
+        이동 WASD · 마우스 조준 · 좌클릭 기본 공격 · Q / E / C 스킬 · R 궁극기 · T 같이 궁(한 명만 눌러도 함께) · Y 합체 변신(합체 중 꾹 누르면 풀기) · Space 회피 · F 부활(누르기)<br>
         <small>1인 플레이: Tab 캐릭터 전환 · G 동료 따라오기/대기</small></div>
       <div class="c ice"><b>P2 (게임패드 / 키보드 오른쪽)</b><br>
-        패드: 왼스틱 이동 · 오른스틱 조준 · RT 기본 공격 · LB/RB 스킬 · Y 궁극기 · A 회피 · X 부활<br>
-        키보드: 방향키 이동(조준 자동) · 넘패드 1 공격 · 2 / 3 스킬 · 5 궁극기 · 0 회피 · Enter 부활<br>
-        <small>(넘패드가 없으면 , . / ; 와 오른쪽 Shift)</small></div>
+        패드: 왼스틱 이동 · 오른스틱 조준 · RT 기본 공격 · LB/RB/X 스킬 · Y 궁극기 · A 회피 · RT 꾹 부활<br>
+        키보드: 방향키 이동(조준 자동) · 넘패드 1 공격 · 2 / 3 / 6 스킬 · 5 궁극기 · 0 회피 · Enter 부활<br>
+        <small>(넘패드가 없으면 , . / ' ; 와 오른쪽 Shift)</small></div>
     </div>`;
   el.innerHTML = `
     <h1><span class="tf">불</span>과 <span class="ti">얼음</span></h1>

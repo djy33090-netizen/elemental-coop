@@ -117,6 +117,7 @@ export function refreshLoadout(p: Player) {
 /** 칸이 아직 잠겨 있는가 (길 캐릭터: 1레벨 전 스킬1, 2레벨 전 스킬2) */
 export function pathLocked(p: Player, i: number) {
   if (i === 0) return false;
+  if (i === 3) return !pickOf(p, CONFIG.skill3.unlockLv); // 🆕 세 번째 스킬: Lv3에 열린다
   return !pickOf(p, i === p.treeSlot('s1') ? 1 : 2);
 }
 
@@ -137,12 +138,15 @@ export function pathCard(p: Player, lv: number, side: Side): UpgradeDef {
   const full = lv === PATH_MAX && canFull(p, side);
   const key = keyOf(p, lv);
   const band = `<div class="pband ${side}">${P.icons[k]} ${P.names[k]}<span>${LEVEL_TITLE[lv - 1]}${key ? ` · <kbd>${key}</kbd>` : ''}</span></div>`;
+  // 🆕 Lv3: 고르는 것과 함께 세 번째 스킬(C)이 열린다
+  const s3 = lv === CONFIG.skill3.unlockLv ? p.def.skills[3] : null;
+  const s3Txt = s3 ? `<div class="pfull">🆕 새 스킬 열림: ${s3.icon} ${s3.name} <kbd>C</kbd></div>` : '';
   const fullTxt = full ? `<div class="pfull">✨ 완전 각성! ${P.full[k]}</div>` : '';
   const count = `<div class="pcount">${P.names[0]} ${na} · ${P.names[1]} ${nb}</div>`;
   return {
     id: `path:${p.kind}:${lv}:${side}:${p.index}`,
     name: `${o.icon} ${o.name}`,
-    desc: `${band}${o.desc}${fullTxt}${count}`,
+    desc: `${band}${o.desc}${s3Txt}${fullTxt}${count}`,
     for: p.kind, once: true,
     apply: (q: Player) => { q.tree.add(flagOf(lv, side)); refreshLoadout(q); },
   };

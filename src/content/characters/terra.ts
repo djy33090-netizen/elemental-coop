@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { rockThrow, fissure, earthArmor, collapse } from '../../skills/earthSkills';
+import { rockRoar } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const T = CONFIG.terra;
@@ -14,7 +15,7 @@ export const terra: CharacterDef = {
   desc: '바위 던지기 · 땅 가르기(돌가시 줄) · 대지 갑옷(가까운 동료도 보호) · 대지 붕괴<br>압박: 느려지고 받는 피해 증가. 체력이 높고 느리다',
   element: 'earth',
   stats: { hp: T.hp, speed: T.speed, color: T.color, ultPerDamage: T.ultPerDamage, armor: T.armor },
-  skills: [rockThrow, fissure, earthArmor],
+  skills: [rockThrow, fissure, earthArmor, rockRoar],
   ult: collapse,
   look: {
     kind: 'squirrel', deco: 'earth', fur: 0xb8743a, dark: 0x7e4a22, belly: 0xf6e2c4, cape: 0x6a8a3a, trim: 0xc8a060, glow: 0x8ad040, glow2: 0xd8b060, orb: 0x8ac050, staff: 0x8a6a40,

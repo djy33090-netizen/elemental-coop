@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { windBlade, gale, tornado, stormEye } from '../../skills/windSkills';
+import { bladeFan } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const W = CONFIG.wind;
@@ -14,7 +15,7 @@ export const sylph: CharacterDef = {
   desc: '꿰뚫는 바람 칼날 · 돌풍(밀쳐 내고 적 투사체를 날림) · 회오리(끌어당김) · 폭풍의 눈<br>휩쓸림: 동료의 불·얼음·번개·바위를 맞으면 그 원소가 주변 적 모두에게 퍼진다',
   element: 'wind',
   stats: { hp: W.hp, speed: W.speed, color: W.color, ultPerDamage: W.ultPerDamage },
-  skills: [windBlade, gale, tornado],
+  skills: [windBlade, gale, tornado, bladeFan],
   ult: stormEye,
   look: {
     kind: 'rabbit', deco: 'wind', fur: 0xf8f4f0, dark: 0xd8ccc4, belly: 0xffffff, cape: 0x2f8a68, trim: 0xd8fff0, glow: 0x7af0c0, glow2: 0xe0fff4, orb: 0xa8ffd0, staff: 0xd8c8a0,

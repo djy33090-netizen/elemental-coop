@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { waterShot, waterJet, inkCloud, tidalWave } from '../../skills/octoSkills';
+import { whirlpool } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const O = CONFIG.octo;
@@ -14,7 +15,7 @@ export const octo: CharacterDef = {
   desc: '물방울 · 물대포 · 먹물 · 해일<br>젖음: 맞은 적이 젖는다. 젖은 적에게 불이면 끓는 안개, 얼음이면 순간 빙결, 번개면 물결 감전!',
   element: 'water',
   stats: { hp: O.hp, speed: O.speed, color: O.color, ultPerDamage: O.ultPerDamage },
-  skills: [waterShot, waterJet, inkCloud],
+  skills: [waterShot, waterJet, inkCloud, whirlpool],
   ult: tidalWave,
   look: {
     kind: 'octopus', deco: 'water', fur: 0xd07ab8, dark: 0x9a4a88, belly: 0xf8c8e0, cape: 0x2a6aa8, trim: 0x8ad8ff, glow: 0x6ac8ff, glow2: 0xe0f8ff, orb: 0x8ad8ff, staff: 0x3a8a9a,

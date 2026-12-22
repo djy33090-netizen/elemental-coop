@@ -1,5 +1,6 @@
 import { CONFIG } from '../../config';
 import { sparkOrb, blink, lightningStrike, chainStorm } from '../../skills/lightningSkills';
+import { thunderCloud } from '../../skills/thirdSkills';
 import type { CharacterDef } from './types';
 
 const N = CONFIG.nova;
@@ -14,7 +15,7 @@ export const nova: CharacterDef = {
   desc: '튕기는 번개 구슬 · 번개 점멸 · 낙뢰(내리친 뒤 옆 적들로 연쇄) · 번개 폭풍(둘레에 번개가 무작위로 쏟아짐)<br>감전: 잠깐 경직, 다시 번개를 맞으면 옆 적에게 튄다. 가장 빠르고 체력이 가장 낮다',
   element: 'lightning',
   stats: { hp: N.hp, speed: N.speed, color: N.color, ultPerDamage: N.ultPerDamage },
-  skills: [sparkOrb, blink, lightningStrike],
+  skills: [sparkOrb, blink, lightningStrike, thunderCloud],
   ult: chainStorm,
   look: {
     kind: 'fox', deco: 'lightning', fur: 0xe8b44a, dark: 0x4a3020, belly: 0xfff6ea, cape: 0x5a3aa0, trim: 0xffd84a, glow: 0xffe23a, glow2: 0xc8a0ff, orb: 0xfff080, staff: 0xd8c8a0,
