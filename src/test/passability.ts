@@ -40,7 +40,7 @@ export function unreachable(d: DungeonData, team: string[]): string[] {
     if (t === Tile.FLOOR) return true;
     if (t === Tile.DOOR) return !shortcut.has(i);
     if (t === Tile.ICE) return iceOk;
-    if (t === Tile.LIQUID) return liquidWalk(i);
+    if (t === Tile.LIQUID) return g.frozen[i] > 0 || liquidWalk(i); // 🥾 행군 길 돌다리 (무너져도 다시 놓인다)
     return false;
   };
   const level = (i: number) => (g.tiles[i] === Tile.LIQUID ? 0 : g.level[i]);

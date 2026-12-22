@@ -1,3 +1,4 @@
+import { Liquid, Tile } from '../dungeon/Grid';
 import type { World } from '../core/World';
 
 export const ROOM_COLOR: Record<string, string> = {
@@ -13,14 +14,13 @@ export function drawRoomMap(c: CanvasRenderingContext2D, w: World, s: number, op
   const d = w.dungeon;
   if (!d) return;
   const g = d.grid;
-  // 복도: 들어가 본 방 소속 칸만
-  c.fillStyle = 'rgba(255,255,255,0.28)';
-  for (const t of d.data.corridors) if (d.revealed(t.x, t.z)) c.fillRect(t.x * s, t.z * s, s + 0.3, s + 0.3);
-  for (const r of d.rooms) {
-    if (!r.explored) continue;
-    c.fillStyle = ROOM_COLOR[r.type] ?? '#888';
-    c.fillRect(r.x0 * s, r.z0 * s, (r.x1 - r.x0 + 1) * s, (r.z1 - r.z0 + 1) * s);
-    if (r.state === 'cleared') { c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1; c.strokeRect(r.x0 * s, r.z0 * s, (r.x1 - r.x0 + 1) * s, (r.z1 - r.z0 + 1) * s); }
+  // 땅 모양 그대로: 칸 1개 = 1픽셀 그림을 만들어 두고 (가 본 방·방 상태·지형이 바뀔 때만 다시) 크게 늘려 그린다
+  const img = terrainImage(d);
+  if (img) {
+    const sm = c.imageSmoothingEnabled;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, 0, 0, g.w * s, g.h * s);
+    c.imageSmoothingEnabled = sm;
   }
   // 안 가 본 곳으로 이어지는 문: '?'
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -60,4 +60,36 @@ export function drawRoomMap(c: CanvasRenderingContext2D, w: World, s: number, op
   }
   c.fillStyle = '#ff4040';
   for (const e of w.enemies) if (!e.dead) { const k = e.boss ? 3 : 1.2; c.fillRect(e.x * s - k, e.z * s - k, k * 2, k * 2); }
+}
+
+type DungeonT = NonNullable<World['dungeon']>;
+const cache = new WeakMap<DungeonT, { cv: HTMLCanvasElement; key: string }>();
+const rgb = (hex: string): [number, number, number] => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+/** 지도용 땅 그림 (칸 1개 = 1픽셀): 방 바닥은 방 색, 벽·나무는 비움, 물·용암·낭떠러지는 그 색 */
+function terrainImage(d: DungeonT): HTMLCanvasElement | null {
+  const g = d.grid;
+  let key = `${g.version}|`;
+  for (const r of d.rooms) key += r.explored ? (r.state === 'cleared' ? 'c' : 'e') : '-';
+  let e = cache.get(d);
+  if (e && e.key === key) return e.cv;
+  if (!e) { const cv = document.createElement('canvas'); cv.width = g.w; cv.height = g.h; e = { cv, key: '' }; cache.set(d, e); }
+  e.key = key;
+  const ctx = e.cv.getContext('2d');
+  if (!ctx) return null;
+  const im = ctx.createImageData(g.w, g.h), px = im.data;
+  const roomCol = d.rooms.map((r) => { const c = rgb(ROOM_COLOR[r.type] ?? '#888888'); return r.state === 'cleared' ? c.map((v) => Math.round(v + (255 - v) * 0.22)) as [number, number, number] : c; });
+  const put = (i: number, c: [number, number, number], a: number) => { const k = i * 4; px[k] = c[0]; px[k + 1] = c[1]; px[k + 2] = c[2]; px[k + 3] = a; };
+  const LAVA: [number, number, number] = [255, 110, 40], WATER: [number, number, number] = [70, 150, 255], ICE: [number, number, number] = [200, 235, 255], PIT: [number, number, number] = [20, 16, 30], PATH: [number, number, number] = [255, 255, 255];
+  for (let z = 0; z < g.h; z++) for (let x = 0; x < g.w; x++) {
+    const i = g.idx(x, z), t = g.tiles[i];
+    if (t === Tile.VOID || t === Tile.WALL) continue;
+    const rid = g.roomId[i];
+    if (rid >= 0 ? !d.rooms[rid].explored : !d.revealed(x, z)) continue;
+    if (t === Tile.LIQUID) put(i, g.frozen[i] > 0 ? ICE : g.liquid[i] === Liquid.LAVA ? LAVA : WATER, 230);
+    else if (t === Tile.PIT || t === Tile.ABYSS) put(i, PIT, 200);
+    else if (rid >= 0) put(i, roomCol[rid], 255);
+    else put(i, PATH, 80);
+  }
+  ctx.putImageData(im, 0, 0);
+  return e.cv;
 }

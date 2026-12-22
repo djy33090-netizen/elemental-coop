@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config';
 import { sfx } from '../core/Audio';
-import { Grid, Obj, Tile } from './Grid';
+import { Bridge, Grid, Obj, Tile } from './Grid';
 import type { Room } from './Generator';
 import type { World } from '../core/World';
 import type { Player } from '../players/Player';
@@ -37,6 +37,11 @@ export class Hazards {
   private bolts: { mesh: THREE.Mesh; t: number }[] = [];
   private time = 0;
   private lightList: LightSource[] = [];
+  /** 🥾 행군 길 위험 */
+  private trail: 'lava' | 'water' | 'pit' | undefined;
+  private crumbles: { cells: number[]; pit: boolean; st: 0 | 1 | 2; t: number }[] = [];
+  private trailT = 0;
+  private trailHits: { x: number; z: number; t: number }[] = [];
   /** 방장이 친구 폰에 보낼 사건: [종류, ...값] */
   events: number[][] = [];
 
@@ -226,11 +231,36 @@ export class Hazards {
     w.ui.floatText('수정 공명!', c.x, 2.4, c.z, 'charge');
   }
 
+  /** 🥾 행군 길: 위험 종류와 무너지는 다리 */
+  setTrail(kind: 'lava' | 'water' | 'pit' | undefined, list: { cells: number[]; pit: boolean }[] | undefined) {
+    this.trail = kind;
+    this.crumbles = (list ?? []).map((c) => ({ ...c, st: 0, t: 0 }));
+    this.trailT = CONFIG.hazards.trail.first;
+  }
+
+  private trailFx(k: number, x: number, z: number, w: World) {
+    const T = CONFIG.hazards.trail;
+    if (k === 0) { // 용암 분출
+      w.particles.pillar?.(x, 0, z, 0xff6020, T.radius, 1.6);
+      w.particles.burst(x, 0.3, z, 0xff8030, 30, 6, 0.2, 0.8, 6);
+      w.particles.ring(x, 0.1, z, 0xff5010, T.radius, 22);
+      sfx('boom', 0.4); w.shake(0.25);
+    } else if (k === 1) { // 고드름
+      w.particles.burst(x, 2.5, z, 0xd0f4ff, 26, 5, 0.18, 0.7, 4);
+      w.particles.ring(x, 0.1, z, 0x90e0ff, T.radius, 22);
+      sfx('shatter', 0.45); w.shake(0.2);
+    } else this.boltFx(x, z, w);
+  }
+  private dustFx(x: number, z: number, w: World) { w.particles.burst(x, 0.2, z, 0x9a8a78, 14, 2.5, 0.14, 0.6, 3); }
+
   /** 친구 폰: 방장이 보낸 사건 재생 */
   replay(e: number[], w: World) {
     if (e[0] === 1) this.light(e[1], w);
     else if (e[0] === 2) this.pulseFx(e[1], (['fire', 'ice', 'lightning', 'earth', 'wind'][e[2]] ?? 'lightning') as Element, w);
     else if (e[0] === 3) this.boltFx(e[1] / 10, e[2] / 10, w);
+    else if (e[0] === 4) this.dustFx(e[1] / 10, e[2] / 10, w);
+    else if (e[0] === 5) this.trailFx(e[1], e[2] / 10, e[3] / 10, w);
+    else if (e[0] === 6) w.telegraphs.circle(e[1] / 10, 0, e[2] / 10, CONFIG.hazards.trail.radius, CONFIG.hazards.trail.warn, [0xff6020, 0x90e0ff, 0xb0a0ff][e[3]] ?? 0xffffff);
   }
 
   private boltFx(x: number, z: number, w: World) {
@@ -267,6 +297,7 @@ export class Hazards {
     // 모래 늪: 밟으면 모래가 튄다
     for (const p of w.players) if (p.alive() && p.moving && this.onSand(p.x, p.z) && Math.random() < dt * 8) w.particles.burst(p.x, 0.1, p.z, 0xc8a06a, 2, 1, 0.08, 0.4, 1);
     if (!sim) return;
+    this.updateTrail(dt, w);
     // 번개: 전투 중인 폭풍 방
     for (const r of this.rooms) {
       if (r.theme !== 'storm' || r.state !== 'active') { this.stormT.delete(r.id); continue; }
@@ -301,6 +332,71 @@ export class Hazards {
         w.damageEnemy(e, S.enemyDamage, { element: 'lightning', kind: 'storm', shock: CONFIG.status.shockTime, fromX: s.x, fromZ: s.z });
       }
       this.hitElement(s.x, s.z, S.radius, 'lightning', w);
+    }
+  }
+
+  /** 🥾 행군 길: 무너지는 다리 + 길 위에 떨어지는 위험 (방장만) */
+  private updateTrail(dt: number, w: World) {
+    if (!this.trail) return;
+    const T = CONFIG.hazards.trail, g = this.grid;
+    const standing = (i: number) => w.players.some((p) => p.alive() && p.falling <= 0 && g.idx(Math.round(p.x), Math.round(p.z)) === i);
+    for (const c of this.crumbles) {
+      if (c.st === 0) {
+        // 다른 무엇(불 등)으로 이미 없어졌으면 다시 놓일 때까지 기다린다
+        if (c.cells.some((i) => (c.pit ? g.tiles[i] !== Tile.FLOOR : g.frozen[i] <= 0))) { c.st = 2; c.t = T.back; continue; }
+        if (!c.cells.some(standing)) continue;
+        c.st = 1; c.t = T.shake;
+        // 돌다리는 남은 시간이 짧아지면 깜빡이다 사라진다 (얼음 판과 같은 규칙)
+        if (!c.pit) for (const i of c.cells) g.frozen[i] = T.shake;
+        const i = c.cells[c.cells.length >> 1];
+        w.ui.floatText('다리가 흔들린다!', i % g.w, 1.2, Math.floor(i / g.w), 'hint');
+        sfx('quake', 0.35);
+      } else if (c.st === 1) {
+        c.t -= dt;
+        if (Math.random() < dt * 10) {
+          const i = c.cells[Math.floor(Math.random() * c.cells.length)], x = i % g.w, z = Math.floor(i / g.w);
+          this.dustFx(x, z, w); this.events.push([4, x * 10, z * 10]);
+        }
+        if (c.t > 0) continue;
+        if (c.pit) for (const i of c.cells) g.set(i % g.w, Math.floor(i / g.w), Tile.PIT);
+        else for (const i of c.cells) g.frozen[i] = 0;
+        c.st = 2; c.t = T.back;
+        sfx('boom', 0.3);
+      } else {
+        c.t -= dt;
+        if (c.t > 0) continue;
+        c.st = 0;
+        if (c.pit) for (const i of c.cells) g.set(i % g.w, Math.floor(i / g.w), Tile.FLOOR);
+        else for (const i of c.cells) { g.frozen[i] = T.bridgeT; g.bridge[i] = Bridge.STONE; }
+        g.version++;
+      }
+    }
+    // 길 위에 있는 사람 쪽으로 위험이 떨어진다 (방 안에서는 쉰다)
+    const k = this.trail === 'lava' ? 0 : this.trail === 'water' ? 1 : 2;
+    const onPath = w.players.filter((p) => p.alive() && g.room(Math.round(p.x), Math.round(p.z)) < 0 && g.get(Math.round(p.x), Math.round(p.z)) === Tile.FLOOR);
+    if (onPath.length) {
+      this.trailT -= dt;
+      if (this.trailT <= 0) {
+        this.trailT = T.every * (0.75 + Math.random() * 0.5);
+        for (let n = 0; n < T.count; n++) {
+          const p = onPath[Math.floor(Math.random() * onPath.length)];
+          const x = p.x + (Math.random() - 0.5) * 2 * T.spread, z = p.z + (Math.random() - 0.5) * 2 * T.spread;
+          const t = g.get(Math.round(x), Math.round(z));
+          if (t === Tile.WALL || t === Tile.VOID) continue;
+          w.telegraphs.circle(x, 0, z, T.radius, T.warn, [0xff6020, 0x90e0ff, 0xb0a0ff][k]);
+          this.events.push([6, Math.round(x * 10), Math.round(z * 10), k]);
+          this.trailHits.push({ x, z, t: T.warn });
+        }
+      }
+    }
+    for (let i = this.trailHits.length - 1; i >= 0; i--) {
+      const s = this.trailHits[i];
+      s.t -= dt;
+      if (s.t > 0) continue;
+      this.trailHits.splice(i, 1);
+      this.trailFx(k, s.x, s.z, w);
+      this.events.push([5, k, Math.round(s.x * 10), Math.round(s.z * 10)]);
+      for (const p of w.players) if (p.alive() && Math.hypot(p.x - s.x, p.z - s.z) < T.radius + p.radius) w.damagePlayer(p, T.damage, s.x, s.z);
     }
   }
 

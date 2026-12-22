@@ -3,7 +3,7 @@ import { EVENT_COUNT } from '../content/events';
 import { well } from '../progression/Well';
 import { REGIONS, MIDDLE_REGIONS, regionById, type RegionDef, type RegionId } from '../content/regions';
 import { canPass } from '../content/terrain';
-import { Grid, Liquid, Obj, Tile } from './Grid';
+import { Bridge, Grid, Liquid, Obj, Tile } from './Grid';
 import { PROPS, PROP_SETS } from '../content/props';
 import { THEME_IDS, type ThemeId } from '../render/Themes';
 import { templatesFor, type RoomTemplate, type Side } from '../content/rooms';
@@ -73,6 +73,9 @@ export interface DungeonData {
   torches: Feature[]; // 불로 붙이는 횃불 (방마다 2개)
   /** 강가의 통나무 기둥: 때리면 dir 쪽으로 쓰러져 cells(액체 칸)를 덮는 다리가 된다 */
   logs: { x: number; z: number; room: number; dir: Dir; cells: number[] }[];
+  /** 🥾 행군 길: 위험 종류 · 무너지는 다리(칸 목록, pit이면 낭떠러지 위 바닥) */
+  trail?: 'lava' | 'water' | 'pit';
+  crumbles?: { cells: number[]; pit: boolean }[];
   winds: Wind[];
   iceGates: { room: number; cells: number[] }[]; // 녹여야 하는 얼음 벽
   goals: { room: number; cells: Set<number> }[]; // 액체 건너편 (모두 도착하면 해결)
@@ -650,10 +653,14 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
   function shapeMarch() {
     const M = C.march, kind = style.trail;
     if (!kind || cw < 2) return;
+    data.trail = kind;
+    data.crumbles = [];
+    let seg: number[] = [];
+    // 다리 칸: 액체 위 돌다리(얼음 판처럼 시간이 다 되면 사라진다 → 무너지는 다리) / 낭떠러지 위 바닥
     const hazard = (x: number, z: number, deck: boolean) => {
-      if (kind === 'pit') { if (!deck) grid.set(x, z, Tile.PIT); return; }
+      if (kind === 'pit') { if (!deck) grid.set(x, z, Tile.PIT); else seg.push(grid.idx(x, z)); return; }
       grid.setLiquid(x, z, kind === 'lava' ? Liquid.LAVA : Liquid.WATER);
-      if (deck) { const i = grid.idx(x, z); grid.set(x, z, Tile.FLOOR); grid.liquid[i] = 0; grid.deck[i] = 1; }
+      if (deck) { grid.freeze(x, z, CONFIG.hazards.trail.bridgeT, Bridge.STONE); seg.push(grid.idx(x, z)); }
     };
     for (const [li, l] of links.entries()) {
       const a = rooms[l.a], b = rooms[l.b];
@@ -675,6 +682,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
             else if (mode === 'bridge') hazard(cx, cz, !side);
           }
         }
+        if (seg.length) { data.crumbles.push({ cells: seg, pit: kind === 'pit' }); seg = []; }
         k += len + ri(1, 3);
       }
     }

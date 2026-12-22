@@ -116,6 +116,7 @@ export class Dungeon {
     this.features = new Features(scene, this.grid, this.data, this.rooms);
     this.buildings = new Buildings(this.root, this.data);
     this.hazards = new Hazards(scene, this.grid, this.rooms, (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
+    this.hazards.setTrail(this.data.trail, this.data.crumbles);
     this.staticLights = [...this.decor.lights, ...this.liquids.glows, ...this.mesh.glows, ...this.features.lights];
     scene.add(this.root);
     this.buildFeatures();

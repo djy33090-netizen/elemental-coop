@@ -1000,6 +1000,8 @@ export const CONFIG = {
   hazards: {
     /** ⚡ 폭풍 탑: 전투 중 every초마다 count개의 번개 (warn초 예고). onPlayer: 플레이어 쪽을 노릴 확률 */
     storm: { first: 2.5, every: 4.5, count: 2, warn: 1.2, radius: 1.5, playerDamage: 12, enemyDamage: 28, onPlayer: 0.6 },
+    /** 🥾 행군 길 위험: 길 위에 있으면 every초마다 count개 (warn초 예고) — 용암 분출·고드름·번개 / 무너지는 다리: 밟고 shake초 뒤 무너지고 back초 뒤 다시 놓인다 */
+    trail: { first: 2, every: 3.2, count: 2, warn: 1.1, radius: 1.4, damage: 10, spread: 2.6, shake: 1.3, back: 5, bridgeT: 1e6 },
     /** 🏜️ 모래 유적: 모래 늪 (잡음이 threshold 이상인 칸), 그 위 이동 속도 배율 */
     sand: { threshold: 0.7, slow: 0.55 },
     /** 💎 수정 동굴: 방마다 수정 perRoom개. 원소로 맞히면 radius 안 적 모두에게 damage + 그 원소 상태 */
