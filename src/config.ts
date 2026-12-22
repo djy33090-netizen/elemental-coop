@@ -690,6 +690,9 @@ export const CONFIG = {
   },
   /** 💎 꾸미기·🐾 펫 가격 */
   cosmetics: { skinPrice: [20, 35, 50], petPrice: [25, 30, 35, 40, 50], pets: { chick: 1.8, turtle: 1.08, bee: 0.3, butterfly: 1.1, hedgehog: 1.05 } },
+  /** 🎨 화면 정리: 바닥 재질을 큰 덩어리로 (cell 칸 크기, detail 잔무늬 섞기, main/alt 넘으면 주 재질/보조, 아래는 돌),
+   *  texContrast: 블록 무늬 대비 (1 = 원래, 작을수록 차분) */
+  look: { floorCell: 7, floorDetail: 0.25, floorMain: 0.42, floorAlt: 0.3, texContrast: 0.62 },
   town: {
     walkSpeed: 5.2, talkRange: 2.4,
     /** 대장간: 지금 레벨 → 다음 레벨 비용 (Lv1→2, 2→3, 3→4, 4→5) */

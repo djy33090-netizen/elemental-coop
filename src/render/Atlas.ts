@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config';
 
 /**
  * 블록 텍스처 아틀라스: 16x16 픽셀아트를 코드로 그려 한 장에 모은다.
@@ -240,6 +241,10 @@ export function blockAtlas() {
       const r = rng(t * 977 + v * 131 + 7);
       const tile: RGB[] = [];
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) tile.push(px(x, y, r, v));
+      // 무늬 대비 줄이기: 타일 평균 색 쪽으로 당겨서 바닥이 덜 자글자글하게
+      const kc = CONFIG.look.texContrast, avg: RGB = [0, 0, 0];
+      for (const q of tile) { avg[0] += q[0] / tile.length; avg[1] += q[1] / tile.length; avg[2] += q[2] / tile.length; }
+      for (let i = 0; i < tile.length; i++) { const q = tile[i]; tile[i] = [avg[0] + (q[0] - avg[0]) * kc, avg[1] + (q[1] - avg[1]) * kc, avg[2] + (q[2] - avg[2]) * kc]; }
       if (BEVEL[name] !== false) bevel(tile);
       for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) {
         const sx = (x - 8 + N * 2) % N, sy = (y - 8 + N * 2) % N;

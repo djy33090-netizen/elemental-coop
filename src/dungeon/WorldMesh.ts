@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from '../config';
 import { Grid, Tile } from './Grid';
 import type { Room } from './Generator';
 import { blockAtlas } from '../render/Atlas';
@@ -230,8 +231,8 @@ export class WorldMesh {
       }
       if (lv !== 0) vol.set(x, lv - 2, z, p.cliff);
       // 바닥: 얼룩 잡음으로 주 재질 / 보조 / 돌
-      const n = blobNoise(x, z);
-      const f = hv === 3 ? HFLOOR : boss ? (hash(x, z, 31) < 0.3 ? p.floorAlt : p.floor) : n > 0.5 ? p.floor : n > 0.3 ? p.floorAlt : p.floorStone;
+      const LK = CONFIG.look, n = blobNoise(x, z, LK.floorCell) * (1 - LK.floorDetail) + blobNoise(x, z, 2.5, 13) * LK.floorDetail;
+      const f = hv === 3 ? HFLOOR : boss ? (blobNoise(x, z, 4, 31) < 0.3 ? p.floorAlt : p.floor) : n > LK.floorMain ? p.floor : n > LK.floorAlt ? p.floorAlt : p.floorStone;
       vol.set(x, lv - 1, z, f);
       // 난간: 기둥 + 가로대 (걸어서는 못 넘고 투사체는 지나간다)
       if (grid.rail[grid.idx(x, z)]) {
