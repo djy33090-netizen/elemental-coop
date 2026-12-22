@@ -573,6 +573,78 @@ export class Bat extends Enemy {
   }
 }
 
+/** 🎁 미믹 상자: 보물 상자인 척하다 덤빈다. 입을 크게 벌리면(예고) 곧 앞으로 덥석 문다 */
+export class Mimic extends Enemy {
+  readonly kind = 'mimic' as const;
+  private C = CONFIG.enemies.mimic;
+  private lid: THREE.Object3D;
+  private told = false;
+  private lungeT = 0;
+  constructor() {
+    super(CONFIG.enemies.mimic.hp);
+    this.speed = this.C.speed;
+    this.color = 0xf2c14e;
+    this.height = 0.9;
+    this.radius = 0.45;
+    const wood = 0x8a5a2a, gold = 0xf2c14e, tooth = 0xf4f0e0;
+    this.body.add(part([
+      [0, 0.25, 0, 0.9, 0.5, 0.6, wood], [0, 0.25, 0.31, 0.92, 0.08, 0.02, gold],
+      [0, 0.47, 0.02, 0.7, 0.06, 0.42, 0x3a0a10], [0, 0.5, 0.05, 0.3, 0.04, 0.3, 0xe04050],
+      [-0.3, 0.53, 0.26, 0.08, 0.08, 0.06, tooth], [-0.1, 0.53, 0.26, 0.08, 0.08, 0.06, tooth], [0.1, 0.53, 0.26, 0.08, 0.08, 0.06, tooth], [0.3, 0.53, 0.26, 0.08, 0.08, 0.06, tooth],
+    ], this.mat));
+    this.lid = pivotPart(0, 0.5, -0.3, [
+      [0, 0.1, 0.3, 0.92, 0.2, 0.62, 0x9a6a3a], [0, 0.1, 0.6, 0.94, 0.06, 0.04, gold],
+      [-0.2, -0.03, 0.56, 0.08, 0.08, 0.06, tooth], [0, -0.03, 0.56, 0.08, 0.08, 0.06, tooth], [0.2, -0.03, 0.56, 0.08, 0.08, 0.06, tooth],
+      [-0.18, 0.02, 0.4, 0.1, 0.06, 0.1, 0xffe040], [0.18, 0.02, 0.4, 0.1, 0.06, 0.1, 0xffe040],
+    ], this.mat);
+    this.body.add(this.lid);
+  }
+  protected think(dt: number, w: World, t: Player) {
+    this.stateT -= dt;
+    const d = this.dist(t), C = this.C;
+    if (!this.told) { this.told = true; w.ui.floatText('🎁 가짜 상자다!', this.x, this.y + 1.6, this.z, 'hint'); sfx('bite', 1); w.shake(0.3); }
+    if (this.state === 'chase') {
+      this.faceTo(t.x, t.z);
+      this.moveToward(t.x, t.z, this.speed, dt, w);
+      if (d < C.attackRange + 1.2 && this.cd <= 0) {
+        this.setState('windup', C.warn);
+        w.telegraphs.circle(this.x, this.y, this.z, C.attackRange + 0.4, C.warn, 0xffb030, () => ({ x: this.x, z: this.z }));
+      }
+    } else if (this.state === 'windup') {
+      this.faceTo(t.x, t.z);
+      if (this.stateT <= 0) { this.lungeT = 0.16; this.setState('recover', 0.6); this.cd = C.cooldown; sfx('bite', 0.9); }
+    } else {
+      // 덥석: 앞으로 짧게 뛰어들며 문다
+      if (this.lungeT > 0) {
+        this.lungeT -= dt;
+        this.moveAngle(this.facing, C.lunge, dt, w);
+        if (this.lungeT <= 0) {
+          for (const p of w.players) if (p.alive() && Math.hypot(p.x - this.x, p.z - this.z) < C.attackRange + p.radius) w.damagePlayer(p, C.damage * this.dmgMul, this.x, this.z);
+          w.particles.burst(this.x + Math.sin(this.facing) * 0.6, this.y + 0.5, this.z + Math.cos(this.facing) * 0.6, 0xf4f0e0, 8, 2.5, 0.1, 0.35, 1);
+        }
+      }
+      if (this.stateT <= 0) this.setState('chase', 0);
+    }
+  }
+  onDeath(w: World) {
+    const C = this.C;
+    w.addCoins(C.coins, this.x, this.y + 1, this.z);
+    w.gainXp(C.xp);
+    for (const p of w.players) { if (p.downed) p.revive(w, 0.5); else p.heal(p.maxHp * 0.4, w); }
+    w.addCoopGauge(30);
+    if (Math.random() < C.art) w.onArtifact(this.x, 0, this.z);
+    w.ui.floatText(`🎁 진짜 보물! +${C.coins} 동전`, this.x, this.y + 2, this.z, 'hint');
+    w.particles.burst(this.x, 0.8, this.z, 0xf2c14e, 40, 4, 0.14, 1, 5);
+    sfx('chest', 1);
+  }
+  protected animate() {
+    // 쫓을 때 딱딱 씹고, 예고 때 크게 벌리고, 물 때 꽉 닫는다
+    const open = this.state === 'windup' ? 1.25 : this.lungeT > 0 ? 0 : this.state === 'recover' ? 0.2 : 0.25 + Math.abs(Math.sin(this.animT * 10)) * 0.5;
+    this.lid.rotation.x += (-open - this.lid.rotation.x) * 0.35;
+    this.body.position.y = this.state === 'chase' ? Math.abs(Math.sin(this.animT * 10)) * 0.12 : 0;
+  }
+}
+
 /** 짐을 멘 너구리 상인 마물: 도망치다 사라진다. 잡으면 큰 보상 */
 export class Raccoon extends Enemy {
   readonly kind = 'raccoon' as const;
@@ -876,6 +948,7 @@ export function makeFoe(kind: string): Enemy {
     case 'shielder': return new Shielder();
     case 'bat': return new Bat();
     case 'raccoon': return new Raccoon();
+    case 'mimic': return new Mimic();
     default: return new Native((kind in NATIVES ? kind : 'mole') as NativeKind);
   }
 }

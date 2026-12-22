@@ -32,7 +32,7 @@ import { EVENTS } from '../content/events';
 
 interface PlateRt { f: Feature; mesh: THREE.Mesh; pressed: boolean }
 interface TorchRt { f: Feature; lit: boolean; windT: number; litT: number; flame: THREE.Group; glow: THREE.PointLight | null; shield: boolean }
-interface ChestRt { f: Feature; lid: THREE.Object3D; opened: boolean }
+interface ChestRt { f: Feature; lid: THREE.Object3D; opened: boolean; g: THREE.Object3D; mimic: boolean }
 /** 특별한 방의 제단 (도전·저주·상점 진열대) */
 export interface AltarRt { a: Altar; i: number; top: THREE.Object3D; used: boolean; hold: number; denied: boolean }
 const ALTAR_COLOR = { challenge: 0xff5050, curse: 0xb050ff, shop: 0xffd040, event: 0x60e0ff };
@@ -98,9 +98,12 @@ export class Dungeon {
   private nearRoom: Int16Array;
   private exploredKey = '';
   private hinted = new Set<number>();
+  /** 몇 층인지 (미믹 상자 확률용) */
+  private floorN = 1;
 
   constructor(private scene: THREE.Scene, seed: number, team: string[] = ['fire', 'ice'], floor = 1) {
     this.data = generateDungeon(seed, team, floor);
+    this.floorN = floor;
     this.grid = this.data.grid;
     this.rooms = this.data.rooms;
     this.paths = new Pathfinder(this.grid);
@@ -160,7 +163,7 @@ export class Dungeon {
       g.add(lid);
       g.position.set(f.x, 0, f.z);
       this.root.add(g);
-      this.chests.push({ f, lid, opened: false });
+      this.chests.push({ f, lid, opened: false, g, mimic: this.floorN >= CONFIG.enemies.mimic.minFloor && Math.random() < CONFIG.enemies.mimic.chance });
     }
     this.data.altars.forEach((a, i) => {
       const g = new THREE.Group();
@@ -780,6 +783,13 @@ export class Dungeon {
     // 보물 상자
     for (const c of this.chests) {
       if (c.opened) { c.lid.rotation.x = Math.max(-1.9, c.lid.rotation.x - dt * 6); continue; }
+      // 🎁 가짜 상자: 조금 멀리서부터 깨어나 미믹으로 바뀐다 (방장만, 친구 화면은 미믹이 나타날 때 상자를 숨긴다)
+      if (c.mimic && w.players.some((p) => p.alive() && Math.hypot(p.x - c.f.x, p.z - c.f.z) < CONFIG.enemies.mimic.wake)) {
+        c.opened = true; c.g.visible = false;
+        const m = w.spawnEnemy('mimic', c.f.x, c.f.z, c.f.room);
+        m.spawnT = 0.15; m.optional = true;
+        continue;
+      }
       if (w.players.some((p) => p.alive() && Math.hypot(p.x - c.f.x, p.z - c.f.z) < 1.1)) {
         c.opened = true;
         sfx('chest');
@@ -807,6 +817,11 @@ export class Dungeon {
       const ok = w.players.every((p) => p.alive() && Math.hypot(p.x - this.portal!.x, p.z - this.portal!.z) < 1.8);
       if (ok) w.nextFloor();
     }
+  }
+
+  /** 친구 화면: 미믹이 나타난 자리의 상자를 숨긴다 */
+  hideChestNear(x: number, z: number) {
+    for (const c of this.chests) if (Math.hypot(c.f.x - x, c.f.z - z) < 1.5) { c.opened = true; c.g.visible = false; }
   }
 
   /** 이 적이 방의 마지막 적인가 (전투방: 남은 무리도 없음 / 보스방: 보스 둘 다 쓰러짐) */

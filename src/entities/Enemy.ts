@@ -13,7 +13,7 @@ import { part } from '../core/Voxel';
 import type { NativeKind } from '../content/foes';
 
 export type EnemyKind = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'guardian' | 'colossus' | 'magma' | 'warden' | 'orb' | 'king' | 'rubble' | 'pillar'
-  | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | NativeKind
+  | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | 'mimic' | NativeKind
   | 'lrod' | 'nest' | 'bmirror' | 'thorn' | 'sandqueen' | 'mirrorlord' | 'shade' | 'principal' | 'chief' | 'vinehunter' | 'frostalpha' | 'magmaturtle';
 
 /** AI 동료가 할 일: (x,z)로 가서(near 안까지), aim이 있으면 그것을 공격 */

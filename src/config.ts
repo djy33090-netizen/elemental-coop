@@ -525,6 +525,9 @@ export const CONFIG = {
     bat: { hp: 12, speed: 4.2, damage: 5, attackRange: 0.8, cooldown: 1.2, warn: 0.3, swarm: 3, leech: 1.5 },
     /** 짐을 멘 너구리 상인: life초 동안 도망치다 사라진다. 잡으면 coins 동전 + 하트 + xp */
     raccoon: { hp: 70, speed: 3.6, life: 14, coins: 25, xp: 3, chance: 0.18 },
+    /** 🎁 미믹 상자: minFloor층부터 보물 상자가 chance 확률로 가짜. wake칸 안에 오면 입을 벌리고 덤빈다.
+     *  쓰러뜨리면 보통 상자 보상 + coins 동전 + xp, 아티팩트 확률 art */
+    mimic: { hp: 110, speed: 3.3, damage: 14, attackRange: 1.3, cooldown: 1.5, warn: 0.5, lunge: 7, wake: 2.2, chance: 0.22, minFloor: 2, coins: 30, xp: 4, art: 0.6 },
     /** 지역 전용 마물 (행동 4가지) */
     burrow: { hp: 40, speed: 3.2, damage: 15, hideTime: 2.2, warn: 0.75, radius: 1.5, surfaceTime: 2.4 },
     mirror: { hp: 44, speed: 1.6, damage: 10, reflectCd: 0.8, shotSpeed: 7, keepDistance: 6, cooldown: 3, spin: 6 },

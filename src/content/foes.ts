@@ -37,6 +37,7 @@ export const FOES: Record<string, FoeInfo> = {
   summoner: { name: '소환 마물', icon: '📯', group: '행동', desc: '멀리서 물렁 마물을 계속 불러낸다. 먼저 쓰러뜨리자' },
   shielder: { name: '방패 마물', icon: '🪵', group: '행동', desc: '정면 공격은 모두 막는다. 한 명이 끌고 한 명이 뒤를 치자' },
   bat: { name: '흡혈 박쥐 떼', icon: '🦇', group: '행동', desc: '떼로 몰려와 물고 체력을 빨아 간다. 넓게 퍼지는 공격이 좋다' },
+  mimic: { name: '미믹 상자', icon: '🎁', group: '희귀', desc: '보물 상자인 척 기다리다 가까이 오면 입을 벌리고 덤빈다. 물기 직전 입을 크게 벌린다 — 쓰러뜨리면 보물이 더 많다' },
   raccoon: { name: '짐을 멘 너구리 상인', icon: '🦝', group: '희귀', desc: '마물이 된 떠돌이 상인. 도망치다 사라진다 — 잡으면 큰 보상!' },
   mole: { name: '굴 두더지 마물', icon: '🕳️', group: '지역', region: 'rabbit', desc: '땅속으로 숨었다가 발밑에서 튀어나온다. 흙이 들썩이면 피하자' },
   icemirror: { name: '얼음 거울 마물', icon: '🪞', group: '지역', region: 'icehouse', desc: '맞은 원소를 그대로 되쏜다. 거울이 빛날 때는 잠깐 쉬자' },

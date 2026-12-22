@@ -42,7 +42,7 @@ import { applyBurn, applyChill, applyShock, applyPress, applyGust, applyWet, ELE
 import type { Hud } from '../ui/Hud';
 import { townSave } from '../progression/TownSave';
 
-export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | NativeKind;
+export type EnemySpawn = 'slime' | 'archer' | 'spirit' | 'golem' | 'bomber' | 'shaman' | 'warded' | 'twin' | 'linker' | 'boar' | 'summoner' | 'shielder' | 'bat' | 'raccoon' | 'mimic' | NativeKind;
 
 export interface Stats {
   floor: number;

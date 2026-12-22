@@ -32,7 +32,7 @@ export const INPUT_HZ = 30;
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const ENEMY_KINDS: EnemyKind[] = ['slime', 'archer', 'spirit', 'golem', 'guardian', 'colossus', 'magma', 'warden', 'orb', 'bomber', 'shaman', 'king', 'rubble', 'pillar',
   'warded', 'twin', 'linker', 'boar', 'summoner', 'shielder', 'bat', 'raccoon', ...NATIVE_KINDS,
-  'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal', 'chief', 'vinehunter', 'frostalpha', 'magmaturtle'];
+  'lrod', 'nest', 'bmirror', 'thorn', 'sandqueen', 'mirrorlord', 'shade', 'principal', 'chief', 'vinehunter', 'frostalpha', 'magmaturtle', 'mimic'];
 
 /** 친구 조작: 이번 프레임 눌림(스킬·회피 등)은 보내는 사이에 놓치지 않게 모은다 */
 const ONE_SHOT = ['skill1', 'skill2', 'skill3', 'ult', 'dodge', 'menuLeft', 'menuRight', 'confirm', 'swap', 'follow', 'art1', 'art2', 'fuse', 'merge'] as const;
@@ -171,6 +171,8 @@ export class SnapshotView {
           if (e.kind in FOES && !worldSave.has('foes', e.kind)) worldSave.add('foes', e.kind);
           if (e.boss && !worldSave.has('foes', bossSeenKey(e.kind))) worldSave.add('foes', bossSeenKey(e.kind));
           e.x = a[2]; e.y = a[3]; e.z = a[4];
+          // 🎁 미믹이 나타나면 그 자리 상자 모양은 숨긴다
+          if (e.kind === 'mimic') w.dungeon.hideChestNear(e.x, e.z);
           w.scene.add(e.group);
           w.enemies.push(e);
           o = { e, tx: a[2], ty: a[3], tz: a[4] };
