@@ -235,7 +235,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
   const shuffle = <T,>(arr: T[]) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
   const odd = (a: number, b: number) => { const n = ri(a, b); return n % 2 ? n : n + (n + 1 <= b ? 1 : -1); };
   const C = CONFIG.dungeon;
-  const cw = (C.corridorWidth - 1) / 2; // 복도 반폭
+  const LAY = style.layout ?? 'rooms';
+  const cw = ((style.corridorWidth ?? C.corridorWidth) - 1) / 2; // 복도 반폭
 
   const pickTemplate = (type: RoomType) => {
     const forced = genDebug.forceTemplate && templatesFor(type).find((t) => t.id === genDebug.forceTemplate);
@@ -333,7 +334,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
   /** n을 부모 p 옆에 놓고 복도로 잇는다 */
   const place = (n: Node, p: Node, forbid?: Dir): boolean => {
     for (let tries = 0; tries < 24; tries++) {
-      const d = pick(DIRS);
+      // 🥾 행군 길: 큰길은 거의 앞(+x)으로만, 가끔 옆으로 꺾고 뒤로는 가지 않는다
+      const d: Dir = LAY === 'march' && n.main ? (rnd() < C.march.forward ? [1, 0] : pick([[0, 1], [0, -1]] as Dir[])) : pick(DIRS);
       if (forbid && d[0] === forbid[0] && d[1] === forbid[1]) continue;
       if (!sideOk(p, d) || !sideOk(n, [-d[0], -d[1]])) continue;
       const horiz = d[0] !== 0;
@@ -568,17 +570,19 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
 
   // 4) 복도 + 문
   const corridorSeen = new Set<number>();
-  for (const l of links) {
+  const own = new Int32Array(grid.w * grid.h).fill(-1); // 복도 칸(바닥·벽)이 어느 길 것인지
+  for (const [li, l] of links.entries()) {
     const a = rooms[l.a], b = rooms[l.b];
     const pts = l.path.map(([x, z]) => [x + ox, z + oz] as [number, number]);
     // 벽 먼저 (빈칸에만), 그다음 바닥
     for (const [x, z] of pts) for (let dz = -cw - 1; dz <= cw + 1; dz++) for (let dx = -cw - 1; dx <= cw + 1; dx++) {
-      if (grid.get(x + dx, z + dz) === Tile.VOID) grid.set(x + dx, z + dz, Tile.WALL);
+      if (grid.get(x + dx, z + dz) === Tile.VOID) { grid.set(x + dx, z + dz, Tile.WALL); own[grid.idx(x + dx, z + dz)] = li; }
     }
     for (const [x, z] of pts) for (let dz = -cw; dz <= cw; dz++) for (let dx = -cw; dx <= cw; dx++) {
       const i = grid.idx(x + dx, z + dz);
       if (grid.roomId[i] >= 0) continue;
       grid.set(x + dx, z + dz, Tile.FLOOR);
+      own[i] = own[i] >= 0 && own[i] !== li ? -2 : own[i] === -2 ? -2 : li; // -2: 두 길이 겹친 칸
       if (!corridorSeen.has(i)) { corridorSeen.add(i); data.corridors.push({ x: x + dx, z: z + dz }); }
     }
     // 문: 두 방의 벽 위 (복도 바닥이 벽을 뚫은 자리)
@@ -613,6 +617,67 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     b.doors.push(doorB);
     if (l.shortcut) data.shortcuts.push({ a: a.id, b: b.id });
     if (a.main && b.main && b.id === a.id + 1 && !l.shortcut) a.exitDir = [dx, dz];
+  }
+
+  // 4-1) 🌳 들판·🥾 행군 길: 지역마다 걷는 느낌을 바꾼다
+  if (LAY === 'field') shapeField(); else if (LAY === 'march') shapeMarch();
+  function shapeField() {
+    const F = C.field;
+    // 오솔길이 군데군데 넓어진다 (다른 길·방과는 섞이지 않게: 빈칸이나 이 길의 벽만 판다)
+    for (const [li, l] of links.entries()) {
+      const pts = l.path.map(([x, z]) => [x + ox, z + oz] as [number, number]);
+      for (let k = F.blobEvery; k < pts.length - F.blobEvery; k += F.blobEvery) {
+        if (rnd() >= F.blobChance) continue;
+        const [cx, cz] = pts[k], R = cw + ri(F.blobR[0], F.blobR[1]);
+        const ok = (x: number, z: number) => {
+          if (x < 1 || z < 1 || x > grid.w - 2 || z > grid.h - 2) return false;
+          const i = grid.idx(x, z), t = grid.get(x, z);
+          if (grid.roomId[i] >= 0 || !(t === Tile.VOID || (t === Tile.WALL && own[i] === li))) return false;
+          for (let oz2 = -1; oz2 <= 1; oz2++) for (let ox2 = -1; ox2 <= 1; ox2++) {
+            const j = grid.idx(x + ox2, z + oz2), tj = grid.tiles[j] as Tile;
+            if (grid.roomId[j] >= 0 || tj === Tile.DOOR) return false;
+            if ((tj === Tile.FLOOR || tj === Tile.ICE) && own[j] !== li) return false;
+          }
+          return true;
+        };
+        const cut: [number, number][] = [];
+        for (let z = cz - R; z <= cz + R; z++) for (let x = cx - R; x <= cx + R; x++) if (Math.hypot(x - cx, z - cz) <= R + 0.3 && ok(x, z)) cut.push([x, z]);
+        for (const [x, z] of cut) { const i = grid.idx(x, z); grid.set(x, z, Tile.FLOOR); own[i] = li; if (!corridorSeen.has(i)) { corridorSeen.add(i); data.corridors.push({ x, z }); } }
+        for (const [x, z] of cut) for (let oz2 = -1; oz2 <= 1; oz2++) for (let ox2 = -1; ox2 <= 1; ox2++) if (grid.get(x + ox2, z + oz2) === Tile.VOID) { grid.set(x + ox2, z + oz2, Tile.WALL); own[grid.idx(x + ox2, z + oz2)] = li; }
+      }
+    }
+  }
+  function shapeMarch() {
+    const M = C.march, kind = style.trail;
+    if (!kind || cw < 2) return;
+    const hazard = (x: number, z: number, deck: boolean) => {
+      if (kind === 'pit') { if (!deck) grid.set(x, z, Tile.PIT); return; }
+      grid.setLiquid(x, z, kind === 'lava' ? Liquid.LAVA : Liquid.WATER);
+      if (deck) { const i = grid.idx(x, z); grid.set(x, z, Tile.FLOOR); grid.liquid[i] = 0; grid.deck[i] = 1; }
+    };
+    for (const [li, l] of links.entries()) {
+      const a = rooms[l.a], b = rooms[l.b];
+      if (l.shortcut || !a.main || !b.main) continue;
+      const pts = l.path.map(([x, z]) => [x + ox, z + oz] as [number, number]);
+      const straight = (k: number) => k > 0 && k < pts.length - 1 && pts[k + 1][0] - pts[k][0] === pts[k][0] - pts[k - 1][0] && pts[k + 1][1] - pts[k][1] === pts[k][1] - pts[k - 1][1];
+      for (let k = M.safe; k < pts.length - M.safe;) {
+        const len = ri(M.segment[0], M.segment[1]), roll = rnd();
+        const mode = roll < M.lane ? 'lane' : roll < M.lane + M.bridge ? 'bridge' : 'none';
+        for (let j = k; j < Math.min(k + len, pts.length - M.safe); j++) {
+          if (mode === 'none' || !straight(j)) continue;
+          const [x, z] = pts[j], [x2, z2] = pts[j + 1];
+          const px = -(z2 - z), pz = x2 - x;
+          for (let o = -cw; o <= cw; o++) {
+            const cx = x + px * o, cz = z + pz * o, i = grid.idx(cx, cz);
+            if (grid.get(cx, cz) !== Tile.FLOOR || own[i] !== li || grid.roomId[i] >= 0) continue;
+            const side = Math.abs(o) === cw;
+            if (mode === 'lane' && side) hazard(cx, cz, false);
+            else if (mode === 'bridge') hazard(cx, cz, !side);
+          }
+        }
+        k += len + ri(1, 3);
+      }
+    }
   }
 
   // 5) 방 내용물: 템플릿이 그린다 (반전·회전 적용)
@@ -715,6 +780,57 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
         const [bx, bz] = W(Math.round(zn.u[1] * hu), Math.round(zn.v[1] * hv));
         return { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) };
       });
+    }
+  }
+
+  // 5-1) 🌳 들판: 빈터 가장자리를 울퉁불퉁하게 (방 안 지형을 다 그린 뒤, 길이 막히면 그 방은 되돌린다)
+  if (LAY === 'field') roughRooms();
+  function roughRooms() {
+    const F = C.field;
+    const taken = new Set<number>();
+    for (const q of [...data.props, ...data.chests, ...data.altars, ...data.vents]) taken.add(grid.idx(q.x, q.z));
+    const walk = (i: number) => { const t = grid.tiles[i] as Tile; return (t === Tile.FLOOR || t === Tile.DOOR || t === Tile.ICE) && !grid.rail[i] && grid.obj[i] !== Obj.PROP; };
+    /** 방 안(+문) 칸 중 첫 문에서 걸어서 닿는 칸 */
+    const reach = (r: Room) => {
+      const seen = new Set<number>(), st = [r.doors[0].tiles[0]];
+      seen.add(st[0]);
+      while (st.length) {
+        const i = st.pop()!, x = i % grid.w, z = Math.floor(i / grid.w);
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz, j = grid.idx(nx, nz);
+          if (seen.has(j) || nx < r.x0 - 1 || nx > r.x1 + 1 || nz < r.z0 - 1 || nz > r.z1 + 1 || !walk(j)) continue;
+          if (Math.abs(grid.levelAt(nx, nz) - grid.levelAt(x, z)) > CONFIG.world.stepUp && !grid.stair[i] && !grid.stair[j]) continue;
+          seen.add(j); st.push(j);
+        }
+      }
+      return seen;
+    };
+    for (const r of rooms) {
+      if ((r.type !== 'combat' && r.type !== 'start') || r.size === 'small' || !r.doors.length) continue;
+      const before = reach(r);
+      const D = r.size === 'large' ? F.roughDepth : F.roughDepth - 1;
+      const nearDoor = (x: number, z: number) => r.doors.some((d) => d.tiles.some((i) => Math.abs((i % grid.w) - x) + Math.abs(Math.floor(i / grid.w) - z) <= 4));
+      const edges: [number, number, number, number, number, number][] = [
+        [r.x0, r.z0, 1, 0, 0, 1], [r.x0, r.z1, 1, 0, 0, -1], [r.x0, r.z0, 0, 1, 1, 0], [r.x1, r.z0, 0, 1, -1, 0],
+      ];
+      const made: number[] = [];
+      for (const [sx, sz, ax, az, nx, nz] of edges) {
+        const len = ax ? r.x1 - r.x0 + 1 : r.z1 - r.z0 + 1;
+        let dep = ri(0, D);
+        for (let k = 0; k < len; k++) {
+          dep = Math.max(0, Math.min(D, dep + ri(-1, 1)));
+          for (let q = 0; q < dep; q++) {
+            const x = sx + ax * k + nx * q, z = sz + az * k + nz * q, i = grid.idx(x, z);
+            if (grid.get(x, z) !== Tile.FLOOR || grid.obj[i] || grid.rail[i] || grid.stair[i] || grid.deck[i] || taken.has(i) || nearDoor(x, z)) continue;
+            grid.set(x, z, Tile.WALL); made.push(i);
+          }
+        }
+      }
+      // 검사: 전에 닿던 칸(새 벽 제외)과 모든 문이 아직 닿는가
+      const after = reach(r), madeSet = new Set(made);
+      let bad = r.doors.some((d) => d.tiles.some((i) => !after.has(i) && grid.open[i]));
+      if (!bad) for (const i of before) if (!madeSet.has(i) && !after.has(i)) { bad = true; break; }
+      if (bad) for (const i of made) grid.tiles[i] = Tile.FLOOR;
     }
   }
 
