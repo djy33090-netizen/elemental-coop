@@ -246,7 +246,7 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     if (forced) return forced;
     const list = templatesFor(type);
     // 층 스타일이 방 모양별 등장 배율을 바꾼다
-    const wt = (t: RoomTemplate) => (t.weight ?? 1) * (style.weights[t.id] ?? 1);
+    const wt = (t: RoomTemplate) => (t.only && !(t.id in style.weights) ? 0 : (t.weight ?? 1) * (style.weights[t.id] ?? 1));
     const total = list.reduce((a, t) => a + wt(t), 0);
     let x = rnd() * total;
     for (const t of list) { x -= wt(t); if (x <= 0) return t; }

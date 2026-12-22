@@ -68,6 +68,8 @@ export interface RoomTemplate {
   centerDoors?: boolean;
   /** 곁가지·순환 통로를 붙일 수 있는지 */
   allowBranch?: boolean;
+  /** 지역 전용: 층 스타일 weights에 이 id가 있을 때만 나온다 */
+  only?: boolean;
   /** 적이 나오는 구역 (없으면 방 전체) */
   spawnZones?: Zone[];
   /** 변형: 좌우 반전 / 90° 회전 */

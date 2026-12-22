@@ -744,7 +744,7 @@ export const CONFIG = {
     deepBranch: 0.35,
     corridorWidth: 3,
     /** 🌳 들판: 오솔길이 군데군데 넓어지는 확률·간격·추가 반지름 / 빈터 가장자리가 울퉁불퉁 파이는 최대 깊이 */
-    field: { blobChance: 0.5, blobEvery: 3, blobR: [1, 3] as [number, number], roughDepth: 3 },
+    field: { blobChance: 0.75, blobEvery: 2, blobR: [2, 4] as [number, number], roughDepth: 3 },
     /** 🥾 행군 길: 앞으로 갈 확률 / 위험 구간 길이 / 양옆 위험(lane)·다리 건너기(bridge) 확률 / 문 앞 안전 칸 */
     march: { forward: 0.72, segment: [4, 8] as [number, number], lane: 0.45, bridge: 0.3, safe: 3 },
     /** 전투방 적 수: 넓이가 기준(21×21)보다 크면 늘린다 */
@@ -777,29 +777,29 @@ export const CONFIG = {
      * weights: 방 모양별 등장 배율 (없는 모양은 1)
      */
     floorStyles: [
-      { name: '이끼 숲길', layout: 'field', corridorWidth: 5, themes: ['forest', 'forest', 'ice'], mainRooms: [7, 9], gap: [3, 6], loops: [1, 1], bend: 0.3, puzzle: 0.35,
-        weights: { pillar_forest: 3, plaza_circle: 2, islands: 2, maze: 0.3, canyon: 0.3, hall_L: 0.5 } },
+      { name: '이끼 숲길', layout: 'field', corridorWidth: 7, themes: ['forest', 'forest', 'ice'], mainRooms: [7, 9], gap: [3, 6], loops: [1, 1], bend: 0.3, puzzle: 0.35,
+        weights: { meadow: 6, pillar_forest: 2, plaza_circle: 1.5, islands: 1.5, maze: 0.2, canyon: 0.2, hall_L: 0.3 } },
       { name: '얼어붙은 동굴', layout: 'march', corridorWidth: 5, trail: 'water', themes: ['ice', 'ice', 'ice'], mainRooms: [9, 11], gap: [7, 13], loops: [0, 1], bend: 0.8, puzzle: 0.45,
         weights: { canyon: 3, maze: 2.5, collapsed: 2, gallery: 1.5, plaza_circle: 0.4, pillar_forest: 0.6 } },
       { name: '불타는 심층', layout: 'march', corridorWidth: 5, trail: 'lava', themes: ['lava', 'lava', 'lava'], mainRooms: [9, 12], gap: [7, 13], loops: [0, 1], bend: 0.5, puzzle: 0.35,
         weights: { pit_bridges: 3, terraced: 3, islands: 2, hall_U: 1.5, maze: 0.4, combat_pillars: 0.5 } },
       { name: '무너진 신전', themes: ['ice', 'forest', 'lava'], mainRooms: [10, 12], gap: [4, 9], loops: [2, 3], bend: 0.6, puzzle: 0.4,
-        weights: { hall_L: 3, hall_U: 3, gallery: 3, plaza_circle: 2, collapsed: 1.5, pillar_forest: 0.5 } },
+        weights: { colonnade: 5, hall_L: 2.5, hall_U: 2.5, gallery: 2, plaza_circle: 1.5, collapsed: 1.5, pillar_forest: 0.3 } },
       { name: '폭풍 탑', layout: 'march', corridorWidth: 5, trail: 'pit', themes: ['storm', 'storm', 'storm'], mainRooms: [9, 11], gap: [7, 13], loops: [0, 1], bend: 0.5, puzzle: 0.35,
         weights: { plaza_circle: 3, terraced: 2, pit_bridges: 2, gallery: 1.5, maze: 0.5 } },
       { name: '모래 유적', themes: ['desert', 'desert', 'desert'], mainRooms: [9, 12], gap: [4, 8], loops: [1, 2], bend: 0.4, puzzle: 0.4,
-        weights: { hall_L: 2.5, hall_U: 2.5, collapsed: 2, islands: 1.5, canyon: 1.5, pillar_forest: 0.6 } },
+        weights: { oasis: 5, hall_L: 2, hall_U: 2, collapsed: 2, islands: 1.5, canyon: 1.5, pillar_forest: 0.4 } },
       { name: '수정 동굴', themes: ['crystal', 'crystal', 'crystal'], mainRooms: [9, 11], gap: [4, 9], loops: [1, 2], bend: 0.7, puzzle: 0.4,
-        weights: { canyon: 2.5, combat_pillars: 2, gallery: 2, maze: 1.5, plaza_circle: 1 } },
-      { name: '어둠의 숲', layout: 'field', corridorWidth: 5, themes: ['dark', 'dark', 'dark'], mainRooms: [8, 10], gap: [3, 6], loops: [1, 2], bend: 0.5, puzzle: 0.3,
-        weights: { pillar_forest: 3, islands: 2, maze: 1.5, plaza_circle: 1.5, hall_L: 0.6 } },
+        weights: { crystal_rift: 5, canyon: 2, combat_pillars: 1.5, gallery: 1.5, maze: 1.2, plaza_circle: 0.8 } },
+      { name: '어둠의 숲', layout: 'field', corridorWidth: 7, themes: ['dark', 'dark', 'dark'], mainRooms: [8, 10], gap: [3, 6], loops: [1, 2], bend: 0.5, puzzle: 0.3,
+        weights: { meadow: 5, pillar_forest: 2.5, islands: 1.5, maze: 1, plaza_circle: 1, hall_L: 0.4 } },
     ] as FloorStyle[],
     /** 판마다 섞기: 첫 지역(토끼굴 마을) 고정, 가운데 지역 7곳 중 middleRegions곳을 무작위 순서로 */
     shuffleStyles: true,
     middleRegions: 5,
     /** 무너진 원소 학교 (7번째 지역) */
     schoolStyle: { name: '갈라진 교정', themes: ['school', 'school', 'school'], mainRooms: [8, 10], gap: [3, 6], loops: [1, 2], bend: 0.4, puzzle: 0.35,
-      weights: { hall_L: 3, hall_U: 3, gallery: 2.5, collapsed: 2, plaza_circle: 1.5, pillar_forest: 0.3 } } as FloorStyle,
+      weights: { courtyard: 5, hall_L: 2.5, hall_U: 2.5, gallery: 2, collapsed: 2, plaza_circle: 1.2, pillar_forest: 0.3 } } as FloorStyle,
     /** 이 층부터 고대 보스 */
     ancientFrom: 5,
     /** 마지막 층 (원소의 왕) */
