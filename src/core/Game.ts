@@ -323,6 +323,7 @@ export class Game {
     if (this.grade) this.grade.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
     this.applyTheme(0, true);
     this.hud = new Hud(container);
+    this.world.particles.onScreen = (c, s, l) => { if (settings.shake) this.hud.screenFlash(c, s, l); };
     // 🏷️ 머리 위 이름표: 내 캐릭터는 내 이름, 온라인 친구는 친구 이름, 그 밖엔 캐릭터 이름
     this.hud.plateInfo = (i) => {
       const p = this.world.players[i], mine = settings.name, cn = p?.displayName ?? '';

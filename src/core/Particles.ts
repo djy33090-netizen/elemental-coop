@@ -206,6 +206,18 @@ export class Particles {
     this.relay?.([8, q(x), q(y), q(z), q(radius), color, q(life)]);
     this.start(this.take('dome'), x, y, z, color, life, radius * 0.6, radius, 0.55);
   }
+  /** 화면 전체가 원소 색으로 번쩍 (궁극기). 실제 그리기는 HUD가 한다 */
+  onScreen: ((color: number, strength: number, life: number) => void) | null = null;
+  screen(color: number, strength: number, life: number) {
+    this.relay?.([10, color, q(strength), q(life)]);
+    this.onScreen?.(color, strength, life);
+  }
+  /** 스킬이 떨어진 자리에 잠깐 남는 옅은 자국 (그을음·서리·물자국) */
+  mark(x: number, y: number, z: number, color: number, radius: number, alpha: number, life: number) {
+    if (!this.soft || radius <= 0) return;
+    this.relay?.([11, q(x), q(y), q(z), color, q(radius), q(alpha), q(life)]);
+    this.start(this.take('flash'), x, y + 0.03, z, color, life, radius, radius * 1.05, alpha);
+  }
   /** 위로 솟는 빛기둥 (회복·부활·낙뢰) */
   pillar(x: number, y: number, z: number, radius: number, height: number, color: number, life = 0.6) {
     if (!this.soft || radius <= 0) return;
@@ -448,6 +460,8 @@ export class Particles {
     else if (a[0] === 7) this.fan(a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]);
     else if (a[0] === 8) this.dome(a[1], a[2], a[3], a[4], a[5], a[6]);
     else if (a[0] === 9) this.pillar(a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
+    else if (a[0] === 10) this.screen(a[1], a[2], a[3]);
+    else if (a[0] === 11) this.mark(a[1], a[2], a[3], a[4], a[5], a[6], a[7]);
   }
 
   clear() {

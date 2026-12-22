@@ -1099,3 +1099,6 @@ canvas { display: block; }
 .tpad.merge-rider { box-shadow: inset 0 0 40px rgba(255, 224, 112, 0.25); }
 .tpad.merge-body .tbtn.skill2, .tpad.merge-body .tbtn.skill3, .tpad.merge-body:not(.merge-auto) .tbtn.ult, .tpad.merge-body .tbtn.swap { display: none !important; }
 .tpad.merge-body .tbtn.skill1 { border-color: #ffe070 !important; }
+
+/* ✨ 궁극기 화면 번쩍임 (가장자리부터 원소 색) */
+.screen-flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 5; mix-blend-mode: screen; }

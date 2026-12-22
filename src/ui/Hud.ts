@@ -71,6 +71,7 @@ export class Hud {
   private floorEl = h('div', 'floor');
   /** 위험할 때 화면 가장자리가 붉게 맥박 친다 */
   private dangerEl = h('div', 'danger-vignette');
+  private screenEl = h('div', 'screen-flash');
   /** 어둠의 숲: 캐릭터 둘레만 보이는 어둠 */
   private darkEl = h('div', 'darkness');
   private darkKey = '';
@@ -92,6 +93,16 @@ export class Hud {
   private v = new THREE.Vector3();
   keyModes: KeyMode[] = ['mouse', 'keys'];
   touch = false;
+  /** ✨ 궁극기: 화면 가장자리부터 원소 색으로 번쩍 */
+  screenFlash(color: number, strength: number, life: number) {
+    const c = `#${color.toString(16).padStart(6, '0')}`, el = this.screenEl;
+    el.style.transition = 'none';
+    el.style.background = `radial-gradient(ellipse at center, ${c}00 25%, ${c}cc 100%)`;
+    el.style.opacity = String(strength);
+    void el.offsetWidth;
+    el.style.transition = `opacity ${life}s cubic-bezier(.6,0,.8,1)`;
+    el.style.opacity = '0';
+  }
   private activeIdx = -1;
   setActive(i: number) { this.activeIdx = i; }
 
@@ -99,6 +110,7 @@ export class Hud {
     parent.appendChild(this.root);
     this.root.append(this.darkEl, this.dangerEl, this.streakEl, this.bannerEl, this.bossWrap, this.raidEl, this.floorEl, this.devEl, this.coopEl, this.minimap.canvas, this.glowEl, this.resEl, this.warEl);
     this.root.prepend(this.ashEl);
+    this.root.append(this.screenEl);
     for (let i = 0; i < 2; i++) {
       const a = h('div', `ally-arrow p${i}`, '▲');
       a.style.display = 'none';
