@@ -460,6 +460,10 @@ export const CONFIG = {
   },
   fusion: {
     gaugeMax: 100,
+    /** 🎯 같이궁 조준: 두 사람 가운데에서 이 거리 안의 적이 가장 많이 몰린 곳에 떨어진다 */
+    aimRange: 11,
+    /** 같이궁 연출: 두 사람에게서 뻗는 빛줄기 → 떨어지는 곳에 빛기둥·충격파 */
+    fx: { beamW: 0.7, travel: 0.22, pillarR: 2.2, pillarH: 14, rings: 3, ringGap: 0.12, burst: 70, screen: 0.55, hitstop: 0.12 },
     window: 0.7, // 두 사람이 궁극기를 '동시에' 누른 것으로 보는 시간
     range: 4, // 두 사람 사이 거리
     radius: 6.5,

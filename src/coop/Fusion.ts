@@ -80,8 +80,10 @@ export class Fusion {
 
   private cast(w: World) {
     const [a, b] = w.players;
-    const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+    // 🎯 두 사람 가운데가 아니라, 근처에서 적이 가장 많이 몰린 곳에
+    const { x, z } = fusionTarget((a.x + b.x) / 2, (a.z + b.z) / 2, w);
     w.coopGauge = 0;
+    fusionFx(x, z, a, b, w);
     w.onFusionUlt(x, z);
     for (const p of w.players) { p.iframes = Math.max(p.iframes, 1.2); p.swing = 1; }
     const f = fusionFor(a.kind, b.kind);
@@ -110,6 +112,49 @@ export class Fusion {
   }
 }
 
+/** 🎯 같이궁이 떨어질 곳: 가운데(mx,mz)에서 aimRange 안, 폭발 반경에 적이 가장 많이 들어가는 무리의 중심 */
+export function fusionTarget(mx: number, mz: number, w: World): { x: number; z: number } {
+  const R = CONFIG.fusion.aimRange, r = CONFIG.reactions.unison.radius;
+  const list = w.enemies.filter((e) => !e.dead && Math.hypot(e.x - mx, e.z - mz) <= R);
+  let best: { x: number; z: number; n: number } | null = null;
+  for (const s of list) {
+    let n = 0, sx = 0, sz = 0;
+    for (const e of list) if (Math.hypot(e.x - s.x, e.z - s.z) <= r) { const k = e.boss ? 3 : 1; n += k; sx += e.x * k; sz += e.z * k; }
+    if (!best || n > best.n) best = { x: sx / n, z: sz / n, n };
+  }
+  return best ? { x: best.x, z: best.z } : { x: mx, z: mz };
+}
+
+/** ✨ 같이궁 연출: 두 사람에게서 원소 빛줄기가 뻗어 → 떨어지는 곳에 두 색 빛기둥·겹 충격파·화면 번쩍 */
+function fusionFx(x: number, z: number, a: Player, b: Player, w: World) {
+  const F = CONFIG.fusion.fx, P = w.particles;
+  const col = (p: Player) => (p.element === 'none' ? 0xffe0a0 : ELEMENT_COLOR[p.element]);
+  const ca = col(a), cb = col(b);
+  for (const p of [a, b]) {
+    const dx = x - p.x, dz = z - p.z, len = Math.hypot(dx, dz);
+    if (len < 0.5) continue;
+    const ang = Math.atan2(dx, dz), c = col(p);
+    P.beam(p.x, p.y + 0.9, p.z, ang, len, F.beamW, c, F.travel + 0.25);
+    P.beam(p.x, p.y + 0.9, p.z, ang, len, F.beamW * 0.35, 0xffffff, F.travel + 0.15);
+    // 빛줄기를 따라 흐르는 알갱이
+    for (let k = 0; k < 6; k++) P.stream(p.x, p.y + 1, p.z, (dx / len) * (len / F.travel) * (0.7 + k * 0.06), 2, (dz / len) * (len / F.travel) * (0.7 + k * 0.06), c, F.travel, 0.16);
+    P.flash(p.x, p.y, p.z, c, 1.4, 0.35);
+  }
+  w.later(F.travel, () => {
+    P.pillar(x, 0, z, F.pillarR, F.pillarH, ca, 0.8);
+    P.pillar(x, 0, z, F.pillarR * 0.55, F.pillarH * 1.1, cb, 0.9);
+    P.pillar(x, 0, z, F.pillarR * 0.2, F.pillarH * 1.2, 0xffffff, 0.6);
+    P.dome(x, 0, z, CONFIG.reactions.unison.radius * 0.9, cb, 0.7);
+    P.flash(x, 0, z, 0xffffff, CONFIG.reactions.unison.radius * 1.1, 0.4);
+    for (let i = 0; i < F.rings; i++) w.later(i * F.ringGap, () => P.shock(x, 0, z, i % 2 ? cb : ca, CONFIG.reactions.unison.radius * (1 + i * 0.35), 0.6));
+    P.burst(x, 1.2, z, ca, F.burst / 2, 9, 0.26, 1, 6);
+    P.burst(x, 1.2, z, cb, F.burst / 2, 9, 0.26, 1, 6);
+    P.screen(0xffffff, F.screen, 0.35);
+    w.hitstop(F.hitstop);
+    w.shake(1);
+  });
+}
+
 /** 공통 합체 궁극기: 두 사람의 원소가 번갈아 큰 폭발로 터진다 (서로 다른 원소라 반응도 일어난다) */
 function unison(x: number, z: number, a: Player, b: Player, w: World) {
   const C = CONFIG.reactions.unison;
@@ -119,6 +164,10 @@ function unison(x: number, z: number, a: Player, b: Player, w: World) {
       const el = p.element;
       const r = C.radius;
       w.particles.ring(x, 0.2, z, el === 'none' ? 0xffe0a0 : ELEMENT_COLOR[el], r, 40);
+      const c = el === 'none' ? 0xffe0a0 : ELEMENT_COLOR[el];
+      w.particles.shock(x, 0, z, c, r * 1.15, 0.55);
+      w.particles.flash(x, 0, z, c, r * 0.8, 0.3);
+      w.particles.pillar(x, 0, z, 1.2, 7, c, 0.45);
       w.particles.burst(x, 0.8, z, el === 'none' ? 0xffe0a0 : ELEMENT_COLOR[el], 40, r * 1.6, 0.2, 0.8, 4);
       w.explode(x, z, r, C.damage * w.coop.fusionMult, el, p, {
         kind: 'unison', knock: 4,
