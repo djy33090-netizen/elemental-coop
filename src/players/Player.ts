@@ -547,6 +547,7 @@ export abstract class Player extends Actor {
     }
 
     // ✋ 입력 저장: 회피를 눌렀으면 잠깐 기억 (회피·대시가 끝나는 순간 바로)
+    if (cmd.dodge && this.noDodge && !this.lockHint) { this.lockHint = 1; w.ui.floatText('🌟 서두르는 별: 이번 판은 회피 없음', this.x, this.y + 1.8, this.z, 'fail'); }
     if (cmd.dodge && !this.noDodge) this.dodgeBuf = CONFIG.feel.buffer; else if (this.dodgeBuf > 0) this.dodgeBuf -= dt;
     if (this.skillBuf.t > 0) this.skillBuf.t -= dt;
     if (this.justT > 0) this.justT -= dt;

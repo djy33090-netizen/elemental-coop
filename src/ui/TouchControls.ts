@@ -212,7 +212,11 @@ export class TouchPad implements InputSource {
     u.el.classList.toggle('ready', p.ultReady());
     u.el.classList.toggle('locked', !p.has('ult'));
     if (this.iconBack) { this.iconBack = ''; const d = this.btns.get('dodge')!; d.icon.textContent = '↯'; }
-    this.cdShow('dodge', this.btns.get('dodge')!, p.dodgeCd / CONFIG.dodge.cooldown, p.dodgeCd);
+    // 🌟 '서두르는 별' 축복: 회피가 꺼진 판이면 버튼에 그렇게 보여 준다
+    const dg = this.btns.get('dodge')!;
+    dg.el.classList.toggle('locked', p.noDodge);
+    if (p.noDodge) { if (dg.num.textContent !== '회피 없음') dg.num.textContent = '회피 없음'; }
+    else this.cdShow('dodge', dg, p.dodgeCd / CONFIG.dodge.cooldown, p.dodgeCd);
     // 🎒 아티팩트 버튼: 아이콘 + 쿨타임 (빈 칸은 숨김)
     (['art1', 'art2'] as const).forEach((bid, j) => {
       const b = this.btns.get(bid)!, a = p.arts[j];

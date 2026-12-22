@@ -1108,3 +1108,16 @@ canvas { display: block; }
 
 /* ✨ 궁극기 화면 번쩍임 (가장자리부터 원소 색) */
 .screen-flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 5; mix-blend-mode: screen; }
+/* 가로 폰(낮은 화면): 반응 카드를 숨기고 버튼을 한 줄로 → 출발 버튼이 화면 밖으로 밀리지 않게 */
+@media (max-height: 520px) {
+  .camp-sub { display: none; }
+  .camp-bot { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px; max-width: 96vw; }
+  .camp-bot .paircard { display: none; }
+  .camp-swap .swap-open { font-size: 13px; padding: 7px 12px; }
+  .camp-swap.open .swap-list { max-height: 46vh; overflow-y: auto; }
+  .camp-go { order: 9; padding: 9px 26px; }
+  .camp-undo { margin: 0; }
+  /* 지역 지도: 화면 높이에 맞춰 줄인다 (가로 폭 기준이면 아래로 넘쳐 '들어가기'가 안 보였다) */
+  .camp-map { width: min(94vw, calc((100vh - 190px) * 1.6)); width: min(94vw, calc((100dvh - 190px) * 1.6)); padding: 6px 10px 8px; }
+  .camp-map .cm-title { font-size: 13px; margin-bottom: 3px; }
+}
