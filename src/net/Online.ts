@@ -196,7 +196,8 @@ export class SnapshotView {
         // 💚 친구 화면에도 치유 연출 (층이 바뀌어 사라진 것은 아래 floor 메시지가 먼저 지운다)
         if (!o.e.prop) w.healed.spawn(o.e.x, o.e.y, o.e.z, o.e.color, o.e.boss);
         o.e.status.clearVisual(o.e);
-        w.dropEnemy(o.e);
+        // 💥 방장 화면처럼 날아가며 사라진다
+        if (o.e.prop || o.e.boss) w.dropEnemy(o.e); else w.fling(o.e);
         this.byId.delete(id);
       }
       w.enemies = w.enemies.filter((e) => !e.dead);

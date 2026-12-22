@@ -1096,6 +1096,7 @@ export class Game {
     w.pickups.clear();
     w.clearTimers();
     w.fusion.pending = null;
+    w.clearCorpses();
     w.enemies.forEach((e) => { e.status.clearVisual(e); w.dropEnemy(e); });
     w.enemies = [];
     this.hud.setBosses([]);
@@ -2158,6 +2159,7 @@ export class Game {
       audio.listen(lx / w.players.length, lz / w.players.length);
       const halted = w.hitstopT > 0 || (this.pauseMenu.open && !this.role);
       w.particles.update(halted ? 0 : w.slowT > 0 && CONFIG.feel.slowMo ? dt * CONFIG.feel.finisher.scale : dt);
+      w.updateCorpses(halted ? 0 : dt);
       this.ultFx.update(halted ? 0 : dt, w);
       this.evolveTick(w);
       w.mech?.render(halted ? 0 : dt, w);

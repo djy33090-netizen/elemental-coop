@@ -525,6 +525,42 @@ export class World {
     e.group.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) g.dispose(); });
   }
 
+  /** 💥 날아가는 적 (그래픽만, 판정 없음). 개수가 넘치면 가장 오래된 것부터 바로 치운다 */
+  private corpses: { e: Enemy; vx: number; vy: number; vz: number; sx: number; sz: number; t: number }[] = [];
+  fling(e: Enemy, fromX?: number, fromZ?: number) {
+    const F = CONFIG.feel.fling;
+    if (this.corpses.length >= F.max) this.endCorpse(this.corpses.shift()!);
+    let dx = fromX === undefined ? Math.random() - 0.5 : e.x - fromX, dz = fromZ === undefined ? Math.random() - 0.5 : e.z - (fromZ ?? 0);
+    const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    const sp = F.speed * (e.heavy ? 0.5 : 1);
+    this.corpses.push({ e, vx: dx * sp, vy: F.up * (e.heavy ? 0.6 : 1), vz: dz * sp, sx: dz * F.spin, sz: -dx * F.spin, t: 0 });
+    e.mat.emissive.setRGB(1, 1, 1);
+  }
+  private endCorpse(c: { e: Enemy }) {
+    const e = c.e;
+    e.mat.emissive.setRGB(0, 0, 0);
+    e.group.scale.setScalar(1);
+    this.dropEnemy(e);
+  }
+  /** 매 프레임 (방장·친구 모두, 그리기 쪽에서) */
+  updateCorpses(dt: number) {
+    if (!this.corpses.length) return;
+    const F = CONFIG.feel.fling;
+    for (const c of this.corpses) {
+      c.t += dt;
+      const g = c.e.group, k = Math.min(1, c.t / F.time);
+      c.vy -= F.gravity * dt;
+      g.position.x += c.vx * dt; g.position.y += c.vy * dt; g.position.z += c.vz * dt;
+      g.rotation.x += c.sx * dt; g.rotation.z += c.sz * dt;
+      g.scale.setScalar(Math.max(0.05, 1 - k * k * 0.85));
+      c.e.mat.emissive.setRGB(1, 1, 1).multiplyScalar(0.9 * (1 - k * 0.5));
+      if (k >= 1) this.particles.burst(g.position.x, g.position.y + c.e.height * 0.3, g.position.z, c.e.color, 10, 3, 0.14, 0.4, 2);
+    }
+    const done = this.corpses.filter((c) => c.t >= F.time);
+    if (done.length) { this.corpses = this.corpses.filter((c) => c.t < F.time); done.forEach((c) => this.endCorpse(c)); }
+  }
+  clearCorpses() { this.corpses.forEach((c) => this.endCorpse(c)); this.corpses = []; }
+
   killEnemy(e: Enemy, _by?: Player) {
     if (e.dead) return;
     if (e.beforeDeath(this)) return;
@@ -547,8 +583,8 @@ export class World {
       this.particles.ring(e.x, e.y + 0.2, e.z, 0x9ef0c0, G.radius, 18);
       for (const o of this.enemies) if (o !== e && !o.dead && !o.prop && Math.hypot(o.x - e.x, o.z - e.z) <= G.radius + o.radius) this.damageEnemy(o, G.damage * (_by?.mods.damage ?? 1), { by: _by, element: 'wind', kind: 'gust', noReact: true, quiet: true, knock: 2, fromX: e.x, fromZ: e.z });
     }
-    this.dropEnemy(e);
     const big = e.boss;
+    if (big) this.dropEnemy(e); else this.fling(e, _by?.x, _by?.z);
     const frozen = e.status.frozen > 0;
     // 🌳 경험치: 보스 > 정예 > 보통, 원소 반응이 이어지는 중이면 덤
     const X = CONFIG.tree.xp;

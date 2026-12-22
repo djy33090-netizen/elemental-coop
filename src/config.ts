@@ -92,6 +92,8 @@ export const CONFIG = {
     numPopTime: 0.14,
     /** 적을 쓰러뜨릴 때 짧은 멈춤(초). 0 = 멈추지 않음 (흐름이 끊기지 않게) */
     killStop: 0,
+    /** 💥 쓰러진 적: 맞은 반대쪽으로 날아가며 돌고 하얗게 번쩍이다 작아져 터진다 (보스 제외). time초 · 가로/위 속도 · 회전 · 중력 */
+    fling: { time: 0.32, speed: 6, up: 5.5, spin: 14, gravity: 30, max: 24 },
     /** 반응·공명·큰 타격 때 화면이 잠깐 멈추거나 느려지는 연출. false = 모두 끔 (흐름이 끊기지 않게) */
     freeze: false,
     slowMo: false,
