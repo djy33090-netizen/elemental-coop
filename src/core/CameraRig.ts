@@ -58,6 +58,8 @@ export class CameraRig {
     if (points.length > 1) spread = Math.hypot(points[0].x - points[1].x, points[0].z - points[1].z);
     const C = CONFIG.camera;
     let wantH = this.zoom * Math.min(C.maxViewHeight, Math.max(C.baseViewHeight, C.baseViewHeight + (spread - 3.5) * C.zoomPerDistance));
+    // 📱 가로로 눕힌 폰처럼 세로가 짧은 화면: 조금 당겨서 캐릭터·적을 크게
+    if (window.innerHeight < C.smallScreen.below) wantH *= C.smallScreen.mul;
     let k = instant ? 1 : 1 - Math.exp(-C.followLerp * dt);
     if (this.punch > 0) {
       wantH *= 1 - CONFIG.feel.finisher.punch * Math.min(1, this.punch);

@@ -27,6 +27,8 @@ export const CONFIG = {
     yawDeg: 45,
     pitchDeg: 55, // 위에서 내려다보는 각도
     fovDeg: 30, // 원근 카메라 시야각 (작을수록 평평함)
+    /** 세로 below px보다 짧은 화면은 보이는 범위 × mul (캐릭터가 더 크게) */
+    smallScreen: { below: 520, mul: 0.86 },
     baseViewHeight: 12, // 두 캐릭터가 붙어 있을 때 초점 높이에서 화면 세로에 보이는 월드 단위
     maxViewHeight: 17.5,
     zoomPerDistance: 0.6,
@@ -303,7 +305,7 @@ export const CONFIG = {
       /** 떨어진 자리에 남는 자국(진하기·지속) · 원소 꽃(입자 수) · 궁극기: 화면 번쩍임(세기·지속)·고리 수·빛기둥 높이 */
       mark: 0.32, markLife: 2.2, motes: 14, ultFlash: 0.6, ultFlashLife: 0.8, ultRings: 3, ultPillar: 6 } },
   /** 🎨 가볍게 예쁘게: 가짜 그림자(진하기·최대 수·캐릭터 반지름) · 빛 점(최대·크기·밝기) · 풀 흔들림 · 테두리 빛 · 외곽선(두께·이보다 큰 부위만) */
-  cheapFx: { shadowAlpha: 0.42, shadowMax: 80, shadowPlayer: 0.42, glowMax: 120, glowSize: 1.6, glowGain: 0.7, sway: 0.25, rim: 0.55, outline: 0.035, outlineMin: 0.3,
+  cheapFx: { shadowAlpha: 0.6, shadowMax: 80, shadowPlayer: 0.5, glowMax: 120, glowSize: 1.6, glowGain: 0.7, sway: 0.25, rim: 0.55, outline: 0.035, outlineMin: 0.3,
     /** 폰: 실시간 그림자·진짜 블룸 대신 가짜 그림자·빛 점 (더 가볍다) */
     touchCheap: true },
   /** 🌱 모양이 바뀌는 성장 (5단계, 고르지 않고 저절로): Lv8 반응 각성 · Lv10 궁극기 진화 · Lv12 길 각성 */
