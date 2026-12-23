@@ -1454,7 +1454,7 @@ export const CONFIG = {
     /** 🌱 덩굴 다리 (강 가장자리의 싹 → 물에 닿으면 자라 다리) */
     vine: { grow: 1.2, burn: 1, regrow: 8, len: [2, 6] as [number, number], max: 3, fallDamage: 90, playerDamage: 8, spacing: 8 },
     /** 🚪 반응 문: 이 거리 안에서 반응이 나면 열린다 · 아이콘 불 유지 시간 · 곁길 입구가 반응 문이 될 확률 */
-    rdoor: { radius: 2.5, litTime: 3, chance: 0.5 },
+    rdoor: { radius: 2.5, litTime: 3, chance: 0.5, table: [['chest', 3], ['spring', 2], ['note', 2]] as [string, number][] },
     /** 🧱 금 간 벽: 힘 1 공격 몇 번에 부서지나 · 지역마다 비밀 방 확률 · 바람 힌트 거리 */
     crack: { hits: 3, secretChance: 0.6, hintR: 4.5, hintEvery: 0.9 },
     /** 🫐 열매 (물방울·폭탄): 때리면 터진다 · 효과 반경 · 다시 열리는 시간 · 폭탄 피해 */

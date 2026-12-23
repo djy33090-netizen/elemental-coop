@@ -626,14 +626,16 @@ export class Mimic extends Enemy {
       if (this.stateT <= 0) this.setState('chase', 0);
     }
   }
+  /** 🔑 비밀 방의 미믹: 보상 배율 */
+  reward = 1;
   onDeath(w: World) {
-    const C = this.C;
-    w.addCoins(C.coins, this.x, this.y + 1, this.z);
-    w.gainXp(C.xp);
+    const C = this.C, k = this.reward;
+    w.addCoins(C.coins * k, this.x, this.y + 1, this.z);
+    w.gainXp(C.xp * k);
     for (const p of w.players) { if (p.downed) p.revive(w, 0.5); else p.heal(p.maxHp * 0.4, w); }
     w.addCoopGauge(30);
-    if (Math.random() < C.art) w.onArtifact(this.x, 0, this.z);
-    w.ui.floatText(`🎁 진짜 보물! +${C.coins} 동전`, this.x, this.y + 2, this.z, 'hint');
+    if (Math.random() < C.art * k) w.onArtifact(this.x, 0, this.z);
+    w.ui.floatText(`🎁 진짜 보물! +${C.coins * k} 동전`, this.x, this.y + 2, this.z, 'hint');
     w.particles.burst(this.x, 0.8, this.z, 0xf2c14e, 40, 4, 0.14, 1, 5);
     sfx('chest', 1);
   }

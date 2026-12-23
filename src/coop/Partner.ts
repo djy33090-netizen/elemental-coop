@@ -3,6 +3,7 @@ import type { World } from '../core/World';
 import type { Enemy } from '../entities/Enemy';
 import type { Player } from '../players/Player';
 import { CONFIG } from '../config';
+import type { Touch } from '../content/gimmicks';
 
 const S2 = Math.SQRT1_2;
 
@@ -30,6 +31,24 @@ export class PartnerAI implements InputSource {
     wx /= l; wz /= l;
     c.moveX = (wx - wz) * S2;
     c.moveY = (-wx - wz) * S2;
+  }
+
+  /** 켜진 반응 문 중 내 몫(아직 안 켜진 원소)이 남은 것 · 그 문 칸 */
+  private doorHelp(me: Player, lead: Player): { x: number; z: number; melee: boolean } | null {
+    const gm = this.w.dungeon.gimmicks, g = this.w.grid;
+    const mine: Touch = me.element !== 'none' ? me.element : me.kind === 'warrior' ? 'heavy' : lead.element;
+    for (const d of gm.list) {
+      if (d.kind !== 'rdoor' || !d.icons) continue;
+      const st = gm.state(d);
+      if (st !== 'litA' && st !== 'litB') continue;
+      const need = d.icons[st === 'litA' ? 1 : 0];
+      if (need !== mine || Math.hypot(d.x - lead.x, d.z - lead.z) > 8 || Math.hypot(d.x - me.x, d.z - me.z) > 14) continue;
+      // 문 칸 중 나와 가장 가까운 칸
+      let best = { x: d.x, z: d.z }, bd = 1e9;
+      for (const i of d.cells ?? []) { const x = i % g.w, z = Math.floor(i / g.w), dd = Math.hypot(x - me.x, z - me.z); if (dd < bd) { bd = dd; best = { x, z }; } }
+      return { ...best, melee: !!me.def.ai.melee };
+    }
+    return null;
   }
 
   read(): PlayerCommand {
@@ -92,6 +111,16 @@ export class PartnerAI implements InputSource {
       if (d < td && d < 13 && w.lineOfSight(me.x, me.z, e.x, e.z, 0.8)) { tgt = e; td = d; }
     }
 
+    // 🚪 반응 문: 짝이 한쪽 원소를 켜 두면, 나머지 원소를 내가 한 번 닿게 한다
+    if ((!tgt || td > 6) && !this.meFn && w.dungeon) {
+      const door = this.doorHelp(me, lead);
+      if (door) {
+        c.aimWorld = { x: door.x, z: door.z };
+        const d = Math.hypot(door.x - me.x, door.z - me.z), reach = door.melee ? 1.4 : 5;
+        if (d > reach) this.go(door.x - me.x, door.z - me.z, c); else c.fire = true;
+        return c;
+      }
+    }
     // 🔥 근처에 적이 없으면 꺼진 횃불에 불을 붙인다 (불·번개 캐릭터)
     if ((!tgt || td > 8) && !this.meFn && (me.element === 'fire' || me.element === 'lightning') && w.dungeon) {
       let best: { x: number; z: number } | null = null, bd = 10;

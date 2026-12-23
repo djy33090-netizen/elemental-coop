@@ -167,7 +167,8 @@ export class Dungeon {
       g.add(lid);
       g.position.set(f.x, 0, f.z);
       this.root.add(g);
-      this.chests.push({ f, lid, opened: false, g, mimic: this.floorN >= CONFIG.enemies.mimic.minFloor && Math.random() < CONFIG.enemies.mimic.chance });
+      const secretMimic = this.data.secrets.some((s) => s.room === f.room && s.kind === 'mimic');
+      this.chests.push({ f, lid, opened: false, g, mimic: secretMimic || (this.floorN >= CONFIG.enemies.mimic.minFloor && Math.random() < CONFIG.enemies.mimic.chance) });
     }
     this.data.altars.forEach((a, i) => {
       const g = new THREE.Group();
@@ -793,6 +794,8 @@ export class Dungeon {
         c.opened = true; c.g.visible = false;
         const m = w.spawnEnemy('mimic', c.f.x, c.f.z, c.f.room);
         m.spawnT = 0.15; m.optional = true;
+        // 🔑 비밀 방의 미믹은 보상이 두 배
+        if (this.data.secrets.some((s) => s.room === c.f.room && s.kind === 'mimic')) (m as unknown as { reward: number }).reward = CONFIG.props.secret.mimicReward;
         continue;
       }
       if (w.players.some((p) => p.alive() && Math.hypot(p.x - c.f.x, p.z - c.f.z) < 1.1)) {

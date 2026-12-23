@@ -16,7 +16,7 @@ import { treeCard, treeCardById, stepAt, stepText, autoFlags, nextDuel, MAX_LEVE
 import { applyMastery, type MasteryId } from '../content/mastery';
 import type { Player } from '../players/Player';
 import { createPlayer } from '../content/characters';
-import { noteById } from '../content/buildings';
+import { noteById, NOTES } from '../content/buildings';
 import { tripleById, TRIPLES, RES_EL_NAME, RES_EL_COLOR } from '../content/resonance';
 import { codexScreen } from '../ui/CodexScreen';
 import { REACTIONS, type ReactionId } from '../content/reactions';
@@ -1066,6 +1066,11 @@ export class Game {
     this.seed = seed ?? (this.seed * 1103515245 + 12345) >>> 0;
     w.dungeon = new Dungeon(this.scene, this.seed, this.kinds, w.floor);
     this.hookBuildings();
+    // 📜 비밀 방·반응 문 뒤의 주민 일기: 이 지역 쪽지 중 하나 (번호로 정해 양쪽이 같다)
+    w.dungeon.gimmicks.onNote = (id) => {
+      const rg = regionOf(w.floor).id, pool = NOTES.filter((n) => n.region === rg || n.region === 'any');
+      if (pool.length) this.showNote(pool[id % pool.length].id);
+    };
     w.stats.floorT0 = w.stats.time;
     w.grid = w.dungeon.grid;
     this.debug?.refreshMap();

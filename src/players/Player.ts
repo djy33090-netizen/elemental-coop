@@ -152,6 +152,8 @@ export abstract class Player extends Actor {
   echoing = false;
   /** 스킬을 쓰기 직전 위치 (점멸 자리 덫 등) */
   castX = 0; castZ = 0;
+  /** 🌿 계속 뿜는 공격이 기믹에 닿는 간격 */
+  private gmT = 0;
   /** 🛤️ 길 효과로 잠깐 바뀌는 배율 (매 프레임 pathFx가 다시 계산): 재사용 대기 · 이동 속도 · 주는 피해 */
   pathCd = 1; pathSpd = 1; pathDmg = 1;
 
@@ -612,7 +614,12 @@ export abstract class Player extends Actor {
         if ((cast >= 1 && cast <= 3) && !this.castAimed && this.slots[cast] && this.slots[cast].cd > 0 && this.slots[cast].cd <= CONFIG.feel.buffer) this.skillBuf = { i: cast, t: CONFIG.feel.buffer };
         if (this.skillBuf.t > 0 && this.slots[this.skillBuf.i]?.cd <= 0) want[this.skillBuf.i] = true;
         const hold = this.slots[0]?.def.hold;
-        if (hold) { this.basicBoost(() => hold(this, w, dt, cmd.fire)); want[0] = false; }
+        if (hold) {
+          this.basicBoost(() => hold(this, w, dt, cmd.fire)); want[0] = false;
+          // 🌿 계속 뿜는 공격(냉기 줄기 등): 앞쪽 기믹에 가끔 닿음
+          this.gmT -= dt;
+          if (cmd.fire && this.gmT <= 0) { this.gmT = CONFIG.props.tick; w.dungeon?.gimmicks.touch(this.x + Math.sin(this.aimAngle) * 2, this.z + Math.cos(this.aimAngle) * 2, 1.5, this.element, 0, w); }
+        }
         for (let i = 0; i < this.slots.length; i++) {
           const s = this.slots[i];
           if (!want[i] || s.cd > 0) continue;
@@ -620,7 +627,8 @@ export abstract class Player extends Actor {
           this.castX = this.x; this.castZ = this.z;
           const aimedCmd = this.beginAimedCast(cmd);
           const ok = i === 0 ? this.basicBoost(() => s.def.execute(this, w)) : s.def.execute(this, w);
-          if (ok && i > 0) { castShape(this, s.def, w); w.dungeon?.gimmicks.cast(this, s.def, w); }
+          if (ok && i > 0) castShape(this, s.def, w);
+          if (ok && (i > 0 || this.def.ai.melee)) w.dungeon?.gimmicks.cast(this, s.def, w); // 🌿 스킬·근접 평타가 기믹에 닿음
           this.endAimedCast(aimedCmd);
           if (ok) {
             if (this.skillBuf.i === i) this.skillBuf.t = 0;

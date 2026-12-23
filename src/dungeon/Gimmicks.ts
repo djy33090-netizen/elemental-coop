@@ -35,6 +35,8 @@ export class Gimmicks {
   list: Gim[] = [];
   /** 방장이 바꾼 상태 [번호, 상태] (Game이 보내고 비운다) */
   events: number[][] = [];
+  /** 📜 주민 일기를 읽었다 (Game이 쪽지 창을 띄운다, 양쪽) */
+  onNote?: (id: number) => void;
   /** 이 화면이 상태를 정하는가 (방장·혼자) */
   auth = true;
   readonly root = new THREE.Group();
@@ -268,6 +270,7 @@ export class Gimmicks {
       }
     }
     if (g.kind === 'spring' && st === 'used' && host) for (const p of w.players) if (p.alive()) p.heal(p.maxHp * P().secret.springHeal, w);
+    if (g.kind === 'note' && st === 'read') this.onNote?.(g.id);
     if (g.kind === 'spring' && st === 'used') local(() => w.particles.pillar(g.x, y, g.z, 1.2, 3, 0x70d0ff, 0.8));
   }
 

@@ -32,6 +32,20 @@ export function placeGimmicks(data: DungeonData, c: Ctx) {
   const hasEl = (el: string) => c.team.some((id) => characterById(id)?.element === el);
   const strong = c.team.some((id) => id === 'warrior' || id === 'terra');
 
+  /** 막힌 곁방 안에 무엇이 있나 (표에서 가중치로): 상자는 그대로 · 샘·일기는 상자 자리에 · 미믹은 상자가 미믹 */
+  const reward = (roomId: number, T: [string, number][]) => {
+    const room = data.rooms[roomId], sum = T.reduce((a, [, w]) => a + w, 0);
+    let k = rnd() * sum, kind = T[0][0];
+    for (const [n, w] of T) { k -= w; if (k <= 0) { kind = n; break; } }
+    const ch = data.chests.findIndex((f) => f.room === roomId);
+    if (kind === 'mimic' && ch < 0) kind = 'spring';
+    data.secrets.push({ room: roomId, kind });
+    if (kind === 'spring' || kind === 'note') {
+      const at = ch >= 0 ? data.chests.splice(ch, 1)[0] : { x: room.cx, z: room.cz };
+      add({ kind: kind as GimmickKind, x: at.x, z: at.z, room: roomId });
+    }
+  };
+
   // 1) 곁길 입구: 비밀 방(금 간 벽) 하나(확률) → 나머지는 반응 문 / 얼음 / 그대로
   const door = doorReaction(c.team);
   const plain = c.gates.filter((gt) => !data.rooms[gt.room].special);
@@ -45,17 +59,7 @@ export function placeGimmicks(data: DungeonData, c: Ctx) {
       add({ kind: 'crack', x: gt.x, z: gt.z, room: gt.room, cells: gt.cells });
       const room = data.rooms[gt.room];
       room.secret = true;
-      // 비밀 방 안에 무엇이 있나 (표에서 가중치로)
-      const T = P.secret.table, sum = T.reduce((a, [, w]) => a + w, 0);
-      let k = rnd() * sum, kind = T[0][0];
-      for (const [n, w] of T) { k -= w; if (k <= 0) { kind = n; break; } }
-      data.secrets.push({ room: room.id, kind });
-      if (kind === 'spring' || kind === 'note') {
-        // 상자 자리에 샘·일기를 둔다
-        const ch = data.chests.findIndex((f) => f.room === room.id);
-        const at = ch >= 0 ? data.chests.splice(ch, 1)[0] : { x: room.cx, z: room.cz };
-        add({ kind: kind as GimmickKind, x: at.x, z: at.z, room: room.id });
-      }
+      reward(room.id, P.secret.table);
       // 강한 공격이 없는 짝: 바깥쪽에 폭탄 열매
       if (!strong) add({ kind: 'fruitB', x: gt.fx, z: gt.fz, room: roomOf(gt.fx, gt.fz) });
       continue;
@@ -63,6 +67,7 @@ export function placeGimmicks(data: DungeonData, c: Ctx) {
     if (door && rnd() < P.rdoor.chance) {
       for (const i of gt.cells) g.obj[i] = Obj.GIMMICK;
       add({ kind: 'rdoor', x: gt.x, z: gt.z, room: gt.room, cells: gt.cells, react: door.id, icons: door.icons });
+      if (!data.rooms[gt.room].special) reward(gt.room, P.rdoor.table);
       continue;
     }
     if (gt.ice) gt.cells.forEach(c.iceTile);
