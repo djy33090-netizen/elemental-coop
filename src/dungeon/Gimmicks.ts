@@ -172,8 +172,7 @@ export class Gimmicks {
         const sl = this.slot(g, 'orb'); if (!sl) continue;
         const m = this.meshes.get('orb')!;
         const ready = st === 'ready';
-        const sc = ready ? 1.3 + Math.sin(this.time * 2 + g.id) * 0.06 : 0;
-        if (ready) moving = true;
+        const sc = ready ? 1.3 : 0; // 가만히 (매 프레임 다시 그리지 않게)
         m.setMatrixAt(sl[1], _m.compose(_p.set(g.x, this.floorY(g.x, g.z) + 0.45, g.z), _q.identity(), _s.set(sc, sc, sc)));
         m.setColorAt(sl[1], _c.set(def.color));
       } else {
