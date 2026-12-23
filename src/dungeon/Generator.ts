@@ -3,6 +3,9 @@ import { EVENT_COUNT } from '../content/events';
 import { well } from '../progression/Well';
 import { REGIONS, MIDDLE_REGIONS, regionById, type RegionDef, type RegionId } from '../content/regions';
 import { canPass } from '../content/terrain';
+import type { GimmickKind, Touch } from '../content/gimmicks';
+import type { ReactionId } from '../content/reactions';
+import { placeGimmicks, type BranchGate } from './GimmickGen';
 import { Bridge, Grid, Liquid, Obj, Tile } from './Grid';
 import { PROPS, PROP_SETS } from '../content/props';
 import { THEME_IDS, type ThemeId } from '../render/Themes';
@@ -100,6 +103,22 @@ export interface DungeonData {
   styleName: string;
   /** 🏠 마을 건물 */
   buildings: Building[];
+  /** 🌿 원소에 반응하는 지형 (dungeon/GimmickGen.ts가 놓는다. 방장·친구가 같은 시드로 똑같이 만든다) */
+  gimmicks: GimmickSpawn[];
+  /** 🔑 비밀 방 (금 간 벽 뒤)과 그 안의 것 */
+  secrets: { room: number; kind: string }[];
+}
+
+/** 기믹 하나가 놓인 자리. cells: 막는 칸·덩굴이 덮는 액체 칸 */
+export interface GimmickSpawn {
+  kind: GimmickKind; x: number; z: number; room: number;
+  cells?: number[]; dir?: Dir;
+  /** 반응 문: 열리는 반응 · 새긴 두 원소 */
+  react?: ReactionId; icons?: [Touch, Touch];
+  /** 풀: 타고 나면 드러나는 동전 무더기 */
+  hidden?: boolean;
+  /** 지름길 돌: 0 시작 지점 · 1 보스방 앞 */
+  slot?: number;
 }
 
 export interface Building {
@@ -189,7 +208,7 @@ export function themeOf(order: number, mainLen: number, themes: ThemeId[] = ['fo
 /** 테마에 맞는 액체: 용암 지역은 용암, 나머지는 물 */
 const liquidOf = (r: Room) => (r.theme === 'lava' ? Liquid.LAVA : Liquid.WATER);
 
-type Dir = [number, number];
+export type Dir = [number, number];
 const DIRS: Dir[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const SIDE_DIR: Record<Side, Dir> = { e: [1, 0], w: [-1, 0], s: [0, 1], n: [0, -1] };
 
@@ -567,8 +586,10 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
 
   const data: DungeonData = {
     seed, grid, rooms, plates: [], torches: [], winds: [], iceGates: [], goals: [], chests: [], altars: [], corridors: [], shortcuts: [], logs: [],
-    props: [], crates: [], vents: [], rollers: [], landmarks: [], styleName: style.name, buildings: [],
+    props: [], crates: [], vents: [], rollers: [], landmarks: [], styleName: style.name, buildings: [], gimmicks: [], secrets: [],
   };
+  /** 곁길(보물방) 입구: 얼음·반응 문·금 간 벽 중 무엇으로 막을지는 다 놓은 뒤 정한다 */
+  const branchGates: BranchGate[] = [];
   const iceTile = (x: number, z: number) => { grid.set(x, z, Tile.ICE); grid.iceHp[grid.idx(x, z)] = CONFIG.puzzle.iceTileHp; };
 
   // 4) 복도 + 문
@@ -606,15 +627,18 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
       grid.set(xb, zb, Tile.DOOR); doorB.tiles.push(grid.idx(xb, zb));
     }
     for (const i of [...doorA.tiles, ...doorB.tiles]) grid.open[i] = l.shortcut ? 0 : 1;
-    if (l.cracked) {
-      // 복도 가운데를 가로지르는 얼음 (불로 녹이거나 전사가 깬다)
+    if (!l.shortcut && !b.main && b.type === 'treasure') {
+      // 곁길(보물방) 복도 가운데를 가로지르는 칸: 얼음·반응 문·금 간 벽 자리 (정하기는 나중에)
       // 곧은 구간(앞뒤 칸이 일직선)에서 가운데에 가장 가까운 칸
       let m = Math.floor(pts.length / 2);
       const straight = (q: number) => q > 0 && q < pts.length - 1 && pts[q + 1][0] - pts[q][0] === pts[q][0] - pts[q - 1][0] && pts[q + 1][1] - pts[q][1] === pts[q][1] - pts[q - 1][1];
       for (let o = 0; o < pts.length; o++) { if (straight(m + o)) { m += o; break; } if (straight(m - o)) { m -= o; break; } }
       const [x, z] = pts[m], [x2, z2] = pts[Math.min(pts.length - 1, m + 1)];
       const px = -(z2 - z), pz = x2 - x;
-      for (let o = -cw; o <= cw; o++) iceTile(x + px * o, z + pz * o);
+      const cells: number[] = [];
+      for (let o = -cw; o <= cw; o++) cells.push(grid.idx(x + px * o, z + pz * o));
+      const back = pts[Math.max(0, m - 2)];
+      branchGates.push({ room: b.id, host: a.id, cells, ice: l.cracked, x, z, fx: back[0], fz: back[1] });
     }
     a.doors.push(doorA);
     b.doors.push(doorB);
@@ -939,6 +963,8 @@ export function generateDungeon(seed: number, team: string[] = ['fire', 'ice'], 
     }
   }
   placeBuildings(data, floor, rnd);
+  // 🌿 기믹: 곁길 입구(얼음·반응 문·금 간 벽) · 풀숲 · 덩굴 다리 · 열매 · 지름길 돌 자리
+  placeGimmicks(data, { team, floor, region: regionOf(floor).id, rnd, gates: branchGates, iceTile: (i) => iceTile(i % grid.w, Math.floor(i / grid.w)) });
   return data;
 }
 

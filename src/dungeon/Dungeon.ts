@@ -1,3 +1,4 @@
+import { Gimmicks } from './Gimmicks';
 import * as THREE from 'three';
 import { well } from '../progression/Well';
 import { sfx } from '../core/Audio';
@@ -66,6 +67,8 @@ export class Dungeon {
   torches: TorchRt[] = [];
   /** 지역 규칙: 번개·모래 늪·수정·화로 */
   hazards!: Hazards;
+  /** 🌿 원소에 반응하는 지형 */
+  gimmicks!: Gimmicks;
   chests: ChestRt[] = [];
   /** 🏠 마을 건물 */
   buildings!: Buildings;
@@ -120,6 +123,7 @@ export class Dungeon {
     this.buildings = new Buildings(this.root, this.data);
     this.hazards = new Hazards(scene, this.grid, this.rooms, (x, z) => this.isFeatureCell(x, z) || this.grid.isLiquid(x, z));
     this.hazards.setTrail(this.data.trail, this.data.crumbles);
+    this.gimmicks = new Gimmicks(scene, this.grid, this.data);
     this.staticLights = [...this.decor.lights, ...this.liquids.glows, ...this.mesh.glows, ...this.features.lights];
     scene.add(this.root);
     this.buildFeatures();
@@ -600,6 +604,7 @@ export class Dungeon {
     this.paths.beginFrame();
     this.features.update(dt, w);
     this.hazards.update(dt, w, true);
+    this.gimmicks.update(dt, w, true);
     this.mesh.update();
     this.liquids.update(dt);
 
@@ -1064,6 +1069,7 @@ export class Dungeon {
     this.decor.dispose();
     this.features.dispose();
     this.hazards.dispose();
+    this.gimmicks.dispose();
     this.scene.remove(this.root);
   }
 }

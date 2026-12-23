@@ -21,6 +21,7 @@ export function trigger(id: ReactionId, x: number, y: number, z: number, w: Worl
   w.ui.reaction(R.name, R.kr, x, y, z, R.cls);
   codex.see(id);
   w.onReaction(id, x, y, z);
+  w.dungeon?.gimmicks.reaction(id, x, z, w); // 🚪 반응 문 · 부수는 힘
   if (id !== 'fusion') w.onBark(id === 'shatter' ? 'shatter' : 'reaction');
   w.shake(R.shake);
   w.hitstop(R.hitstop);

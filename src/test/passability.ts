@@ -5,6 +5,7 @@ import { CONFIG } from '../config';
 import { CHARACTERS } from '../content/characters';
 import { canPass, teamAbilities } from '../content/terrain';
 import { generateDungeon, type DungeonData } from '../dungeon/Generator';
+import { doorReaction, partyHitters } from '../content/gimmicks';
 import { Obj, Tile } from '../dungeon/Grid';
 
 export interface PassResult { checked: number; fails: string[] }
@@ -37,6 +38,8 @@ export function unreachable(d: DungeonData, team: string[]): string[] {
   const stand = (i: number) => {
     const t = g.tiles[i] as Tile;
     if (g.rail[i] || g.obj[i] === Obj.PROP) return false;
+    // 🌿 반응 문·금 간 벽: 이 짝이 열 수 있는 것만 놓이므로 지나갈 수 있는 것으로 본다 (열매가 대신해 준다)
+    if (g.obj[i] === Obj.GIMMICK) return true;
     if (t === Tile.FLOOR) return true;
     if (t === Tile.DOOR) return !shortcut.has(i);
     if (t === Tile.ICE) return iceOk;
@@ -105,9 +108,30 @@ export function runPassabilityTest(seeds = 200): PassResult {
       const floor = 1 + (s % 8);
       const d = generateDungeon(s * 7919 + a * 131 + b, team, floor);
       const miss = unreachable(d, team);
+      miss.push(...gimmickIssues(d, team));
       checked++;
       if (miss.length) fails.push(`${team.join('+')} seed=${s * 7919 + a * 131 + b} floor=${floor}: ${miss.join(', ')}`);
     }
   }
   return { checked, fails };
+}
+
+/** 🌿 기믹 규칙: 반응 문은 이 짝이 만들 수 있는 반응만 · 곁길에만 · 금 간 벽은 강한 공격이나 폭탄 열매가 있어야 */
+export function gimmickIssues(d: DungeonData, team: string[]): string[] {
+  const out: string[] = [];
+  const want = doorReaction(team), hit = partyHitters(team);
+  const strong = team.some((id) => id === 'warrior' || id === 'terra');
+  for (const g of d.gimmicks) {
+    const room = d.rooms[g.room];
+    if (g.kind === 'rdoor') {
+      if (!want || g.react !== want.id) out.push(`반응 문 ${g.react}: 이 짝은 ${want?.id ?? '없음'}`);
+      if (!g.icons?.every((t) => hit.includes(t))) out.push(`반응 문 표시 ${g.icons}: 이 짝은 ${hit}`);
+      if (room?.main) out.push('반응 문이 큰길에');
+    }
+    if (g.kind === 'crack') {
+      if (room?.main) out.push('금 간 벽이 큰길에');
+      if (!strong && !d.gimmicks.some((f) => f.kind === 'fruitB')) out.push('금 간 벽을 부술 수단이 없다');
+    }
+  }
+  return out;
 }

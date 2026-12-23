@@ -735,7 +735,7 @@ export class World {
     }
     if (element !== 'fire') return false;
     if (g.isWater(cx, cz)) {
-      if (g.frozen[i] > 0 && g.bridge[i] === Bridge.LOG) return false;
+      if (g.frozen[i] > 0 && (g.bridge[i] === Bridge.LOG || g.bridge[i] === Bridge.VINE)) return false;
       const fresh = g.frozen[i] <= 0 || g.bridge[i] !== Bridge.DRY;
       g.frozen[i] = Math.max(g.frozen[i], T.dryTime);
       g.bridge[i] = Bridge.DRY;
@@ -767,5 +767,7 @@ export class World {
     if (element === 'fire') this.iceWalls.meltRadius(x, z, r, this);
     // 횃불: 불·번개가 붙인다
     if (by && (element === 'fire' || element === 'lightning')) this.dungeon.tryIgnite(x, z, this, r);
+    // 🌿 기믹: 원소 + 부수는 힘 (곰돌의 강타 폭발은 'heavy')
+    this.dungeon.gimmicks.touch(x, z, r, o.heavy && element === 'none' ? 'heavy' : element, CONFIG.props.breakPower.kind[o.kind] ?? 0, this);
   }
 }

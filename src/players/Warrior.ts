@@ -149,6 +149,8 @@ export class Warrior extends Player {
       w.damageEnemy(e, dmg * this.mods.damage, { by: this, ...this.imbueOpts(), kind: 'melee', knock: kn, stun, heavy: true, big, quiet, fromX: fx, fromZ: fz });
       hits++;
     }
+    // 🌿 곰돌 강타: 앞쪽 기믹(금 간 벽·열매 등)에 부수는 힘
+    w.dungeon.gimmicks.touch(this.x + Math.sin(this.facing) * range * 0.6, this.z + Math.cos(this.facing) * range * 0.6, Math.max(0.8, range * 0.6), 'heavy', CONFIG.props.breakPower.melee, w);
     // 얼음 장벽도 깨부순다
     const g = w.grid;
     for (let cz = Math.round(this.z - range); cz <= Math.round(this.z + range); cz++)

@@ -37,6 +37,8 @@ export interface DebugHost {
   setPath(i: number, lv: number, v: string): void;
   /** 🎯 맞아도 쓰러지지 않고 공격하지 않는 허수아비 n개 */
   dummies(n: number): void;
+  /** 🌿 기믹: 1P 앞에 하나 놓기 · 모두 처음으로 · 범위 보기 · 지름길 돌 기록 지우기 */
+  gimmick(op: 'spawn' | 'reset' | 'show' | 'hide' | 'shortcuts', kind?: string): void;
 }
 
 /**
@@ -94,6 +96,13 @@ export class DebugPanel {
     }
     path.add({ go: () => this.host?.dummies(5) }, 'go').name('🎯 허수아비 5개');
     path.close();
+    const gm = this.gui.addFolder('🌿 기믹');
+    const gk = { kind: 'grass', show: false };
+    gm.add(gk, 'kind', { '🔥 풀숲': 'grass', '🌱 덩굴 싹': 'vine', '🚪 반응 문': 'rdoor', '🧱 금 간 벽': 'crack', '💧 물방울 열매': 'fruitW', '💣 폭탄 열매': 'fruitB', '⛲ 샘': 'spring', '🪨 지름길 돌': 'stone' }).name('종류');
+    gm.add({ go: () => this.host?.gimmick('spawn', gk.kind) }, 'go').name('1P 앞에 놓기');
+    gm.add(gk, 'show').name('범위 보기').onChange((v: boolean) => this.host?.gimmick(v ? 'show' : 'hide'));
+    gm.add({ go: () => this.host?.gimmick('reset') }, 'go').name('모두 처음 상태로');
+    gm.add({ go: () => this.host?.gimmick('shortcuts') }, 'go').name('지름길 돌 기록 지우기');
     const foe = this.gui.addFolder('👾 마물 소환');
     const pick = { kind: 'warded', elite: false };
     foe.add(pick, 'kind', Object.fromEntries(Object.entries(FOES).map(([k, f]) => [`${f.icon} ${f.name}`, k]))).name('종류');

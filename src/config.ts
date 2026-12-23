@@ -1439,4 +1439,42 @@ export const CONFIG = {
   aim: { hold: 0.2, range: 9, moveSpeed: 10, touchDrag: 2.2, touchDead: 0.18, ring: 1 },
   /** 온라인: 친구 화면으로 보내는 효과·피해 숫자 최대 개수 (한 번 보낼 때) */
   net: { maxFx: 60, maxTexts: 40 },
+  /** 🌿 원소에 반응하는 지형(기믹): 풀숲·덩굴 다리·반응 문·금 간 벽·열매·지름길 돌 (content/gimmicks.ts · dungeon/Gimmicks.ts) */
+  props: {
+    /** 번짐·타이머 계산 간격(초): 매 프레임이 아니라 이 간격으로 */
+    tick: 0.3,
+    /** 🔥 키 큰 풀숲 */
+    grass: {
+      burn: 2, spreadChance: 0.5, maxBurning: 60, windStep: 2, enemyBurn: 2.5,
+      /** 놓는 지역 · 방 수 · 한 덤불 칸 수 · 숨은 동전 무더기 수 · 무더기 동전 */
+      regions: ['rabbit', 'crow'] as string[], rooms: [1, 2] as [number, number], cells: [16, 34] as [number, number], hidden: 3, coins: 5,
+      /** 풀 높이 (캐릭터를 반쯤 가린다) · 불티 수 (틱마다 최대) */
+      height: 0.75, sparks: 4,
+    },
+    /** 🌱 덩굴 다리 (강 가장자리의 싹 → 물에 닿으면 자라 다리) */
+    vine: { grow: 1.2, burn: 1, regrow: 8, len: [2, 6] as [number, number], max: 3, fallDamage: 90, playerDamage: 8, spacing: 8 },
+    /** 🚪 반응 문: 이 거리 안에서 반응이 나면 열린다 · 아이콘 불 유지 시간 · 곁길 입구가 반응 문이 될 확률 */
+    rdoor: { radius: 2.5, litTime: 3, chance: 0.5 },
+    /** 🧱 금 간 벽: 힘 1 공격 몇 번에 부서지나 · 지역마다 비밀 방 확률 · 바람 힌트 거리 */
+    crack: { hits: 3, secretChance: 0.6, hintR: 4.5, hintEvery: 0.9 },
+    /** 🫐 열매 (물방울·폭탄): 때리면 터진다 · 효과 반경 · 다시 열리는 시간 · 폭탄 피해 */
+    fruit: { radius: 2.4, regrow: 15, bombDamage: 40 },
+    /** 🔑 비밀 방 내용 [종류, 가중치] · 회복 샘 회복 비율 · 흉내 상자 보상 배율 */
+    secret: { table: [['chest', 3], ['spring', 2], ['mimic', 1], ['note', 2]] as [string, number][], springHeal: 0.6, mimicReward: 2 },
+    /** 🪨 지름길 돌: 위에 이만큼 서 있으면 켜진다/이동 · 건너뛴 방 하나당 경험치 */
+    shortcut: { hold: 1, xpPerRoom: 4 },
+    /** 💥 부수는 힘 (breakPower): 기본 0. 2 이상 한 번 또는 1을 crack.hits번이면 금 간 벽이 부서진다 */
+    breakPower: {
+      /** 곰돌 근접 강타 */
+      melee: 2,
+      /** 스킬 id별 */
+      skill: { cleave: 2, slam: 2, charge: 1, split: 1, s3warrior: 1, rock: 1, collapse: 2, rockfall: 2, s3terra: 1, fireworks: 1, parade: 1, racBox: 1, meteor: 2 } as Record<string, number>,
+      /** 범위 폭발(World.explode kind)별 */
+      kind: { bash: 2, meteor: 2, collapse: 2, rockfall: 2, crater: 2, fireball: 1, bomber: 2, emberBreak: 1, roll: 1, fruitBomb: 2 } as Record<string, number>,
+      /** 반응별 (폭발 계열) */
+      reaction: { steam: 2, crush: 2, lava: 2, plasma: 1, overload: 2, rupture: 2, splash: 2, boil: 1, magnet: 1, unison: 2, fusion: 2 } as Record<string, number>,
+      /** 투사체 종류별 */
+      proj: { fireball: 1, rock: 1 } as Record<string, number>,
+    },
+  },
 };

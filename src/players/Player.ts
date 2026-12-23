@@ -620,7 +620,7 @@ export abstract class Player extends Actor {
           this.castX = this.x; this.castZ = this.z;
           const aimedCmd = this.beginAimedCast(cmd);
           const ok = i === 0 ? this.basicBoost(() => s.def.execute(this, w)) : s.def.execute(this, w);
-          if (ok && i > 0) castShape(this, s.def, w);
+          if (ok && i > 0) { castShape(this, s.def, w); w.dungeon?.gimmicks.cast(this, s.def, w); }
           this.endAimedCast(aimedCmd);
           if (ok) {
             if (this.skillBuf.i === i) this.skillBuf.t = 0;

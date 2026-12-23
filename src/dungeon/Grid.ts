@@ -16,12 +16,13 @@ export const enum Obj {
   ICEWALL = 2, // 얼음 마법사의 얼음벽 스킬
   CRATE = 3, // 부서지는 상자 (막지만 때리면 부서진다)
   PROP = 4, // 막는 소품·랜드마크 (투사체는 지나간다)
+  GIMMICK = 5, // 🌿 기믹이 막는 칸 (닫힌 반응 문·금 간 벽): 사람도 투사체도 막는다
 }
 
 export const enum Liquid { NONE = 0, LAVA = 1, WATER = 2 }
 
 /** 액체 위를 건널 수 있게 만든 것 (그림·녹는 규칙이 다르다) */
-export const enum Bridge { ICE = 0, DRY = 1, STONE = 2, LOG = 3 }
+export const enum Bridge { ICE = 0, DRY = 1, STONE = 2, LOG = 3, VINE = 4 }
 
 export const BLOCKED = 99;
 /** 구멍(떨어지는 곳)의 높이. 바닥 높이 -2 ~ 2와 겹치지 않게 아주 낮게 둔다 */
@@ -92,7 +93,7 @@ export class Grid {
   freeze(x: number, z: number, t = CONFIG.liquid.freezeTime, kind: Bridge = Bridge.ICE) {
     if (!this.isLiquid(x, z)) return false;
     const i = this.idx(x, z);
-    if (this.frozen[i] > 0 && this.bridge[i] === Bridge.LOG) return false;
+    if (this.frozen[i] > 0 && (this.bridge[i] === Bridge.LOG || this.bridge[i] === Bridge.VINE)) return false;
     const fresh = this.frozen[i] <= 0;
     if (fresh || kind === Bridge.LOG || t > this.frozen[i]) this.bridge[i] = kind;
     this.frozen[i] = Math.max(this.frozen[i], t);
@@ -126,7 +127,7 @@ export class Grid {
     const o = this.getObj(x, z);
     if (o === Obj.ICEWALL) return Math.max(b, this.levelAt(x, z)) + 2.5;
     if (o === Obj.CRATE) return b + 1.3;
-    if (o === Obj.PROP) return BLOCKED;
+    if (o === Obj.PROP || o === Obj.GIMMICK) return BLOCKED;
     if (this.rail[this.idx(x, z)]) return b + 1.5;
     return b;
   }
@@ -137,6 +138,7 @@ export class Grid {
   projectilePasses(x: number, z: number, y: number) {
     const b = this.baseHeight(x, z);
     if (this.getObj(x, z) === Obj.CRATE && y < b + 1.3) return false;
+    if (this.getObj(x, z) === Obj.GIMMICK) return false;
     return b < y;
   }
 

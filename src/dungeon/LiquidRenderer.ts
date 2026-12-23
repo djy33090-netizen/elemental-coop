@@ -72,7 +72,7 @@ export class LiquidRenderer {
       // 얼음: 녹기 직전에는 깜빡인다
       const f = g.frozen[i], kind = g.bridge[i] as Bridge;
       // 통나무 다리는 통나무 모형이 보이므로 판을 그리지 않는다
-      const show = f > 0 && kind !== Bridge.LOG && !(f < W && Math.floor(f * 8) % 2 === 0);
+      const show = f > 0 && kind !== Bridge.LOG && kind !== Bridge.VINE && !(f < W && Math.floor(f * 8) % 2 === 0);
       this.m.makeScale(show ? 1 : 0.001, show ? (kind === Bridge.DRY ? 0.5 : 1) : 0.001, show ? 1 : 0.001);
       this.m.setPosition(x, kind === Bridge.DRY ? -0.16 : -0.1, z);
       this.ice!.setMatrixAt(k, this.m);

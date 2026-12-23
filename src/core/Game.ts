@@ -1,3 +1,4 @@
+import type { GimmickKind } from '../content/gimmicks';
 import { spawnPack } from '../entities/foes';
 import { makeElite } from '../entities/Elite';
 import type { EnemySpawn } from './World';
@@ -524,6 +525,13 @@ export class Game {
         addXp: () => { const w = this.world; if (this.role !== 'guest') w.gainXp(Math.max(1, w.xpNeed() - w.team.xp)); },
         callAllies: () => { const w = this.world, p = w.players[0]; if (this.role !== 'guest' && p) w.allies.runIn(w.players.map((q) => q.kind), w.team.level, p.x, p.z); },
         raidNow: () => { if (this.role !== 'guest') this.world.war.raid(); },
+        gimmick: (op, kind) => {
+          const w = this.world, gm = w.dungeon?.gimmicks;
+          if (!gm) return;
+          if (op === 'spawn' && kind) { const p = w.players[0]; gm.debugSpawn(kind as GimmickKind, Math.round(p.x + Math.sin(p.facing) * 3), Math.round(p.z + Math.cos(p.facing) * 3), this.kinds, w); }
+          if (op === 'reset') gm.resetAll(w);
+          if (op === 'show' || op === 'hide') gm.debugShow(op === 'show');
+        },
         spawnFoe: (kind: string, elite: boolean) => {
           if (this.role === 'guest') return;
           const w = this.world, p = w.players[0];
@@ -1073,6 +1081,10 @@ export class Game {
       this.snapT = 0;
       this.net?.send({ t: 'floor', seed: this.seed, rs: getRunSeed(), floor: w.floor, kinds: this.kinds, staffs: this.staffs, skins: [cosmetics.skinFor(this.kinds[0]), this.remoteSkin], fresh: w.floor === 1 });
       this.net?.send({ t: 'name', n: settings.name });
+      // 🌿 이미 바뀐 기믹 상태 (지름길 돌 등) — 친구는 던전을 만든 뒤 그대로 맞춘다
+      w.dungeon.gimmicks.events.length = 0;
+      const gmd = w.dungeon.gimmicks.diff();
+      if (gmd.length) this.net?.send({ t: 'gm', l: gmd });
     this.net?.send({ t: 'dly', ...wellSave.data.daily });
       this.net?.send({ t: 'dly', ...wellSave.data.daily });
     }
@@ -2783,6 +2795,7 @@ export class Game {
       this.view.apply(w, dt);
       w.telegraphs.update(dt);
       w.dungeon.hazards.update(dt, w, false);
+      w.dungeon.gimmicks.update(dt, w, false);
       w.dungeon.buildings.update(dt, w, false);
       w.dungeon.mesh.update();
       w.dungeon.liquids.update(dt);
@@ -2802,6 +2815,8 @@ export class Game {
     if (w.teamDirty) { w.teamDirty = false; this.net?.send({ t: 'lv', l: w.team.level, x: w.team.xp, tr: w.players.map((p) => [...p.tree]) }); }
     const hz = this.world.dungeon?.hazards.events;
     if (hz?.length) { this.net?.send({ t: 'hz', l: hz.splice(0) }); }
+    const gm = this.world.dungeon?.gimmicks.events;
+    if (gm?.length) { this.net?.send({ t: 'gm', l: gm.splice(0) }); }
     this.snapT -= dt;
     if (this.snapT <= 0) {
       this.snapT += 1 / SNAP_HZ;
@@ -2882,6 +2897,8 @@ export class Game {
       }
       case 'tg': if (this.role === 'guest') for (const a of m.l as number[][]) w.telegraphs.replay(a); break;
       case 'hz': if (this.role === 'guest' && w.dungeon) for (const a of m.l as number[][]) w.dungeon.hazards.replay(a, w); break;
+      // 🌿 기믹 상태 (방장이 정한 것) · 늦게 받은 친구는 바뀐 목록 전체
+      case 'gm': if (this.role === 'guest' && w.dungeon) w.dungeon.gimmicks.apply(m.l as number[][], w); break;
       case 'fin': if (this.role === 'guest') { this.rig.punch = m.big ? 1.5 : 1; w.shake(m.big ? 1.2 : 0.6); } break;
       case 'stk': if (this.role === 'guest') this.hud.streak(Math.max(0, (m.n as number) >= CONFIG.feel.streak.show ? m.n as number : 0), (m.c as number) ?? 0); break;
       case 'camp': if (this.role === 'guest') this.campUndoN = (m.undo as number) ?? 0;

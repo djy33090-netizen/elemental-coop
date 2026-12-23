@@ -223,6 +223,8 @@ export class Projectiles {
           alive = this.hitStop(p, w);
           continue;
         }
+        // 🌿 기믹 칸 (풀·덩굴·반응 문·금 간 벽·열매)에 닿음
+        if (newCell && p.owner === 'player' && ci >= 0 && w.dungeon.gimmicks.has(ci)) w.dungeon.gimmicks.touch(cx, cz, 0.2, p.element, CONFIG.props.breakPower.proj[p.type] ?? 0, w);
         if (!g.projectilePasses(cx, cz, p.y)) {
           if (p.owner === 'player') w.dungeon.hazards.hitElement(cx, cz, 0.2, p.element, w, p.by);
           w.dungeon.features.hitCrate(cx, cz, p.type === 'fireball' ? 999 : p.dmg, w); // 상자면 부서진다
