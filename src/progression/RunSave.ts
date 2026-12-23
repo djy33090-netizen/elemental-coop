@@ -82,25 +82,41 @@ export function clearRun() {
 
 /** 판을 넘어 남는 기록 (localStorage 'ef-world'): 구한 주민, 모은 단서 */
 const WKEY = 'ef-world';
-export const WORLD_VERSION = 1;
-interface WorldSave { v: number; rescued: string[]; clues: string[]; scenes: string[]; res: string[]; notes: string[]; foes: string[]; merges: string[] }
+/** 2: 🪨 지름길 돌(scFound: 돌이 나타난 지역 · scOn: 켠 지역) 추가. 1은 그대로 옮겨 온다 */
+export const WORLD_VERSION = 2;
+type WorldList = 'rescued' | 'clues' | 'scenes' | 'res' | 'notes' | 'foes' | 'merges' | 'scFound' | 'scOn';
+type WorldSave = { v: number } & Record<WorldList, string[]>;
+const LISTS: WorldList[] = ['rescued', 'clues', 'scenes', 'res', 'notes', 'foes', 'merges', 'scFound', 'scOn'];
+
+/** 옛 기록(v1 이상)을 지금 형식으로: 없는 목록은 빈 목록으로 채운다 */
+export function migrateWorld(s: unknown): WorldSave | null {
+  const o = s as Partial<WorldSave> | null;
+  if (!o || typeof o.v !== 'number' || o.v < 1 || o.v > WORLD_VERSION || !Array.isArray(o.rescued) || !Array.isArray(o.clues)) return null;
+  const out = { v: WORLD_VERSION } as WorldSave;
+  for (const k of LISTS) out[k] = Array.isArray(o[k]) ? (o[k] as unknown[]).filter((x): x is string => typeof x === 'string') : [];
+  return out;
+}
 
 function loadWorld(): WorldSave {
   try {
-    const s = JSON.parse(localStorage.getItem(WKEY) ?? 'null') as WorldSave | null;
-    if (s && s.v === WORLD_VERSION && Array.isArray(s.rescued) && Array.isArray(s.clues)) return { ...s, scenes: Array.isArray(s.scenes) ? s.scenes : [], res: Array.isArray(s.res) ? s.res : [], notes: Array.isArray(s.notes) ? s.notes : [], foes: Array.isArray(s.foes) ? s.foes : [], merges: Array.isArray(s.merges) ? s.merges : [] };
+    const s = migrateWorld(JSON.parse(localStorage.getItem(WKEY) ?? 'null'));
+    if (s) return s;
   } catch { /* 깨진 기록은 새로 */ }
-  return { v: WORLD_VERSION, rescued: [], clues: [], scenes: [], res: [], notes: [], foes: [], merges: [] };
+  const out = { v: WORLD_VERSION } as WorldSave;
+  for (const k of LISTS) out[k] = [];
+  return out;
 }
 
 export const worldSave = {
   data: loadWorld(),
-  add(kind: 'rescued' | 'clues' | 'scenes' | 'res' | 'notes' | 'foes' | 'merges', id: string) {
+  add(kind: WorldList, id: string) {
     const list = this.data[kind];
     if (list.includes(id)) return false;
     list.push(id);
     try { localStorage.setItem(WKEY, JSON.stringify(this.data)); } catch { /* 무시 */ }
     return true;
   },
-  has(kind: 'rescued' | 'clues' | 'scenes' | 'res' | 'notes' | 'foes' | 'merges', id: string) { return this.data[kind].includes(id); },
+  has(kind: WorldList, id: string) { return this.data[kind].includes(id); },
+  /** 🛠️ 디버그: 한 목록 비우기 */
+  clear(kind: WorldList) { this.data[kind] = []; try { localStorage.setItem(WKEY, JSON.stringify(this.data)); } catch { /* 무시 */ } },
 };

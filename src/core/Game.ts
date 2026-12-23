@@ -411,6 +411,12 @@ export class Game {
       if (this.role === 'host') this.net?.send({ t: 'unl', floor });
       this.bond(CONFIG.story.relPoints.boss);
       this.markRescued(floor);
+      // 🪨 지역을 치유했다: 보스방 앞에 지름길 돌이 나타난다 (방장 기록)
+      if (this.role !== 'guest' && !well.mode) {
+        const rid = regionOf(floor).id;
+        worldSave.add('scFound', rid);
+        this.world.dungeon?.gimmicks.setStones(true, worldSave.has('scOn', rid), this.world);
+      }
       this.bossClearAt = this.world.stats.time; for (const p of this.world.players) p.feel('happy', CONFIG.face.happy * 2);
       this.storyBossClear();
       this.unlockAfterBoss(floor, banner);
@@ -531,6 +537,7 @@ export class Game {
           if (op === 'spawn' && kind) { const p = w.players[0]; gm.debugSpawn(kind as GimmickKind, Math.round(p.x + Math.sin(p.facing) * 3), Math.round(p.z + Math.cos(p.facing) * 3), this.kinds, w); }
           if (op === 'reset') gm.resetAll(w);
           if (op === 'show' || op === 'hide') gm.debugShow(op === 'show');
+          if (op === 'shortcuts') { worldSave.clear('scFound'); worldSave.clear('scOn'); gm.setStones(false, false, w); }
         },
         spawnFoe: (kind: string, elite: boolean) => {
           if (this.role === 'guest') return;
@@ -1071,6 +1078,31 @@ export class Game {
       const rg = regionOf(w.floor).id, pool = NOTES.filter((n) => n.region === rg || n.region === 'any');
       if (pool.length) this.showNote(pool[id % pool.length].id);
     };
+    // 🪨 지름길 돌 (방장 기록으로 정한다. 깊은 우물 판에는 없다)
+    if (this.role !== 'guest') {
+      const rid = regionOf(w.floor).id, gm = w.dungeon.gimmicks;
+      if (!well.mode) gm.setStones(worldSave.has('scFound', rid), worldSave.has('scOn', rid), w);
+      gm.onStone = (kind, to) => {
+        if (kind === 'lit') {
+          worldSave.add('scOn', rid);
+          gm.setStones(true, true, w);
+          w.particles.pillar(to.x, w.grid.levelAt(to.x, to.z), to.z, 1, 5, 0x80f0ff, 0.9);
+          return;
+        }
+        // 시작 지점 → 보스방 앞: 건너뛴 방만큼 경험치 (보스 전 레벨 제한은 그대로)
+        const pre = w.dungeon.rooms[to.room];
+        const skipped = w.dungeon.rooms.filter((r) => r.main && r.order > 0 && r.order < pre.order).length;
+        w.gainXp(CONFIG.props.shortcut.xpPerRoom * skipped);
+        for (const r of w.dungeon.rooms) if (r.main && r.order < pre.order) r.explored = true;
+        w.players.forEach((p, i) => {
+          w.particles.pillar(p.x, p.y, p.z, 0.8, 3, 0x80f0ff, 0.6);
+          p.setPosition(to.x + (i ? 1 : -1), to.z + 1, w);
+          w.particles.pillar(p.x, p.y, p.z, 0.8, 3, 0x80f0ff, 0.6);
+        });
+        this.rig.snap(w.players);
+        sfx('portal', 0.9);
+      };
+    }
     w.stats.floorT0 = w.stats.time;
     w.grid = w.dungeon.grid;
     this.debug?.refreshMap();

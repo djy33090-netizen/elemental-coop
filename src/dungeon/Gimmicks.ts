@@ -35,6 +35,9 @@ export class Gimmicks {
   list: Gim[] = [];
   /** 방장이 바꾼 상태 [번호, 상태] (Game이 보내고 비운다) */
   events: number[][] = [];
+  /** 🪨 지름길 돌: 'lit' 보스방 앞 돌을 켰다(저장) · 'warp' 시작 돌에서 보스방 앞으로 (방장만) */
+  onStone?: (kind: 'lit' | 'warp', to: Gim) => void;
+  private stoneT = new Map<number, number>();
   /** 📜 주민 일기를 읽었다 (Game이 쪽지 창을 띄운다, 양쪽) */
   onNote?: (id: number) => void;
   /** 이 화면이 상태를 정하는가 (방장·혼자) */
@@ -422,7 +425,20 @@ export class Gimmicks {
         if (g.kind === 'grass' && this.state(g) === 'burning') { applyBurn(e, w, null, G.enemyBurn); break; }
       }
     }
-    // 샘·일기·지름길 돌: 밟으면
+    // 🪨 지름길 돌: 위(곁)에 hold초 서 있으면 — 보스방 앞 돌은 켜지고, 켜진 시작 돌은 보스방 앞으로
+    for (const g of this.list) {
+      if (g.kind !== 'stone') continue;
+      const st = this.state(g);
+      const want = (g.slot === 1 && st === 'off') || (g.slot === 0 && st === 'on');
+      const on = want && w.players.some((p) => p.alive() && Math.hypot(p.x - g.x, p.z - g.z) < 1.1);
+      const t = on ? (this.stoneT.get(g.id) ?? 0) + dt : 0;
+      this.stoneT.set(g.id, t);
+      if (t < P().shortcut.hold) continue;
+      this.stoneT.set(g.id, -2); // 바로 다시 안 되게
+      if (g.slot === 1) { this.set(g, 'on', w); this.onStone?.('lit', g); }
+      else { const to = this.list.find((o) => o.kind === 'stone' && o.slot === 1); if (to) this.onStone?.('warp', to); }
+    }
+    // 샘·일기: 밟으면
     for (const g of this.list) {
       if (g.kind !== 'spring' && g.kind !== 'note') continue;
       if (this.state(g) !== 'ready') continue;
@@ -509,6 +525,15 @@ export class Gimmicks {
       this.rings.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
     }
     this.root.add(this.rings);
+  }
+
+  /** 🪨 방장: 저장된 기록대로 지름길 돌을 보인다 (found: 이 지역을 치유했다 · on: 돌을 켰다) */
+  setStones(found: boolean, on: boolean, w: World) {
+    for (const g of this.list) {
+      if (g.kind !== 'stone') continue;
+      const st = on ? 'on' : found && g.slot === 1 ? 'off' : 'hidden';
+      this.set(g, st, w);
+    }
   }
 
   /** 🛠️ 디버그: 모두 처음 상태로 */
